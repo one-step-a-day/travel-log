@@ -144,6 +144,15 @@ pub fn run(root: &Path) -> Result<()> {
 
 /// The upstream source as Cargo.lock names it (the app's build script reads
 /// the same string) and the root of Cargo's checkout of it.
+///
+/// Fork delta: as in `apps/desktop/src-tauri/build.rs`, this machine cannot
+/// reach github.com over the git protocol, so the four crates are patched to
+/// `vendor/` and Cargo.lock names no `source` for them. A path patch has no
+/// checkout to read the keys from, so the vendored tree stands in for one and
+/// the source string the build script passes on is used here. Any other local
+/// replacement must be refused.
+const CAPTURE_UPSTREAM_VENDOR: &str = "git+https://github.com/tawan475/teyvat.me-capture?tag=v1.18.8#e63ab9158d36d796a61b19ae0836a3ad99dbafef";
+
 fn upstream(root: &Path) -> Result<(String, PathBuf)> {
     let metadata = util::output(util::without_key(&mut util::cargo(root)).args([
         "metadata",
@@ -158,16 +167,23 @@ fn upstream(root: &Path) -> Result<(String, PathBuf)> {
         .flatten()
         .find(|package| package["name"] == "teyvatme-core")
         .context("teyvatme-core is not among the dependencies")?;
-    let (Some(source), Some(manifest)) = (core["source"].as_str(), core["manifest_path"].as_str())
-    else {
-        bail!("cargo metadata has no source or path for teyvatme-core");
+    let Some(manifest) = core["manifest_path"].as_str() else {
+        bail!("cargo metadata has no path for teyvatme-core");
     };
     // <checkout>/crates/core/Cargo.toml
     let checkout = Path::new(manifest)
         .ancestors()
         .nth(3)
         .context("unexpected path to teyvatme-core")?;
-    Ok((source.to_owned(), checkout.to_owned()))
+    match core["source"].as_str() {
+        Some(source) => Ok((source.to_owned(), checkout.to_owned())),
+        // No `source` means a path patch; the vendored tree is the only one
+        // this fork allows, and it holds the keys as the checkout would.
+        None if checkout.join("apps/desktop/keys/gi.json").is_file() => {
+            Ok((CAPTURE_UPSTREAM_VENDOR.to_owned(), checkout.to_owned()))
+        }
+        None => bail!("teyvatme-core is patched to a tree with no apps/desktop/keys/gi.json"),
+    }
 }
 
 /// The checked tables, or the parts of them, that came out empty.

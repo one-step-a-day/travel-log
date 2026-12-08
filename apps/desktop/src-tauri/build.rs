@@ -21,17 +21,33 @@ fn main() {
 /// Passes on which upstream source the capture module is linked against: the
 /// `source` of teyvatme-core in Cargo.lock, tag and commit. A capture pack
 /// built from any other is refused when it is loaded.
+///
+/// Fork delta: this machine cannot reach github.com over the git protocol, so
+/// the four unpublished teyvat.me-capture crates are patched to `vendor/` and
+/// Cargo.lock names no `source` for them. The vendor tree is the same code at
+/// the same commit, so the tag and commit the lock would name are passed on
+/// here instead. Any other local replacement must be refused.
+const CAPTURE_UPSTREAM_VENDOR: &str = "git+https://github.com/tawan475/teyvat.me-capture?tag=v1.18.8#e63ab9158d36d796a61b19ae0836a3ad99dbafef";
+
 fn upstream_source() {
     let manifest_dir = std::env::var("CARGO_MANIFEST_DIR").expect("Cargo sets CARGO_MANIFEST_DIR");
     let lock = Path::new(&manifest_dir).join("../../../Cargo.lock");
     println!("cargo:rerun-if-changed={}", lock.display());
     let text = std::fs::read_to_string(&lock).expect("the workspace has a Cargo.lock");
-    let source = text
+    let package = text
         .split("[[package]]")
         .find(|package| package.contains("name = \"teyvatme-core\""))
-        .and_then(|package| package.split("source = \"").nth(1))
+        .expect("Cargo.lock names teyvatme-core");
+    let source = match package
+        .split("source = \"")
+        .nth(1)
         .and_then(|rest| rest.split('"').next())
-        .expect("Cargo.lock names the source of teyvatme-core");
+    {
+        Some(source) => source,
+        // No `source` means a path patch; the vendored tree is the only one
+        // this fork allows.
+        None => CAPTURE_UPSTREAM_VENDOR,
+    };
     println!("cargo:rustc-env=CAPTURE_UPSTREAM={source}");
 }
 

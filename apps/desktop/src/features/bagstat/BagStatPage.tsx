@@ -1,0 +1,323 @@
+// SPDX-License-Identifier: MIT
+// Copyright (c) 2026 Capybara_sea
+// Fork addition for the bag statistics page; no upstream page is touched.
+
+import { memo, useEffect, useMemo } from "react"
+import { CheckboxField } from "@/components/CheckboxField"
+import { EmptyState } from "@/components/EmptyState"
+import { FilterChip } from "@/components/FilterChip"
+import { LabeledSelect } from "@/components/LabeledSelect"
+import { SearchBox } from "@/components/SearchBox"
+import { BAGSTAT_SECTIONS, type BagStatSection, UNSORTED } from "@/domain/bagstat"
+import { text } from "@/i18n"
+import type { Snapshot } from "@/lib/backend"
+import {
+  type FirstLast,
+  firstLastOfDay,
+  formatDateTime,
+  formatDateTimeWithSeconds,
+  formatNumber,
+} from "@/lib/format"
+import { useBatches } from "@/lib/useBatches"
+import { useAccountStore } from "@/stores/accountStore"
+import { BagStatCard } from "./BagStatCard"
+import {
+  type BagStatGroup,
+  type BagStatRow,
+  bagstatGroups,
+  bagstatRows,
+  bagstatTotals,
+  sectionCounts,
+  visibleBagstatRows,
+} from "./compare"
+
+/** No snapshots of the account yet; a stable empty list. */
+const NONE: never[] = []
+
+const t = text.bagstat
+/** Cards already drawn are skipped when the filters change: their rows stay the same. */
+const Card = memo(BagStatCard)
+
+/** A specialty's region name, or undefined for other sections. */
+function regionName(region: string | undefined): string | undefined {
+  return region === undefined ? undefined : (t.regions[region as keyof typeof t.regions] ?? region)
+}
+
+/** A group's heading: the region for a specialty, else the section's name. */
+function groupTitle(group: BagStatGroup): string {
+  const region = regionName(group.region)
+  if (region !== undefined) return region
+  return group.section === UNSORTED
+    ? t.sections.unsorted
+    : t.sections[group.section as keyof typeof t.sections]
+}
+
+/**
+ * The bag's materials by our own sections, with what they held at both ends of the
+ * chosen span. Header and toolbar, the section chips, then one block per section.
+ */
+export function BagStatPage() {
+  const list = useAccountStore(
+    s => s.accounts.find(g => g.token === s.shownAccount)?.snapshots ?? NONE,
+  )
+
+  // Only snapshots whose export is still kept can be read; head rows cannot.
+  const readable = useMemo(() => list.filter(s => s.hasRaw), [list])
+
+  // The spans chosen by hand; `null` follows the newest against the one before it.
+  const startId = useAccountStore(s => s.bagstatStartId)
+  const endId = useAccountStore(s => s.bagstatEndId)
+
+  // Read here rather than only inside the panels below: the box decides both what
+  // a card draws and the order a block is built in, and the rows are built before
+  // either panel exists.
+  const onlyChanged = useAccountStore(s => s.bagstatOnlyChanged)
+
+  // Newest first, so the end defaults to the first and the start to the second.
+  const end = useMemo(() => {
+    if (endId !== null) return readable.find(s => s.id === endId)
+    return readable[0]
+  }, [readable, endId])
+  const start = useMemo(() => {
+    if (startId !== null) return readable.find(s => s.id === startId)
+    return readable.find(s => s.id !== end?.id)
+  }, [readable, startId, end])
+
+  const endEntry = useAccountStore(s => (end ? s.entries[end.id] : undefined))
+  const startEntry = useAccountStore(s => (start ? s.entries[start.id] : undefined))
+  const endAccount = endEntry?.status === "ready" ? endEntry.account : undefined
+  const startAccount = startEntry?.status === "ready" ? startEntry.account : undefined
+
+  useEffect(() => {
+    if (end) void useAccountStore.getState().load(end.id)
+    if (start) void useAccountStore.getState().load(start.id)
+  }, [end, start])
+
+  const rows = useMemo(
+    () =>
+      endAccount
+        ? bagstatRows(endAccount, startAccount ?? null, { byChange: onlyChanged })
+        : undefined,
+    [endAccount, startAccount, onlyChanged],
+  )
+  const totals = useMemo(() => (rows ? bagstatTotals(rows) : undefined), [rows])
+
+  return (
+    <div className="flex flex-col gap-4.5 p-6">
+      <div className="flex flex-wrap items-baseline justify-between gap-3">
+        <div className="flex flex-col">
+          <h1 className="font-semibold text-[20px] leading-[1.3]">{t.title}</h1>
+          {rows && totals && end && (
+            <span className="text-[12px] text-muted tabular">
+              {[
+                t.summary(formatNumber(totals.kinds)),
+                t.changed(formatNumber(totals.changed)),
+                start
+                  ? t.span(formatDateTime(start.takenAt), formatDateTime(end.takenAt))
+                  : t.along(formatDateTime(end.takenAt)),
+              ].join(" · ")}
+            </span>
+          )}
+        </div>
+        {readable.length > 1 && <Span end={end} start={start} readable={readable} />}
+      </div>
+      {rows && rows.length > 0 && <Toolbar />}
+      {rows &&
+        (rows.length === 0 ? (
+          <EmptyState>{t.empty}</EmptyState>
+        ) : (
+          <Tabbed rows={rows} onlyChanged={onlyChanged} />
+        ))}
+    </div>
+  )
+}
+
+/**
+ * The start and end snapshot selects: the span the page compares.
+ *
+ * Each row says which of its day it is. The user reads a span day by day: a
+ * day's first snapshot opens it and its last closes it, and the reader has to
+ * know which of the rows that is without working the dates out himself.
+ */
+function Span({
+  end,
+  start,
+  readable,
+}: {
+  end: Snapshot | undefined
+  start: Snapshot | undefined
+  readable: readonly Snapshot[]
+}) {
+  const times = useMemo(() => readable.map(s => s.takenAt), [readable])
+  const options = readable.map(s => ({
+    value: String(s.id),
+    // Seconds, not minutes: two snapshots of one minute would otherwise read as
+    // two identical rows, and the mark on the earlier one would look arbitrary.
+    label: formatDateTimeWithSeconds(s.takenAt),
+    // A badge rather than a hint: the frame keeps showing it after the list
+    // closes, so the chosen span still says it opens or closes that day.
+    badge: dayMark(firstLastOfDay(times, s.takenAt)),
+  }))
+  return (
+    <div className="flex flex-wrap items-baseline gap-3">
+      <LabeledSelect
+        label={t.start}
+        value={String(start?.id ?? "")}
+        options={options}
+        onChange={value => useAccountStore.setState({ bagstatStartId: Number(value) })}
+      />
+      <LabeledSelect
+        label={t.end}
+        value={String(end?.id ?? "")}
+        options={options}
+        onChange={value => useAccountStore.setState({ bagstatEndId: Number(value) })}
+      />
+    </div>
+  )
+}
+
+/** The wording for which of its day a snapshot is; undefined for a day's middle. */
+function dayMark(mark: FirstLast): string | undefined {
+  if (mark === "first") return t.firstOfDay
+  if (mark === "last") return t.lastOfDay
+  if (mark === "both") return t.onlyOfDay
+  // Several snapshots in one minute define neither end alone: saying nothing is
+  // truer than picking one of them as the day's edge.
+  return undefined
+}
+
+/** "Only changed" and the search box. */
+function Toolbar() {
+  const onlyChanged = useAccountStore(s => s.bagstatOnlyChanged)
+  const query = useAccountStore(s => s.bagstatQuery)
+  return (
+    <div className="flex flex-wrap items-center gap-3">
+      <CheckboxField
+        checked={onlyChanged}
+        label={t.onlyChanged}
+        onChange={next => useAccountStore.setState({ bagstatOnlyChanged: next })}
+      />
+      <SearchBox
+        value={query}
+        label={t.search}
+        onChange={next => useAccountStore.setState({ bagstatQuery: next })}
+      />
+    </div>
+  )
+}
+
+/** The section chips, then the chosen section's blocks. */
+function Tabbed({ rows, onlyChanged }: { rows: readonly BagStatRow[]; onlyChanged: boolean }) {
+  const query = useAccountStore(s => s.bagstatQuery)
+  const section = useAccountStore(s => s.bagstatSection)
+  // Counted with the section left out: a chip shows what pressing it would
+  // show, so the numbers stay while the chosen one changes.
+  const elsewhere = useMemo(
+    () => visibleBagstatRows(rows, { onlyChanged, query }),
+    [rows, onlyChanged, query],
+  )
+  const shown = useMemo(
+    () =>
+      visibleBagstatRows(rows, {
+        onlyChanged,
+        query,
+        section: section === "all" ? undefined : (section as BagStatSection | typeof UNSORTED),
+      }),
+    [rows, onlyChanged, query, section],
+  )
+  const counts = useMemo(() => sectionCounts(elsewhere), [elsewhere])
+  const groups = useMemo(() => bagstatGroups(shown), [shown])
+  return (
+    <>
+      <Sections counts={counts} />
+      <Groups groups={groups} resetOn={[onlyChanged, query, section]} showDelta={onlyChanged} />
+    </>
+  )
+}
+
+/** Pressed chips in a fieldset, as the other pages' filters are. */
+function Sections({ counts }: { counts: ReadonlyMap<string, number> }) {
+  const section = useAccountStore(s => s.bagstatSection)
+  return (
+    <fieldset aria-label={t.bySection} className="flex flex-wrap gap-1.5">
+      <FilterChip
+        pressed={section === "all"}
+        onPress={() => useAccountStore.setState({ bagstatSection: "all" })}
+      >
+        {t.all}
+      </FilterChip>
+      {BAGSTAT_SECTIONS.map(option => (
+        <FilterChip
+          key={option}
+          pressed={section === option}
+          onPress={() => useAccountStore.setState({ bagstatSection: option })}
+        >
+          {t.sections[option]}
+          <span className="font-normal text-[12px] text-muted tabular">
+            {formatNumber(counts.get(option) ?? 0)}
+          </span>
+        </FilterChip>
+      ))}
+      {(counts.get(UNSORTED) ?? 0) > 0 && (
+        <FilterChip
+          pressed={section === UNSORTED}
+          onPress={() => useAccountStore.setState({ bagstatSection: UNSORTED })}
+        >
+          {t.sections.unsorted}
+          <span className="font-normal text-[12px] text-muted tabular">
+            {formatNumber(counts.get(UNSORTED) ?? 0)}
+          </span>
+        </FilterChip>
+      )}
+    </fieldset>
+  )
+}
+
+/** A section's blocks, or a note when the filters leave none. */
+function Groups({
+  groups,
+  resetOn,
+  showDelta,
+}: {
+  groups: readonly BagStatGroup[]
+  resetOn: readonly unknown[]
+  /** Whether a card draws its change; the page passes its own checkbox down. */
+  showDelta: boolean
+}) {
+  const flat = useMemo(() => groups.flatMap(group => group.rows), [groups])
+  // `visible` holds the rows drawn so far; `more` says another batch waits. As the artifact cards do,
+  // the blocks take their rows from that count, so a batch never draws more than it holds.
+  const { visible, more, sentinel } = useBatches(flat, resetOn)
+  if (groups.length === 0) return <EmptyState>{t.none}</EmptyState>
+  let left = visible.length
+  return (
+    <>
+      {groups.map(group => {
+        if (left <= 0) return null
+        const rows = group.rows.slice(0, left)
+        left -= rows.length
+        const title = groupTitle(group)
+        return (
+          <section
+            key={`${group.section}/${group.region ?? ""}`}
+            aria-label={title}
+            className="flex flex-col gap-2.5"
+          >
+            <div className="flex items-baseline gap-2">
+              <h2 className="font-semibold text-[15px]">{title}</h2>
+              <span className="text-[12px] text-muted tabular">
+                {t.kinds(formatNumber(group.rows.length))}
+              </span>
+            </div>
+            <ul className="grid grid-cols-[repeat(auto-fill,minmax(200px,1fr))] gap-2.5">
+              {rows.map(row => (
+                <Card key={row.key} row={row} showDelta={showDelta} />
+              ))}
+            </ul>
+          </section>
+        )
+      })}
+      {more && <div ref={sentinel} aria-hidden className="h-px" />}
+    </>
+  )
+}

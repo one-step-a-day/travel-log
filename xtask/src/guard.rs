@@ -61,6 +61,14 @@ const CJK_ALLOWLIST: &[&str] = &[
     "apps/desktop/src-tauri/installer-hooks.nsh",
     "tools/datagen/src/manual.ts",
     "xtask/release-download.md",
+    // Fork delta: the bag statistics page and the section table generated from
+    // the icon library both carry Chinese item names and category words.
+    "apps/desktop/src/domain/bagstat.ts",
+    "apps/desktop/src/domain/bagstat.oracle.test.ts",
+    "apps/desktop/src/features/bagstat/compare.ts",
+    "apps/desktop/src/features/bagstat/compare.test.ts",
+    "tools/datagen/src/bagstatSections.ts",
+    "tools/datagen/build-bagstat-sections.py",
 ];
 /// Public wording that must not claim safety or ban avoidance (warnings only).
 const WORDING_FILES: &[&str] = CJK_ALLOWLIST;

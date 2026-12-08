@@ -11,6 +11,7 @@ export const PAGE_KEYS = [
   "weapons",
   "artifacts",
   "materials",
+  "bagstat",
   "collection",
   "wishes",
   "planner",
@@ -27,7 +28,10 @@ export function isPageKey(value: string): value is PageKey {
 }
 
 export function parseRoute(hash: string): Route {
-  const [page = "", param] = hash.replace(/^#\/?/, "").split("/")
+  // Assigning `location.hash` from a page that is already on a hash makes the
+  // browser store the leading one twice (`##/bagstat`), and the app re-reads
+  // that on every start. The route itself stays the same either way.
+  const [page = "", param] = hash.replace(/^#\/?/, "").replace(/^#\/?/, "").split("/")
   if (!isPageKey(page)) return { page: "home" }
   if (!param) return { page }
   try {

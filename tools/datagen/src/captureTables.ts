@@ -41,8 +41,19 @@ const WEAPONS = "ExcelBinOutput/WeaponExcelConfigData.json"
 /** 7.2 names 169 avatars (test bodies too) and 272 weapons. */
 const MIN_NAMES = { characters: 100, weapons: 200 }
 /** The languages besides English that files without item ids name items in: Simplified and
- * Traditional Chinese, Japanese, Korean. */
-const NAME_LANGUAGES = ["CHS", "CHT", "JP", "KR"]
+ * Traditional Chinese, Japanese, Korean.
+ *
+ * Fork delta: this machine's outbound path is limited to about 70 KB/s, and the
+ * three languages besides Simplified Chinese cost roughly 150 MB of TextMap
+ * downloads — close to an hour — for names only the wish records' id-less items
+ * use. `CAPTURE_NAME_LANGUAGES` narrows the set (comma separated) so the pack
+ * can be built from what is cached; `capture/wishes.rs` falls back to the game
+ * data's own English names for a language the pack does not carry.
+ */
+const NAME_LANGUAGES = (process.env.CAPTURE_NAME_LANGUAGES ?? "CHS,CHT,JP,KR")
+  .split(",")
+  .map(language => language.trim())
+  .filter(language => language !== "")
 
 const [upstreamManifest, out] = process.argv.slice(2)
 if (!upstreamManifest || !out || process.argv.length !== 4) {

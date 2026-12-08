@@ -64,6 +64,51 @@ export function formatTimeWithSeconds(ms: number) {
   return `${formatTime(ms)}:${pad(new Date(ms).getSeconds())}`
 }
 
+/**
+ * "2026-11-13 21:04:05" in local time.
+ *
+ * The snapshot lists use this rather than the minute form: two snapshots taken
+ * in the same minute sit in the list as two identical-looking rows, and the one
+ * that opened the day must be told from the one behind it.
+ */
+export function formatDateTimeWithSeconds(ms: number) {
+  return `${formatDate(ms)} ${formatTimeWithSeconds(ms)}`
+}
+
+/**
+ * Which of a day's snapshots this one is, so the start and end lists can say
+ * "the first of that day" and "the last of that day" beside the time.
+ *
+ * The day is the PC's own calendar day, the same boundary `formatWhen` uses.
+ * Ties matter: two snapshots taken in the same minute both sit at the day's
+ * edge, so neither is singled out as the earliest or latest — marking one of
+ * them would be an accident of list order, not a fact about the snapshots.
+ *
+ * @returns `"first"`, `"last"`, `"both"` when the day holds only this one, or
+ *          `"only"` for a snapshot whose time is shared with another of its day.
+ */
+export type FirstLast = "first" | "last" | "both" | "only" | undefined
+
+export function firstLastOfDay(times: readonly number[], ms: number): FirstLast {
+  const day = startOfDay(ms)
+  const sameDay = times.filter(time => startOfDay(time) === day)
+  if (sameDay.length === 0) return undefined
+  const earliest = Math.min(...sameDay)
+  const latest = Math.max(...sameDay)
+  // ★ Ties are settled before the edges are named. Two snapshots taken in the
+  //   same minute both sit at the day's edge, and `ms` merely equalling the
+  //   earliest does not make it the first: the other one is there too. Naming
+  //   one of them would be an accident of list order, not a fact.
+  const atEarliest = sameDay.filter(time => time === earliest).length
+  const atLatest = sameDay.filter(time => time === latest).length
+  // One snapshot alone defines both ends; several sharing one minute define
+  // neither, and the row says only what is true of all of them.
+  if (earliest === latest) return sameDay.length === 1 ? "both" : "only"
+  if (ms === earliest) return atEarliest === 1 ? "first" : "only"
+  if (ms === latest) return atLatest === 1 ? "last" : "only"
+  return undefined
+}
+
 const grouped = new Intl.NumberFormat("en-US", { maximumFractionDigits: 0 })
 /** For amounts rounded already: keeps the decimals they have, up to the most formatAmounts adds. */
 const groupedDecimals = new Intl.NumberFormat("en-US", { maximumFractionDigits: 4 })

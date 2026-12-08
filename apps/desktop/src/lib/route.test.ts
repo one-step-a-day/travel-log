@@ -20,4 +20,9 @@ describe("parseRoute", () => {
     expect(parseRoute("#/nowhere")).toEqual({ page: "home" })
     expect(parseRoute("#/characters/%E6")).toEqual({ page: "characters" })
   })
+
+  it("reads the page when the browser stored the leading hash twice", () => {
+    expect(parseRoute("##/bagstat")).toEqual({ page: "bagstat" })
+    expect(parseRoute("##/bagstat/0")).toEqual({ page: "bagstat", param: "0" })
+  })
 })

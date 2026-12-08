@@ -65,6 +65,18 @@ type AccountState = {
    * playing is read with the window hidden too: the reminders go by it.
    */
   load: (id: number) => Promise<void>
+  /**
+   * The bag statistics page's filters. Kept here rather than in a store of
+   * its own so that the page and the toolbar read one source of truth.
+   */
+  bagstatOnlyChanged: boolean
+  bagstatQuery: string
+  /** A section key, `all`, or `UNSORTED`. */
+  bagstatSection: string
+  /** The snapshot the span starts at; null follows the one before the end. */
+  bagstatStartId: number | null
+  /** The snapshot the span ends at; null follows the newest readable one. */
+  bagstatEndId: number | null
 }
 
 /** Holds a token only, never a UID or a nickname. */
@@ -90,6 +102,11 @@ export const useAccountStore = create<AccountState>((set, get) => ({
   shown: null,
   shownAccount: null,
   shownSelected: null,
+  bagstatOnlyChanged: false,
+  bagstatQuery: "",
+  bagstatSection: "all",
+  bagstatStartId: null,
+  bagstatEndId: null,
 
   select(id) {
     set({ selectedId: id })

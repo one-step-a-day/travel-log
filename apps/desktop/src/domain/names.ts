@@ -6,6 +6,7 @@
  * builds before every frontend build.
  */
 
+import type { BagStatRules } from "@/domain/bagstat"
 import { names } from "@/domain/gameData"
 import { text } from "@/i18n"
 import { type Element, isElement, isWeaponType, type WeaponType } from "./elements"
@@ -203,9 +204,20 @@ export type MaterialData = {
   typeOrder?: number
   /** Other for materials without a type. */
   tab: MaterialTab
+  /** The monsters that drop it, for those raising characters and weapons spends. */
+  drops?: readonly Drop[]
+  /**
+   * The item id, kept for the bag statistics page: it judges monster drops (112xxx) and food
+   * ingredients (below 108000) by id, which names and type texts cannot stand in for.
+   */
+  id?: number
 }
 
-const materials: Record<string, { rarity: number; type?: number }> = names.materials
+/** A monster that drops a material, with its icon when the codex has it. */
+export type Drop = { name: string; icon?: string }
+
+const materials: Record<string, { id: number; rarity: number; type?: number }> = names.materials
+const drops: Record<string, Drop[]> = names.drops
 /** In the materials page's order, each with its tab. */
 const materialTypes: readonly { id: string; name: string; tab: string }[] = names.materialTypes
 const typeNames = new Map(materialTypes.map(type => [type.id, type.name]))
@@ -226,5 +238,23 @@ export function materialData(key: string): MaterialData {
     typeId: type?.id,
     typeOrder: type ? entry?.type : undefined,
     tab: isMaterialTab(type?.tab) ? type.tab : "other",
+    drops: Object.hasOwn(drops, key) ? drops[key] : undefined,
+    id: entry?.id,
   }
 }
+
+/**
+ * The table the bag statistics page classifies by, kept by hand in the data generator
+ * (`tools/datagen/src/manual.ts`) because the game has no notion of these sections. A
+ * display name that is not here falls back to the rules in `domain/bagstat.ts`.
+ */
+export const BAG_STAT_SECTIONS: Readonly<Record<string, string>> = names.bagStatSections
+
+/** Dishes that are one character's speciality, by display name, kept by hand in the data generator. */
+export const CHEF_DISHES: Readonly<Record<string, string>> = names.chefDishes
+
+/**
+ * Every Chinese text the bag statistics rules must match, kept by hand in the data generator
+ * (`tools/datagen/src/manual.ts`) and written into the bundled data: no other file holds Chinese.
+ */
+export const BAG_STAT_RULES = names.bagStatRules as unknown as BagStatRules

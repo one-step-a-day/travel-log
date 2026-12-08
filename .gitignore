@@ -15,3 +15,10 @@ apps/desktop/src-tauri/gen/
 apps/desktop/src-tauri/capture-pack/
 apps/desktop/src/generated/
 tools/datagen/.cache/
+
+# Fork delta: the four unpublished teyvat.me-capture crates, unpacked here
+# because this machine cannot reach github.com over the git protocol.
+vendor/
+
+# Agent working memory, not source.
+.workbuddy/

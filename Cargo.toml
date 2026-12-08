@@ -7,7 +7,7 @@ members = ["apps/desktop/src-tauri", "crates/account", "crates/storage", "xtask"
 exclude = [".temp"]
 
 [workspace.package]
-version = "0.5.7"
+version = "0.6.1"
 edition = "2024"
 rust-version = "1.100"
 license = "MIT"
@@ -98,3 +98,17 @@ opt-level = 2
 
 [profile.dev.package.teyvatme-game-data]
 opt-level = 2
+
+# Fork delta (2026-12-07): this machine cannot reach github.com over the git
+# protocol (the proxy answers 502 and a direct 443 times out), so the four
+# unpublished teyvat.me-capture crates cannot be cloned. Their source was
+# fetched instead from codeload.github.com: v1.18.8 (commit e63ab91), unpacked
+# into vendor/teyvat/, and patched to the local paths below. No upstream
+# `git = ...` declaration is edited.
+# To move to a new upstream tag, download that tag's tarball and change the
+# four paths below.
+[patch."https://github.com/tawan475/teyvat.me-capture"]
+teyvatme-core = { path = "vendor/teyvat/teyvat.me-capture-e63ab9158d36d796a61b19ae0836a3ad99dbafef/crates/core" }
+teyvatme-game-data = { path = "vendor/teyvat/teyvat.me-capture-e63ab9158d36d796a61b19ae0836a3ad99dbafef/crates/game-data" }
+teyvatme-protocol = { path = "vendor/teyvat/teyvat.me-capture-e63ab9158d36d796a61b19ae0836a3ad99dbafef/crates/protocol" }
+pktmon = { path = "vendor/teyvat/teyvat.me-capture-e63ab9158d36d796a61b19ae0836a3ad99dbafef/crates/pktmon" }

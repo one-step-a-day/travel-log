@@ -55,10 +55,17 @@ pub struct AppInfo {
 /// The release's identifier, as in tauri.conf.json.
 const RELEASE_IDENTIFIER: &str = "io.github.capybara-sea.moongazer";
 
-/// Another identifier than the release's makes a test build, except the dev
+/// This fork's identifier, as in tauri.conf.json. It is a release of its own:
+/// the app keeps its data under this name and must not wear the test-build
+/// badge that any unrecognised identifier earns.
+const FORK_IDENTIFIER: &str = "local.wangyue.bagstat";
+
+/// Another identifier than a release's makes a test build, except the dev
 /// branch's (".dev"), which has its own badge.
 pub fn is_test_build(identifier: &str) -> bool {
-    identifier != RELEASE_IDENTIFIER && !identifier.ends_with(".dev")
+    identifier != RELEASE_IDENTIFIER
+        && identifier != FORK_IDENTIFIER
+        && !identifier.ends_with(".dev")
 }
 
 #[derive(Serialize)]
@@ -413,5 +420,7 @@ mod tests {
         assert!(!is_test_build("io.github.capybara-sea.moongazer"));
         assert!(is_test_build("io.github.capybara-sea.moongazer.v02test"));
         assert!(!is_test_build("io.github.capybara-sea.moongazer.dev"));
+        // The fork ships under its own identifier and is not a test build.
+        assert!(!is_test_build("local.wangyue.bagstat"));
     }
 }

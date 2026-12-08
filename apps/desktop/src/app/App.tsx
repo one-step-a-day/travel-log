@@ -7,6 +7,7 @@ import { AboutPage } from "@/features/about/AboutPage"
 import { UpdateToasts } from "@/features/about/UpdateToasts"
 import { WhatsNewDialog } from "@/features/about/WhatsNewDialog"
 import { ArtifactsPage } from "@/features/artifacts/ArtifactsPage"
+import { BagStatPage } from "@/features/bagstat/BagStatPage"
 import { CharactersPage } from "@/features/characters/CharactersPage"
 import { CollectionPage } from "@/features/collection/CollectionPage"
 import { HomePage } from "@/features/home/HomePage"
@@ -40,6 +41,7 @@ export function App() {
           weapons: <WeaponsPage key={numbers} />,
           artifacts: <ArtifactsPage key={numbers} />,
           materials: <MaterialsPage key={numbers} />,
+          bagstat: <BagStatPage key={numbers} />,
           collection: <CollectionPage key={numbers} />,
           wishes: <WishesPage key={numbers} />,
           planner: <PlannerPage key={numbers} />,
@@ -47,7 +49,7 @@ export function App() {
           about: <AboutPage />,
         }}
       />
-      <ToastProvider placement="bottom end" width={360} />
+      <ToastProvider placement="bottom end" width={360} gap={8} maxVisibleToasts={3} isExpanded />
       <UpdateToasts />
       <RestartDialog />
       <AutoStartDialog />

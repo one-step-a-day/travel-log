@@ -2,7 +2,8 @@
 // Copyright (c) 2026 Capybara_sea
 
 import type { Profile } from "./animeGameData.ts"
-import { materialTabs } from "./manual.ts"
+import { bagStatSections } from "./bagstatSections.ts"
+import { bagStatRules, chefDishes, materialTabs } from "./manual.ts"
 
 /** `text` is the effect. */
 export type Constellation = { name: string; icon: string; text: string }
@@ -53,8 +54,14 @@ export type GameMaterial = {
   zhType: string
   enType: string
 }
-/** `type` is an index into `materialTypes`; materials the game gives no type have none. */
-export type Material = { name: string; rarity: number; icon: string; type?: number }
+/**
+ * `type` is an index into `materialTypes`; materials the game gives no type have none.
+ *
+ * `id` is the item id, kept for the bag statistics page of this fork: the page judges monster drops
+ * (112001~112999) and ingredients (below 108000) by id, which no other field can stand in for —
+ * names are renamed between versions and type texts are shared across categories.
+ */
+export type Material = { id: number; name: string; rarity: number; icon: string; type?: number }
 /**
  * `tab` is the materials page's tab for the type, a key of `materialTabs`; `id` is its Chinese
  * name in every language, which saved plans keep.
@@ -68,6 +75,12 @@ export type Tables = {
   /** The game's own category names, such as weapon ascension material, in the materials page's
    * order. */
   materialTypes: MaterialType[]
+  /** The bag statistics page's sections, by display name, kept by hand in `manual.ts`. */
+  bagStatSections: Record<string, string>
+  /** Dishes that are one character's speciality, by display name, kept by hand in `manual.ts`. */
+  chefDishes: Record<string, string>
+  /** Every Chinese text the bag statistics rules match, kept by hand in `manual.ts`. */
+  bagStatRules: Record<string, unknown>
 }
 
 export type Raw = Record<string, unknown>
@@ -84,7 +97,10 @@ export type GameRows = {
   materials: Row<GameMaterial>[]
 }
 /** The id each GOOD key was taken from, for the kinds other output looks items up by. */
-export type Ids = Record<"characters" | "weapons" | "artifactSets", Map<string, number>>
+export type Ids = Record<
+  "characters" | "weapons" | "artifactSets" | "materials",
+  Map<string, number>
+>
 
 /** Genshin Optimizer's nameToKey; Teyvat.me Capture writes the same GOOD keys. */
 export function goodKey(name: string): string {
@@ -100,14 +116,23 @@ export function buildTables(rows: GameRows): { tables: Tables; ids: Ids } {
   const characters = toTable("characters", rows.characters)
   const weapons = toTable("weapons", rows.weapons)
   const artifactSets = toTable("artifact sets", rows.artifactSets)
+  const materials = toTable("materials", rows.materials)
   return {
     tables: {
       characters: characters.table,
       weapons: weapons.table,
       artifactSets: artifactSets.table,
-      ...indexTypes(toTable("materials", rows.materials).table),
+      ...indexTypes(materials.table, materials.ids),
+      bagStatSections,
+      chefDishes,
+      bagStatRules,
     },
-    ids: { characters: characters.ids, weapons: weapons.ids, artifactSets: artifactSets.ids },
+    ids: {
+      characters: characters.ids,
+      weapons: weapons.ids,
+      artifactSets: artifactSets.ids,
+      materials: materials.ids,
+    },
   }
 }
 
@@ -135,7 +160,7 @@ function place(enType: string): Place {
  * list is in the materials page's order, ties by Chinese name. A Chinese type name may stand for
  * more than one English one; it goes where the first of them on the page does, by that one's name.
  */
-function indexTypes(table: Record<string, GameMaterial>) {
+function indexTypes(table: Record<string, GameMaterial>, ids: Map<string, number>) {
   const places = new Map<string, Place & { name: string }>()
   for (const { typeName, zhType, enType } of Object.values(table)) {
     if (zhType === "") continue
@@ -149,7 +174,11 @@ function indexTypes(table: Record<string, GameMaterial>) {
   const index = new Map(order.map(([zhType], i) => [zhType, i]))
   const materials: Record<string, Material> = {}
   for (const [key, { name, rarity, icon, zhType }] of Object.entries(table)) {
-    materials[key] = { name, rarity, icon, type: index.get(zhType) }
+    // This fork keeps the id: the bag statistics page judges by it. An entry without one cannot be
+    // told apart from a newer item, so it is left out rather than given a made-up id.
+    const id = ids.get(key)
+    if (id === undefined) continue
+    materials[key] = { id, name, rarity, icon, type: index.get(zhType) }
   }
   return { materials, materialTypes }
 }
