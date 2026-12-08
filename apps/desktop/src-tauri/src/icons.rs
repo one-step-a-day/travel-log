@@ -23,7 +23,6 @@ use tauri::http::{HeaderValue, Request, Response, StatusCode};
 use tauri::{AppHandle, Emitter, Manager, Runtime, UriSchemeContext, UriSchemeResponder};
 
 pub const SCHEME: &str = "icon";
-const USER_AGENT: &str = concat!("moongazer/", env!("CARGO_PKG_VERSION"));
 const TIMEOUT: Duration = Duration::from_secs(30);
 const MAX_BYTES: usize = 4 << 20;
 const PNG_SIGNATURE: &[u8] = b"\x89PNG\r\n\x1a\n";
@@ -51,7 +50,7 @@ impl Icons {
         // this same one before its requests, and the first install wins.
         let _ = rustls::crypto::ring::default_provider().install_default();
         let client = Client::builder()
-            .user_agent(USER_AGENT)
+            .user_agent(crate::user_agent::moongazer())
             .timeout(TIMEOUT)
             .build()?;
         Ok(Self {
@@ -372,7 +371,7 @@ impl Host {
 /// `/meta.json` lists them, or `None` for the kinds it does not have:
 /// furnishings, element and profile frame icons among them.
 fn snap_dir(name: &str) -> Option<&'static str> {
-    const DIRS: [(&str, &str); 9] = [
+    const DIRS: [(&str, &str); 12] = [
         ("UI_AvatarIcon_", "AvatarIcon"),
         ("UI_ItemIcon_", "ItemIcon"),
         ("UI_Talent_", "Talent"),
@@ -382,6 +381,9 @@ fn snap_dir(name: &str) -> Option<&'static str> {
         ("UI_AchievementIcon_", "AchievementIcon"),
         ("UI_NameCardPic_", "NameCardPic"),
         ("Skill_", "Skill"),
+        ("UI_Beyd_Avatar_", "BeydAvatar"),
+        ("UI_Beyd_HallThemeIcon_", "BeydHallThemeIcon"),
+        ("UI_MonsterIcon_", "MonsterIcon"),
     ];
     DIRS.iter()
         .find(|(prefix, _)| name.starts_with(prefix))

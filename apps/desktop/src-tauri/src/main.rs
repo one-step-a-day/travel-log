@@ -11,6 +11,7 @@ mod data_location;
 mod hutao;
 mod icons;
 mod logging;
+mod notices;
 mod planner;
 mod portable;
 mod reminders;
@@ -19,6 +20,7 @@ mod tasks;
 mod text;
 mod update;
 mod update_route;
+mod user_agent;
 mod webview2;
 #[expect(
     unsafe_code,
@@ -66,6 +68,20 @@ fn main() {
         return;
     }
     let portable_dir = portable::detect();
+    if let Some(dir) = portable_dir
+        .as_deref()
+        .filter(|dir| !portable::data_writable(dir))
+    {
+        let text = text::text();
+        let dir = dir.join(portable::DATA_DIR);
+        win::error_box(
+            text.app_name,
+            &text
+                .portable_unwritable
+                .replace("{dir}", &dir.to_string_lossy()),
+        );
+        return;
+    }
     let mut context = tauri::generate_context!();
     let location = match &portable_dir {
         Some(dir) => {
@@ -99,6 +115,8 @@ fn main() {
         .manage(update::Pending::default())
         .manage(icons::Icons::new().unwrap_or_else(|err| fatal(&err.to_string())))
         .register_asynchronous_uri_scheme_protocol(icons::SCHEME, icons::protocol)
+        .manage(notices::Notices::new().unwrap_or_else(|err| fatal(&err.to_string())))
+        .register_asynchronous_uri_scheme_protocol(notices::SCHEME, notices::protocol)
         .setup(move |app| {
             let guard = logging::init(&app.path().app_log_dir()?)?;
             app.manage(guard);
@@ -157,7 +175,6 @@ fn main() {
             hutao::cloud::login_hutao_restore,
             hutao::cloud::restore_hutao_wishes,
             hutao::cloud::cancel_hutao_restore,
-            hutao::challenge_history_uids,
             hutao::challenge_history,
             snapshots::open_data_dir,
             snapshots::open_log_dir,
@@ -184,6 +201,8 @@ fn main() {
             wishes::wish_link,
             icons::prefetch_icons,
             icons::stop_icon_prefetch,
+            notices::cached_notices,
+            notices::fetch_notices,
             update::app_info,
             update::check_update,
             update_route::probe_update_sources,

@@ -29,6 +29,7 @@ import { type Builds, buildBuilds } from "./builds.ts"
 import { buildCollection } from "./collection.ts"
 import { buildCooking } from "./cooking.ts"
 import { latestCommit } from "./download.ts"
+import { buildDrops } from "./drops.ts"
 import { buildFurnishings } from "./furnishing.ts"
 import { cities, offerings, standardFiveStars, theaterLevels, travelerNames } from "./manual.ts"
 import { crossCheck } from "./optimizer.ts"
@@ -36,7 +37,7 @@ import { buildOverview, type Overview } from "./overview.ts"
 import { buildPlanner, type Planner } from "./planner.ts"
 import { visionNames } from "./snap.ts"
 import { buildTables, type Tables } from "./tables.ts"
-import { buildWishes, standardIds } from "./wishes.ts"
+import { buildUgcItems, buildWishes, standardIds } from "./wishes.ts"
 
 type Source = { repo: string; branch: string; commit: string }
 type Sources = { snapMetadata: Source; genshinOptimizer: Source; animeGameData: Source }
@@ -69,7 +70,12 @@ const COLLECTION_MINIMUM: Record<string, number> = {
   recipes: 280,
 }
 const ACTIVITIES_MINIMUM = 300
-const WISHES_MINIMUM: Record<string, number> = { items: 300, banners: 250, standard: 10 }
+const WISHES_MINIMUM: Record<string, number> = {
+  items: 300,
+  banners: 250,
+  standard: 10,
+  ugcItems: 1500,
+}
 const PLANNER_MINIMUM: Partial<Record<keyof Planner, number>> = {
   costs: 300,
   characters: 100,
@@ -77,6 +83,7 @@ const PLANNER_MINIMUM: Partial<Record<keyof Planner, number>> = {
   combine: 100,
   combineMora: 100,
   openDays: 100,
+  regions: 150,
 }
 const OVERVIEW_MINIMUM: Record<keyof Overview, number> = {
   profilePictures: 150,
@@ -133,6 +140,8 @@ const materialKeys = new Set(Object.keys(zhItems.tables.materials))
 // Neither has text, so one file serves every language.
 const builds = await buildBuilds(zh, zhItems.ids)
 const planner = await buildPlanner(zh, zhItems.ids, materialKeys)
+/** What raising characters and weapons spends, whose drops the planner names. */
+const spent = new Set(planner.costs.flat().flatMap(cost => Object.keys(cost)))
 // By the Chinese names the hand-written list uses.
 const standard = standardIds(zhItems.tables, zhItems.ids, standardFiveStars)
 
@@ -157,7 +166,11 @@ const localized = async (
   }
   const overview = await buildOverview(snap, g, ids.characters)
   const activities = await buildActivities(g)
-  const wishes = await buildWishes(snap, language, ids, standard)
+  const drops = await buildDrops(snap, g, language, spent)
+  const wishes = {
+    ...(await buildWishes(snap, language, ids, standard)),
+    ugcItems: await buildUgcItems(g),
+  }
   const manual = (texts: Record<string, string>) =>
     Object.fromEntries(Object.entries(texts).map(([id, text]) => [id, g.manual(text)]))
   return [
@@ -171,6 +184,7 @@ const localized = async (
           animeGameData: sources.animeGameData.commit,
         },
         ...tables,
+        drops,
       },
     ],
     [
