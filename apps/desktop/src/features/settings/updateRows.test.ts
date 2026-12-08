@@ -2,17 +2,13 @@
 // Copyright (c) 2026 Capybara_sea
 
 import { describe, expect, it, vi } from "vitest"
-import { text } from "@/i18n"
-import { BackendError, checkUpdate, parseProbes } from "@/lib/backend"
+import { checkUpdate } from "@/lib/backend"
 import { useUpdateStore } from "@/stores/updateStore"
-import { formatSpeed, probeLine } from "./updateRows"
 
 vi.mock("@/lib/backend", async original => ({
   ...(await original<typeof import("@/lib/backend")>()),
   checkUpdate: vi.fn(),
 }))
-
-const t = text.settings
 
 describe("update sources", () => {
   it("checks the route picked, whatever the interface language", async () => {
@@ -21,35 +17,6 @@ describe("update sources", () => {
     await useUpdateStore.getState().check()
     expect(checkUpdate).toHaveBeenLastCalledWith("auto")
     expect(useUpdateStore.getState().status).toBe("upToDate")
-  })
-})
-
-describe("connection test", () => {
-  const reached = { source: "cnb", version: "0.4.4", millis: 230, speed: 3 << 20, error: null }
-
-  it("reads what each source answered, and nothing else", () => {
-    expect(parseProbes([reached])).toEqual([reached])
-    expect(() => parseProbes([{ ...reached, source: "gitee" }])).toThrow(BackendError)
-    expect(() => parseProbes({ probes: [] })).toThrow(BackendError)
-  })
-
-  it("writes speeds in KB/s under a megabyte, else MB/s", () => {
-    expect(formatSpeed(80 * 1024)).toBe("80 KB/s")
-    expect(formatSpeed(100)).toBe("1 KB/s")
-    expect(formatSpeed(1.5 * (1 << 20))).toBe("1.5 MB/s")
-  })
-
-  it("says what failed: the source, or only its download", () => {
-    const github = t.updateRoutes.github
-    expect(probeLine({ ...reached, source: "github", version: null, error: "timed out" })).toBe(
-      t.probeFailed(github, "timed out"),
-    )
-    expect(probeLine({ ...reached, source: "github", speed: null, error: "403" })).toBe(
-      t.probeNoDownload(github, "0.4.4", "403"),
-    )
-    expect(probeLine({ ...reached, source: "cnb" })).toBe(
-      t.probeOk(t.updateRoutes.cnb, "0.4.4", "230", "3.0 MB/s"),
-    )
   })
 })
 

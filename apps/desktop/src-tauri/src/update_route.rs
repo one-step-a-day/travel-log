@@ -11,7 +11,7 @@ use std::time::{Duration, Instant};
 
 use reqwest::Client;
 use reqwest::header::RANGE;
-use serde::{Deserialize, Serialize};
+use serde::Deserialize;
 use tauri::Url;
 
 /// tauri.conf.json lists this one: the chosen sources stand in for it.
@@ -20,16 +20,13 @@ const GITHUB_ENDPOINT: &str =
 /// The mirror marks a release its latest only once its files check out.
 const CNB_ENDPOINT: &str =
     "https://cnb.cool/capybara_sea/moongazer/-/releases/latest/download/latest.json";
-/// The installer's entry in latest.json, which the connection test samples.
-const INSTALLER_TARGET: &str = "windows-x86_64";
 /// How long each source's check may take when there are two, and each request
-/// of a speed sample or the connection test.
+/// of a speed sample.
 pub const CHECK_TIMEOUT: Duration = Duration::from_secs(15);
 /// A speed sample reads this much of a package, or what comes in time.
 const SAMPLE_BYTES: u64 = 1 << 20;
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
-#[serde(rename_all = "camelCase")]
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Source {
     Github,
     Cnb,
@@ -136,109 +133,10 @@ pub fn source_of(url: &Url) -> Source {
     }
 }
 
-/// How one source answered the connection test.
-#[derive(Serialize)]
-#[serde(rename_all = "camelCase")]
-pub struct Probe {
-    source: Source,
-    /// The newest version it names; none when its latest.json could not be read.
-    version: Option<String>,
-    /// How long reading its latest.json took.
-    millis: Option<u64>,
-    /// Bytes a second of the installer's first part, as a download would get it.
-    speed: Option<u64>,
-    /// Why it failed.
-    error: Option<String>,
-}
-
-/// Tries both sources at once: reads each one's latest.json, then the start
-/// of its installer, for how fast an update would come from it.
-#[tauri::command]
-pub async fn probe_update_sources() -> Vec<Probe> {
-    let client = client();
-    let tasks = [Source::Github, Source::Cnb].map(|source| {
-        let client = client.clone();
-        tauri::async_runtime::spawn(async move {
-            match client {
-                Ok(client) => probe(&client, source).await,
-                Err(error) => Probe::failed(source, None, error),
-            }
-        })
-    });
-    let mut probes = Vec::with_capacity(tasks.len());
-    for (task, source) in tasks.into_iter().zip([Source::Github, Source::Cnb]) {
-        probes.push(
-            task.await
-                .unwrap_or_else(|err| Probe::failed(source, None, err.to_string())),
-        );
-    }
-    tracing::info!(
-        reached = probes.iter().filter(|p| p.error.is_none()).count(),
-        "update sources tested"
-    );
-    probes
-}
-
-impl Probe {
-    fn failed(source: Source, version: Option<String>, error: String) -> Self {
-        Self {
-            source,
-            version,
-            millis: None,
-            speed: None,
-            error: Some(error),
-        }
-    }
-}
-
-async fn probe(client: &Client, source: Source) -> Probe {
-    let started = Instant::now();
-    let (version, installer) = match manifest(client, source).await {
-        Ok(found) => found,
-        Err(error) => return Probe::failed(source, None, error),
-    };
-    let millis = u64::try_from(started.elapsed().as_millis()).unwrap_or(u64::MAX);
-    match sample(client, installer).await {
-        Ok(speed) => Probe {
-            source,
-            version: Some(version),
-            millis: Some(millis),
-            speed: Some(speed),
-            error: None,
-        },
-        Err(error) => Probe {
-            millis: Some(millis),
-            ..Probe::failed(source, Some(version), error)
-        },
-    }
-}
-
 /// A request's error without its address, which for a download carries a
 /// long signed query.
 fn describe(err: reqwest::Error) -> String {
     err.without_url().to_string()
-}
-
-/// The version latest.json names and its installer's address.
-async fn manifest(client: &Client, source: Source) -> Result<(String, Url), String> {
-    let json: serde_json::Value = client
-        .get(endpoint(source))
-        .send()
-        .await
-        .and_then(reqwest::Response::error_for_status)
-        .map_err(describe)?
-        .json()
-        .await
-        .map_err(describe)?;
-    let version = json["version"]
-        .as_str()
-        .ok_or("latest.json has no version")?;
-    let installer = json["platforms"][INSTALLER_TARGET]["url"]
-        .as_str()
-        .ok_or("latest.json has no installer")?
-        .parse::<Url>()
-        .map_err(|err| err.to_string())?;
-    Ok((version.to_owned(), installer))
 }
 
 /// Bytes a second over the first part of `url`, timed from the first bytes

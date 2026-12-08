@@ -937,16 +937,6 @@ export const zh = {
     updateRouteHint:
       "检查和下载新版本的来源。自动：同时检测两条线路，跳过不可用的一条，两条均有新版本时从下载较快的一条下载。",
     updateRoutes: { auto: "自动", github: "GitHub", cnb: "国内镜像" },
-    probe: "检查连接",
-    probeHint: "分别读取两条线路的最新版本，并下载安装包的前 1 MB 估算速度。",
-    probeButton: "检查",
-    probing: "检查中…",
-    probeOk: (name: string, version: string, ms: string, speed: string) =>
-      `${name}：可访问，最新版本 ${version}，响应 ${ms} 毫秒，下载约 ${speed}`,
-    probeNoDownload: (name: string, version: string, error: string) =>
-      `${name}：可读取最新版本 ${version}，但下载失败：${error}`,
-    probeFailed: (name: string, error: string) => `${name}：未能读取最新版本：${error}`,
-    probeError: "检查连接失败",
     data: "数据",
     dataDir: "数据位置",
     dataDirHint:

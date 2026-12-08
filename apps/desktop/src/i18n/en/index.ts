@@ -969,18 +969,6 @@ export const en: Text = {
     updateRouteHint:
       "Where new versions are checked and downloaded from. Automatic checks both sources at once, passes over one that cannot be reached, and downloads from the faster one when both have the new version.",
     updateRoutes: { auto: "Automatic", github: "GitHub", cnb: "China mirror" },
-    probe: "Test connection",
-    probeHint:
-      "Reads the newest version from each source and downloads the first 1 MB of the installer to estimate the speed.",
-    probeButton: "Test",
-    probing: "Testing…",
-    probeOk: (name: string, version: string, ms: string, speed: string) =>
-      `${name}: reachable, newest version ${version}, answered in ${ms} ms, downloads at about ${speed}`,
-    probeNoDownload: (name: string, version: string, error: string) =>
-      `${name}: newest version ${version} read, but the download failed: ${error}`,
-    probeFailed: (name: string, error: string) =>
-      `${name}: could not read the newest version: ${error}`,
-    probeError: "Connection test failed",
     data: "Data",
     dataDir: "Data location",
     dataDirHint:

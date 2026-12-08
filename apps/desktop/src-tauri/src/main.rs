@@ -205,7 +205,6 @@ fn main() {
             notices::fetch_notices,
             update::app_info,
             update::check_update,
-            update_route::probe_update_sources,
             update::download_update,
             update::install_update,
             capture::service::capture_status,

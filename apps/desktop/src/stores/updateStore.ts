@@ -10,8 +10,6 @@ import {
   getAppInfo,
   installUpdate,
   onUpdateProgress,
-  probeUpdateSources,
-  type SourceProbe,
   toBackendError,
   UPDATE_ROUTES,
   type UpdateInfo,
@@ -49,18 +47,13 @@ type UpdateState = {
   error: string | null
   autoCheck: boolean
   route: UpdateRoute
-  test: SourceTest
   load: () => Promise<void>
   check: (manual?: boolean) => Promise<void>
   download: () => Promise<void>
   install: () => Promise<void>
   setAutoCheck: (on: boolean) => void
   setRoute: (route: UpdateRoute) => void
-  testSources: () => Promise<void>
 }
-
-/** The connection test; kept here so one still running shows again when the page reopens. */
-type SourceTest = { running: boolean; probes: SourceProbe[] | null; error: string | null }
 
 const ROUTE_KEY = "moongazer:update:route"
 
@@ -118,7 +111,6 @@ export const useUpdateStore = create<UpdateState>((set, get) => ({
   error: null,
   autoCheck: readStored(AUTO_CHECK_KEY) !== "off",
   route: readRoute(),
-  test: { running: false, probes: null, error: null },
 
   async load() {
     try {
@@ -201,16 +193,6 @@ export const useUpdateStore = create<UpdateState>((set, get) => ({
     // A failed check was made on the other route.
     if (get().failed === "check") set({ route, status: "idle", failed: null, error: null })
     else set({ route })
-  },
-
-  async testSources() {
-    if (get().test.running) return
-    set({ test: { running: true, probes: null, error: null } })
-    try {
-      set({ test: { running: false, probes: await probeUpdateSources(), error: null } })
-    } catch (error) {
-      set({ test: { running: false, probes: null, error: toBackendError(error).message } })
-    }
   },
 
   setAutoCheck(on) {

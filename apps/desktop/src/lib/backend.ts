@@ -14,7 +14,6 @@ import {
   isNullableNumber,
   isNullableString,
   isNumber,
-  isOneOf,
   isRecord,
   isStrings,
   protocolError,
@@ -38,14 +37,6 @@ export type UpdateSource = (typeof UPDATE_SOURCES)[number]
 /** The source picked on the About page; auto checks both and takes the faster. */
 export const UPDATE_ROUTES = ["auto", ...UPDATE_SOURCES] as const
 export type UpdateRoute = (typeof UPDATE_ROUTES)[number]
-/** How a source answered the connection test; speed in bytes a second. */
-export type SourceProbe = {
-  source: UpdateSource
-  version: string | null
-  millis: number | null
-  speed: number | null
-  error: string | null
-}
 export type UpdateProgress = { downloaded: number; total: number | null }
 
 export type Summary = {
@@ -280,29 +271,6 @@ export async function getAppInfo() {
 /** `quick`: a time limit even with one source, for the check just before installing. */
 export async function checkUpdate(route: UpdateRoute, quick = false) {
   return parseUpdate(await call("check_update", { route, quick }))
-}
-
-export function parseProbes(value: unknown): SourceProbe[] {
-  if (
-    Array.isArray(value) &&
-    value.every(
-      p =>
-        isRecord(p) &&
-        isOneOf(UPDATE_SOURCES, p.source) &&
-        isNullableString(p.version) &&
-        isNullableNumber(p.millis) &&
-        isNullableNumber(p.speed) &&
-        isNullableString(p.error),
-    )
-  ) {
-    return value as SourceProbe[]
-  }
-  throw protocolError("update source test")
-}
-
-/** Reads each source's latest version and the start of its installer, both at once. */
-export async function probeUpdateSources() {
-  return parseProbes(await call("probe_update_sources"))
 }
 
 export async function downloadUpdate() {
