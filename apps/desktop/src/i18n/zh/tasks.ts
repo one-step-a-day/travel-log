@@ -14,6 +14,7 @@ export const tasks = {
   tabs: { all: "全部", standing: "常驻", events: "活动", custom: "自定义" },
   hideDone: "隐藏已完成",
   shown: "显示的任务",
+  shownHint: "选择待办卡中显示哪些任务。自定义任务始终显示，可在此编辑。",
   newTask: "新建任务",
   noUid: "此快照不含 UID，无法手动勾选或添加自定义任务。",
   loadFailed: (error: string) => `读取任务失败：${error}`,
@@ -47,6 +48,7 @@ export const tasks = {
     quest: "限时开放的任务或区域，可在游戏的「活动」页面前往。",
     trial: "限时试用当期祈愿角色，完成试用战斗可领取原石。",
     banner: "游戏内的宣传页（如新角色、新首领），一般没有需要完成的内容。",
+    notice: "游戏公告中列出、快照中未读取到的活动（如网页活动、地脉移涌），需手动打勾。",
   },
   detail: {
     count: (done: number, total: number) => `${done}/${total}`,
@@ -63,6 +65,7 @@ export const tasks = {
     quest: "任务和区域",
     trial: "试用角色",
     banner: "横幅宣传",
+    notice: "公告中的活动",
   },
   repeat: {
     daily: "每天",
