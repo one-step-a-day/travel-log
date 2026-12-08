@@ -16,6 +16,7 @@ import {
   NO_FILTERS,
   shownOptions,
   weaponOptions,
+  wieldedWeapon,
   withExpBoost,
 } from "./addOptions"
 import { GoalPicker } from "./GoalPicker"
@@ -30,7 +31,8 @@ type Props = {
   account: Account
   plan: Plan
   onClose: () => void
-  onAdd: (goal: NewGoal) => void
+  /** `weapon`: the one the character wields, added after it. */
+  onAdd: (goal: NewGoal, weapon?: NewGoal) => void
 }
 
 /**
@@ -44,8 +46,12 @@ export function AddGoal({ adding, account, plan, onClose, onAdd }: Props) {
   const [query, setQuery] = useState("")
   const [filters, setFilters] = useState<Filters>(NO_FILTERS)
   const [boost, setBoost] = useState(false)
-  const kind = adding?.kind
-  const replacing = adding?.replacing !== undefined
+  const [withWeapon, setWithWeapon] = useState(true)
+  // The last one stays rendered while the dialog fades out.
+  const [shown, setShown] = useState(adding)
+  if (adding && adding !== shown) setShown(adding)
+  const kind = shown?.kind
+  const replacing = shown?.replacing !== undefined
   const options = useMemo(() => {
     if (kind === undefined) return []
     return kind === "weapon" ? weaponOptions(account, plan) : characterOptions(account, plan)
@@ -54,10 +60,15 @@ export function AddGoal({ adding, account, plan, onClose, onAdd }: Props) {
     setQuery("")
     setFilters(NO_FILTERS)
     setBoost(false)
+    setWithWeapon(true)
   }
   const pick = (goal: NewGoal) => {
     reset()
-    onAdd(withExpBoost(goal, boost))
+    const weapon =
+      withWeapon && !replacing && goal.kind === "character"
+        ? wieldedWeapon(account, plan, goal.key)
+        : undefined
+    onAdd(withExpBoost(goal, boost), weapon)
   }
   return (
     <AlertDialog
@@ -81,10 +92,32 @@ export function AddGoal({ adding, account, plan, onClose, onAdd }: Props) {
               {kind && (
                 <>
                   <div className="flex items-center gap-2">
-                    {/* A column, so the search box fills the row as it does on its own. */}
-                    <div className="flex min-w-0 flex-1 flex-col">
-                      <SearchBox value={query} onChange={setQuery} label={t.search} />
-                    </div>
+                    {/* In a dialog the box fills the row rather than keeping its 180 px. */}
+                    <SearchBox
+                      value={query}
+                      onChange={setQuery}
+                      label={t.search}
+                      className="min-w-0 flex-1"
+                    />
+                    <CheckboxField
+                      checked={filters.unmaxed}
+                      label={t.onlyUnmaxed}
+                      onChange={unmaxed => setFilters({ ...filters, unmaxed })}
+                    />
+                    {kind === "weapon" && (
+                      <CheckboxField
+                        checked={filters.equipped}
+                        label={t.onlyEquipped}
+                        onChange={equipped => setFilters({ ...filters, equipped })}
+                      />
+                    )}
+                    {kind === "character" && !replacing && (
+                      <CheckboxField
+                        checked={withWeapon}
+                        label={t.withWeapon}
+                        onChange={setWithWeapon}
+                      />
+                    )}
                     {kind === "weapon" && !replacing && (
                       <CheckboxField checked={boost} label={t.expBoost} onChange={setBoost} />
                     )}
@@ -94,6 +127,15 @@ export function AddGoal({ adding, account, plan, onClose, onAdd }: Props) {
                     options={shownOptions(options, query, filters)}
                     filters={filters}
                     onFilters={setFilters}
+                    onClear={
+                      query === "" &&
+                      Object.values(filters).every(value => value === null || value === false)
+                        ? undefined
+                        : () => {
+                            setQuery("")
+                            setFilters(NO_FILTERS)
+                          }
+                    }
                     onCustom={replacing ? undefined : () => pick(customGoal(kind, plan.defaults))}
                     onPick={option => pick(option.goal())}
                   />

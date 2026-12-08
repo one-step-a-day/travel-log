@@ -3,7 +3,7 @@
 
 import { LayoutGrid, List, type LucideIcon } from "lucide-react"
 import { useMemo } from "react"
-import { EmptyState } from "@/components/EmptyState"
+import { ClearFilters, EmptyState } from "@/components/EmptyState"
 import { FilterChip } from "@/components/FilterChip"
 import { GameIcon } from "@/components/GameIcon"
 import { LabeledSelect } from "@/components/LabeledSelect"
@@ -27,7 +27,7 @@ import { useSnapshotStore } from "@/stores/snapshotStore"
 import { CharacterCard } from "./CharacterCard"
 import { CharacterTable } from "./CharacterTable"
 import { cardInfos } from "./cardInfo"
-import { ELEMENT_TINT } from "./elementStyles"
+import { ELEMENT_CHIP } from "./elementStyles"
 import { visibleCharacters } from "./order"
 
 const t = text.characters
@@ -57,13 +57,15 @@ export function CharacterList() {
           </span>
         )}
       </div>
-      {loadError && !snapshots && <Notice title={text.overview.loadFailed} detail={loadError} />}
+      {loadError && !snapshots && (
+        <Notice tone="err" title={text.overview.loadFailed} detail={loadError} />
+      )}
       {snapshots?.length === 0 && <Notice title={text.overview.emptyTitle} detail={emptyBody} />}
       {snapshot && (!snapshot.hasRaw || entry?.status === "summaryOnly") && (
         <Notice title={text.snapshot.summaryOnly} />
       )}
       {entry?.status === "failed" && (
-        <Notice title={text.snapshot.loadFailed} detail={entry.message} />
+        <Notice tone="err" title={text.snapshot.loadFailed} detail={entry.message} />
       )}
       {account &&
         (account.characters.length === 0 ? (
@@ -88,18 +90,22 @@ function subtitle(account: Account, takenAt: number) {
 /** The toolbar and the cards or rows, or a note when the filters leave none. */
 function Characters({ account }: { account: Account }) {
   const element = useCharacterListStore(s => s.element)
+  const rarity = useCharacterListStore(s => s.rarity)
   const query = useCharacterListStore(s => s.query)
   const sort = useCharacterListStore(s => s.sort)
   const view = useCharacterListStore(s => s.view)
   const infos = useMemo(() => cardInfos(account), [account])
   const shown = useMemo(
-    () => visibleCharacters(account.characters, { element, query, sort }),
-    [account, element, query, sort],
+    () => visibleCharacters(account.characters, { element, rarity, query, sort }),
+    [account, element, rarity, query, sort],
   )
   return (
     <>
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <ElementFilter />
+        <div className="flex flex-wrap items-center gap-3">
+          <ElementFilter />
+          <RarityFilter />
+        </div>
         <div className="flex flex-wrap items-center gap-2">
           <SearchBox
             value={query}
@@ -125,7 +131,9 @@ function Characters({ account }: { account: Account }) {
         </div>
       </div>
       {shown.length === 0 ? (
-        <EmptyState>{t.none}</EmptyState>
+        <EmptyState action={<ClearFilters onPress={useCharacterListStore.getState().reset} />}>
+          {t.none}
+        </EmptyState>
       ) : view === "list" ? (
         <CharacterTable characters={shown} infos={infos} />
       ) : (
@@ -137,6 +145,27 @@ function Characters({ account }: { account: Account }) {
         </div>
       )}
     </>
+  )
+}
+
+const RARITIES = [5, 4] as const
+
+/** Two chips beside the elements; pressing the chosen one again shows both. */
+function RarityFilter() {
+  const rarity = useCharacterListStore(s => s.rarity)
+  const { setRarity } = useCharacterListStore.getState()
+  return (
+    <fieldset aria-label={t.byRarity} className="flex gap-1.5">
+      {RARITIES.map(option => (
+        <FilterChip
+          key={option}
+          pressed={rarity === option}
+          onPress={() => setRarity(rarity === option ? null : option)}
+        >
+          {t.rarity(option)}
+        </FilterChip>
+      ))}
+    </fieldset>
   )
 }
 
@@ -156,7 +185,7 @@ function ElementFilter() {
             key={option}
             pressed={element === option}
             onPress={() => setElement(option)}
-            selected={ELEMENT_TINT[option]}
+            selected={ELEMENT_CHIP[option]}
             label={name}
             className="w-[34px] justify-center px-0"
           >

@@ -94,14 +94,14 @@ function SyncSection() {
       <Row
         title={text.settings.status}
         hint={text.settings.statusHint}
-        error={loadError && `${text.settings.syncLoadFailed}: ${loadError}`}
+        error={loadError && text.withReason(text.settings.syncLoadFailed, loadError)}
       >
         <Button
-          variant="secondary"
+          variant="outline"
           aria-label={text.settings.viewStatus}
           isDisabled={!loaded}
           onPress={() => store().setPanelOpen(true)}
-          className="h-9 flex-none rounded-[9px] border border-border bg-transparent px-3.5 font-normal text-[13px] text-foreground"
+          className="flex-none px-3.5 font-normal text-[13px]"
         >
           {text.settings.view}
         </Button>
@@ -123,7 +123,10 @@ function NotificationsPanel() {
 
 function moveFailed(e: unknown) {
   const error = toBackendError(e)
-  return `${text.settings.moveFailed}: ${text.settings.locationErrors.get(error.kind) ?? error.message}`
+  return text.withReason(
+    text.settings.moveFailed,
+    text.settings.locationErrors.get(error.kind) ?? error.message,
+  )
 }
 
 function DataPanel() {
@@ -162,23 +165,23 @@ function DataPanel() {
         </div>
         <div className="flex flex-none gap-2">
           {data?.movable && !data.isDefault && (
-            <Button variant="secondary" onPress={() => void change(true)} className={ROW_BUTTON}>
+            <Button variant="outline" onPress={() => void change(true)} className={ROW_BUTTON}>
               <RotateCcw aria-hidden className="m-0 size-[15px]" />
               {text.settings.resetDir}
             </Button>
           )}
           {data?.movable && (
-            <Button variant="secondary" onPress={() => void change(false)} className={ROW_BUTTON}>
+            <Button variant="outline" onPress={() => void change(false)} className={ROW_BUTTON}>
               <FolderInput aria-hidden className="m-0 size-[15px]" />
               {text.settings.changeDir}
             </Button>
           )}
           <Button
-            variant="secondary"
+            variant="outline"
             onPress={() => {
               setError(null)
               openDataDir().catch((e: unknown) =>
-                setError(`${text.settings.openFailed}: ${toBackendError(e).message}`),
+                setError(text.withReason(text.settings.openFailed, toBackendError(e).message)),
               )
             }}
             className={ROW_BUTTON}

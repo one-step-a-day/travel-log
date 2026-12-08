@@ -2,11 +2,13 @@
 // Copyright (c) 2026 Capybara_sea
 
 import { CheckboxField } from "@/components/CheckboxField"
+import { ClearFilters, EmptyLine } from "@/components/EmptyState"
 import { Panel } from "@/components/Panel"
 import { claimNeed, type FurnishingView } from "@/domain/furnishing"
 import { text } from "@/i18n"
 import { useRealmListStore } from "@/stores/realmListStore"
-import { MaterialList, UnitTable } from "./FurnishingDetail"
+import { CoinCost, MaterialList, UnitTable } from "./FurnishingDetail"
+import { listedNeed } from "./furnishingLists"
 
 const t = text.furnishingPage
 
@@ -29,11 +31,7 @@ export function NeedList({ view, materials }: Props) {
   const need = claimNeed(view, materials)
   const filtering = view.bag && onlyShort
   const cost = filtering ? need.materials.filter(m => m.need > m.have) : need.materials
-  const items = need.items.filter(
-    item =>
-      (!filtering || (item.short ?? 0) > 0) &&
-      (!query || [item.info.name, ...item.sets].some(name => name.toLowerCase().includes(query))),
-  )
+  const items = listedNeed(need, filtering, query)
   const empty =
     need.items.length === 0
       ? t.allClaimed
@@ -55,8 +53,18 @@ export function NeedList({ view, materials }: Props) {
           empty={need.materials.length > 0 ? t.materialsEnough : t.noMaterials}
         />
       )}
+      {need.items.length > 0 && <CoinCost title={t.coins} cost={need.coins} have={view.coins} />}
       {items.length === 0 ? (
-        <p className="py-2 text-[13px] text-muted">{empty}</p>
+        <EmptyLine
+          action={
+            empty === t.noneFurnishings ? (
+              <ClearFilters onPress={useRealmListStore.getState().resetSets} />
+            ) : undefined
+          }
+          className="px-0 py-2"
+        >
+          {empty}
+        </EmptyLine>
       ) : (
         <UnitTable caption={t.views.furnishings} units={items} bag={view.bag} usedBy />
       )}

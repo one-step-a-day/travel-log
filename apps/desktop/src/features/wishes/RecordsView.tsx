@@ -2,10 +2,12 @@
 // Copyright (c) 2026 Capybara_sea
 
 import { Check, CircleHelp, LoaderCircle, X } from "lucide-react"
-import { useState } from "react"
+import { useMemo, useState } from "react"
+import { tagClass } from "@/components/Tag"
 import { Tip } from "@/components/Tip"
 import type { Account } from "@/domain/account"
-import { type PoolKey, type PoolSummary, poolOf, type Tag, type WishRecord } from "@/domain/wishes"
+import { summarizeUgc } from "@/domain/ugcWishes"
+import type { PoolKey, PoolSummary, Tag, WishRecord } from "@/domain/wishes"
 import { text } from "@/i18n"
 import { type Snapshot, toBackendError } from "@/lib/backend"
 import { revealFile } from "@/lib/backend/wishes"
@@ -18,6 +20,8 @@ import { fateOf, LUCK_TONES, poolHidden, TAG_TONES } from "./items"
 import { PoolDisplay } from "./PoolDisplay"
 import { PoolRow } from "./PoolRow"
 import { ReadMenu } from "./ReadMenu"
+import { bannerName } from "./readNotice"
+import { UgcPoolRow } from "./UgcPoolRow"
 
 const t = text.wishes
 const TAGS: Tag[] = ["won", "guaranteed", "lost", "radiance"]
@@ -57,7 +61,7 @@ export function RecordsView({ uid, name, records, pools, snapshot, account }: Pr
           <button
             type="button"
             onClick={() => useWishStore.getState().setDisplayOpen(true)}
-            className="h-[26px] cursor-pointer self-start rounded-[8px] border border-border border-dashed px-2.5 text-[12px] text-muted hover:text-foreground"
+            className="mg-press h-7 cursor-pointer self-start rounded-[8px] px-2.5 font-medium text-[13px] text-muted transition-colors duration-200 ease-[ease] before:border before:border-(--field-border) before:border-dashed hover:text-foreground hover:before:border-(--field-hover) hover:before:bg-default/60 motion-reduce:transition-none"
           >
             {t.display.hidden(
               hidden.length,
@@ -70,6 +74,7 @@ export function RecordsView({ uid, name, records, pools, snapshot, account }: Pr
           </button>
         )}
       </div>
+      <UgcPools />
       <Legend />
       <FullRecords
         pool={full}
@@ -100,12 +105,11 @@ function AutoReadLine({ uid }: { uid: number }) {
           {t.autoRead.reading}
         </span>
         {progress.banners.map(({ banner, added, done }, index) => {
-          const pool = poolOf(banner)
           const busy = !done && progress.banners.slice(0, index).every(b => b.done)
           return (
             <span key={banner} className={cn("flex items-center gap-1", done && "text-foreground")}>
               {done && <Check aria-hidden size={13} className="text-(--ok)" />}
-              {pool ? t.pools[pool] : banner}
+              {bannerName(banner)}
               <span className="tabular">
                 {done || added > 0 ? t.autoRead.bannerAdded(added) : busy ? t.autoRead.pending : ""}
               </span>
@@ -181,7 +185,7 @@ export function NoticeBar({ uid }: { uid: number }) {
 }
 
 const NOTICE_BUTTON =
-  "h-[30px] flex-none cursor-pointer rounded-[8px] border border-border px-3 text-[12px] hover:bg-default/60 disabled:cursor-default disabled:opacity-60"
+  "h-8 flex-none cursor-pointer rounded-[8px] border border-border px-3 text-[12px] hover:bg-default/60 disabled:cursor-default disabled:opacity-60"
 
 /** Moves the records the import found on the wrong character banner to the right one. */
 function FixButton() {
@@ -194,7 +198,7 @@ function FixButton() {
     } catch (error) {
       store.setNotice({
         kind: "error",
-        message: `${t.notice.refileFailed}: ${toBackendError(error).message}`,
+        message: text.withReason(t.notice.refileFailed, toBackendError(error).message),
       })
     } finally {
       setBusy(false)
@@ -212,8 +216,16 @@ function noticeLines(notice: WishNotice, uid: number): string[] {
     case "import": {
       const lines: string[] = []
       for (const result of notice.results) {
-        if (result.uid === uid) lines.unshift(t.notice.imported(result.added, result.known))
-        else lines.push(t.notice.importedOther(maskUid(result.uid), result.added))
+        const ugc = result.ugcAdded + result.ugcKnown
+        if (result.uid !== uid) {
+          lines.push(t.notice.importedOther(maskUid(result.uid), result.added + result.ugcAdded))
+          continue
+        }
+        if (ugc > 0) lines.unshift(t.notice.importedUgc(result.ugcAdded, result.ugcKnown))
+        // A file of Miliastra Wonderland's records alone has no line of its own.
+        if (result.added + result.known > 0 || ugc === 0) {
+          lines.unshift(t.notice.imported(result.added, result.known))
+        }
       }
       const unknown = notice.results.reduce((sum, r) => sum + r.unknownItems, 0)
       const otherBanners = notice.results.reduce((sum, r) => sum + r.otherBanners, 0)
@@ -236,14 +248,27 @@ function noticeLines(notice: WishNotice, uid: number): string[] {
   }
 }
 
+/** Miliastra Wonderland's two pools, when the account has its records. */
+function UgcPools() {
+  const ugc = useWishStore(s => s.ugc)
+  const pools = useMemo(() => summarizeUgc(ugc), [ugc])
+  if (ugc.length === 0) return null
+  return (
+    <section aria-label={t.ugc.heading} className="flex flex-col gap-2.5">
+      <h2 className="mt-1 font-medium text-[13px] text-muted">{t.ugc.heading}</h2>
+      {pools.map(pool => (
+        <UgcPoolRow key={pool.key} pool={pool} />
+      ))}
+    </section>
+  )
+}
+
 function Legend() {
   return (
     <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 text-[12px] text-muted">
       {TAGS.map(tag => (
         <span key={tag} className="flex items-center gap-1.5">
-          <span className={cn("rounded-[4px] px-[5px] text-[10px] leading-4", TAG_TONES[tag])}>
-            {t.tags[tag]}
-          </span>
+          <span className={tagClass(TAG_TONES[tag])}>{t.tags[tag]}</span>
           {t.tagNotes[tag]}
         </span>
       ))}

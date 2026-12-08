@@ -71,13 +71,13 @@ export function LatestCard({ group, newest, now }: Props) {
   const live = row.live || (group.uid !== null && group.uid === liveNow)
   const { takenAt } = row.snapshot
   return (
-    <Panel aria-label={t.latest} className="min-w-0 flex-[1_1_380px] gap-1.5">
+    <Panel aria-label={t.latest} className="min-w-0 gap-1.5">
       <div className="flex items-center justify-between gap-2">
         <h2 className="font-semibold text-[15px]">{t.latest}</h2>
         <button
           type="button"
           onClick={() => navigate("overview")}
-          className="flex h-[30px] cursor-pointer items-center gap-0.5 rounded-[8px] pr-1 pl-2 text-(--accent-text) text-[13px] transition-colors duration-150 hover:bg-default/60 motion-reduce:transition-none"
+          className="flex h-7 cursor-pointer items-center gap-0.5 rounded-[8px] pr-1 pl-2 text-(--accent-text) text-[13px] transition-colors duration-150 hover:bg-default/60 motion-reduce:transition-none"
         >
           {t.openOverview}
           <ChevronRight aria-hidden className="size-4" />

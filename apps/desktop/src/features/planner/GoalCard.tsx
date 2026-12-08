@@ -3,17 +3,18 @@
 
 import type { ReactNode } from "react"
 import { GameIcon } from "@/components/GameIcon"
-import { iconTone } from "@/components/RarityChip"
+import { tagClass } from "@/components/Tag"
 import { Tip } from "@/components/Tip"
 import { familyOptions, isUnknown, unknownSlot } from "@/domain/customCharacter"
 import { weaponFamilyOptions } from "@/domain/customWeapon"
-import { characterData, materialData, weaponData } from "@/domain/names"
+import { characterData, materialData } from "@/domain/names"
 import {
   type Card,
   type CharacterGoal,
   type CustomGoal,
   isWeaponGoal,
   type MaterialTotal,
+  splitMora,
   talentOrder,
 } from "@/domain/plan"
 import {
@@ -31,6 +32,7 @@ import {
 import { text } from "@/i18n"
 import { cn } from "@/lib/cn"
 import { formatMonthDay, formatTime } from "@/lib/format"
+import { goalFace } from "./FaceGroup"
 import { type CardDrag, dimmed, GoalHeader, goalTitleId } from "./GoalHeader"
 import { MaterialCell } from "./MaterialCell"
 import { RankBadge } from "./RankBadge"
@@ -57,6 +59,10 @@ function byKind(a: Line, b: Line) {
   const rank = (key: string) =>
     key === "Mora" ? 1e4 : isExp(key) ? 1e4 + 1 : (materialData(key).typeOrder ?? 999)
   return rank(keyA) - rank(keyB) || tierOf(keyA) - tierOf(keyB) || keyA.localeCompare(keyB)
+}
+
+function listed(line: Line | undefined) {
+  return line ? [line] : []
 }
 
 /** The Mora cell's note: whose passive halved the ascensions, while any are left to do. */
@@ -90,16 +96,19 @@ export function GoalCard({ card, flash, totals, day, drag, onEdit, onReplace }: 
   const toStage = isWeaponGoal(goal) ? goal.to : goal.to.stage
   const halvedBy = moraNote(card)
   const sorted = lines.toSorted(byKind)
-  const rest = sorted.filter(l => l.key !== "Mora" && !isExp(l.key))
-  const ascension = rest.filter(l => stageKeys.has(l.key))
-  const talents = rest.filter(l => !stageKeys.has(l.key))
-  const tail = sorted.filter(l => l.key === "Mora" || isExp(l.key))
+  const rest = sorted.filter(l => l.key !== "Mora")
+  const mora = splitMora(card)
+  // EXP only ever raises the level; Mora goes where it is spent.
   const rows: [string, Line[]][] = [
-    [t.rows.ascension, ascension],
-    [t.rows.talents, talents],
+    [
+      t.rows.ascension,
+      [...rest.filter(l => stageKeys.has(l.key) || isExp(l.key)), ...listed(mora.ascension)],
+    ],
+    [
+      t.rows.talents,
+      [...rest.filter(l => !stageKeys.has(l.key) && !isExp(l.key)), ...listed(mora.talents)],
+    ],
   ]
-  const last = rows.findLast(([, list]) => list.length > 0) ?? rows[0]
-  if (last) last[1] = [...last[1], ...tail]
   return (
     <article
       {...drag?.item}
@@ -131,11 +140,7 @@ export function GoalCard({ card, flash, totals, day, drag, onEdit, onReplace }: 
             state={targetState(compareStages(from.stage, toStage))}
           />
           {isWeaponGoal(goal) && goal.expBoost && (
-            <Tip
-              data-rise
-              content={t.expBoostTip}
-              className="flex-none self-center rounded-[6px] bg-default/60 px-1.5 text-[11px] text-muted leading-[18px]"
-            >
+            <Tip data-rise content={t.expBoostTip} className={cn(tagClass(), "self-center")}>
               {t.expBoostTag}
             </Tip>
           )}
@@ -178,7 +183,7 @@ export function GoalCard({ card, flash, totals, day, drag, onEdit, onReplace }: 
                   key={line.key}
                   line={line}
                   goals={totals.get(line.key)?.goals ?? []}
-                  note={line.key === "Mora" ? halvedBy : undefined}
+                  note={line === mora.ascension ? halvedBy : undefined}
                 />
               ))}
             </ul>
@@ -228,19 +233,13 @@ export function rankedOrder(goal: CharacterGoal | CustomGoal) {
 }
 
 function Avatar({ card }: { card: Card }) {
-  const { goal } = card
-  const data =
-    goal.kind === "custom" || goal.kind === "customWeapon"
-      ? { icon: undefined, name: goal.name, rarity: goal.rarity }
-      : goal.kind === "weapon"
-        ? weaponData(goal.key)
-        : characterData(goal.key)
+  const face = goalFace(card.goal)
   return (
     <GameIcon
-      icon={data.icon}
-      label={data.name}
-      placeholder={goal.kind === "custom" || goal.kind === "customWeapon" ? "?" : undefined}
-      className={cn("size-14 rounded-[14px] text-[20px]", iconTone(data.rarity))}
+      icon={face.icon}
+      label={face.label}
+      placeholder={face.placeholder}
+      className={cn("size-14 rounded-[14px] text-[20px]", face.tone)}
     />
   )
 }

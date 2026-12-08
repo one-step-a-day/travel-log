@@ -28,42 +28,54 @@ import { RankBadge } from "./RankBadge"
 
 const t = text.planner
 
-type Props = { card: Card | undefined; onClose: () => void }
+type Props = {
+  card: Card | undefined
+  onClose: () => void
+  /** Given for a goal just added: cancelling takes it out again, and the backdrop does not close. */
+  onCancel?: () => void
+}
 
 /** Changes a goal; every pick is saved at once. */
-export function GoalEditor({ card, onClose }: Props) {
+export function GoalEditor({ card, onClose, onCancel }: Props) {
+  // The last one stays rendered while the dialog fades out, with its Cancel button.
+  const [shown, setShown] = useState(card)
+  const [cancellable, setCancellable] = useState(onCancel !== undefined)
+  if (card && card !== shown) {
+    setShown(card)
+    setCancellable(onCancel !== undefined)
+  }
   const update = (edit: (goal: Goal) => Goal) =>
     usePlannerStore.getState().change(plan => ({
       ...plan,
       goals: plan.goals.map(goal => (goal.id === card?.goal.id ? edit(goal) : goal)),
     }))
   return (
-    <AlertDialog isOpen={card !== undefined} onOpenChange={open => open || onClose()}>
-      <AlertDialog.Backdrop isDismissable isKeyboardDismissDisabled={false}>
+    <AlertDialog isOpen={card !== undefined} onOpenChange={open => open || (onCancel ?? onClose)()}>
+      <AlertDialog.Backdrop isDismissable={!onCancel} isKeyboardDismissDisabled={false}>
         <AlertDialog.Container>
-          <AlertDialog.Dialog className={width(card?.goal)}>
-            {card && (
+          <AlertDialog.Dialog className={width(shown?.goal)}>
+            {shown && (
               <>
                 <AlertDialog.Header>
-                  <AlertDialog.Heading>{goalName(card.goal)}</AlertDialog.Heading>
+                  <AlertDialog.Heading>{goalName(shown.goal)}</AlertDialog.Heading>
                 </AlertDialog.Header>
                 <AlertDialog.Body className="flex flex-col gap-5 text-[13px]">
-                  {(card.goal.kind === "custom" || card.goal.kind === "customWeapon") && (
-                    <CustomFields key={card.goal.id} goal={card.goal} update={update} />
+                  {(shown.goal.kind === "custom" || shown.goal.kind === "customWeapon") && (
+                    <CustomFields key={shown.goal.id} goal={shown.goal} update={update} />
                   )}
                   <div
                     className={cn(
                       "grid gap-5",
-                      isWeaponGoal(card.goal)
+                      isWeaponGoal(shown.goal)
                         ? "grid-cols-[minmax(0,252px)]"
                         : "grid-cols-[200px_1fr]",
                     )}
                   >
-                    <StagePicker card={card} update={update} />
-                    {isWeaponGoal(card.goal) ? (
+                    <StagePicker card={shown} update={update} />
+                    {isWeaponGoal(shown.goal) ? (
                       <div className="flex">
                         <CheckboxField
-                          checked={card.goal.expBoost === true}
+                          checked={shown.goal.expBoost === true}
                           label={t.expBoost}
                           onChange={on =>
                             update(g => (isWeaponGoal(g) ? { ...g, expBoost: on || undefined } : g))
@@ -72,14 +84,19 @@ export function GoalEditor({ card, onClose }: Props) {
                       </div>
                     ) : (
                       <div className="flex flex-col gap-4">
-                        <TalentPickers card={card} update={update} />
-                        <OrderEditor card={card} update={update} />
+                        <TalentPickers card={shown} update={update} />
+                        <OrderEditor card={shown} update={update} />
                       </div>
                     )}
                   </div>
                 </AlertDialog.Body>
                 <AlertDialog.Footer>
-                  <Button slot="close" variant="primary">
+                  {cancellable && (
+                    <Button slot="close" variant="tertiary">
+                      {t.cancel}
+                    </Button>
+                  )}
+                  <Button variant="primary" onPress={onClose}>
                     {t.done}
                   </Button>
                 </AlertDialog.Footer>
@@ -274,7 +291,7 @@ function OrderEditor({ card, update }: PartProps) {
                 {...drag.item(at)}
                 {...drag.handle(at)}
                 aria-label={t.dragLabel(ranked ? t.rankedName(name, at + 1) : name)}
-                className="flex items-center gap-1 rounded-[8px] border border-border bg-overlay py-1 pr-2.5 pl-1.5 transition-colors duration-150 hover:border-(--field-border) focus-visible:outline-2 focus-visible:outline-accent focus-visible:outline-offset-2 motion-reduce:transition-none"
+                className="flex items-center gap-1 rounded-[8px] border border-border bg-overlay py-1 pr-2.5 pl-1.5 transition-colors duration-150 hover:border-(--field-border) focus-visible:outline-2 focus-visible:outline-(--focus) focus-visible:outline-offset-2 motion-reduce:transition-none"
               >
                 <GripVertical aria-hidden size={13} className="text-muted" />
                 {ranked && <RankBadge rank={at} />}

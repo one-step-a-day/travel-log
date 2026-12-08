@@ -4,9 +4,9 @@
 import { toast } from "@heroui/react"
 import { useEffect } from "react"
 import { text } from "@/i18n"
-import { onWishProgress, onWishRead } from "@/lib/backend/wishes"
+import { onWishProgress, onWishRead, type WishReadEnd } from "@/lib/backend/wishes"
 import { useWishStore } from "@/stores/wishStore"
-import { readLines } from "./readNotice"
+import { readingLine, readLines } from "./readNotice"
 
 /**
  * Takes the wish history reads' events, wherever the user is: a bottom-right
@@ -22,24 +22,26 @@ export function WishEvents() {
     const listening = [
       onWishProgress(progress => {
         useWishStore.getState().onProgress(progress)
-        if (reading === null) {
-          const loading = { isLoading: true, timeout: 0 }
-          reading =
-            failure === null
-              ? toast(text.wishes.autoRead.reading, loading)
-              : toast.update(failure, text.wishes.autoRead.reading, {
-                  ...loading,
-                  variant: "default",
-                })
-          failure = null
+        const loading = { isLoading: true, timeout: 0, description: readingLine(progress) }
+        if (reading !== null) {
+          toast.update(reading, text.wishes.autoRead.reading, loading)
+          return
         }
+        reading =
+          failure === null
+            ? toast(text.wishes.autoRead.reading, loading)
+            : toast.update(failure, text.wishes.autoRead.reading, {
+                ...loading,
+                variant: "default",
+              })
+        failure = null
       }),
       onWishRead(end => {
         useWishStore.getState().onRead(end)
         const [title, detail] = readLines(end)
         const options = {
           description: detail,
-          variant: end.error ? ("warning" as const) : ("default" as const),
+          variant: readVariant(end.error),
           isLoading: false,
           // A failure stays until closed: it says what to do, and nothing else on the page does.
           timeout: end.error && end.error !== "stopped" ? 0 : 6000,
@@ -55,4 +57,10 @@ export function WishEvents() {
     }
   }, [])
   return null
+}
+
+/** Green when a read worked, red when it failed, amber when it stopped short or was refused. */
+function readVariant(error: WishReadEnd["error"]) {
+  if (error === null) return "success" as const
+  return error === "expired" || error === "failed" ? ("danger" as const) : ("warning" as const)
 }
