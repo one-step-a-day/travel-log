@@ -59,6 +59,12 @@ type Props = {
   fitList?: boolean
   /** A fixed width, for options of very different lengths: the select would change size with each pick. */
   className?: string
+  /**
+   * How a group's heading is drawn. The default is a muted caption, for a
+   * heading that only sorts the rows under it; pass a stronger one when the
+   * heading carries what the rows leave out, as a date does above its times.
+   */
+  groupClassName?: string
 }
 
 /**
@@ -74,6 +80,7 @@ export function LabeledSelect({
   isDisabled,
   fitList = false,
   className,
+  groupClassName,
 }: Props) {
   const picked = options.find(option => option.value === value)
   const hold = usePickHold()
@@ -123,7 +130,7 @@ export function LabeledSelect({
         )}
       >
         <MenuHighlight />
-        <OptionList options={options} />
+        <OptionList options={options} groupClassName={groupClassName} />
       </Select.Popover>
     </Select>
   )
@@ -133,7 +140,13 @@ export function LabeledSelect({
  * A select list's options, with their icons, hints and tips; grouped ones in sections, in the
  * order their groups first come, after the ungrouped.
  */
-function OptionList({ options }: { options: readonly SelectOption[] }) {
+function OptionList({
+  options,
+  groupClassName,
+}: {
+  options: readonly SelectOption[]
+  groupClassName?: string
+}) {
   const icons = options.some(option => option.icon)
   const row = (option: SelectOption) => (
     <ListBox.Item
@@ -172,7 +185,12 @@ function OptionList({ options }: { options: readonly SelectOption[] }) {
             ...options.filter(option => !option.group).map(row),
             ...groups.map(group => (
               <ListBox.Section key={group} id={group}>
-                <Header className="px-2 pt-2 pb-1 font-medium text-[12px] text-muted">
+                <Header
+                  className={cn(
+                    "px-2 pt-2 pb-1 font-medium text-[12px] text-muted",
+                    groupClassName,
+                  )}
+                >
                   {group}
                 </Header>
                 {options.filter(option => option.group === group).map(row)}

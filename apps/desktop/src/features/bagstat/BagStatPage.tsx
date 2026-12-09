@@ -135,6 +135,13 @@ export function BagStatPage() {
 }
 
 /**
+ * A day's heading in the span lists. The rows under it carry times alone, so
+ * the date has to read at a glance: in full contrast, a touch larger than the
+ * times and in semibold.
+ */
+const DAY_HEADING = "text-[14px] font-semibold text-foreground"
+
+/**
  * The start and end snapshot selects: the span the page compares.
  *
  * A day's rows sit under its date, and each row says which of its day it is.
@@ -158,12 +165,14 @@ function Span({
         label={t.start}
         value={String(start?.id ?? "")}
         options={options}
+        groupClassName={DAY_HEADING}
         onChange={value => useAccountStore.setState({ bagstatStartId: Number(value) })}
       />
       <LabeledSelect
         label={t.end}
         value={String(end?.id ?? "")}
         options={options}
+        groupClassName={DAY_HEADING}
         onChange={value => useAccountStore.setState({ bagstatEndId: Number(value) })}
       />
     </div>
