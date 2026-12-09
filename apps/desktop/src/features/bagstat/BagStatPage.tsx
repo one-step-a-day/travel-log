@@ -14,9 +14,11 @@ import type { Snapshot } from "@/lib/backend"
 import {
   type FirstLast,
   firstLastOfDay,
+  formatDate,
   formatDateTime,
   formatDateTimeWithSeconds,
   formatNumber,
+  formatTimeWithSeconds,
 } from "@/lib/format"
 import { useBatches } from "@/lib/useBatches"
 import { useAccountStore } from "@/stores/accountStore"
@@ -135,9 +137,10 @@ export function BagStatPage() {
 /**
  * The start and end snapshot selects: the span the page compares.
  *
- * Each row says which of its day it is. The user reads a span day by day: a
- * day's first snapshot opens it and its last closes it, and the reader has to
- * know which of the rows that is without working the dates out himself.
+ * A day's rows sit under its date, and each row says which of its day it is.
+ * The user reads a span day by day: a day's first snapshot opens it and its
+ * last closes it, and the reader has to know which of the rows that is without
+ * working the dates out himself.
  */
 function Span({
   end,
@@ -148,16 +151,7 @@ function Span({
   start: Snapshot | undefined
   readable: readonly Snapshot[]
 }) {
-  const times = useMemo(() => readable.map(s => s.takenAt), [readable])
-  const options = readable.map(s => ({
-    value: String(s.id),
-    // Seconds, not minutes: two snapshots of one minute would otherwise read as
-    // two identical rows, and the mark on the earlier one would look arbitrary.
-    label: formatDateTimeWithSeconds(s.takenAt),
-    // A badge rather than a hint: the frame keeps showing it after the list
-    // closes, so the chosen span still says it opens or closes that day.
-    badge: dayMark(firstLastOfDay(times, s.takenAt)),
-  }))
+  const options = useMemo(() => spanOptions(readable), [readable])
   return (
     <div className="flex flex-wrap items-baseline gap-3">
       <LabeledSelect
@@ -174,6 +168,29 @@ function Span({
       />
     </div>
   )
+}
+
+/**
+ * The rows of both selects. The day heads its rows and a row carries its time
+ * alone: a day holding several snapshots would otherwise write its date on
+ * every one of them, and the reader would have to pick the times out of that.
+ *
+ * Seconds, not minutes: two snapshots of one minute would otherwise read as
+ * two identical rows, and the mark on the earlier one would look arbitrary.
+ * The frame keeps the whole date and time, since the heading is gone once the
+ * list closes.
+ */
+export function spanOptions(readable: readonly Pick<Snapshot, "id" | "takenAt">[]) {
+  const times = readable.map(s => s.takenAt)
+  return readable.map(s => ({
+    value: String(s.id),
+    label: formatTimeWithSeconds(s.takenAt),
+    group: formatDate(s.takenAt),
+    frame: formatDateTimeWithSeconds(s.takenAt),
+    // A badge rather than a hint: the frame keeps showing it after the list
+    // closes, so the chosen span still says it opens or closes that day.
+    badge: dayMark(firstLastOfDay(times, s.takenAt)),
+  }))
 }
 
 /** The wording for which of its day a snapshot is; undefined for a day's middle. */

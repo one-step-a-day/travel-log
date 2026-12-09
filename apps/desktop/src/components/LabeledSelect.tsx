@@ -18,6 +18,12 @@ export type SelectOption = {
   value: string
   label: string
   /**
+   * What the frame shows once picked, and what the row answers to, when the
+   * row's own label does not name it: a row grouped under a date carries its
+   * time alone, and the heading is gone once the list closes.
+   */
+  frame?: string
+  /**
    * Shown before the label in the list and, when picked, in the trigger. It
    * fills a rounded box of 24 px in the list and 22 px in the trigger, so give
    * it size-full. Options without one keep the space in the list when others
@@ -94,7 +100,7 @@ export function LabeledSelect({
         )}
         {/* Only the label: by default the value repeats the whole row, hint included. */}
         <Select.Value className="min-w-0 flex-1 text-left text-[13px] text-foreground">
-          <SwapValue value={picked?.label ?? ""} />
+          <SwapValue value={picked?.frame ?? picked?.label ?? ""} />
         </Select.Value>
         {/* The picked row's badge, so what the list told the reader stays readable
             after the list closes: it says what the value is, not a count. */}
@@ -133,7 +139,7 @@ function OptionList({ options }: { options: readonly SelectOption[] }) {
     <ListBox.Item
       key={option.value}
       id={option.value}
-      textValue={option.label}
+      textValue={option.frame ?? option.label}
       className="gap-2.5 rounded-[6px] text-[13px]"
     >
       <Tip content={option.tip} className="flex min-w-0 flex-1 items-center gap-2.5">
