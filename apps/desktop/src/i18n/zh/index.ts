@@ -582,7 +582,7 @@ export const zh = {
     onlyChanged: "仅显示有变化",
     search: "搜索物品",
     /** The box that swaps our sections for the author's broad tabs. */
-    broad: "使用原作者的大体分类",
+    broad: "使用大体分类",
     bySection: "统计分段",
     all: "全部",
     kinds: (n: string) => `${n} 种`,

@@ -599,7 +599,7 @@ export const en: Text = {
     onlyChanged: "Changed only",
     search: "Search items",
     /** The box that swaps our sections for the author's broad tabs. */
-    broad: "Use the author's broad categories",
+    broad: "Use broad categories",
     bySection: "Report section",
     all: "All",
     kinds: (n: string) => `${n} ${pluralOf(n, "item", "items")}`,
