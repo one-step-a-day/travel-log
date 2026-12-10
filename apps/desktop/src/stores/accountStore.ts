@@ -5,6 +5,7 @@ import { useEffect, useState } from "react"
 import { create } from "zustand"
 import { type Account, parseAccount } from "@/domain/account"
 import { type AccountGroup, groupAccounts, latestKept, newestAccount } from "@/domain/accounts"
+import type { BagStatGrouping } from "@/domain/bagstat"
 import { setTraveler } from "@/domain/names"
 import { text } from "@/i18n"
 import { getSnapshotExport, type Snapshot, toBackendError } from "@/lib/backend"
@@ -71,8 +72,10 @@ type AccountState = {
    */
   bagstatOnlyChanged: boolean
   bagstatQuery: string
-  /** A section key, `all`, or `UNSORTED`. */
-  bagstatSection: string
+  /** Which classification the page groups by. */
+  bagstatGrouping: BagStatGrouping
+  /** The chosen chip: a section key, a tab key, `all`, or `UNSORTED`. */
+  bagstatGroup: string
   /** The snapshot the span starts at; null follows the one before the end. */
   bagstatStartId: number | null
   /** The snapshot the span ends at; null follows the newest readable one. */
@@ -104,7 +107,8 @@ export const useAccountStore = create<AccountState>((set, get) => ({
   shownSelected: null,
   bagstatOnlyChanged: false,
   bagstatQuery: "",
-  bagstatSection: "all",
+  bagstatGrouping: "sections",
+  bagstatGroup: "all",
   bagstatStartId: null,
   bagstatEndId: null,
 

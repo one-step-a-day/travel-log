@@ -58,6 +58,13 @@ export const BAGSTAT_SECTIONS = [
 ] as const
 export type BagStatSection = (typeof BAGSTAT_SECTIONS)[number]
 
+/**
+ * Which classification the page groups by: this fork's own sections, or the
+ * author's broad tabs (`domain/names.ts`'s `MATERIAL_TABS`). The rows are the
+ * same either way; only the blocks they are drawn in change.
+ */
+export type BagStatGrouping = "sections" | "tabs"
+
 /** Where an item no rule can place goes: a section of its own, never mixed into the totals. */
 export const UNSORTED = "unsorted"
 

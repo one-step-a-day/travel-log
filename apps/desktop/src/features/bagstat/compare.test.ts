@@ -9,11 +9,12 @@
 import { readFileSync } from "node:fs"
 import { describe, expect, it } from "vitest"
 import type { BagStatSection, UNSORTED } from "@/domain/bagstat"
+import { MATERIAL_TABS, type MaterialTab } from "@/domain/names"
 import {
   bagstatGroups,
   bagstatRows,
   bagstatTotals,
-  sectionCounts,
+  groupCounts,
   showsDelta,
   visibleBagstatRows,
 } from "./compare"
@@ -142,7 +143,7 @@ describe("the bag statistics page over the real snapshots", () => {
 
   it("counts each section's rows for the chips", () => {
     const rows = bagstatRows(asHeld(last), asHeld(first))
-    const counts = sectionCounts(rows)
+    const counts = groupCounts(rows)
     const total = [...counts.values()].reduce((sum, n) => sum + n, 0)
     expect(total).toBe(rows.length)
   })
@@ -151,17 +152,53 @@ describe("the bag statistics page over the real snapshots", () => {
     // The page counts with the section left out, so pressing a chip shows what
     // that chip holds; counting the filtered rows would zero the others.
     const rows = bagstatRows(asHeld(last), asHeld(first))
-    const all = sectionCounts(visibleBagstatRows(rows, {}))
+    const all = groupCounts(visibleBagstatRows(rows, {}))
     // An empty section keeps its chip and shows 0; those are not counted here.
     const filled = [...all].filter(([, count]) => count > 0)
     expect(filled.length).toBeGreaterThan(1)
     for (const [section, count] of filled) {
-      // `sectionCounts` keys by section name; the filter takes the same key.
+      // `groupCounts` keys by section name; the filter takes the same key.
       const only = section as BagStatSection | typeof UNSORTED
       expect(visibleBagstatRows(rows, { section: only })).toHaveLength(count)
     }
     // The counts and the rows agree on the whole: no row falls outside a chip.
     expect(filled.reduce((sum, [, count]) => sum + count, 0)).toBe(rows.length)
+  })
+
+  it("files every row under one of the author's tabs as well", () => {
+    // The other classification only regroups the same rows: none is lost, the
+    // blocks come in the author's own tab order, and each tab's count is what
+    // its chip would show.
+    const rows = bagstatRows(asHeld(last), asHeld(first), { grouping: "tabs" })
+    const counts = groupCounts(rows, "tabs")
+    expect([...counts.keys()]).toEqual([...MATERIAL_TABS])
+    expect([...counts.values()].reduce((sum, n) => sum + n, 0)).toBe(rows.length)
+    for (const [tab, count] of counts) {
+      expect(visibleBagstatRows(rows, { tab: tab as MaterialTab })).toHaveLength(count)
+    }
+    const groups = bagstatGroups(rows, "tabs")
+    expect(groups.map(group => group.tab)).toEqual(
+      MATERIAL_TABS.filter(tab => (counts.get(tab) ?? 0) > 0),
+    )
+    // No tab is split further: a block is the whole tab, whatever regions its rows have.
+    expect(groups.every(group => group.region === undefined)).toBe(true)
+    expect(groups.flatMap(group => group.rows)).toHaveLength(rows.length)
+  })
+
+  it("opens each tab's block on its biggest gain, as the sections do", () => {
+    // A tab holds rows of several sections at once, some of them a specialty
+    // with a region. The region must not hold a block's rows back from the
+    // order a change report is read in.
+    const rows = bagstatRows(asHeld(last), asHeld(first), { grouping: "tabs", byChange: true })
+    for (const group of bagstatGroups(rows, "tabs")) {
+      const before = group.rows.map(row => row.delta)
+      const changed = before.filter(delta => delta !== 0)
+      expect(changed).toEqual([...changed].sort((x, y) => y - x))
+      const firstZero = before.indexOf(0)
+      if (firstZero !== -1) {
+        expect(before.slice(firstZero).every(delta => delta === 0)).toBe(true)
+      }
+    }
   })
 
   it("draws a change on a card only when the page was asked for changes", () => {

@@ -598,6 +598,8 @@ export const en: Text = {
     onlyOfDay: "Only of day",
     onlyChanged: "Changed only",
     search: "Search items",
+    /** The box that swaps our sections for the author's broad tabs. */
+    broad: "Use the author's broad categories",
     bySection: "Report section",
     all: "All",
     kinds: (n: string) => `${n} ${pluralOf(n, "item", "items")}`,

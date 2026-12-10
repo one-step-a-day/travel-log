@@ -8,7 +8,13 @@ import { EmptyState } from "@/components/EmptyState"
 import { FilterChip } from "@/components/FilterChip"
 import { LabeledSelect } from "@/components/LabeledSelect"
 import { SearchBox } from "@/components/SearchBox"
-import { BAGSTAT_SECTIONS, type BagStatSection, UNSORTED } from "@/domain/bagstat"
+import {
+  BAGSTAT_SECTIONS,
+  type BagStatGrouping,
+  type BagStatSection,
+  UNSORTED,
+} from "@/domain/bagstat"
+import { MATERIAL_TABS, type MaterialTab } from "@/domain/names"
 import { text } from "@/i18n"
 import type { Snapshot } from "@/lib/backend"
 import {
@@ -29,7 +35,7 @@ import {
   bagstatGroups,
   bagstatRows,
   bagstatTotals,
-  sectionCounts,
+  groupCounts,
   visibleBagstatRows,
 } from "./compare"
 
@@ -45,8 +51,9 @@ function regionName(region: string | undefined): string | undefined {
   return region === undefined ? undefined : (t.regions[region as keyof typeof t.regions] ?? region)
 }
 
-/** A group's heading: the region for a specialty, else the section's name. */
-function groupTitle(group: BagStatGroup): string {
+/** A group's heading: the author's tab, else the region for a specialty, else the section's name. */
+function groupTitle(group: BagStatGroup, grouping: BagStatGrouping): string {
+  if (grouping === "tabs") return text.materials.tabs[group.tab]
   const region = regionName(group.region)
   if (region !== undefined) return region
   return group.section === UNSORTED
@@ -75,6 +82,9 @@ export function BagStatPage() {
   // either panel exists.
   const onlyChanged = useAccountStore(s => s.bagstatOnlyChanged)
 
+  // Which classification the blocks follow: our own sections, or the author's tabs.
+  const grouping = useAccountStore(s => s.bagstatGrouping)
+
   // Newest first, so the end defaults to the first and the start to the second.
   const end = useMemo(() => {
     if (endId !== null) return readable.find(s => s.id === endId)
@@ -98,9 +108,9 @@ export function BagStatPage() {
   const rows = useMemo(
     () =>
       endAccount
-        ? bagstatRows(endAccount, startAccount ?? null, { byChange: onlyChanged })
+        ? bagstatRows(endAccount, startAccount ?? null, { byChange: onlyChanged, grouping })
         : undefined,
-    [endAccount, startAccount, onlyChanged],
+    [endAccount, startAccount, onlyChanged, grouping],
   )
   const totals = useMemo(() => (rows ? bagstatTotals(rows) : undefined), [rows])
 
@@ -212,9 +222,10 @@ function dayMark(mark: FirstLast): string | undefined {
   return undefined
 }
 
-/** "Only changed" and the search box. */
+/** "Only changed", the classification box and the search box. */
 function Toolbar() {
   const onlyChanged = useAccountStore(s => s.bagstatOnlyChanged)
+  const broad = useAccountStore(s => s.bagstatGrouping === "tabs")
   const query = useAccountStore(s => s.bagstatQuery)
   return (
     <div className="flex flex-wrap items-center gap-3">
@@ -222,6 +233,18 @@ function Toolbar() {
         checked={onlyChanged}
         label={t.onlyChanged}
         onChange={next => useAccountStore.setState({ bagstatOnlyChanged: next })}
+      />
+      <CheckboxField
+        checked={broad}
+        label={t.broad}
+        // The chosen chip belongs to the classification being left: a section key
+        // means nothing among the author's tabs, so it goes back to the first chip.
+        onChange={next =>
+          useAccountStore.setState({
+            bagstatGrouping: next ? "tabs" : "sections",
+            bagstatGroup: "all",
+          })
+        }
       />
       <SearchBox
         value={query}
@@ -232,62 +255,79 @@ function Toolbar() {
   )
 }
 
-/** The section chips, then the chosen section's blocks. */
+/** The chips of the chosen classification, then the chosen block's rows. */
 function Tabbed({ rows, onlyChanged }: { rows: readonly BagStatRow[]; onlyChanged: boolean }) {
   const query = useAccountStore(s => s.bagstatQuery)
-  const section = useAccountStore(s => s.bagstatSection)
-  // Counted with the section left out: a chip shows what pressing it would
+  const grouping = useAccountStore(s => s.bagstatGrouping)
+  const chosen = useAccountStore(s => s.bagstatGroup)
+  // Counted with the chip left out: a chip shows what pressing it would
   // show, so the numbers stay while the chosen one changes.
   const elsewhere = useMemo(
     () => visibleBagstatRows(rows, { onlyChanged, query }),
     [rows, onlyChanged, query],
   )
-  const shown = useMemo(
-    () =>
-      visibleBagstatRows(rows, {
-        onlyChanged,
-        query,
-        section: section === "all" ? undefined : (section as BagStatSection | typeof UNSORTED),
-      }),
-    [rows, onlyChanged, query, section],
-  )
-  const counts = useMemo(() => sectionCounts(elsewhere), [elsewhere])
-  const groups = useMemo(() => bagstatGroups(shown), [shown])
+  const shown = useMemo(() => {
+    const picked = chosen === "all" ? undefined : chosen
+    return visibleBagstatRows(rows, {
+      onlyChanged,
+      query,
+      tab: grouping === "tabs" ? (picked as MaterialTab | undefined) : undefined,
+      section:
+        grouping === "sections"
+          ? (picked as BagStatSection | typeof UNSORTED | undefined)
+          : undefined,
+    })
+  }, [rows, onlyChanged, query, grouping, chosen])
+  const counts = useMemo(() => groupCounts(elsewhere, grouping), [elsewhere, grouping])
+  const groups = useMemo(() => bagstatGroups(shown, grouping), [shown, grouping])
   return (
     <>
-      <Sections counts={counts} />
-      <Groups groups={groups} resetOn={[onlyChanged, query, section]} showDelta={onlyChanged} />
+      <Chips counts={counts} />
+      <Groups
+        groups={groups}
+        grouping={grouping}
+        resetOn={[onlyChanged, query, chosen, grouping]}
+        showDelta={onlyChanged}
+      />
     </>
   )
 }
 
 /** Pressed chips in a fieldset, as the other pages' filters are. */
-function Sections({ counts }: { counts: ReadonlyMap<string, number> }) {
-  const section = useAccountStore(s => s.bagstatSection)
+function Chips({ counts }: { counts: ReadonlyMap<string, number> }) {
+  const grouping = useAccountStore(s => s.bagstatGrouping)
+  const chosen = useAccountStore(s => s.bagstatGroup)
+  const tabs = grouping === "tabs"
+  const options: readonly string[] = tabs ? MATERIAL_TABS : BAGSTAT_SECTIONS
   return (
-    <fieldset aria-label={t.bySection} className="flex flex-wrap gap-1.5">
+    <fieldset
+      aria-label={tabs ? text.materials.byTab : t.bySection}
+      className="flex flex-wrap gap-1.5"
+    >
       <FilterChip
-        pressed={section === "all"}
-        onPress={() => useAccountStore.setState({ bagstatSection: "all" })}
+        pressed={chosen === "all"}
+        onPress={() => useAccountStore.setState({ bagstatGroup: "all" })}
       >
         {t.all}
       </FilterChip>
-      {BAGSTAT_SECTIONS.map(option => (
+      {options.map(option => (
         <FilterChip
           key={option}
-          pressed={section === option}
-          onPress={() => useAccountStore.setState({ bagstatSection: option })}
+          pressed={chosen === option}
+          onPress={() => useAccountStore.setState({ bagstatGroup: option })}
         >
-          {t.sections[option]}
+          {tabs
+            ? text.materials.tabs[option as MaterialTab]
+            : t.sections[option as keyof typeof t.sections]}
           <span className="font-normal text-[12px] text-muted tabular">
             {formatNumber(counts.get(option) ?? 0)}
           </span>
         </FilterChip>
       ))}
-      {(counts.get(UNSORTED) ?? 0) > 0 && (
+      {!tabs && (counts.get(UNSORTED) ?? 0) > 0 && (
         <FilterChip
-          pressed={section === UNSORTED}
-          onPress={() => useAccountStore.setState({ bagstatSection: UNSORTED })}
+          pressed={chosen === UNSORTED}
+          onPress={() => useAccountStore.setState({ bagstatGroup: UNSORTED })}
         >
           {t.sections.unsorted}
           <span className="font-normal text-[12px] text-muted tabular">
@@ -299,13 +339,15 @@ function Sections({ counts }: { counts: ReadonlyMap<string, number> }) {
   )
 }
 
-/** A section's blocks, or a note when the filters leave none. */
+/** A block's rows, or a note when the filters leave none. */
 function Groups({
   groups,
+  grouping,
   resetOn,
   showDelta,
 }: {
   groups: readonly BagStatGroup[]
+  grouping: BagStatGrouping
   resetOn: readonly unknown[]
   /** Whether a card draws its change; the page passes its own checkbox down. */
   showDelta: boolean
@@ -322,13 +364,9 @@ function Groups({
         if (left <= 0) return null
         const rows = group.rows.slice(0, left)
         left -= rows.length
-        const title = groupTitle(group)
+        const title = groupTitle(group, grouping)
         return (
-          <section
-            key={`${group.section}/${group.region ?? ""}`}
-            aria-label={title}
-            className="flex flex-col gap-2.5"
-          >
+          <section key={group.key} aria-label={title} className="flex flex-col gap-2.5">
             <div className="flex items-baseline gap-2">
               <h2 className="font-semibold text-[15px]">{title}</h2>
               <span className="text-[12px] text-muted tabular">

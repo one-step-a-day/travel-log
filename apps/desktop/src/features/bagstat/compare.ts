@@ -17,6 +17,7 @@
 import type { Account } from "@/domain/account"
 import {
   BAGSTAT_SECTIONS,
+  type BagStatGrouping,
   type BagStatRules,
   type BagStatSection,
   REGION_ORDER,
@@ -26,7 +27,14 @@ import {
   sectionRank,
   UNSORTED,
 } from "@/domain/bagstat"
-import { BAG_STAT_RULES, BAG_STAT_SECTIONS, CHEF_DISHES, materialData } from "@/domain/names"
+import {
+  BAG_STAT_RULES,
+  BAG_STAT_SECTIONS,
+  CHEF_DISHES,
+  MATERIAL_TABS,
+  type MaterialTab,
+  materialData,
+} from "@/domain/names"
 
 /** A snapshot's least info needed to compare. */
 export type Held = Pick<Account, "materials">
@@ -44,6 +52,8 @@ export type BagStatRow = {
   id?: number
   /** Which section it falls in. */
   section: BagStatSection | typeof UNSORTED
+  /** The author's broad category for the same item, for the page's other grouping. */
+  tab: MaterialTab
   /** The rule that decided it, for checking. */
   source?: string
   /** A specialty's region. */
@@ -60,9 +70,12 @@ export type BagStatRow = {
 
 /** A section's rows and totals. */
 export type BagStatGroup = {
+  /** What its rows share: a section, a specialty's region, or one of the author's tabs. */
+  key: string
   section: BagStatSection | typeof UNSORTED
-  /** A specialty's region; undefined for other sections. */
+  /** A specialty's region; undefined for other sections and for the tabs grouping. */
   region?: Region
+  tab: MaterialTab
   rows: BagStatRow[]
   /** The section's net change. */
   net: number
@@ -100,6 +113,11 @@ export type SectionData = {
    * sort by and reads rarity down, then name.
    */
   byChange?: boolean
+  /**
+   * Which classification the blocks follow. The rows are the same either way;
+   * it decides the order they come in and what they are grouped under.
+   */
+  grouping?: BagStatGrouping
 }
 
 const EMPTY: SectionData = {}
@@ -120,6 +138,8 @@ export function bagstatRows(
   const rules = data.rules ?? BAG_STAT_RULES
   /** The block order: by movement when the page reports changes, by rarity when it lists a bag. */
   const byChange = data.byChange === true
+  /** Which classification orders the rows; the page's own sections unless it asks for the tabs. */
+  const grouping = data.grouping ?? "sections"
   // A union: an item used up leaves the snapshot, and only the start's keys keep it.
   const keys = new Set(end.materials.keys())
   if (start !== null) for (const key of start.materials.keys()) keys.add(key)
@@ -155,6 +175,7 @@ export function bagstatRows(
       type: meta.type,
       id: meta.id,
       section: hit.section,
+      tab: meta.tab,
       source: hit.source,
       region: hit.section === "specialty" ? regionOf(meta.type, rules) : undefined,
       chef: hit.section === "chefDish" ? (chefMap[name] ?? chefOf(name, rules)) : undefined,
@@ -180,8 +201,10 @@ export function bagstatRows(
   //   two runs over one dataset differ.
   rows.sort(
     (x, y) =>
-      sectionRank(x.section) - sectionRank(y.section) ||
-      regionRank(x.region) - regionRank(y.region) ||
+      groupRank(x, grouping) - groupRank(y, grouping) ||
+      // A region only splits the sections' own blocks; under the tabs it would
+      // hold a block's rows back from the order the reader asked for.
+      (grouping === "sections" ? regionRank(x.region) - regionRank(y.region) : 0) ||
       (byChange ? movementRank(x) - movementRank(y) : 0) ||
       (byChange ? y.delta - x.delta : 0) ||
       (y.rarity ?? 0) - (x.rarity ?? 0) ||
@@ -209,14 +232,37 @@ function regionRank(region: Region | undefined): number {
   return i === -1 ? 98 : i
 }
 
-/** Groups rows into blocks by section; a specialty is split further by region. */
-export function bagstatGroups(rows: readonly BagStatRow[]): BagStatGroup[] {
+/** The block a row belongs to first: its section, or the author's tab. */
+function groupRank(row: BagStatRow, grouping: BagStatGrouping): number {
+  return grouping === "tabs" ? MATERIAL_TABS.indexOf(row.tab) : sectionRank(row.section)
+}
+
+/** What the rows of one block share: a section, a specialty's region, or one of the author's tabs. */
+function groupKey(row: BagStatRow, grouping: BagStatGrouping): string {
+  if (grouping === "tabs") return row.tab
+  return row.section === "specialty" ? `specialty/${row.region ?? "other"}` : row.section
+}
+
+/** Groups rows into blocks; a specialty is split further by region under the sections. */
+export function bagstatGroups(
+  rows: readonly BagStatRow[],
+  grouping: BagStatGrouping = "sections",
+): BagStatGroup[] {
   const groups = new Map<string, BagStatGroup>()
   for (const row of rows) {
-    const key = row.section === "specialty" ? `specialty/${row.region ?? "other"}` : row.section
+    const key = groupKey(row, grouping)
     let group = groups.get(key)
     if (group === undefined) {
-      group = { section: row.section, region: row.region, rows: [], net: 0, up: 0, down: 0 }
+      group = {
+        key,
+        section: row.section,
+        region: grouping === "sections" ? row.region : undefined,
+        tab: row.tab,
+        rows: [],
+        net: 0,
+        up: 0,
+        down: 0,
+      }
       groups.set(key, group)
     }
     group.rows.push(row)
@@ -224,10 +270,11 @@ export function bagstatGroups(rows: readonly BagStatRow[]): BagStatGroup[] {
     if (row.delta > 0) group.up += 1
     else if (row.delta < 0) group.down += 1
   }
-  return [...groups.values()].sort(
-    (x, y) =>
-      sectionRank(x.section) - sectionRank(y.section) ||
-      regionRank(x.region) - regionRank(y.region),
+  return [...groups.values()].sort((x, y) =>
+    grouping === "tabs"
+      ? MATERIAL_TABS.indexOf(x.tab) - MATERIAL_TABS.indexOf(y.tab)
+      : sectionRank(x.section) - sectionRank(y.section) ||
+        regionRank(x.region) - regionRank(y.region),
   )
 }
 
@@ -258,6 +305,8 @@ export type BagStatFilter = {
   query?: string
   /** A section, or none for all. */
   section?: BagStatSection | typeof UNSORTED
+  /** One of the author's tabs, or none for all. */
+  tab?: MaterialTab
 }
 
 /** The rows the filters keep. */
@@ -268,6 +317,7 @@ export function visibleBagstatRows(
   const query = (filter.query ?? "").trim().toLowerCase()
   return rows.filter(row => {
     if (filter.section !== undefined && row.section !== filter.section) return false
+    if (filter.tab !== undefined && row.tab !== filter.tab) return false
     if (filter.onlyChanged === true && row.delta === 0) return false
     if (query !== "" && !row.name.toLowerCase().includes(query)) return false
     return true
@@ -286,11 +336,18 @@ export function showsDelta(row: BagStatRow, showDelta: boolean): boolean {
   return showDelta && row.delta !== 0
 }
 
-/** How many rows each section has, for the chip's count. */
-export function sectionCounts(rows: readonly BagStatRow[]): Map<string, number> {
-  const counts = new Map<string, number>(BAGSTAT_SECTIONS.map(s => [s, 0]))
-  counts.set(UNSORTED, 0)
-  for (const row of rows) counts.set(row.section, (counts.get(row.section) ?? 0) + 1)
+/** How many rows each block has, for the chip's count. */
+export function groupCounts(
+  rows: readonly BagStatRow[],
+  grouping: BagStatGrouping = "sections",
+): Map<string, number> {
+  const keys: readonly string[] =
+    grouping === "tabs" ? MATERIAL_TABS : [...BAGSTAT_SECTIONS, UNSORTED]
+  const counts = new Map<string, number>(keys.map(key => [key, 0]))
+  for (const row of rows) {
+    const key = grouping === "tabs" ? row.tab : row.section
+    counts.set(key, (counts.get(key) ?? 0) + 1)
+  }
   return counts
 }
 

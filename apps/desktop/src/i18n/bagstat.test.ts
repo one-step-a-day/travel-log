@@ -5,10 +5,12 @@
 // from `bagstat.sections[section]`. A section added to the list without its
 // wording shows `undefined` on the page and nothing in the source would say so:
 // TypeScript checks the shape of a literal but a missing key on a `Record`-ish
-// lookup only shows at runtime. This pins the two together.
+// lookup only shows at runtime. This pins the two together. The page's other
+// grouping draws its chips from `materials.tabs[tab]`, which is pinned likewise.
 
 import { describe, expect, it } from "vitest"
 import { BAGSTAT_SECTIONS } from "@/domain/bagstat"
+import { MATERIAL_TABS } from "@/domain/names"
 import { en } from "./en"
 import { zh } from "./zh"
 
@@ -32,6 +34,15 @@ describe("the bag statistics page's wording", () => {
       const known = new Set<string>([...BAGSTAT_SECTIONS, "unsorted"])
       const extra = Object.keys(text.bagstat.sections).filter(section => !known.has(section))
       expect(extra).toEqual([])
+    })
+
+    it(`names every tab the page can group by instead, in ${lang}`, () => {
+      const tabs = text.materials.tabs as Record<string, string>
+      const missing = MATERIAL_TABS.filter(tab => {
+        const word = tabs[tab]
+        return word === undefined || word.trim() === ""
+      })
+      expect(missing).toEqual([])
     })
   }
 })
