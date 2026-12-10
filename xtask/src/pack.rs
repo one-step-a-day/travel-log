@@ -151,7 +151,7 @@ pub fn run(root: &Path) -> Result<()> {
 /// checkout to read the keys from, so the vendored tree stands in for one and
 /// the source string the build script passes on is used here. Any other local
 /// replacement must be refused.
-const CAPTURE_UPSTREAM_VENDOR: &str = "git+https://github.com/tawan475/teyvat.me-capture?tag=v1.18.8#e63ab9158d36d796a61b19ae0836a3ad99dbafef";
+const CAPTURE_UPSTREAM_VENDOR: &str = "git+https://github.com/tawan475/teyvat.me-capture?tag=v1.18.9#5dcaf773cfbb08ad1e406e3002c0f4f9a4780c3f";
 
 fn upstream(root: &Path) -> Result<(String, PathBuf)> {
     let metadata = util::output(util::without_key(&mut util::cargo(root)).args([

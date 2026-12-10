@@ -8,6 +8,25 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.6.2] - 2026-12-10
+
+### Added
+
+- Finished achievements show the count the game keeps on the achievements page (such as 213 / 60).
+- Wish records: the current account's local wish archive can be deleted.
+- A Lunar Arcana collection page.
+
+### Changed
+
+- Wish records have a new layout.
+
+### Fixed
+
+- The Stygian Onslaught hint now says to open Battle Records Review; opening the menu alone sends no records.
+- Auto sync is upgraded.
+- Wish predictions model Capturing Radiance better.
+- Miliastra Wonderland no longer has the "Pity estimated" tag.
+
 ## [0.6.1] - 2026-12-08
 
 ### Added
@@ -530,7 +549,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - About page with help and feedback, acknowledgments and third-party
   licenses.
 
-[unreleased]: https://github.com/Capybara-sea/moongazer/compare/v0.6.1...HEAD
+[unreleased]: https://github.com/Capybara-sea/moongazer/compare/v0.6.2...HEAD
+[0.6.2]: https://github.com/Capybara-sea/moongazer/compare/v0.6.1...v0.6.2
 [0.6.1]: https://github.com/Capybara-sea/moongazer/compare/v0.6.0...v0.6.1
 [0.6.0]: https://github.com/Capybara-sea/moongazer/compare/v0.5.7...v0.6.0
 [0.5.7]: https://github.com/Capybara-sea/moongazer/compare/v0.5.6...v0.5.7

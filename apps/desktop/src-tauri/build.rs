@@ -27,7 +27,7 @@ fn main() {
 /// Cargo.lock names no `source` for them. The vendor tree is the same code at
 /// the same commit, so the tag and commit the lock would name are passed on
 /// here instead. Any other local replacement must be refused.
-const CAPTURE_UPSTREAM_VENDOR: &str = "git+https://github.com/tawan475/teyvat.me-capture?tag=v1.18.8#e63ab9158d36d796a61b19ae0836a3ad99dbafef";
+const CAPTURE_UPSTREAM_VENDOR: &str = "git+https://github.com/tawan475/teyvat.me-capture?tag=v1.18.9#5dcaf773cfbb08ad1e406e3002c0f4f9a4780c3f";
 
 fn upstream_source() {
     let manifest_dir = std::env::var("CARGO_MANIFEST_DIR").expect("Cargo sets CARGO_MANIFEST_DIR");

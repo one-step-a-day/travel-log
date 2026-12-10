@@ -7,7 +7,7 @@ members = ["apps/desktop/src-tauri", "crates/account", "crates/storage", "xtask"
 exclude = [".temp"]
 
 [workspace.package]
-version = "0.6.1"
+version = "0.6.2"
 edition = "2024"
 rust-version = "1.100"
 license = "MIT"
@@ -23,7 +23,7 @@ log = { version = "0.4.35", features = ["max_level_info", "release_max_level_inf
 # The packet monitor bindings Teyvat.me Capture captures with, from the same
 # repository and tag as its decoding crates (see those). Without `tokio`:
 # capture runs on plain threads here.
-pktmon = { git = "https://github.com/tawan475/teyvat.me-capture", tag = "v1.18.8" }
+pktmon = { git = "https://github.com/tawan475/teyvat.me-capture", tag = "v1.18.9" }
 # No default features: they add a statement cache and a WebAssembly VFS.
 # `fallible_uint` stores u64 values, failing on any above i64::MAX.
 rusqlite = { version = "0.43", default-features = false, features = ["bundled", "fallible_uint"] }
@@ -52,9 +52,9 @@ tauri-plugin-updater = "~2.14"
 # take the crates they share for a second source and the types would not
 # match. Without default features game-data has no downloader (and no second
 # reqwest).
-teyvatme-core = { git = "https://github.com/tawan475/teyvat.me-capture", tag = "v1.18.8", default-features = false }
-teyvatme-game-data = { git = "https://github.com/tawan475/teyvat.me-capture", tag = "v1.18.8", default-features = false }
-teyvatme-protocol = { git = "https://github.com/tawan475/teyvat.me-capture", tag = "v1.18.8", default-features = false }
+teyvatme-core = { git = "https://github.com/tawan475/teyvat.me-capture", tag = "v1.18.9", default-features = false }
+teyvatme-game-data = { git = "https://github.com/tawan475/teyvat.me-capture", tag = "v1.18.9", default-features = false }
+teyvatme-protocol = { git = "https://github.com/tawan475/teyvat.me-capture", tag = "v1.18.9", default-features = false }
 # Only for the channel type teyvatme-core's decoder sends its events on.
 tokio = { version = "1.47", default-features = false, features = ["sync"] }
 toml_edit = "0.25"
@@ -106,9 +106,9 @@ opt-level = 2
 # into vendor/teyvat/, and patched to the local paths below. No upstream
 # `git = ...` declaration is edited.
 # To move to a new upstream tag, download that tag's tarball and change the
-# four paths below.
+# four paths below. v1.18.9 (commit 5dcaf77) replaced v1.18.8 on 2026-12-10.
 [patch."https://github.com/tawan475/teyvat.me-capture"]
-teyvatme-core = { path = "vendor/teyvat/teyvat.me-capture-e63ab9158d36d796a61b19ae0836a3ad99dbafef/crates/core" }
-teyvatme-game-data = { path = "vendor/teyvat/teyvat.me-capture-e63ab9158d36d796a61b19ae0836a3ad99dbafef/crates/game-data" }
-teyvatme-protocol = { path = "vendor/teyvat/teyvat.me-capture-e63ab9158d36d796a61b19ae0836a3ad99dbafef/crates/protocol" }
-pktmon = { path = "vendor/teyvat/teyvat.me-capture-e63ab9158d36d796a61b19ae0836a3ad99dbafef/crates/pktmon" }
+teyvatme-core = { path = "vendor/teyvat/teyvat.me-capture-5dcaf773cfbb08ad1e406e3002c0f4f9a4780c3f/crates/core" }
+teyvatme-game-data = { path = "vendor/teyvat/teyvat.me-capture-5dcaf773cfbb08ad1e406e3002c0f4f9a4780c3f/crates/game-data" }
+teyvatme-protocol = { path = "vendor/teyvat/teyvat.me-capture-5dcaf773cfbb08ad1e406e3002c0f4f9a4780c3f/crates/protocol" }
+pktmon = { path = "vendor/teyvat/teyvat.me-capture-5dcaf773cfbb08ad1e406e3002c0f4f9a4780c3f/crates/pktmon" }
