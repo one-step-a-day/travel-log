@@ -38,10 +38,10 @@ pub struct Sync {
 }
 
 const ZH: Text = Text {
-    app_name: "望月·背包统计",
+    app_name: "望月·旅行日志",
     test_build: "测试版",
-    tray_open: "打开望月·背包统计",
-    tray_quit: "退出望月·背包统计",
+    tray_open: "打开望月·旅行日志",
+    tray_quit: "退出望月·旅行日志",
     sync: Sync {
         off: "自动同步：未开启",
         starting: "自动同步：正在开启",

@@ -16,7 +16,7 @@
 ; PRODUCTNAME. This file is included before the languages load, which these
 ; two still take; 2052 is LANG_SIMPCHINESE, not yet defined here.
 SetFont /LANG=2052 "Microsoft YaHei UI" 9
-LangString ^Name 2052 "望月·背包统计"
+LangString ^Name 2052 "望月·旅行日志"
 
 !macro MOONGAZER_CHECK_SYNC
   !define MoongazerId ${__LINE__}

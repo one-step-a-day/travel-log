@@ -81,7 +81,7 @@ const licenseGroups: Record<string, string> = {
 export const en: Text = {
   appName: "Moongazer Bagstat",
   // Shown after appName on the About and licenses pages.
-  appNameLatin: "望月·背包统计",
+  appNameLatin: "望月·旅行日志",
   devBuild: "Dev build",
   testBuild: "Test build",
   withReason: (prefix: string, reason: string) => `${prefix}: ${reason}`,
@@ -94,7 +94,7 @@ export const en: Text = {
     weapons: "Weapons",
     artifacts: "Artifacts",
     materials: "Inventory",
-    bagstat: "Inventory by section",
+    bagstat: "Travel journal",
     collection: "Collection",
     growGroup: "Progression",
     planner: "Planner",
@@ -582,7 +582,7 @@ export const en: Text = {
     empty: "This snapshot has no inventory data.",
   },
   bagstat: {
-    title: "Inventory by section",
+    title: "Travel journal",
     summary: (total: string) => `Total ${total}`,
     changed: (n: string) => `Changed ${n}`,
     span: (start: string, end: string) => `${start} to ${end}`,

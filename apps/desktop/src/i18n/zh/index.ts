@@ -61,7 +61,7 @@ const licenseGroups: Record<string, string> = {
 }
 
 export const zh = {
-  appName: "望月·背包统计",
+  appName: "望月·旅行日志",
   appNameLatin: "Moongazer Bagstat",
   devBuild: "开发版",
   testBuild: "测试版",
@@ -76,7 +76,7 @@ export const zh = {
     weapons: "武器",
     artifacts: "圣遗物",
     materials: "背包",
-    bagstat: "背包统计",
+    bagstat: "旅行日志",
     collection: "收集",
     growGroup: "养成",
     planner: "规划",
@@ -563,7 +563,7 @@ export const zh = {
    * repository guard allows Chinese text only in i18n.
    */
   bagstat: {
-    title: "背包统计",
+    title: "旅行日志",
     summary: (total: string) => `共 ${total} 种`,
     changed: (n: string) => `有变化 ${n} 种`,
     /** The span compared, when both ends are known. */
