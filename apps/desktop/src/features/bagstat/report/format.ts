@@ -61,8 +61,3 @@ export function heroIndex(d: Date): number {
     Math.floor(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()) / 86_400_000) + 719_163
   return (ordinal % 18) + 1
 }
-
-/** The weekday's place in the report's "一二三四五六日", Sunday last. */
-export function weekday(d: Date): number {
-  return d.getDay() === 0 ? 6 : d.getDay() - 1
-}

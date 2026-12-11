@@ -9,12 +9,15 @@
 //! Fork addition: the icon library is the report project's, read from disk.
 
 use std::collections::HashMap;
+use std::io::Write;
 use std::path::{Path, PathBuf};
 
 use base64::Engine as _;
 use base64::prelude::BASE64_STANDARD;
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
+use serde_json::Value;
 use tauri::{AppHandle, Manager};
+use zip::write::{SimpleFileOptions, ZipWriter};
 
 include!(concat!(env!("OUT_DIR"), "/report_assets.rs"));
 
@@ -52,10 +55,80 @@ pub fn bagstat_report_baseline() -> Option<Baseline> {
     })
 }
 
+/// The fork's data generator cache, which holds the game's own tables.
+const FORK_CACHE: &str = r"D:\_moongazer-fork\tools\datagen\.cache";
+
+/// The game's own names for the areas, by area id: the cache's
+/// `WorldAreaConfigData`, kept to its top-level rows and named through the
+/// MediumCHS text map. Empty when the cache is not there, which leaves the
+/// report's exploration on the cities.
+#[tauri::command]
+pub fn bagstat_report_areas() -> HashMap<i64, String> {
+    let mut names = HashMap::new();
+    let Some(root) = world_area_dir() else {
+        return names;
+    };
+    let Ok(areas) = read_json(&root.join("ExcelBinOutput").join("WorldAreaConfigData.json")) else {
+        return names;
+    };
+    let Ok(texts) = read_json(&root.join("TextMap").join("TextMap_MediumCHS.json")) else {
+        return names;
+    };
+    for row in areas.as_array().into_iter().flatten() {
+        // Only the top-level rows name an area; a sub-area row would name the
+        // first sub-area of its city instead.
+        if row.get("areaType").and_then(Value::as_str) != Some("LEVEL_1") {
+            continue;
+        }
+        let Some(id) = row.get("areaID1").and_then(Value::as_i64) else {
+            continue;
+        };
+        let hash = match row.get("areaNameTextMapHash") {
+            Some(Value::Number(n)) => n.to_string(),
+            Some(Value::String(s)) => s.clone(),
+            _ => continue,
+        };
+        let Some(name) = texts.get(&hash).and_then(Value::as_str) else {
+            continue;
+        };
+        names.entry(id).or_insert_with(|| name.to_owned());
+    }
+    names
+}
+
+/// The versioned folder of the cache that holds the game's tables.
+fn world_area_dir() -> Option<PathBuf> {
+    for version in std::fs::read_dir(FORK_CACHE).ok()?.flatten() {
+        for pack in std::fs::read_dir(version.path()).ok()?.flatten() {
+            let dir = pack.path();
+            if dir
+                .join("ExcelBinOutput")
+                .join("WorldAreaConfigData.json")
+                .is_file()
+            {
+                return Some(dir);
+            }
+        }
+    }
+    None
+}
+
+fn read_json(path: &Path) -> Result<Value, std::io::Error> {
+    serde_json::from_slice(&std::fs::read(path)?).map_err(std::io::Error::other)
+}
+
 #[derive(Debug, Serialize)]
 #[serde(tag = "kind", content = "message", rename_all = "camelCase")]
 pub enum ReportError {
     Save(String),
+}
+
+/// The workbook that goes with the report: the parts of an xlsx package,
+/// which are zipped into the file as they are.
+#[derive(Debug, Deserialize)]
+pub struct Book {
+    pub name: String,
+    pub entries: HashMap<String, String>,
 }
 
 /// The report as written.
@@ -65,14 +138,18 @@ pub struct Written {
     pub path: String,
     /// Items whose icon the library does not hold.
     pub missing_icons: usize,
+    /// The workbook, when one was asked for.
+    pub book_path: Option<String>,
 }
 
-/// Writes the report to the desktop under `file_name` and opens it.
+/// Writes the report to the desktop under `file_name` and opens it, with the
+/// workbook beside it when the page sends one.
 #[tauri::command]
 pub async fn export_bagstat_report(
     app: AppHandle,
     html: String,
     file_name: String,
+    book: Option<Book>,
 ) -> Result<Written, ReportError> {
     let (text, missing_icons) = expand(&html);
     let dir = app
@@ -81,6 +158,14 @@ pub async fn export_bagstat_report(
         .map_err(|err| ReportError::Save(err.to_string()))?;
     let path = dir.join(file_name);
     std::fs::write(&path, text).map_err(|err| ReportError::Save(err.to_string()))?;
+    let book_path = match book {
+        Some(book) => {
+            let book_path = dir.join(&book.name);
+            write_book(&book_path, &book)?;
+            Some(book_path.display().to_string())
+        }
+        None => None,
+    };
     // The file is written either way; without a browser to open it the page
     // still says where it is.
     if let Err(err) = tauri_plugin_opener::open_path(&path, None::<&str>) {
@@ -90,7 +175,23 @@ pub async fn export_bagstat_report(
     Ok(Written {
         path: path.display().to_string(),
         missing_icons,
+        book_path,
     })
+}
+
+/// Zips a workbook's parts into the file the page named.
+fn write_book(path: &Path, book: &Book) -> Result<(), ReportError> {
+    let file = std::fs::File::create(path).map_err(|err| ReportError::Save(err.to_string()))?;
+    let mut zip = ZipWriter::new(file);
+    for (name, content) in &book.entries {
+        zip.start_file(name, SimpleFileOptions::default())
+            .map_err(|err| ReportError::Save(err.to_string()))?;
+        zip.write_all(content.as_bytes())
+            .map_err(|err| ReportError::Save(err.to_string()))?;
+    }
+    zip.finish()
+        .map_err(|err| ReportError::Save(err.to_string()))?;
+    Ok(())
 }
 
 /// The HTML with every placeholder filled in, and how many items had no icon.
@@ -262,5 +363,35 @@ mod tests {
         assert!(text.contains("<span class=\"cico\"></span>"));
         assert!(!text.contains("{{"));
         assert!(!text.contains("Xiangling"));
+    }
+
+    /// The workbook is the parts the page sent, zipped as they are.
+    #[test]
+    fn a_workbook_is_zipped_from_its_parts() {
+        let book = Book {
+            name: "book.xlsx".to_owned(),
+            entries: HashMap::from([
+                ("[Content_Types].xml".to_owned(), "<Types/>".to_owned()),
+                ("xl/workbook.xml".to_owned(), "<workbook/>".to_owned()),
+            ]),
+        };
+        let path = std::env::temp_dir().join(format!("moongazer-book-{}.xlsx", std::process::id()));
+        write_book(&path, &book).expect("the workbook is written");
+        let file = std::fs::File::open(&path).expect("the workbook is readable");
+        let mut archive = zip::ZipArchive::new(file).expect("the workbook is a zip");
+        let mut names = Vec::new();
+        for index in 0..archive.len() {
+            let part = archive.by_index(index).expect("the part is there");
+            names.push(part.name().expect("the part has a name").into_owned());
+        }
+        names.sort();
+        assert_eq!(names, ["[Content_Types].xml", "xl/workbook.xml"]);
+        let mut part = archive
+            .by_name("xl/workbook.xml")
+            .expect("the part is there");
+        let mut text = String::new();
+        std::io::Read::read_to_string(&mut part, &mut text).expect("the part reads");
+        assert_eq!(text, "<workbook/>");
+        let _ = std::fs::remove_file(&path);
     }
 }

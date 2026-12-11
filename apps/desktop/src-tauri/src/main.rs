@@ -203,6 +203,7 @@ fn main() {
             wishes::read_wish_link,
             wishes::wish_link,
             report::bagstat_report_baseline,
+            report::bagstat_report_areas,
             report::export_bagstat_report,
             icons::prefetch_icons,
             icons::stop_icon_prefetch,

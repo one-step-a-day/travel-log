@@ -259,19 +259,40 @@ function stygianLines(start: Json | undefined, end: Json | undefined): string[] 
   })
 }
 
-/**
- * How far each city is explored: every area's points, capped at what the
- * area holds, over all the areas of the city. The report names the areas
- * themselves; that needs the game's own text, which the app does not carry,
- * so it falls back to the cities, as the report does without those names.
- */
-function cityExploration(raw: Json | undefined): Map<string, number | null> {
+/** The exploration points the export reports, by area id. */
+function explorePoints(raw: Json | undefined): Map<number, number> {
   const points = new Map<number, number>()
   for (const [key, value] of Object.entries(record(record(raw?.gi_exploration)?.explore) ?? {})) {
     const id = Number(key)
     const n = num(value)
     if (Number.isInteger(id) && n !== undefined) points.set(id, n)
   }
+  return points
+}
+
+/**
+ * How far each area is explored: its points, capped at what the area holds,
+ * over what it holds. Only the areas the game's own names cover, so it is
+ * empty without those names, which leaves the report on the cities.
+ */
+function areaExploration(
+  raw: Json | undefined,
+  areaNames: Readonly<Record<string, string>>,
+): Map<string, number> {
+  const points = explorePoints(raw)
+  const out = new Map<string, number>()
+  for (const [id, area] of Object.entries(AREAS)) {
+    const p = points.get(Number(id))
+    const name = areaNames[id]
+    if (p === undefined || area.total <= 0 || name === undefined) continue
+    out.set(name, Math.min(p, area.total) / area.total)
+  }
+  return out
+}
+
+/** How far each city is explored: its areas' points, capped, over all it holds. */
+function cityExploration(raw: Json | undefined): Map<string, number | null> {
+  const points = explorePoints(raw)
   const out = new Map<string, number | null>()
   for (const [id, city] of Object.entries(CITIES)) {
     let done = 0
@@ -291,10 +312,20 @@ function cityExploration(raw: Json | undefined): Map<string, number | null> {
 
 const percent = (value: number) => (value >= 0.9999 ? "100%" : `${(value * 100).toFixed(1)}%`)
 
-function exploreLines(start: Json | undefined, end: Json | undefined): string[] {
+function exploreLines(
+  start: Json | undefined,
+  end: Json | undefined,
+  areaNames: Readonly<Record<string, string>>,
+): string[] {
   const e = text.bagstat.report.events
-  const was = cityExploration(start)
-  const now = cityExploration(end)
+  // The areas when both ends name them, the cities when either does not:
+  // coarser, but never a silent "nothing changed".
+  let was: Map<string, number | null> = areaExploration(start, areaNames)
+  let now: Map<string, number | null> = areaExploration(end, areaNames)
+  if (was.size === 0 || now.size === 0) {
+    was = cityExploration(start)
+    now = cityExploration(end)
+  }
   const lines: string[] = []
   for (const [name, value] of now) {
     const before = was.get(name)
@@ -338,9 +369,16 @@ export function activeDays(baseline: { date: string; value: number }, now = Date
 
 /**
  * The block's markup: a line per kind that changed, then one muted line for
- * the kinds that did not, or a single line when nothing did.
+ * the kinds that did not, or a single line when nothing did. `areaNames` are
+ * the game's own names for the areas, by area id; without them exploration
+ * falls back to the cities.
  */
-export function eventsBlock(startRaw: unknown, endRaw: unknown, days: number | null): string {
+export function eventsBlock(
+  startRaw: unknown,
+  endRaw: unknown,
+  days: number | null,
+  areaNames: Readonly<Record<string, string>> = {},
+): string {
   const t = text.bagstat.report
   const e = t.events
   const start = record(startRaw)
@@ -353,7 +391,7 @@ export function eventsBlock(startRaw: unknown, endRaw: unknown, days: number | n
     { label: e.abyss, lines: abyssLines(start, end) },
     { label: e.theater, lines: theaterLines(start, end) },
     { label: e.stygian, lines: stygianLines(start, end) },
-    { label: e.explore, lines: exploreLines(start, end) },
+    { label: e.explore, lines: exploreLines(start, end, areaNames) },
     { label: e.reputation, lines: reputationLines(start, end) },
     { label: e.achievement, lines: achievementLines(start, end) },
   ]

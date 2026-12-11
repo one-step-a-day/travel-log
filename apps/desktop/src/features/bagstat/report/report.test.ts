@@ -12,7 +12,8 @@ import type { BagStatRow } from "@/features/bagstat/compare"
 import { text } from "@/i18n"
 import { buildReport } from "./build"
 import { activeDays, eventsBlock } from "./events"
-import { grouped, heroIndex, signed, span, weekday } from "./format"
+import { grouped, heroIndex, signed, span } from "./format"
+import { buildBook } from "./xlsx"
 
 const t = text.bagstat.report
 const tabs = text.materials.tabs
@@ -83,11 +84,6 @@ describe("the report's own formats", () => {
     const days = Array.from({ length: 20 }, (_, i) => heroIndex(new Date(2026, 11, 10 + i)))
     expect(new Set(days).size).toBe(18)
     expect(days[18]).toBe(days[0])
-  })
-
-  it("counts the weekday from Monday, Sunday last", () => {
-    expect(weekday(new Date(2026, 11, 10))).toBe(3)
-    expect(weekday(new Date(2026, 11, 13))).toBe(6)
   })
 })
 
@@ -178,10 +174,9 @@ describe("the report's blocks", () => {
     expect(html).toContain("2026-12-10 09:49:46")
     expect(html).toContain(t.spanHours(22, 5))
     expect(html).toContain("UID 211954943")
-    expect(html).toContain("2026-12-10 · 周四")
     expect(html).toContain(t.tabsNote)
     expect(html).not.toContain("原作者")
-    expect(fileName).toBe("抓包统计_20261210_大体分类.html")
+    expect(fileName).toBe("旅行日志_20261210_大体分类.html")
   })
 
   it("says when the span is long enough to hide a missing save point", () => {
@@ -270,7 +265,100 @@ describe("the report's growth block", () => {
     expect(some).toContain(t.events.idle(`${t.events.character} · ${t.events.friendship}`))
   })
 
+  it("reports exploration by area once the game's own names are at hand", () => {
+    const [areaId] = cityAreas[0] ?? []
+    if (areaId === undefined) throw new Error("the bundled overview has no Mondstadt area")
+    const exploreRow = (block: string) =>
+      block.match(
+        new RegExp(
+          `<span class="ev-k">${t.events.explore}</span><span class="ev-v">([^<]*)</span>`,
+        ),
+      )?.[1] ?? ""
+    const byArea = exploreRow(eventsBlock(before, after, null, { [areaId]: "坠星山谷" }))
+    expect(byArea).toContain("坠星山谷")
+    expect(byArea).not.toContain(regions.mondstadt)
+    // Without the names it is the cities again.
+    expect(exploreRow(eventsBlock(before, after, null))).toContain(regions.mondstadt)
+  })
+
   it("counts the days since the project's baseline", () => {
     expect(activeDays({ date: "2026-12-06", value: 1631 }, at(2026, 12, 10, 23, 0))).toBe(1635)
+  })
+})
+
+describe("the report's workbook", () => {
+  // One row keeps its key for a name, the way an item the tables do not know
+  // reads; the rest are named, as the game's own names are.
+  const named = rows.map(row =>
+    row.key === "Unchanged" ? row : { ...row, name: `「${row.key}」` },
+  )
+  const book = buildBook({
+    rows: named,
+    start: { id: 21, takenAt: start.takenAt },
+    end: { id: 22, takenAt: end.takenAt, uid: 211954943 },
+  })
+  const sheet = (n: number) => book.entries[`xl/worksheets/sheet${n}.xml`] ?? ""
+  const main = sheet(1)
+  const changed = sheet(2)
+  const all = sheet(3)
+  const notes = sheet(4)
+
+  it("is named for the day it ends on, and holds the four sheets", () => {
+    expect(book.name).toBe("旅行日志表_20261210_大体分类.xlsx")
+    expect(Object.keys(book.entries).sort()).toEqual([
+      "[Content_Types].xml",
+      "_rels/.rels",
+      "xl/_rels/workbook.xml.rels",
+      "xl/styles.xml",
+      "xl/workbook.xml",
+      "xl/worksheets/sheet1.xml",
+      "xl/worksheets/sheet2.xml",
+      "xl/worksheets/sheet3.xml",
+      "xl/worksheets/sheet4.xml",
+    ])
+    expect(book.entries["xl/workbook.xml"]).toContain('<sheet name="20261210"')
+    expect(book.entries["xl/workbook.xml"]).toContain('<sheet name="完整变化"')
+  })
+
+  it("groups the main sheet by the author's tabs, biggest gain first", () => {
+    const titles = [...main.matchAll(/▎([^（]*)（/g)].map(m => m[1])
+    expect(titles).toEqual([tabs.currency, tabs.specialty, tabs.food, tabs.material])
+    // A currency carries no sums, as the report project's own table has it.
+    expect(main).toContain(`▎${tabs.currency}（${t.bookChanged(1)}）`)
+    expect(main).toContain(`▎${tabs.food}（${t.bookChanged(4)} · ${t.bookSums("22", "2")}）`)
+    // The specialty's rows sit under their nations.
+    expect(main).toContain(`<t xml:space="preserve">  · ${regions.mondstadt}</t>`)
+    // Mora is the biggest movement and comes first in its block.
+    expect(main.indexOf("「Mora」")).toBeLessThan(main.indexOf("「SweetFlower」"))
+  })
+
+  it("paints a gain green and a loss red, and leaves the rest plain", () => {
+    const rowOf = (name: string) => {
+      const at = main.indexOf(name)
+      return main.slice(Math.max(0, at - 200), at + 200)
+    }
+    expect(rowOf("「SweetFlower」")).toContain('s="3"')
+    expect(rowOf("「Apple」")).toContain('s="4"')
+    expect(book.entries["xl/styles.xml"]).toContain("FFD8EEDC")
+    expect(book.entries["xl/styles.xml"]).toContain("FFF6D8D8")
+    expect(book.entries["xl/styles.xml"]).toContain("FFE8E4DA")
+  })
+
+  it("lists every change by the size of its movement, and every item besides", () => {
+    expect(changed).toContain(`<t xml:space="preserve">${t.bookCategory}</t>`)
+    // Mora moved most, so it opens the sheet whatever its tab is.
+    expect(changed.indexOf("「Mora」")).toBeLessThan(changed.indexOf("「SlimeCondensate」"))
+    expect(all).toContain("Unchanged")
+    expect(all).not.toContain("「Unchanged」")
+  })
+
+  it("says where its numbers come from", () => {
+    expect(notes).toContain(t.bookSource)
+    expect(notes).toContain(t.bookUid("211954943"))
+    expect(notes).toContain(t.bookStart(21, "2026-12-09 11:44:59"))
+    expect(notes).toContain(t.bookEnd(22, "2026-12-10 09:49:46"))
+    expect(notes).toContain(t.bookCounts(10, 9))
+    expect(notes).toContain(t.bookUnnamed(1))
+    expect(notes).toContain(t.bookBasis)
   })
 })

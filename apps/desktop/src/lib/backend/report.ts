@@ -21,14 +21,31 @@ export async function bagstatReportBaseline(): Promise<ReportBaseline | null> {
   throw protocolError("report baseline")
 }
 
-/** Writes the report to the desktop and opens it; says where it is. */
+/** The game's own names for the areas, by area id; empty when the data cache is not there. */
+export async function bagstatReportAreas(): Promise<Record<string, string>> {
+  const value = await call("bagstat_report_areas")
+  if (!isRecord(value)) throw protocolError("report areas")
+  const names: Record<string, string> = {}
+  for (const [id, name] of Object.entries(value)) {
+    if (typeof name === "string") names[id] = name
+  }
+  return names
+}
+
+/** Writes the report to the desktop and opens it, its workbook beside it; says where they are. */
 export async function exportBagstatReport(
   html: string,
   fileName: string,
-): Promise<{ path: string; missingIcons: number }> {
-  const value = await call("export_bagstat_report", { html, fileName })
-  if (isRecord(value) && typeof value.path === "string" && isNumber(value.missingIcons)) {
-    return { path: value.path, missingIcons: value.missingIcons }
+  book: { name: string; entries: Record<string, string> },
+): Promise<{ path: string; missingIcons: number; bookPath: string }> {
+  const value = await call("export_bagstat_report", { html, fileName, book })
+  if (
+    isRecord(value) &&
+    typeof value.path === "string" &&
+    isNumber(value.missingIcons) &&
+    typeof value.bookPath === "string"
+  ) {
+    return { path: value.path, missingIcons: value.missingIcons, bookPath: value.bookPath }
   }
   throw protocolError("report export")
 }

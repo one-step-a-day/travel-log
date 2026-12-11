@@ -13,7 +13,7 @@ import { names } from "@/domain/gameData"
 import { MATERIAL_TABS, type MaterialTab } from "@/domain/names"
 import type { BagStatRow } from "@/features/bagstat/compare"
 import { text } from "@/i18n"
-import { day, grouped, heroIndex, signed, span, stamp, weekday } from "./format"
+import { day, grouped, heroIndex, signed, span, stamp } from "./format"
 import { REPORT_SCRIPT } from "./script"
 import { REPORT_CARD_STYLE, REPORT_STYLE } from "./style"
 import { type Block, CAP, TAB_BLOCKS } from "./tables"
@@ -185,8 +185,7 @@ export function buildReport({ rows, start, end, growth }: ReportInput) {
     `${t.span} ${span(end.takenAt - start.takenAt)}${longSpan ? t.gap : ""} · ${t.uid} ${end.uid ?? ""}</p></div>`
   const hero =
     `<div class="hero"><div class="hframe"></div><div class="eyebrow">${t.eyebrow}</div>` +
-    `<div class="head"><h1>${t.head}</h1><div class="orn"><i></i><b></b><i></i></div>` +
-    `<div class="count">${date} · 周${t.weekdays[weekday(endDate)]}</div></div>` +
+    `<div class="head"><h1>${t.head}</h1><div class="orn"><i></i><b></b><i></i></div></div>` +
     `<div class="stats">${plaque("on", "all", t.all, changed.length)}` +
     `${plaque("up", "up", t.up, changed.filter(row => row.delta > 0).length)}` +
     `${plaque("down", "down", t.down, changed.filter(row => row.delta < 0).length)}` +
