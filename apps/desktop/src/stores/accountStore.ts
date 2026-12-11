@@ -86,6 +86,11 @@ type AccountState = {
    * default; without it the span is the two snapshots themselves.
    */
   bagstatDaily: boolean
+  /**
+   * Which of the report's products a run writes; the page itself is always
+   * written.
+   */
+  bagstatProducts: { book: boolean; sections: boolean; preview: boolean; small: boolean }
 }
 
 /** Holds a token only, never a UID or a nickname. */
@@ -118,6 +123,7 @@ export const useAccountStore = create<AccountState>((set, get) => ({
   bagstatStartId: null,
   bagstatEndId: null,
   bagstatDaily: true,
+  bagstatProducts: { book: true, sections: true, preview: true, small: false },
 
   select(id) {
     set({ selectedId: id })

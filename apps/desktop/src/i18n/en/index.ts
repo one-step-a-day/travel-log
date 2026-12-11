@@ -675,7 +675,14 @@ export const en: Text = {
       /** The folder the section images go in, and the preview's name. */
       sectionsDir: (span: string) => `分类段_${span}_大体分类`,
       previewName: (span: string) => `旅行日志_${span}_大体分类_预览`,
-      sectionsFailed: "分类段图没生成",
+      /** What a run writes; the page itself is always written. */
+      wantPage: "旅行日志",
+      wantBook: "表格",
+      wantSections: "分类段图",
+      wantPreview: "全图",
+      wantSmall: "全图小",
+      bookFailed: "表格没生成",
+      imagesFailed: "图片没生成",
       source: "数据由游戏网络流量读取（望月Moongazer）",
       up: "增加",
       upColor: "绿",

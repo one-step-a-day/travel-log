@@ -32,32 +32,45 @@ export async function bagstatReportAreas(): Promise<Record<string, string>> {
   return names
 }
 
-/** Writes the report to the desktop and opens it, its workbook and section images beside it; says where they are. */
+/** The workbook's parts, and the name it is written under. */
+export type ReportBook = { name: string; entries: Record<string, string> }
+
+/** Where the pictures go, and which of them. */
+export type ReportImages = {
+  dir: string
+  stem: string
+  sections: boolean
+  preview: boolean
+  small: boolean
+}
+
+/**
+ * Writes the report to the desktop and opens it, with the workbook and the
+ * pictures the page asked for beside it; says where each of them is, or why
+ * it was not written.
+ */
 export async function exportBagstatReport(
   html: string,
   fileName: string,
-  book: { name: string; entries: Record<string, string> },
-  sections: { dir: string; stem: string },
+  book: ReportBook | null,
+  images: ReportImages | null,
 ): Promise<{
   path: string
   missingIcons: number
-  bookPath: string
-  sectionsPath: string | null
-  sectionsError: string | null
+  bookPath: string | null
+  bookError: string | null
+  imagesPath: string | null
+  imagesError: string | null
 }> {
-  const value = await call("export_bagstat_report", { html, fileName, book, sections })
-  if (
-    isRecord(value) &&
-    typeof value.path === "string" &&
-    isNumber(value.missingIcons) &&
-    typeof value.bookPath === "string"
-  ) {
+  const value = await call("export_bagstat_report", { html, fileName, book, images })
+  if (isRecord(value) && typeof value.path === "string" && isNumber(value.missingIcons)) {
     return {
       path: value.path,
       missingIcons: value.missingIcons,
-      bookPath: value.bookPath,
-      sectionsPath: typeof value.sectionsPath === "string" ? value.sectionsPath : null,
-      sectionsError: typeof value.sectionsError === "string" ? value.sectionsError : null,
+      bookPath: typeof value.bookPath === "string" ? value.bookPath : null,
+      bookError: typeof value.bookError === "string" ? value.bookError : null,
+      imagesPath: typeof value.imagesPath === "string" ? value.imagesPath : null,
+      imagesError: typeof value.imagesError === "string" ? value.imagesError : null,
     }
   }
   throw protocolError("report export")

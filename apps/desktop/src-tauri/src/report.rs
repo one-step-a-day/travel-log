@@ -131,12 +131,15 @@ pub struct Book {
     pub entries: HashMap<String, String>,
 }
 
-/// Where the report's section images go: the folder, and the preview's name
-/// without its extension.
+/// Where the report's pictures go, and which of them: the folder, the
+/// preview's name without its extension, and the three kinds.
 #[derive(Debug, Deserialize)]
-pub struct SectionsArg {
+pub struct Images {
     pub dir: String,
     pub stem: String,
+    pub sections: bool,
+    pub preview: bool,
+    pub small: bool,
 }
 
 /// The report as written.
@@ -146,23 +149,25 @@ pub struct Written {
     pub path: String,
     /// Items whose icon the library does not hold.
     pub missing_icons: usize,
-    /// The workbook, when one was asked for.
+    /// The workbook, when one was asked for and written.
     pub book_path: Option<String>,
-    /// The folder of section images, when they were made.
-    pub sections_path: Option<String>,
-    /// Why the section images were not made, when they were asked for.
-    pub sections_error: Option<String>,
+    /// Why the workbook was not written, when one was asked for.
+    pub book_error: Option<String>,
+    /// The folder of pictures, when any were asked for and written.
+    pub images_path: Option<String>,
+    /// Why the pictures were not written, when any were asked for.
+    pub images_error: Option<String>,
 }
 
 /// Writes the report to the desktop under `file_name` and opens it, with the
-/// workbook and the section images beside it when the page asks for them.
+/// workbook and the pictures the page asks for beside it.
 #[tauri::command]
 pub async fn export_bagstat_report(
     app: AppHandle,
     html: String,
     file_name: String,
     book: Option<Book>,
-    sections: Option<SectionsArg>,
+    images: Option<Images>,
 ) -> Result<Written, ReportError> {
     let dir = app
         .path()
@@ -170,7 +175,7 @@ pub async fn export_bagstat_report(
         .map_err(|err| ReportError::Save(err.to_string()))?;
     // Reading the icon library and shooting the page take their time; the
     // window must not wait on them.
-    tauri::async_runtime::spawn_blocking(move || write_all(&dir, html, file_name, book, sections))
+    tauri::async_runtime::spawn_blocking(move || write_all(&dir, html, file_name, book, images))
         .await
         .map_err(|err| ReportError::Save(err.to_string()))?
 }
@@ -180,32 +185,47 @@ fn write_all(
     html: String,
     file_name: String,
     book: Option<Book>,
-    sections: Option<SectionsArg>,
+    images: Option<Images>,
 ) -> Result<Written, ReportError> {
     let (text, missing_icons) = expand(&html);
     let path = dir.join(file_name);
     std::fs::write(&path, text).map_err(|err| ReportError::Save(err.to_string()))?;
-    let book_path = match book {
+    // The page is written either way: what goes beside it is extra, and a
+    // workbook or a browser that fails must not lose the page.
+    let (book_path, book_error) = match book {
         Some(book) => {
             let book_path = dir.join(&book.name);
-            write_book(&book_path, &book)?;
-            Some(book_path.display().to_string())
+            match write_book(&book_path, &book) {
+                Ok(()) => (Some(book_path.display().to_string()), None),
+                Err(ReportError::Save(message)) => {
+                    tracing::warn!(error = %message, "the workbook was not written");
+                    (None, Some(message))
+                }
+            }
         }
-        None => None,
+        None => (None, None),
     };
-    // The report itself is written either way: the pictures are an extra, and
-    // a browser that will not run must not lose the report.
-    let (sections_path, sections_error) = match sections {
-        Some(ask) => match crate::sections::write(&path, &dir.join(&ask.dir), &ask.stem) {
-            Ok(done) => {
-                tracing::info!(pictures = done.files.len(), dir = %done.dir.display(), "section images written");
-                (Some(done.dir.display().to_string()), None)
+    let (images_path, images_error) = match images {
+        Some(ask) => {
+            let dir = dir.join(&ask.dir);
+            match crate::sections::write(
+                &path,
+                &dir,
+                &ask.stem,
+                ask.sections,
+                ask.preview,
+                ask.small,
+            ) {
+                Ok(done) => {
+                    tracing::info!(pictures = done.files.len(), dir = %done.dir.display(), "section images written");
+                    (Some(done.dir.display().to_string()), None)
+                }
+                Err(ReportError::Save(message)) => {
+                    tracing::warn!(error = %message, "the pictures were not written");
+                    (None, Some(message))
+                }
             }
-            Err(ReportError::Save(message)) => {
-                tracing::warn!(error = %message, "the section images were not made");
-                (None, Some(message))
-            }
-        },
+        }
         None => (None, None),
     };
     // The file is written either way; without a browser to open it the page
@@ -218,8 +238,9 @@ fn write_all(
         path: path.display().to_string(),
         missing_icons,
         book_path,
-        sections_path,
-        sections_error,
+        book_error,
+        images_path,
+        images_error,
     })
 }
 

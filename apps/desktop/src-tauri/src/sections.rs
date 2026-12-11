@@ -33,6 +33,8 @@ const MARGIN: u32 = 34;
 const BUDGET_MS: u32 = 25_000;
 /// The preview's size limit, in bytes.
 const PREVIEW_CAP: u64 = 18_500_000;
+/// The small preview's size limit, in bytes.
+const SMALL_CAP: u64 = 10_000_000;
 /// The colour the page is painted with while it is shot.
 const PAPER: [i32; 3] = [243, 238, 227];
 
@@ -301,6 +303,21 @@ fn write_jpeg(
     fs::write(path, out).map_err(|err| ReportError::Save(err.to_string()))
 }
 
+/// The image at `width`, its height kept in proportion.
+fn scaled(image: &RgbImage, width: u32) -> RgbImage {
+    if width >= image.width() {
+        return image.clone();
+    }
+    let height = (image.height() as f64 * width as f64 / image.width() as f64).round() as u32;
+    image::imageops::resize(image, width, height.max(1), FilterType::Lanczos3)
+}
+
+fn size_of(path: &Path) -> u64 {
+    fs::metadata(path)
+        .map(|meta| meta.len())
+        .unwrap_or(u64::MAX)
+}
+
 /// Writes the whole-page preview: PNG while it fits the limit, then JPEG at
 /// lower quality, then narrower, until it does.
 fn write_preview(image: &RgbImage, dir: &Path, stem: &str) -> Result<PathBuf, ReportError> {
@@ -308,12 +325,7 @@ fn write_preview(image: &RgbImage, dir: &Path, stem: &str) -> Result<PathBuf, Re
     image
         .save(&png)
         .map_err(|err| ReportError::Save(err.to_string()))?;
-    let size = |path: &Path| {
-        fs::metadata(path)
-            .map(|meta| meta.len())
-            .unwrap_or(u64::MAX)
-    };
-    if size(&png) <= PREVIEW_CAP {
+    if size_of(&png) <= PREVIEW_CAP {
         return Ok(png);
     }
     fs::remove_file(&png).map_err(|err| ReportError::Save(err.to_string()))?;
@@ -329,20 +341,48 @@ fn write_preview(image: &RgbImage, dir: &Path, stem: &str) -> Result<PathBuf, Re
         if width > image.width() {
             continue;
         }
-        let scaled = if width == image.width() {
-            image.clone()
-        } else {
-            let height =
-                (image.height() as f64 * width as f64 / image.width() as f64).round() as u32;
-            image::imageops::resize(image, width, height.max(1), FilterType::Lanczos3)
-        };
-        write_jpeg(&scaled, &jpg, quality, SamplingFactor::R_4_4_4)?;
-        if size(&jpg) <= PREVIEW_CAP {
+        write_jpeg(
+            &scaled(image, width),
+            &jpg,
+            quality,
+            SamplingFactor::R_4_4_4,
+        )?;
+        if size_of(&jpg) <= PREVIEW_CAP {
             return Ok(jpg);
         }
     }
     Err(ReportError::Save(
         "the preview is over the size limit even at its smallest".to_owned(),
+    ))
+}
+
+/// Writes the small copy of the whole page, for a chat: under ten megabytes,
+/// and allowed the 4:2:2 chroma sampling the big preview must not have.
+fn write_small(image: &RgbImage, dir: &Path, stem: &str) -> Result<PathBuf, ReportError> {
+    let jpg = dir.join(format!("{stem}_小.jpg"));
+    for (width, quality) in [
+        (image.width(), 92),
+        (image.width(), 88),
+        (3000, 93),
+        (2700, 94),
+        (2400, 93),
+        (2100, 92),
+    ] {
+        if width > image.width() {
+            continue;
+        }
+        write_jpeg(
+            &scaled(image, width),
+            &jpg,
+            quality,
+            SamplingFactor::R_4_2_2,
+        )?;
+        if size_of(&jpg) <= SMALL_CAP {
+            return Ok(jpg);
+        }
+    }
+    Err(ReportError::Save(
+        "the small preview is over the size limit even at its smallest".to_owned(),
     ))
 }
 
@@ -382,9 +422,17 @@ fn label_of(block: &str, index: usize) -> String {
     }
 }
 
-/// Writes the section images and the whole-page preview into `dir`, which is
-/// emptied of the pictures it held first.
-pub fn write(html: &Path, dir: &Path, stem: &str) -> Result<Sections, ReportError> {
+/// Writes the pictures asked for into `dir`, which is emptied of the pictures
+/// it held first: one image per section, the whole page, and the small copy
+/// of the whole page.
+pub fn write(
+    html: &Path,
+    dir: &Path,
+    stem: &str,
+    sections: bool,
+    preview: bool,
+    small: bool,
+) -> Result<Sections, ReportError> {
     let browser = browser()
         .ok_or_else(|| ReportError::Save("no Edge or Chrome to shoot the page with".to_owned()))?;
     let page = fs::read_to_string(html).map_err(|err| ReportError::Save(err.to_string()))?;
@@ -404,12 +452,14 @@ pub fn write(html: &Path, dir: &Path, stem: &str) -> Result<Sections, ReportErro
     // pictures while it works, and go when it has.
     let work = dir.join("_work");
     fs::create_dir_all(&work).map_err(|err| ReportError::Save(err.to_string()))?;
-    let sections = render(&browser, &work, html, head, &blocks, tail, dir, stem);
+    let done = render(
+        &browser, &work, html, head, &blocks, tail, dir, stem, sections, preview, small,
+    );
     let _ = fs::remove_dir_all(&work);
-    sections
+    done
 }
 
-/// Shoots every section and the whole page into `dir`.
+/// Shoots the sections and the whole page that were asked for into `dir`.
 #[expect(clippy::too_many_arguments, reason = "one place, called once")]
 fn render(
     browser: &Path,
@@ -420,10 +470,16 @@ fn render(
     tail: &str,
     dir: &Path,
     stem: &str,
+    sections: bool,
+    preview: bool,
+    small: bool,
 ) -> Result<Sections, ReportError> {
     let profile = work.join("profile");
     let mut files = Vec::new();
     for (index, block) in blocks.iter().enumerate() {
+        if !sections {
+            break;
+        }
         let index = index + 1;
         // The first image keeps the page's head, the last its foot; the
         // overview band belongs to the head.
@@ -444,11 +500,15 @@ fn render(
             .map_err(|err| ReportError::Save(err.to_string()))?;
         files.push(file);
     }
-    files.push(write_preview(
-        &full_width(browser, &profile, html, work)?,
-        dir,
-        stem,
-    )?);
+    if preview || small {
+        let whole = full_width(browser, &profile, html, work)?;
+        if small {
+            files.push(write_small(&whole, dir, stem)?);
+        }
+        if preview {
+            files.push(write_preview(&whole, dir, stem)?);
+        }
+    }
     Ok(Sections {
         dir: dir.to_path_buf(),
         files,
@@ -517,6 +577,23 @@ mod tests {
         let _ = fs::remove_dir_all(&dir);
     }
 
+    #[test]
+    fn the_small_preview_is_written_under_its_own_limit() {
+        let mut image = RgbImage::new(600, 400);
+        let mut state = 0x2545_F491_4F6C_DD1Du64;
+        for pixel in image.pixels_mut() {
+            state ^= state << 13;
+            state ^= state >> 7;
+            state ^= state << 17;
+            *pixel = image::Rgb([state as u8, (state >> 8) as u8, (state >> 16) as u8]);
+        }
+        let dir = tmp("small");
+        let file = write_small(&image, &dir, "preview").expect("the small preview is written");
+        assert!(file.ends_with("preview_小.jpg"));
+        assert!(size_of(&file) <= SMALL_CAP);
+        let _ = fs::remove_dir_all(&dir);
+    }
+
     /// The whole way through, on a machine that has a browser to shoot with.
     #[test]
     fn a_page_is_shot_into_its_sections() {
@@ -537,7 +614,8 @@ mod tests {
              <div class=\"foot\">foot</div></div></body></html>",
         )
         .expect("the page is written");
-        let done = write(&html, &dir.join("sections"), "preview").expect("the page is shot");
+        let done = write(&html, &dir.join("sections"), "preview", true, true, false)
+            .expect("the page is shot");
         assert_eq!(done.files.len(), 3);
         for file in &done.files {
             let image = image::open(file).expect("the picture reads");

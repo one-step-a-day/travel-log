@@ -126,16 +126,22 @@ export function BagStatPage() {
   const [writing, setWriting] = useState(false)
   const [written, setWritten] = useState<{
     path: string
-    bookPath: string
-    sectionsPath: string | null
-    sectionsError: string | null
     missingIcons: number
+    bookPath: string | null
+    bookError: string | null
+    imagesPath: string | null
+    imagesError: string | null
   } | null>(null)
   const [failed, setFailed] = useState(false)
 
+  // What a run writes besides the page, which is always written.
+  const products = useAccountStore(s => s.bagstatProducts)
+  const pick = (key: keyof typeof products) => (next: boolean) =>
+    useAccountStore.setState({ bagstatProducts: { ...products, [key]: next } })
+
   /**
-   * Writes the report of the chosen span, the workbook and the section images
-   * beside it: the page's rows for the bag, and the two exports for everything
+   * Writes the report of the chosen span and the products ticked beside the
+   * button: the page's rows for the bag, and the two exports for everything
    * else that changed. The classification the page is on decides how they
    * group it.
    */
@@ -157,12 +163,18 @@ export function BagStatPage() {
         areas,
       )
       const report = buildReport({ rows, start, end, growth })
-      const book = buildBook({ rows, start, end })
-      const sections = {
-        dir: t.report.sectionsDir(report.span),
-        stem: t.report.previewName(report.span),
-      }
-      setWritten(await exportBagstatReport(report.html, report.fileName, book, sections))
+      const book = products.book ? buildBook({ rows, start, end }) : null
+      const images =
+        products.sections || products.preview || products.small
+          ? {
+              dir: t.report.sectionsDir(report.span),
+              stem: t.report.previewName(report.span),
+              sections: products.sections,
+              preview: products.preview,
+              small: products.small,
+            }
+          : null
+      setWritten(await exportBagstatReport(report.html, report.fileName, book, images))
     } catch {
       setFailed(true)
     } finally {
@@ -207,8 +219,16 @@ export function BagStatPage() {
           title={t.generated}
           detail={[
             written.path,
-            written.bookPath,
-            written.sectionsPath ?? `${t.report.sectionsFailed} (${written.sectionsError ?? ""})`,
+            ...(written.bookPath
+              ? [written.bookPath]
+              : written.bookError
+                ? [`${t.report.bookFailed} (${written.bookError})`]
+                : []),
+            ...(written.imagesPath
+              ? [written.imagesPath]
+              : written.imagesError
+                ? [`${t.report.imagesFailed} (${written.imagesError})`]
+                : []),
             ...(written.missingIcons > 0 ? [t.missingIcons(written.missingIcons)] : []),
           ].join(" · ")}
           actions={
@@ -236,6 +256,32 @@ export function BagStatPage() {
                 >
                   {writing ? t.generating : t.generate}
                 </Button>
+                <CheckboxField
+                  checked
+                  disabled
+                  label={t.report.wantPage}
+                  onChange={() => undefined}
+                />
+                <CheckboxField
+                  checked={products.book}
+                  label={t.report.wantBook}
+                  onChange={pick("book")}
+                />
+                <CheckboxField
+                  checked={products.sections}
+                  label={t.report.wantSections}
+                  onChange={pick("sections")}
+                />
+                <CheckboxField
+                  checked={products.preview}
+                  label={t.report.wantPreview}
+                  onChange={pick("preview")}
+                />
+                <CheckboxField
+                  checked={products.small}
+                  label={t.report.wantSmall}
+                  onChange={pick("small")}
+                />
                 <span className="text-[12px] text-muted">{t.desktopNote}</span>
               </div>
             ) : undefined

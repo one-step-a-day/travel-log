@@ -7,6 +7,8 @@ type Props = {
   checked: boolean
   label: string
   onChange: (checked: boolean) => void
+  /** A box that is always checked and cannot be cleared. */
+  disabled?: boolean
 }
 
 /**
@@ -14,11 +16,12 @@ type Props = {
  * toolbars' "only unequipped": the field takes the accent when checked. The
  * native input is only visually hidden, so it still reads and works as one.
  */
-export function CheckboxField({ checked, label, onChange }: Props) {
+export function CheckboxField({ checked, label, onChange, disabled = false }: Props) {
   return (
     <label
       className={cn(
-        "relative flex h-9 cursor-pointer select-none items-center gap-2 rounded-[9px] border pr-3 pl-2.5 text-[13px] transition-colors duration-150 ease-(--ease-out-soft) has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-(--focus) has-[:focus-visible]:outline-offset-2 motion-reduce:transition-none",
+        "relative flex h-9 select-none items-center gap-2 rounded-[9px] border pr-3 pl-2.5 text-[13px] transition-colors duration-150 ease-(--ease-out-soft) has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-(--focus) has-[:focus-visible]:outline-offset-2 motion-reduce:transition-none",
+        disabled ? "cursor-default" : "cursor-pointer",
         checked
           ? "border-accent bg-(--accent-soft)"
           : "border-(--field-border) bg-(--field-background)",
@@ -27,6 +30,7 @@ export function CheckboxField({ checked, label, onChange }: Props) {
       <input
         type="checkbox"
         checked={checked}
+        disabled={disabled}
         onChange={e => onChange(e.currentTarget.checked)}
         className="sr-only"
       />
