@@ -11,6 +11,7 @@ fn main() {
     println!("cargo::rustc-check-cfg=cfg(capture_pack)");
     upstream_source();
     capture_pack();
+    report_assets();
     // The exe's own imports load from System32 only, not from the folder it
     // sits in: it also runs elevated, as auto sync's capture mode. Dynamic
     // loads are covered at run time (`win::capture`).
@@ -69,5 +70,54 @@ fn capture_pack() {
     .all(|file| dir.join(file).is_file())
     {
         println!("cargo:rustc-cfg=capture_pack");
+    }
+}
+
+/// The report's art, built into the exe: every file under `report-assets`,
+/// keyed by its path without the extension (`hero/hdr_a17`, `char/aether`).
+fn report_assets() {
+    let dir = Path::new("report-assets");
+    println!("cargo:rerun-if-changed={}", dir.display());
+    let out = std::env::var("OUT_DIR").expect("Cargo sets OUT_DIR");
+    let mut files = Vec::new();
+    collect_assets(dir, dir, &mut files);
+    files.sort();
+    let mut table = String::from("pub static REPORT_ASSETS: &[(&str, &[u8])] = &[\n");
+    for (key, path) in files {
+        table.push_str(&format!(
+            "    ({key:?}, include_bytes!({:?})),\n",
+            path.display().to_string()
+        ));
+    }
+    table.push_str("];\n");
+    std::fs::write(Path::new(&out).join("report_assets.rs"), table)
+        .expect("the build directory is writable");
+}
+
+fn collect_assets(root: &Path, dir: &Path, files: &mut Vec<(String, std::path::PathBuf)>) {
+    let entries = std::fs::read_dir(dir).expect("report-assets is readable");
+    for entry in entries.flatten() {
+        let path = entry.path();
+        if path.is_dir() {
+            collect_assets(root, &path, files);
+            continue;
+        }
+        let Some(stem) = path.file_stem().and_then(|stem| stem.to_str()) else {
+            continue;
+        };
+        let relative = path.strip_prefix(root).expect("under report-assets");
+        let folder = relative
+            .parent()
+            .map(|parent| parent.to_string_lossy().replace('\\', "/"))
+            .unwrap_or_default();
+        let key = if folder.is_empty() {
+            stem.to_owned()
+        } else {
+            format!("{folder}/{stem}")
+        };
+        files.push((
+            key,
+            std::fs::canonicalize(&path).expect("report-assets is readable"),
+        ));
     }
 }

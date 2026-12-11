@@ -1,0 +1,375 @@
+// SPDX-License-Identifier: MIT
+// Copyright (c) 2026 Capybara_sea
+
+/**
+ * The report's 养成与活动 block: what changed between two exports beyond the
+ * bag. One line per kind that moved, and one muted line naming the kinds that
+ * did not, so the reader sees only what happened. It reads the exports as
+ * they are stored, which is what the report project's rules were checked on.
+ */
+
+import { names, overview } from "@/domain/gameData"
+import { type Json, list, num, record, str } from "@/domain/json"
+import { text } from "@/i18n"
+import { monthDay } from "./format"
+
+type Character = {
+  key: string
+  level: number | undefined
+  constellation: number | undefined
+  talent: { auto: number | undefined; skill: number | undefined; burst: number | undefined }
+}
+type Weapon = {
+  key: string
+  guid: string | undefined
+  level: number | undefined
+  refinement: number | undefined
+}
+type Artifact = { guid: string | undefined; level: number; setKey: string }
+type Kind = { label: string; lines: string[] }
+
+// The generated tables are typed by the keys they hold; the exports name
+// their items by key, which is only known at run time.
+const CHARACTERS: Record<string, { name: string }> = names.characters
+const WEAPONS: Record<string, { name: string; rarity: number }> = names.weapons
+const ARTIFACT_SETS: Record<string, { name: string }> = names.artifactSets
+const CITIES: Record<string, { name: string }> = overview.cities
+const AREAS: Record<string, { city: number; total: number }> = overview.areas
+const ABYSS: Record<string, number> = overview.abyss
+const THEATER: Record<string, number> = overview.theater
+
+const shown = (value: number | undefined) => (value === undefined ? "" : String(value))
+
+function characters(raw: Json | undefined): Character[] {
+  return (list(raw?.characters) ?? []).flatMap(item => {
+    const entry = record(item)
+    const key = str(entry?.key)
+    if (!entry || !key) return []
+    const talent = record(entry.talent)
+    return [
+      {
+        key,
+        level: num(entry.level),
+        constellation: num(entry.constellation),
+        talent: { auto: num(talent?.auto), skill: num(talent?.skill), burst: num(talent?.burst) },
+      },
+    ]
+  })
+}
+
+function weapons(raw: Json | undefined): Weapon[] {
+  return (list(raw?.weapons) ?? []).flatMap(item => {
+    const entry = record(item)
+    const key = str(entry?.key)
+    if (!entry || !key) return []
+    return [
+      {
+        key,
+        guid: str(entry.gi_guid),
+        level: num(entry.level),
+        refinement: num(entry.refinement),
+      },
+    ]
+  })
+}
+
+function artifacts(raw: Json | undefined): Artifact[] {
+  return (list(raw?.artifacts) ?? []).flatMap(item => {
+    const entry = record(item)
+    const setKey = str(entry?.setKey)
+    if (!entry || !setKey) return []
+    return [{ guid: str(entry.gi_guid), level: num(entry.level) ?? 0, setKey }]
+  })
+}
+
+/** One character's line: what it gained, or nothing when it did not change. */
+function characterLine(name: string, before: Character | undefined, now: Character): string {
+  const e = text.bagstat.report.events
+  const talents = [
+    ["auto", e.auto],
+    ["skill", e.skill],
+    ["burst", e.burst],
+  ] as const
+  if (!before) {
+    const parts = [e.new]
+    if (now.level) parts.push(e.level("1", shown(now.level)))
+    const levels = talents.map(([field]) => now.talent[field] ?? 1)
+    if (Math.max(...levels) > 1) {
+      const [auto, skill, burst] = levels
+      parts.push(e.talentsNew(shown(auto), shown(skill), shown(burst)))
+    }
+    return `${name} ${parts.join(" · ")}`
+  }
+  const parts: string[] = []
+  if (before.level !== now.level) parts.push(e.level(shown(before.level), shown(now.level)))
+  if (before.constellation !== now.constellation) {
+    parts.push(e.constellation(shown(before.constellation), shown(now.constellation)))
+  }
+  const moved = talents
+    .filter(([field]) => before.talent[field] !== now.talent[field])
+    .map(([field, label]) => e.talent(label, shown(before.talent[field]), shown(now.talent[field])))
+  if (moved.length > 0) parts.push(moved.join(" · "))
+  return parts.length > 0 ? `${name} ${parts.join(" · ")}` : ""
+}
+
+function characterLines(start: Json | undefined, end: Json | undefined): string[] {
+  const before = new Map(characters(start).map(character => [character.key, character]))
+  const lines: string[] = []
+  for (const now of characters(end)) {
+    const line = characterLine(CHARACTERS[now.key]?.name ?? now.key, before.get(now.key), now)
+    if (line) lines.push(line)
+  }
+  return lines
+}
+
+/** Friendship that reached ten, and friendship that rose without reaching it. */
+function friendshipLines(start: Json | undefined, end: Json | undefined): string[] {
+  const e = text.bagstat.report.events
+  const before = record(start?.gi_characters) ?? {}
+  const after = record(end?.gi_characters) ?? {}
+  const full: string[] = []
+  const up: string[] = []
+  for (const [key, value] of Object.entries(after)) {
+    const was = record(before[key])
+    const now = num(record(value)?.friendship) ?? 0
+    const then = num(was?.friendship) ?? 0
+    const name = CHARACTERS[key]?.name ?? key
+    if (now >= 10 && !(was && then >= 10)) full.push(name)
+    else if (was && then < 10 && then !== now)
+      up.push(e.friendshipUp(name, shown(then), shown(now)))
+  }
+  return [...(full.length > 0 ? [e.friendshipFull(full.join("、"))] : []), ...up]
+}
+
+function weaponChanged(before: Weapon | undefined, now: Weapon): boolean {
+  return !before || before.level !== now.level || before.refinement !== now.refinement
+}
+
+/** One weapon's line; a weapon of three stars or fewer is feed and stays out. */
+function weaponLine(name: string, before: Weapon | undefined, now: Weapon): string {
+  const e = text.bagstat.report.events
+  if (!before) {
+    const parts = [e.new]
+    const level = now.level ?? 0
+    if (level > 1) parts.push(e.level("1", shown(level)))
+    else if (level === 1) parts.push(e.levelNow("1"))
+    const refinement = now.refinement ?? 0
+    if (refinement > 1) parts.push(e.refinement(shown(refinement)))
+    return `${name} ${parts.join(" · ")}`
+  }
+  const parts: string[] = []
+  if (before.level !== now.level) parts.push(e.level(shown(before.level), shown(now.level)))
+  if (before.refinement !== now.refinement) {
+    parts.push(e.refinementChange(shown(before.refinement), shown(now.refinement)))
+  }
+  return parts.length > 0 ? `${name} ${parts.join(" · ")}` : ""
+}
+
+function weaponLines(start: Json | undefined, end: Json | undefined): string[] {
+  const before = new Map(weapons(start).map(weapon => [weapon.guid, weapon]))
+  const lines: string[] = []
+  for (const now of weapons(end)) {
+    const entry = WEAPONS[now.key]
+    if ((entry?.rarity ?? 0) <= 3) continue
+    const was = before.get(now.guid)
+    if (!weaponChanged(was, now)) continue
+    const line = weaponLine(entry?.name ?? now.key, was, now)
+    if (line) lines.push(line)
+  }
+  return lines
+}
+
+/** Pieces that reached level twenty since the start, by the sets they belong to. */
+function artifactLines(start: Json | undefined, end: Json | undefined): string[] {
+  const e = text.bagstat.report.events
+  const before = new Map(artifacts(start).map(artifact => [artifact.guid, artifact]))
+  const fresh = [...artifacts(end)]
+    .filter(artifact => artifact.level === 20)
+    .filter(artifact => {
+      const was = before.get(artifact.guid)
+      return was === undefined || was.level < 20
+    })
+  if (fresh.length === 0) return []
+  const counts = new Map<string, number>()
+  for (const artifact of fresh) {
+    const name = ARTIFACT_SETS[artifact.setKey]?.name ?? artifact.setKey
+    counts.set(name, (counts.get(name) ?? 0) + 1)
+  }
+  const top = [...counts].sort((x, y) => y[1] - x[1]).slice(0, 3)
+  return [e.newMaxArtifacts(fresh.length, top.map(([name, n]) => e.setCount(name, n)).join("、"))]
+}
+
+/** Which period of the Abyss a start time is; the date alone when the table lacks it. */
+function abyssPeriod(start: number | undefined): string | null {
+  const e = text.bagstat.report.events
+  if (start === undefined) return null
+  for (const [period, at] of Object.entries(ABYSS)) {
+    if (at === start) return e.period(period)
+  }
+  return e.periodFrom(monthDay(new Date(start * 1000)))
+}
+
+function abyssLines(start: Json | undefined, end: Json | undefined): string[] {
+  const e = text.bagstat.report.events
+  const was = record(record(start?.gi_tasks)?.abyss)
+  const now = record(record(end?.gi_tasks)?.abyss)
+  if (was?.stars === now?.stars && was?.start === now?.start) return []
+  const period = abyssPeriod(num(now?.start))
+  return [
+    `${period ?? e.thisPeriod} · ${e.stars(shown(num(now?.stars)), shown(num(now?.maxStars)))}`,
+  ]
+}
+
+function theaterPeriod(theater: Json): string | null {
+  const e = text.bagstat.report.events
+  const season = num(theater.season)
+  if (season === undefined) return null
+  const at = THEATER[String(season)]
+  return at === undefined
+    ? e.period(shown(season))
+    : e.periodOpen(shown(season), monthDay(new Date(at * 1000)))
+}
+
+function theaterLines(start: Json | undefined, end: Json | undefined): string[] {
+  const e = text.bagstat.report.events
+  const was = record(record(start?.gi_endgame)?.theater) ?? {}
+  const now = record(record(end?.gi_endgame)?.theater) ?? {}
+  const fields = ["season", "acts", "difficulty", "level", "maxStars"]
+  if (fields.every(field => was[field] === now[field])) return []
+  const parts = [theaterPeriod(now) ?? e.thisPeriod]
+  const acts = num(now.acts)
+  if (acts) parts.push(e.acts(shown(acts)))
+  const maxStars = num(now.maxStars)
+  if (maxStars) parts.push(e.fullStars(shown(maxStars)))
+  return [parts.join(" · ")]
+}
+
+/** Records of the Stygian fights cleared since the start. */
+function stygianLines(start: Json | undefined, end: Json | undefined): string[] {
+  const e = text.bagstat.report.events
+  const was = list(record(record(start?.gi_endgame)?.stygian)?.records) ?? []
+  const now = list(record(record(end?.gi_endgame)?.stygian)?.records) ?? []
+  if (now.length <= was.length) return []
+  return now.slice(was.length).flatMap(item => {
+    const entry = record(item)
+    if (!entry) return []
+    const fights = list(entry.fights) ?? []
+    const done = fights.filter(fight => record(fight)?.done).length
+    return [e.stygianLine(shown(num(entry.difficulty)), done, fights.length)]
+  })
+}
+
+/**
+ * How far each city is explored: every area's points, capped at what the
+ * area holds, over all the areas of the city. The report names the areas
+ * themselves; that needs the game's own text, which the app does not carry,
+ * so it falls back to the cities, as the report does without those names.
+ */
+function cityExploration(raw: Json | undefined): Map<string, number | null> {
+  const points = new Map<number, number>()
+  for (const [key, value] of Object.entries(record(record(raw?.gi_exploration)?.explore) ?? {})) {
+    const id = Number(key)
+    const n = num(value)
+    if (Number.isInteger(id) && n !== undefined) points.set(id, n)
+  }
+  const out = new Map<string, number | null>()
+  for (const [id, city] of Object.entries(CITIES)) {
+    let done = 0
+    let total = 0
+    let seen = false
+    for (const [areaId, area] of Object.entries(AREAS)) {
+      if (area.city !== Number(id)) continue
+      const p = points.get(Number(areaId))
+      if (p !== undefined) seen = true
+      done += Math.min(p ?? 0, area.total)
+      total += area.total
+    }
+    out.set(city.name, seen && total > 0 ? done / total : null)
+  }
+  return out
+}
+
+const percent = (value: number) => (value >= 0.9999 ? "100%" : `${(value * 100).toFixed(1)}%`)
+
+function exploreLines(start: Json | undefined, end: Json | undefined): string[] {
+  const e = text.bagstat.report.events
+  const was = cityExploration(start)
+  const now = cityExploration(end)
+  const lines: string[] = []
+  for (const [name, value] of now) {
+    const before = was.get(name)
+    if (before === undefined || before === null || value === null) continue
+    if (Math.abs(value - before) < 1e-9) continue
+    lines.push(e.exploreLine(name, percent(before), percent(value)))
+  }
+  return lines
+}
+
+function reputationLines(start: Json | undefined, end: Json | undefined): string[] {
+  const e = text.bagstat.report.events
+  const was = record(record(start?.gi_exploration)?.reputation) ?? {}
+  const now = record(record(end?.gi_exploration)?.reputation) ?? {}
+  const lines: string[] = []
+  for (const [key, value] of Object.entries(now)) {
+    if (!Object.hasOwn(was, key) || was[key] === value) continue
+    const city = CITIES[key]?.name ?? key
+    lines.push(e.reputationLine(city, shown(num(was[key])), shown(num(value))))
+  }
+  return lines
+}
+
+function achievementLines(start: Json | undefined, end: Json | undefined): string[] {
+  const e = text.bagstat.report.events
+  const was = list(start?.gi_achievements)?.length ?? 0
+  const now = list(end?.gi_achievements)?.length ?? 0
+  return was === now ? [] : [e.achievements(was, now)]
+}
+
+const escaped = (value: string) =>
+  value.replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;")
+
+/** The account's active days today, from the report project's baseline. */
+export function activeDays(baseline: { date: string; value: number }, now = Date.now()): number {
+  const from = new Date(`${baseline.date}T00:00:00`).getTime()
+  const today = new Date(now)
+  today.setHours(0, 0, 0, 0)
+  return baseline.value + Math.round((today.getTime() - from) / 86_400_000)
+}
+
+/**
+ * The block's markup: a line per kind that changed, then one muted line for
+ * the kinds that did not, or a single line when nothing did.
+ */
+export function eventsBlock(startRaw: unknown, endRaw: unknown, days: number | null): string {
+  const t = text.bagstat.report
+  const e = t.events
+  const start = record(startRaw)
+  const end = record(endRaw)
+  const kinds: Kind[] = [
+    { label: e.character, lines: characterLines(start, end) },
+    { label: e.friendship, lines: friendshipLines(start, end) },
+    { label: e.weapon, lines: weaponLines(start, end) },
+    { label: e.artifact, lines: artifactLines(start, end) },
+    { label: e.abyss, lines: abyssLines(start, end) },
+    { label: e.theater, lines: theaterLines(start, end) },
+    { label: e.stygian, lines: stygianLines(start, end) },
+    { label: e.explore, lines: exploreLines(start, end) },
+    { label: e.reputation, lines: reputationLines(start, end) },
+    { label: e.achievement, lines: achievementLines(start, end) },
+  ]
+  const hit = kinds.filter(kind => kind.lines.length > 0)
+  const idle = kinds.filter(kind => kind.lines.length === 0).map(kind => kind.label)
+  const rows = hit.map(
+    kind =>
+      `<div class="ev-r"><span class="ev-k">${kind.label}</span><span class="ev-v">${kind.lines
+        .map(escaped)
+        .join("；")}</span></div>`,
+  )
+  if (hit.length === 0) {
+    rows.push(`<div class="ev-r off"><span class="ev-v">${e.nothing(t.word)}</span></div>`)
+  } else if (idle.length > 0) {
+    rows.push(`<div class="ev-r off"><span class="ev-v">${e.idle(idle.join(" · "))}</span></div>`)
+  }
+  const sub = days === null ? t.accountState : t.activeDays(days)
+  return `<div class="dcol"><div class="dh"><b>${t.growth}</b><span>${sub}</span></div><div class="evts">${rows.join("")}</div></div>`
+}

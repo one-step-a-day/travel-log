@@ -2,11 +2,13 @@
 // Copyright (c) 2026 Capybara_sea
 // Fork addition for the bag statistics page; no upstream page is touched.
 
-import { memo, useEffect, useMemo } from "react"
+import { Button } from "@heroui/react"
+import { memo, useEffect, useMemo, useState } from "react"
 import { CheckboxField } from "@/components/CheckboxField"
 import { EmptyState } from "@/components/EmptyState"
 import { FilterChip } from "@/components/FilterChip"
 import { LabeledSelect } from "@/components/LabeledSelect"
+import { Notice } from "@/components/Notice"
 import { SearchBox } from "@/components/SearchBox"
 import {
   BAGSTAT_SECTIONS,
@@ -16,7 +18,9 @@ import {
 } from "@/domain/bagstat"
 import { MATERIAL_TABS, type MaterialTab } from "@/domain/names"
 import { text } from "@/i18n"
-import type { Snapshot } from "@/lib/backend"
+import { getSnapshotExport, type Snapshot } from "@/lib/backend"
+import { bagstatReportBaseline, exportBagstatReport } from "@/lib/backend/report"
+import { revealFile } from "@/lib/backend/wishes"
 import {
   type FirstLast,
   firstLastOfDay,
@@ -38,6 +42,8 @@ import {
   groupCounts,
   visibleBagstatRows,
 } from "./compare"
+import { buildReport } from "./report/build"
+import { activeDays, eventsBlock } from "./report/events"
 
 /** No snapshots of the account yet; a stable empty list. */
 const NONE: never[] = []
@@ -114,6 +120,35 @@ export function BagStatPage() {
   )
   const totals = useMemo(() => (rows ? bagstatTotals(rows) : undefined), [rows])
 
+  const [writing, setWriting] = useState(false)
+  const [written, setWritten] = useState<{ path: string; missingIcons: number } | null>(null)
+  const [failed, setFailed] = useState(false)
+
+  /**
+   * Writes the report of the chosen span: the page's rows for the bag, and the
+   * two exports for everything else that changed. The classification the page
+   * is on decides how the report groups them.
+   */
+  async function write() {
+    if (!rows || !end || !start) return
+    setWriting(true)
+    setFailed(false)
+    try {
+      const [startRaw, endRaw, baseline] = await Promise.all([
+        getSnapshotExport(start.id),
+        getSnapshotExport(end.id),
+        bagstatReportBaseline(),
+      ])
+      const growth = eventsBlock(startRaw, endRaw, baseline === null ? null : activeDays(baseline))
+      const report = buildReport({ rows, start, end, growth })
+      setWritten(await exportBagstatReport(report.html, report.fileName))
+    } catch {
+      setFailed(true)
+    } finally {
+      setWriting(false)
+    }
+  }
+
   return (
     <div className="flex flex-col gap-4.5 p-6">
       <div className="flex flex-wrap items-baseline justify-between gap-3">
@@ -131,8 +166,44 @@ export function BagStatPage() {
             </span>
           )}
         </div>
-        {readable.length > 1 && <Span end={end} start={start} readable={readable} />}
+        <div className="flex flex-wrap items-center gap-3">
+          {readable.length > 1 && <Span end={end} start={start} readable={readable} />}
+          {rows && rows.length > 0 && start && (
+            <Button
+              variant="secondary"
+              size="sm"
+              isDisabled={writing || grouping !== "tabs"}
+              onPress={() => void write()}
+            >
+              {writing ? t.generating : t.generate}
+            </Button>
+          )}
+        </div>
       </div>
+      {rows && rows.length > 0 && start && grouping !== "tabs" && (
+        <p className="text-[12px] text-muted">{t.generateTabsOnly}</p>
+      )}
+      {written && (
+        <Notice
+          tone="ok"
+          title={t.generated}
+          detail={
+            written.missingIcons > 0
+              ? `${written.path} · ${t.missingIcons(written.missingIcons)}`
+              : written.path
+          }
+          actions={
+            <Button
+              variant="secondary"
+              size="sm"
+              onPress={() => void revealFile(written.path).catch(() => {})}
+            >
+              {t.showInFolder}
+            </Button>
+          }
+        />
+      )}
+      {failed && <Notice tone="err" detail={t.generateFailed} />}
       {rows && rows.length > 0 && <Toolbar />}
       {rows &&
         (rows.length === 0 ? (

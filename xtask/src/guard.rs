@@ -39,6 +39,9 @@ impl Mode {
 
 const MAX_BYTES: usize = 512 * 1024;
 const LARGE_FILE_ALLOWLIST: &[&str] = &["Cargo.lock", "pnpm-lock.yaml"];
+/// Folders whose files may be larger than `MAX_BYTES`. Fork delta: the report's
+/// art, whose page headers are half a megabyte each.
+const LARGE_DIR_ALLOWLIST: &[&str] = &["apps/desktop/src-tauri/report-assets/"];
 /// Our own logo sources, the app icons generated from them, the README
 /// screenshots and the QQ group's QR code: the only places for images, and
 /// for binary files at all.
@@ -47,6 +50,8 @@ const ASSET_DIRS: &[&str] = &[
     "assets/logo/",
     "assets/screenshots/",
     "apps/desktop/src-tauri/icons/",
+    // Fork delta: the statistics report's art, built into the exe.
+    "apps/desktop/src-tauri/report-assets/",
 ];
 /// Where CJK text may appear: the Chinese README (and the English one, for the
 /// link to it) and the Chinese changelog, both the default `.md` files, the
@@ -67,6 +72,10 @@ const CJK_ALLOWLIST: &[&str] = &[
     "apps/desktop/src/domain/bagstat.oracle.test.ts",
     "apps/desktop/src/features/bagstat/compare.ts",
     "apps/desktop/src/features/bagstat/compare.test.ts",
+    // Fork delta: the statistics report's own stylesheet and script carry its
+    // Chinese comments, and the icon library's folders are named in Chinese.
+    "apps/desktop/src/features/bagstat/report/",
+    "apps/desktop/src-tauri/src/report.rs",
     "tools/datagen/src/bagstatSections.ts",
     "tools/datagen/build-bagstat-sections.py",
 ];
@@ -383,7 +392,10 @@ fn check_entry(path: &str, bytes: &[u8], leaks_only: bool, report: &mut Report) 
     if let Some(reason) = forbidden_path(path) {
         report.problem(path, reason);
     }
-    if bytes.len() > MAX_BYTES && !LARGE_FILE_ALLOWLIST.contains(&path) {
+    if bytes.len() > MAX_BYTES
+        && !LARGE_FILE_ALLOWLIST.contains(&path)
+        && !LARGE_DIR_ALLOWLIST.iter().any(|dir| lower.starts_with(dir))
+    {
         report.problem(
             path,
             format!(
@@ -882,6 +894,21 @@ mod tests {
         assert!(forbidden_path("apps/desktop/public/splash.webp").is_some());
         assert!(forbidden_path("fonts/HYWenHei.TTF").is_some());
         assert!(forbidden_path("fonts/x.ttc").is_some());
+    }
+
+    /// Fork delta: the statistics report's art folder, and nowhere else, takes
+    /// large images.
+    #[test]
+    fn the_report_art_folder_takes_large_images() {
+        let art = "apps/desktop/src-tauri/report-assets/hero/hdr_a01.png";
+        assert!(listed(ASSET_DIRS, art));
+        let large = vec![0u8; MAX_BYTES + 1];
+        assert_eq!(problems_for(art, &large), Vec::<String>::new());
+        assert!(
+            problems_for("apps/desktop/src/report.png", b"x")
+                .iter()
+                .any(|problem| problem.contains("image or font"))
+        );
     }
 
     #[test]

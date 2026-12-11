@@ -15,6 +15,7 @@ mod notices;
 mod planner;
 mod portable;
 mod reminders;
+mod report;
 mod snapshots;
 mod tasks;
 mod text;
@@ -201,6 +202,8 @@ fn main() {
             wishes::refresh_wishes,
             wishes::read_wish_link,
             wishes::wish_link,
+            report::bagstat_report_baseline,
+            report::export_bagstat_report,
             icons::prefetch_icons,
             icons::stop_icon_prefetch,
             notices::cached_notices,

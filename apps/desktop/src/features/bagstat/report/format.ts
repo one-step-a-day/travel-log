@@ -1,0 +1,68 @@
+// SPDX-License-Identifier: MIT
+// Copyright (c) 2026 Capybara_sea
+
+/**
+ * The report's own number and time formats. They follow the report's page,
+ * which is written in one language whatever the app is in.
+ */
+
+import { text } from "@/i18n"
+
+const pad = (n: number) => String(n).padStart(2, "0")
+
+/** 1234567 as "1,234,567". */
+export function grouped(n: number): string {
+  const digits = String(Math.abs(Math.trunc(n)))
+  let out = ""
+  for (let i = 0; i < digits.length; i += 1) {
+    if (i > 0 && (digits.length - i) % 3 === 0) out += ","
+    out += digits[i]
+  }
+  return n < 0 ? `-${out}` : out
+}
+
+/** A change with its sign: "+883,693", "-100" and "0". */
+export function signed(n: number): string {
+  if (n === 0) return "0"
+  return `${n > 0 ? "+" : "-"}${grouped(Math.abs(n))}`
+}
+
+/** "2026-12-10" in local time. */
+export function day(d: Date): string {
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`
+}
+
+/** "12-10" in local time. */
+export function monthDay(d: Date): string {
+  return `${pad(d.getMonth() + 1)}-${pad(d.getDate())}`
+}
+
+/** "2026-12-10 09:49:46" in local time. */
+export function stamp(ms: number): string {
+  const d = new Date(ms)
+  return `${day(d)} ${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}`
+}
+
+/** "25 分钟", "24 小时 42 分" or "2 天 3 小时". */
+export function span(ms: number): string {
+  const t = text.bagstat.report
+  const minutes = ms / 60_000
+  if (minutes < 90) return t.spanMinutes(Math.round(minutes))
+  const hours = minutes / 60
+  const whole = Math.trunc(hours)
+  if (hours < 36) return t.spanHours(whole, Math.round((hours - whole) * 60))
+  const days = Math.trunc(hours / 24)
+  return t.spanDays(days, Math.round(hours - days * 24))
+}
+
+/** Which of the eighteen page headers a date takes: (ordinal % 18) + 1. */
+export function heroIndex(d: Date): number {
+  const ordinal =
+    Math.floor(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()) / 86_400_000) + 719_163
+  return (ordinal % 18) + 1
+}
+
+/** The weekday's place in the report's "一二三四五六日", Sunday last. */
+export function weekday(d: Date): number {
+  return d.getDay() === 0 ? 6 : d.getDay() - 1
+}
