@@ -622,11 +622,11 @@ export const zh = {
     /** The button that writes the report, and what it says afterwards. */
     generate: "生成你的旅行日志!",
     generating: "正在生成…",
-    generated: "统计表已生成",
+    generated: "旅行日志已生成",
     showInFolder: "在文件夹中显示",
     missingIcons: (count: number) => `有 ${count} 种物品没有图标`,
-    generateFailed: "统计表生成失败",
-    generateTabsOnly: "细致分类的统计表还没做完，先勾选「使用大体分类」再生成",
+    generateFailed: "旅行日志生成失败",
+    generateTabsOnly: "细致分类的旅行日志还没做完，先勾选「使用大体分类」再生成",
     /** The report file's own wording; it is a page of its own, not a panel. */
     report: {
       title: (date: string) => `统计 ${date} · 背包材料`,

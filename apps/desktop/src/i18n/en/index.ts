@@ -638,11 +638,12 @@ export const en: Text = {
     /** The button that writes the report, and what it says afterwards. */
     generate: "Write your travel journal!",
     generating: "Writing…",
-    generated: "The report is written",
+    generated: "Your travel journal is written",
     showInFolder: "Show in folder",
     missingIcons: (count: number) => `${count} items have no icon`,
-    generateFailed: "The report could not be written",
-    generateTabsOnly: "The detailed report is not written yet: tick “Use broad categories” first",
+    generateFailed: "Your travel journal could not be written",
+    generateTabsOnly:
+      "The detailed travel journal is not written yet: tick “Use broad categories” first",
     /** The report file's own wording; it is a page of its own, not a panel. */
     report: {
       title: (date: string) => `统计 ${date} · 背包材料`,
