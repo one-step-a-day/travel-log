@@ -19,6 +19,8 @@ anyhow.workspace = true
 base64.workspace = true
 chrono = { version = "0.4", default-features = false, features = ["std"] }
 flate2.workspace = true
+image.workspace = true
+jpeg-encoder.workspace = true
 log.workspace = true
 reqwest.workspace = true
 rsa = "0.9"

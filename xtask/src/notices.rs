@@ -719,7 +719,11 @@ fn kind_of(text: &str) -> Option<&'static str> {
     let text = text.to_lowercase();
     let text = text.split_whitespace().collect::<Vec<_>>().join(" ");
     let has = |phrase: &str| text.contains(phrase);
-    Some(if has("unicode license v3") {
+    Some(if has("independent jpeg group") {
+        // Fork delta: jpeg-encoder's own IJG terms, which also name MIT and
+        // Apache and would otherwise be taken for one of them.
+        "IJG"
+    } else if has("unicode license v3") {
         "Unicode-3.0"
     } else if has("unicode, inc. license agreement") {
         "Unicode-DFS-2016"

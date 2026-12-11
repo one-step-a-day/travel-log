@@ -127,14 +127,17 @@ export function BagStatPage() {
   const [written, setWritten] = useState<{
     path: string
     bookPath: string
+    sectionsPath: string | null
+    sectionsError: string | null
     missingIcons: number
   } | null>(null)
   const [failed, setFailed] = useState(false)
 
   /**
-   * Writes the report of the chosen span and the workbook beside it: the
-   * page's rows for the bag, and the two exports for everything else that
-   * changed. The classification the page is on decides how they group it.
+   * Writes the report of the chosen span, the workbook and the section images
+   * beside it: the page's rows for the bag, and the two exports for everything
+   * else that changed. The classification the page is on decides how they
+   * group it.
    */
   async function write() {
     if (!rows || !end || !start) return
@@ -155,7 +158,11 @@ export function BagStatPage() {
       )
       const report = buildReport({ rows, start, end, growth })
       const book = buildBook({ rows, start, end })
-      setWritten(await exportBagstatReport(report.html, report.fileName, book))
+      const sections = {
+        dir: t.report.sectionsDir(report.date),
+        stem: t.report.previewName(report.date),
+      }
+      setWritten(await exportBagstatReport(report.html, report.fileName, book, sections))
     } catch {
       setFailed(true)
     } finally {
@@ -201,6 +208,7 @@ export function BagStatPage() {
           detail={[
             written.path,
             written.bookPath,
+            written.sectionsPath ?? `${t.report.sectionsFailed} (${written.sectionsError ?? ""})`,
             ...(written.missingIcons > 0 ? [t.missingIcons(written.missingIcons)] : []),
           ].join(" · ")}
           actions={

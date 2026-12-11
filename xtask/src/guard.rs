@@ -73,9 +73,11 @@ const CJK_ALLOWLIST: &[&str] = &[
     "apps/desktop/src/features/bagstat/compare.ts",
     "apps/desktop/src/features/bagstat/compare.test.ts",
     // Fork delta: the statistics report's own stylesheet and script carry its
-    // Chinese comments, and the icon library's folders are named in Chinese.
+    // Chinese comments, and the icon library's folders are named in Chinese;
+    // the section images' tests carry the page's own headings.
     "apps/desktop/src/features/bagstat/report/",
     "apps/desktop/src-tauri/src/report.rs",
+    "apps/desktop/src-tauri/src/sections.rs",
     "tools/datagen/src/bagstatSections.ts",
     "tools/datagen/build-bagstat-sections.py",
 ];

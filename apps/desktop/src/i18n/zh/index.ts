@@ -653,6 +653,10 @@ export const zh = {
       bookUnclassified: (count: number, label: string) =>
         `有中文名但不在现有分类中 ${count} 项（归入「${label}」）`,
       bookBasis: "分类依据：程序内置的大体分类（7 个大类）",
+      /** The folder the section images go in, and the preview's name. */
+      sectionsDir: (date: string) => `分类段_${date}_大体分类`,
+      previewName: (date: string) => `旅行日志_${date}_大体分类_预览`,
+      sectionsFailed: "分类段图没生成",
       source: "数据由游戏网络流量读取（望月Moongazer）",
       up: "增加",
       upColor: "绿",

@@ -144,7 +144,7 @@ function plaque(look: string, filter: string, label: string, count: number): str
   )
 }
 
-/** The report's HTML and the name it is written under. */
+/** The report's HTML, the name it is written under and the day it ends on. */
 export function buildReport({ rows, start, end, growth }: ReportInput) {
   const t = text.bagstat.report
   // The report's own order: by key, so a tie in a block keeps the same row
@@ -207,5 +207,5 @@ export function buildReport({ rows, start, end, growth }: ReportInput) {
     `<div class="wrap">${topmeta}${hero}${dash}<div class="cwrap">${sections.join("")}</div>${foot}</div>` +
     `<div id="top" title="${t.backToTop}">&#9650;</div>` +
     `<script>${REPORT_SCRIPT}</script></body></html>`
-  return { html, fileName: t.fileName(date.replaceAll("-", "")) }
+  return { html, fileName: t.fileName(date.replaceAll("-", "")), date: date.replaceAll("-", "") }
 }

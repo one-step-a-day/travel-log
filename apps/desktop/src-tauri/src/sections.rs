@@ -1,0 +1,555 @@
+// SPDX-License-Identifier: MIT
+// Copyright (c) 2026 Capybara_sea
+
+//! The report's section images: the page cut into its sections, each rendered
+//! by a headless browser at three times its size and cropped to its content,
+//! and a preview of the whole page.
+//!
+//! Fork addition. The rules follow the report project's own
+//! `mk_sections_card.py` and `shot.py`: one width for every image, only the
+//! blank rows above and below cropped away, the page painted one flat colour
+//! while it is shot, and the preview dropped to JPEG when it is over the
+//! upload limit.
+
+use std::fs;
+use std::path::{Path, PathBuf};
+use std::process::Command;
+
+use image::RgbImage;
+use image::imageops::FilterType;
+use jpeg_encoder::{ColorType, Encoder, SamplingFactor};
+
+use crate::report::ReportError;
+
+/// The page's own width, plus the padding its frame needs.
+const WIDTH: u32 = 1160;
+/// The scale every image is rendered at.
+const SCALE: u32 = 3;
+/// What one rendered image may hold, in pixels.
+const PIXEL_CAP: u64 = 24_000_000;
+/// The rows kept above and below the content.
+const MARGIN: u32 = 34;
+/// How long the browser is given for the page's own timers, in milliseconds.
+const BUDGET_MS: u32 = 25_000;
+/// The preview's size limit, in bytes.
+const PREVIEW_CAP: u64 = 18_500_000;
+/// The colour the page is painted with while it is shot.
+const PAPER: [i32; 3] = [243, 238, 227];
+
+/// What the page needs while it is shot: no fixed background, one flat
+/// colour, and nothing sticking to the top of the window.
+const SHOT_CSS: &str = "html{overflow:hidden!important}\
+body{background-attachment:scroll!important;background-image:none!important;background-color:#F3EEE3!important}\
+thead th{position:static!important}tr.cat td{position:static!important}";
+
+/// Where the section images and the preview went.
+pub struct Sections {
+    pub dir: PathBuf,
+    pub files: Vec<PathBuf>,
+}
+
+/// A browser that can shoot a page headless: Edge, then Chrome.
+fn browser() -> Option<PathBuf> {
+    [
+        r"C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe",
+        r"C:\Program Files\Microsoft\Edge\Application\msedge.exe",
+        r"C:\Program Files\Google\Chrome\Application\chrome.exe",
+        r"C:\Program Files (x86)\Google\Chrome\Application\chrome.exe",
+    ]
+    .iter()
+    .map(PathBuf::from)
+    .find(|path| path.is_file())
+}
+
+/// Injects `css` before the page's `</head>`.
+fn inject(page: &str, css: &str) -> String {
+    page.replacen("</head>", &format!("<style>{css}</style></head>"), 1)
+}
+
+/// Shoots the page at `scale` into `out` and reads it back.
+fn shoot(
+    browser: &Path,
+    profile: &Path,
+    page: &Path,
+    height: u32,
+    scale: u32,
+    out: &Path,
+) -> Result<RgbImage, ReportError> {
+    let url = format!("file:///{}", page.display().to_string().replace('\\', "/"));
+    let status = Command::new(browser)
+        .args([
+            "--headless=new",
+            "--disable-gpu",
+            "--hide-scrollbars",
+            "--no-first-run",
+            &format!("--user-data-dir={}", profile.display()),
+            &format!("--force-device-scale-factor={scale}"),
+            &format!("--virtual-time-budget={BUDGET_MS}"),
+            &format!("--window-size={WIDTH},{height}"),
+            &format!("--screenshot={}", out.display()),
+            &url,
+        ])
+        .status()
+        .map_err(|err| ReportError::Save(err.to_string()))?;
+    if !status.success() {
+        return Err(ReportError::Save("the browser did not finish".to_owned()));
+    }
+    image::open(out)
+        .map(|image| image.to_rgb8())
+        .map_err(|err| ReportError::Save(err.to_string()))
+}
+
+/// What one row of the probe holds: how much of it changes from pixel to
+/// pixel, how much of it is white, and how much of it is the page's colour.
+struct Row {
+    spikes: f64,
+    white: f64,
+    paper: f64,
+}
+
+fn row_of(image: &RgbImage, y: u32, threshold: f64) -> Row {
+    let width = image.width() as usize;
+    let raw = image.as_raw();
+    let row = &raw[y as usize * width * 3..(y as usize + 1) * width * 3];
+    let at = |x: usize| {
+        (
+            row[x * 3] as i32,
+            row[x * 3 + 1] as i32,
+            row[x * 3 + 2] as i32,
+        )
+    };
+    let (mut spikes, mut white, mut paper) = (0usize, 0usize, 0usize);
+    for x in 2..width {
+        let (a, b, c) = (at(x), at(x - 1), at(x - 2));
+        let change =
+            (a.0 - 2 * b.0 + c.0).abs() + (a.1 - 2 * b.1 + c.1).abs() + (a.2 - 2 * b.2 + c.2).abs();
+        if change as f64 > threshold {
+            spikes += 1;
+        }
+        if a.0 > 250 && a.1 > 250 && a.2 > 250 {
+            white += 1;
+        }
+        if (a.0 - PAPER[0]).abs() + (a.1 - PAPER[1]).abs() + (a.2 - PAPER[2]).abs() < 12 {
+            paper += 1;
+        }
+    }
+    let all = (width - 2).max(1) as f64;
+    Row {
+        spikes: spikes as f64 / all,
+        white: white as f64 / all,
+        paper: paper as f64 / all,
+    }
+}
+
+/// The first and last row of the page's content, in the probe's own pixels:
+/// the rows that change from pixel to pixel and are not white, then on down
+/// through the panel's own colour so a plain footer is kept.
+fn content_rows(image: &RgbImage) -> Option<(u32, u32)> {
+    let threshold = (8.0 * image.width() as f64 / 940.0).clamp(6.0, 14.0);
+    let mut first = None;
+    let mut last = 0;
+    for y in 0..image.height() {
+        let row = row_of(image, y, threshold);
+        if row.spikes > 0.01 && row.white < 0.6 {
+            first.get_or_insert(y);
+            last = y;
+        }
+    }
+    let first = first?;
+    let limit = image.height().saturating_sub(1).min(last + 700);
+    let mut end = last;
+    for y in last + 1..=limit {
+        let row = row_of(image, y, threshold);
+        if row.paper > 0.98 || row.white > 0.6 {
+            break;
+        }
+        end = y;
+    }
+    Some((first, end))
+}
+
+/// How much of one row of a rendered image is white.
+fn white_of(image: &RgbImage, y: u32) -> f64 {
+    let width = image.width() as usize;
+    let raw = image.as_raw();
+    let row = &raw[y as usize * width * 3..(y as usize + 1) * width * 3];
+    let white = row
+        .chunks(3)
+        .filter(|p| p[0] > 250 && p[1] > 250 && p[2] > 250)
+        .count();
+    white as f64 / width as f64
+}
+
+/// Shoots a page taller than one image may hold, in slices that are stitched
+/// back together: each slice is the page moved up by its offset.
+fn tiled(
+    browser: &Path,
+    profile: &Path,
+    page: &Path,
+    logic_h: u32,
+    work: &Path,
+) -> Result<RgbImage, ReportError> {
+    let source = fs::read_to_string(page).map_err(|err| ReportError::Save(err.to_string()))?;
+    let seg = (PIXEL_CAP / (WIDTH as u64 * SCALE as u64 * SCALE as u64)) as u32;
+    let seg = seg.clamp(800, 6000);
+    let count = logic_h.div_ceil(seg);
+    let mut parts = Vec::new();
+    for index in 0..count {
+        let offset = index * seg;
+        let slice = work.join("_shot_seg.html");
+        let css = format!("body{{margin-top:-{offset}px!important}}");
+        fs::write(&slice, inject(&source, &css))
+            .map_err(|err| ReportError::Save(err.to_string()))?;
+        let image = shoot(
+            browser,
+            profile,
+            &slice,
+            seg + 20,
+            SCALE,
+            &work.join("_shot_seg.png"),
+        )?;
+        let k = image.width() as f64 / WIDTH as f64;
+        // The window is a little taller than the slice, so only its first rows
+        // are taken: the rest would overlap the next slice.
+        let take = if index + 1 == count {
+            logic_h.saturating_sub(offset).max(1).min(seg)
+        } else {
+            seg
+        };
+        let rows = ((take as f64 * k).round() as u32).min(image.height());
+        parts.push(image::imageops::crop_imm(&image, 0, 0, image.width(), rows).to_image());
+    }
+    let width = parts[0].width();
+    let height: u32 = parts.iter().map(|part| part.height()).sum();
+    let mut canvas = RgbImage::from_pixel(width, height, *parts[0].get_pixel(2, 2));
+    let mut y = 0;
+    for part in &parts {
+        image::imageops::replace(&mut canvas, part, 0, y as i64);
+        y += part.height();
+    }
+    Ok(canvas)
+}
+
+/// Shoots one page at full width and crops the blank rows above and below it.
+fn full_width(
+    browser: &Path,
+    profile: &Path,
+    page: &Path,
+    work: &Path,
+) -> Result<RgbImage, ReportError> {
+    let source = fs::read_to_string(page).map_err(|err| ReportError::Save(err.to_string()))?;
+    let patched = work.join("_shot_patched.html");
+    fs::write(&patched, inject(&source, SHOT_CSS))
+        .map_err(|err| ReportError::Save(err.to_string()))?;
+    let probe = shoot(
+        browser,
+        profile,
+        &patched,
+        20_000,
+        1,
+        &work.join("_fw_probe.png"),
+    )?;
+    let (top, bottom) = content_rows(&probe)
+        .ok_or_else(|| ReportError::Save("the page has no content to shoot".to_owned()))?;
+    let logic_h = bottom + MARGIN;
+    let top = top.saturating_sub(MARGIN);
+    let pixels = (logic_h as u64 + 20) * SCALE as u64 * (WIDTH as u64 * SCALE as u64);
+    let full = if pixels <= PIXEL_CAP {
+        shoot(
+            browser,
+            profile,
+            &patched,
+            logic_h + 20,
+            SCALE,
+            &work.join("_fw_raw.png"),
+        )?
+    } else {
+        tiled(browser, profile, &patched, logic_h, work)?
+    };
+    let k = full.width() as f64 / WIDTH as f64;
+    let from = ((top as f64 * k).round() as u32).min(full.height());
+    let mut to = ((logic_h as f64 * k).round() as u32).min(full.height());
+    while to.saturating_sub(from) > 10 && white_of(&full, to - 1) > 0.6 {
+        to -= 1;
+    }
+    Ok(
+        image::imageops::crop_imm(&full, 0, from, full.width(), to.saturating_sub(from).max(1))
+            .to_image(),
+    )
+}
+
+/// Writes the image as JPEG at `quality`, with the chroma sampling the
+/// report's preview needs: 4:4:4 keeps the fine gold lines sharp.
+fn write_jpeg(
+    image: &RgbImage,
+    path: &Path,
+    quality: u8,
+    sampling: SamplingFactor,
+) -> Result<(), ReportError> {
+    let mut out = Vec::new();
+    let mut encoder = Encoder::new(&mut out, quality);
+    encoder.set_sampling_factor(sampling);
+    encoder.set_optimized_huffman_tables(true);
+    encoder
+        .encode(
+            image.as_raw(),
+            image.width() as u16,
+            image.height() as u16,
+            ColorType::Rgb,
+        )
+        .map_err(|err| ReportError::Save(err.to_string()))?;
+    fs::write(path, out).map_err(|err| ReportError::Save(err.to_string()))
+}
+
+/// Writes the whole-page preview: PNG while it fits the limit, then JPEG at
+/// lower quality, then narrower, until it does.
+fn write_preview(image: &RgbImage, dir: &Path, stem: &str) -> Result<PathBuf, ReportError> {
+    let png = dir.join(format!("{stem}.png"));
+    image
+        .save(&png)
+        .map_err(|err| ReportError::Save(err.to_string()))?;
+    let size = |path: &Path| {
+        fs::metadata(path)
+            .map(|meta| meta.len())
+            .unwrap_or(u64::MAX)
+    };
+    if size(&png) <= PREVIEW_CAP {
+        return Ok(png);
+    }
+    fs::remove_file(&png).map_err(|err| ReportError::Save(err.to_string()))?;
+    let jpg = dir.join(format!("{stem}.jpg"));
+    for (width, quality) in [
+        (image.width(), 92),
+        (image.width(), 90),
+        (3000, 92),
+        (2800, 92),
+        (2600, 92),
+        (2400, 90),
+    ] {
+        if width > image.width() {
+            continue;
+        }
+        let scaled = if width == image.width() {
+            image.clone()
+        } else {
+            let height =
+                (image.height() as f64 * width as f64 / image.width() as f64).round() as u32;
+            image::imageops::resize(image, width, height.max(1), FilterType::Lanczos3)
+        };
+        write_jpeg(&scaled, &jpg, quality, SamplingFactor::R_4_4_4)?;
+        if size(&jpg) <= PREVIEW_CAP {
+            return Ok(jpg);
+        }
+    }
+    Err(ReportError::Save(
+        "the preview is over the size limit even at its smallest".to_owned(),
+    ))
+}
+
+/// The page's sections, with the text before the first and after the last.
+fn split(page: &str) -> Option<(&str, Vec<&str>, &str)> {
+    const OPEN: &str = "<section class=\"csec\">";
+    const CLOSE: &str = "</section>";
+    let mut blocks = Vec::new();
+    let mut cursor = 0;
+    let mut first = None;
+    while let Some(start) = page[cursor..].find(OPEN) {
+        let start = cursor + start;
+        let end = start + page[start..].find(CLOSE)? + CLOSE.len();
+        first.get_or_insert(start);
+        blocks.push(&page[start..end]);
+        cursor = end;
+    }
+    Some((&page[..first?], blocks, &page[cursor..]))
+}
+
+/// A section's name for its file: its heading, without spaces or slashes.
+fn label_of(block: &str, index: usize) -> String {
+    let heading = block
+        .find("class=\"ctitle\"")
+        .and_then(|at| block[at..].find('>').map(|end| at + end + 1))
+        .and_then(|start| {
+            block[start..]
+                .find('<')
+                .map(|end| &block[start..start + end])
+        })
+        .unwrap_or_default();
+    let label = heading.trim().replace('/', "·").replace(' ', "");
+    if label.is_empty() {
+        format!("段{index}")
+    } else {
+        label
+    }
+}
+
+/// Writes the section images and the whole-page preview into `dir`, which is
+/// emptied of the pictures it held first.
+pub fn write(html: &Path, dir: &Path, stem: &str) -> Result<Sections, ReportError> {
+    let browser = browser()
+        .ok_or_else(|| ReportError::Save("no Edge or Chrome to shoot the page with".to_owned()))?;
+    let page = fs::read_to_string(html).map_err(|err| ReportError::Save(err.to_string()))?;
+    let (head, blocks, tail) = split(&page)
+        .ok_or_else(|| ReportError::Save("the page has no sections to cut".to_owned()))?;
+    if dir.is_dir() {
+        for entry in fs::read_dir(dir).map_err(|err| ReportError::Save(err.to_string()))? {
+            let entry = entry.map_err(|err| ReportError::Save(err.to_string()))?;
+            let name = entry.file_name().to_string_lossy().to_lowercase();
+            if name.ends_with(".png") || name.ends_with(".jpg") {
+                let _ = fs::remove_file(entry.path());
+            }
+        }
+    }
+    fs::create_dir_all(dir).map_err(|err| ReportError::Save(err.to_string()))?;
+    // The browser's own profile and the pages it shoots live beside the
+    // pictures while it works, and go when it has.
+    let work = dir.join("_work");
+    fs::create_dir_all(&work).map_err(|err| ReportError::Save(err.to_string()))?;
+    let sections = render(&browser, &work, html, head, &blocks, tail, dir, stem);
+    let _ = fs::remove_dir_all(&work);
+    sections
+}
+
+/// Shoots every section and the whole page into `dir`.
+#[expect(clippy::too_many_arguments, reason = "one place, called once")]
+fn render(
+    browser: &Path,
+    work: &Path,
+    html: &Path,
+    head: &str,
+    blocks: &[&str],
+    tail: &str,
+    dir: &Path,
+    stem: &str,
+) -> Result<Sections, ReportError> {
+    let profile = work.join("profile");
+    let mut files = Vec::new();
+    for (index, block) in blocks.iter().enumerate() {
+        let index = index + 1;
+        // The first image keeps the page's head, the last its foot; the
+        // overview band belongs to the head.
+        let mut hide = String::from("html,body{min-height:0!important}");
+        if index != 1 {
+            hide.push_str(".hero,.topmeta,.dash{display:none!important}");
+        }
+        if index != blocks.len() {
+            hide.push_str(".foot{display:none!important}");
+        }
+        let page = work.join(format!("secc_{index}.html"));
+        let cut = inject(&format!("{head}{block}{tail}"), &hide);
+        fs::write(&page, cut).map_err(|err| ReportError::Save(err.to_string()))?;
+        let image = full_width(browser, &profile, &page, work)?;
+        let file = dir.join(format!("{index}_{}.png", label_of(block, index)));
+        image
+            .save(&file)
+            .map_err(|err| ReportError::Save(err.to_string()))?;
+        files.push(file);
+    }
+    files.push(write_preview(
+        &full_width(browser, &profile, html, work)?,
+        dir,
+        stem,
+    )?);
+    Ok(Sections {
+        dir: dir.to_path_buf(),
+        files,
+    })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// A directory of this test run's own, under the build directory, which
+    /// is where this machine keeps what it builds.
+    fn tmp(name: &str) -> PathBuf {
+        let dir = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+            .join("../../../target/report-tests")
+            .join(format!("{name}-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&dir);
+        fs::create_dir_all(&dir).expect("the directory is made");
+        dir
+    }
+
+    #[test]
+    fn a_page_is_cut_into_its_sections() {
+        let page = "<head></head><div class=\"wrap\"><section class=\"csec\">\
+            <span class=\"ctitle\">食材 / 素材</span></section><section class=\"csec\">\
+            <span class=\"ctitle\">货币</span></section></div><div class=\"foot\"></div>";
+        let (head, blocks, tail) = split(page).expect("the page has sections");
+        assert_eq!(head, "<head></head><div class=\"wrap\">");
+        assert_eq!(blocks.len(), 2);
+        assert_eq!(tail, "</div><div class=\"foot\"></div>");
+        assert_eq!(label_of(blocks[0], 1), "食材·素材");
+        assert_eq!(label_of(blocks[1], 2), "货币");
+        assert_eq!(label_of("<section class=\"csec\"></section>", 3), "段3");
+    }
+
+    #[test]
+    fn the_content_rows_leave_the_blank_ones_out() {
+        // A band of changing pixels on the page's colour, then blank rows.
+        let mut image = RgbImage::from_pixel(64, 40, image::Rgb([243, 238, 227]));
+        for y in 10..20 {
+            for x in 0..64 {
+                let shade = if (x + y) % 2 == 0 { 20 } else { 220 };
+                image.put_pixel(x, y, image::Rgb([shade, shade, shade]));
+            }
+        }
+        let (first, last) = content_rows(&image).expect("the band is content");
+        assert_eq!(first, 10);
+        assert_eq!(last, 19);
+    }
+
+    #[test]
+    fn the_preview_drops_to_jpeg_when_it_is_too_big() {
+        // Noise is incompressible, so this PNG is over the limit.
+        let mut image = RgbImage::new(3480, 2400);
+        let mut state = 0x2545_F491_4F6C_DD1Du64;
+        for pixel in image.pixels_mut() {
+            state ^= state << 13;
+            state ^= state >> 7;
+            state ^= state << 17;
+            *pixel = image::Rgb([state as u8, (state >> 8) as u8, (state >> 16) as u8]);
+        }
+        let dir = tmp("preview");
+        let file = write_preview(&image, &dir, "preview").expect("the preview is written");
+        assert!(file.extension().is_some_and(|ext| ext == "jpg"));
+        assert!(fs::metadata(&file).expect("the file is there").len() <= PREVIEW_CAP);
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    /// The whole way through, on a machine that has a browser to shoot with.
+    #[test]
+    fn a_page_is_shot_into_its_sections() {
+        if browser().is_none() {
+            return;
+        }
+        let dir = tmp("sections");
+        let html = dir.join("page.html");
+        fs::write(
+            &html,
+            "<!DOCTYPE html><html><head><meta charset=\"utf-8\"><style>\
+             body{margin:0;background:#F3EEE3;font-family:sans-serif}\
+             .wrap{width:1120px;margin:0 auto}.csec{padding:40px;margin:20px 0;background:#fff}\
+             .ctitle{font-size:24px}</style></head><body><div class=\"wrap\">\
+             <div class=\"topmeta\">head</div><div class=\"hero\">hero</div><div class=\"dash\">dash</div>\
+             <section class=\"csec\"><span class=\"ctitle\">甲</span><p>content</p></section>\
+             <section class=\"csec\"><span class=\"ctitle\">乙</span><p>content</p></section>\
+             <div class=\"foot\">foot</div></div></body></html>",
+        )
+        .expect("the page is written");
+        let done = write(&html, &dir.join("sections"), "preview").expect("the page is shot");
+        assert_eq!(done.files.len(), 3);
+        for file in &done.files {
+            let image = image::open(file).expect("the picture reads");
+            // Headless does not always give exactly the width it was asked for.
+            assert!(
+                (WIDTH * SCALE - 80..=WIDTH * SCALE + 80).contains(&image.width()),
+                "{} is {} wide",
+                file.display(),
+                image.width()
+            );
+            assert!(image.height() > 0);
+        }
+        let _ = fs::remove_dir_all(&dir);
+    }
+}

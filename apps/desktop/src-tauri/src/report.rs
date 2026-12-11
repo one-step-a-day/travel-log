@@ -131,6 +131,14 @@ pub struct Book {
     pub entries: HashMap<String, String>,
 }
 
+/// Where the report's section images go: the folder, and the preview's name
+/// without its extension.
+#[derive(Debug, Deserialize)]
+pub struct SectionsArg {
+    pub dir: String,
+    pub stem: String,
+}
+
 /// The report as written.
 #[derive(Debug, Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -140,22 +148,41 @@ pub struct Written {
     pub missing_icons: usize,
     /// The workbook, when one was asked for.
     pub book_path: Option<String>,
+    /// The folder of section images, when they were made.
+    pub sections_path: Option<String>,
+    /// Why the section images were not made, when they were asked for.
+    pub sections_error: Option<String>,
 }
 
 /// Writes the report to the desktop under `file_name` and opens it, with the
-/// workbook beside it when the page sends one.
+/// workbook and the section images beside it when the page asks for them.
 #[tauri::command]
 pub async fn export_bagstat_report(
     app: AppHandle,
     html: String,
     file_name: String,
     book: Option<Book>,
+    sections: Option<SectionsArg>,
 ) -> Result<Written, ReportError> {
-    let (text, missing_icons) = expand(&html);
     let dir = app
         .path()
         .desktop_dir()
         .map_err(|err| ReportError::Save(err.to_string()))?;
+    // Reading the icon library and shooting the page take their time; the
+    // window must not wait on them.
+    tauri::async_runtime::spawn_blocking(move || write_all(&dir, html, file_name, book, sections))
+        .await
+        .map_err(|err| ReportError::Save(err.to_string()))?
+}
+
+fn write_all(
+    dir: &Path,
+    html: String,
+    file_name: String,
+    book: Option<Book>,
+    sections: Option<SectionsArg>,
+) -> Result<Written, ReportError> {
+    let (text, missing_icons) = expand(&html);
     let path = dir.join(file_name);
     std::fs::write(&path, text).map_err(|err| ReportError::Save(err.to_string()))?;
     let book_path = match book {
@@ -165,6 +192,21 @@ pub async fn export_bagstat_report(
             Some(book_path.display().to_string())
         }
         None => None,
+    };
+    // The report itself is written either way: the pictures are an extra, and
+    // a browser that will not run must not lose the report.
+    let (sections_path, sections_error) = match sections {
+        Some(ask) => match crate::sections::write(&path, &dir.join(&ask.dir), &ask.stem) {
+            Ok(done) => {
+                tracing::info!(pictures = done.files.len(), dir = %done.dir.display(), "section images written");
+                (Some(done.dir.display().to_string()), None)
+            }
+            Err(ReportError::Save(message)) => {
+                tracing::warn!(error = %message, "the section images were not made");
+                (None, Some(message))
+            }
+        },
+        None => (None, None),
     };
     // The file is written either way; without a browser to open it the page
     // still says where it is.
@@ -176,6 +218,8 @@ pub async fn export_bagstat_report(
         path: path.display().to_string(),
         missing_icons,
         book_path,
+        sections_path,
+        sections_error,
     })
 }
 
@@ -375,7 +419,9 @@ mod tests {
                 ("xl/workbook.xml".to_owned(), "<workbook/>".to_owned()),
             ]),
         };
-        let path = std::env::temp_dir().join(format!("moongazer-book-{}.xlsx", std::process::id()));
+        let dir = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../../target/report-tests");
+        std::fs::create_dir_all(&dir).expect("the directory is made");
+        let path = dir.join(format!("book-{}.xlsx", std::process::id()));
         write_book(&path, &book).expect("the workbook is written");
         let file = std::fs::File::open(&path).expect("the workbook is readable");
         let mut archive = zip::ZipArchive::new(file).expect("the workbook is a zip");

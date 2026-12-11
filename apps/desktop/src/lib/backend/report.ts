@@ -32,20 +32,33 @@ export async function bagstatReportAreas(): Promise<Record<string, string>> {
   return names
 }
 
-/** Writes the report to the desktop and opens it, its workbook beside it; says where they are. */
+/** Writes the report to the desktop and opens it, its workbook and section images beside it; says where they are. */
 export async function exportBagstatReport(
   html: string,
   fileName: string,
   book: { name: string; entries: Record<string, string> },
-): Promise<{ path: string; missingIcons: number; bookPath: string }> {
-  const value = await call("export_bagstat_report", { html, fileName, book })
+  sections: { dir: string; stem: string },
+): Promise<{
+  path: string
+  missingIcons: number
+  bookPath: string
+  sectionsPath: string | null
+  sectionsError: string | null
+}> {
+  const value = await call("export_bagstat_report", { html, fileName, book, sections })
   if (
     isRecord(value) &&
     typeof value.path === "string" &&
     isNumber(value.missingIcons) &&
     typeof value.bookPath === "string"
   ) {
-    return { path: value.path, missingIcons: value.missingIcons, bookPath: value.bookPath }
+    return {
+      path: value.path,
+      missingIcons: value.missingIcons,
+      bookPath: value.bookPath,
+      sectionsPath: typeof value.sectionsPath === "string" ? value.sectionsPath : null,
+      sectionsError: typeof value.sectionsError === "string" ? value.sectionsError : null,
+    }
   }
   throw protocolError("report export")
 }

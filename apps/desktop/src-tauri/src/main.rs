@@ -16,6 +16,7 @@ mod planner;
 mod portable;
 mod reminders;
 mod report;
+mod sections;
 mod snapshots;
 mod tasks;
 mod text;
