@@ -620,7 +620,7 @@ export const zh = {
       snezhnaya: "至冬",
     },
     /** The button that writes the report, and what it says afterwards. */
-    generate: "生成统计表",
+    generate: "生成你的旅行日志!",
     generating: "正在生成…",
     generated: "统计表已生成",
     showInFolder: "在文件夹中显示",

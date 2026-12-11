@@ -636,7 +636,7 @@ export const en: Text = {
       snezhnaya: "Snezhnaya",
     },
     /** The button that writes the report, and what it says afterwards. */
-    generate: "Write the report",
+    generate: "Write your travel journal!",
     generating: "Writing…",
     generated: "The report is written",
     showInFolder: "Show in folder",
