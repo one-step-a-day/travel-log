@@ -627,6 +627,8 @@ export const zh = {
     missingIcons: (count: number) => `有 ${count} 种物品没有图标`,
     generateFailed: "旅行日志生成失败",
     generateTabsOnly: "细致分类的旅行日志还没做完，先勾选「使用大体分类」再生成",
+    /** Where the three files a run writes end up. */
+    desktopNote: "产物默认放到桌面",
     /** The report file's own wording; it is a page of its own, not a panel. */
     report: {
       title: (date: string) => `统计 ${date} · 背包材料`,

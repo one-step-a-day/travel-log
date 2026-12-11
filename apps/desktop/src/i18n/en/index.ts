@@ -644,6 +644,8 @@ export const en: Text = {
     generateFailed: "Your travel journal could not be written",
     generateTabsOnly:
       "The detailed travel journal is not written yet: tick “Use broad categories” first",
+    /** Where the three files a run writes end up. */
+    desktopNote: "The files go to the Desktop",
     /** The report file's own wording; it is a page of its own, not a panel. */
     report: {
       title: (date: string) => `统计 ${date} · 背包材料`,

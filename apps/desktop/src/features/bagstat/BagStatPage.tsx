@@ -227,14 +227,17 @@ export function BagStatPage() {
         <Toolbar
           action={
             start ? (
-              <Button
-                variant="secondary"
-                size="sm"
-                isDisabled={writing || grouping !== "tabs"}
-                onPress={() => void write()}
-              >
-                {writing ? t.generating : t.generate}
-              </Button>
+              <div className="flex flex-wrap items-center gap-2">
+                <Button
+                  variant="secondary"
+                  size="sm"
+                  isDisabled={writing || grouping !== "tabs"}
+                  onPress={() => void write()}
+                >
+                  {writing ? t.generating : t.generate}
+                </Button>
+                <span className="text-[12px] text-muted">{t.desktopNote}</span>
+              </div>
             ) : undefined
           }
         />
