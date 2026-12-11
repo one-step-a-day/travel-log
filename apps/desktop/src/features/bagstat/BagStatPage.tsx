@@ -159,8 +159,8 @@ export function BagStatPage() {
       const report = buildReport({ rows, start, end, growth })
       const book = buildBook({ rows, start, end })
       const sections = {
-        dir: t.report.sectionsDir(report.date),
-        stem: t.report.previewName(report.date),
+        dir: t.report.sectionsDir(report.span),
+        stem: t.report.previewName(report.span),
       }
       setWritten(await exportBagstatReport(report.html, report.fileName, book, sections))
     } catch {

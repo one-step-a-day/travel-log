@@ -176,7 +176,7 @@ describe("the report's blocks", () => {
     expect(html).toContain("UID 211954943")
     expect(html).toContain(t.tabsNote)
     expect(html).not.toContain("原作者")
-    expect(fileName).toBe("旅行日志_20261210_大体分类.html")
+    expect(fileName).toBe("旅行日志_20261209-114459_20261210-094946_大体分类.html")
   })
 
   it("says when the span is long enough to hide a missing save point", () => {
@@ -304,7 +304,7 @@ describe("the report's workbook", () => {
   const notes = sheet(4)
 
   it("is named for the day it ends on, and holds the four sheets", () => {
-    expect(book.name).toBe("旅行日志表_20261210_大体分类.xlsx")
+    expect(book.name).toBe("旅行日志表_20261209-114459_20261210-094946_大体分类.xlsx")
     expect(Object.keys(book.entries).sort()).toEqual([
       "[Content_Types].xml",
       "_rels/.rels",

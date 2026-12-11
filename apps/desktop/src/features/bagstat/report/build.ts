@@ -13,7 +13,7 @@ import { names } from "@/domain/gameData"
 import { MATERIAL_TABS, type MaterialTab } from "@/domain/names"
 import type { BagStatRow } from "@/features/bagstat/compare"
 import { text } from "@/i18n"
-import { day, grouped, heroIndex, signed, span, stamp } from "./format"
+import { day, grouped, heroIndex, signed, span, spanStamp, stamp } from "./format"
 import { REPORT_SCRIPT } from "./script"
 import { REPORT_CARD_STYLE, REPORT_STYLE } from "./style"
 import { type Block, CAP, TAB_BLOCKS } from "./tables"
@@ -207,5 +207,6 @@ export function buildReport({ rows, start, end, growth }: ReportInput) {
     `<div class="wrap">${topmeta}${hero}${dash}<div class="cwrap">${sections.join("")}</div>${foot}</div>` +
     `<div id="top" title="${t.backToTop}">&#9650;</div>` +
     `<script>${REPORT_SCRIPT}</script></body></html>`
-  return { html, fileName: t.fileName(date.replaceAll("-", "")), date: date.replaceAll("-", "") }
+  const ends = spanStamp(start.takenAt, end.takenAt)
+  return { html, fileName: t.fileName(ends), span: ends }
 }

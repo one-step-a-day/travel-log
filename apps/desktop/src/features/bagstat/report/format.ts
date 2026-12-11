@@ -43,6 +43,19 @@ export function stamp(ms: number): string {
   return `${day(d)} ${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}`
 }
 
+/**
+ * The span's two ends for a file name: "20261210-094946_20261211-111433".
+ * A name that carries both ends keeps one run from overwriting another's.
+ */
+export function spanStamp(start: number, end: number): string {
+  const one = (ms: number) => {
+    const d = new Date(ms)
+    const time = `${pad(d.getHours())}${pad(d.getMinutes())}${pad(d.getSeconds())}`
+    return `${day(d).replaceAll("-", "")}-${time}`
+  }
+  return `${one(start)}_${one(end)}`
+}
+
 /** "25 分钟", "24 小时 42 分" or "2 天 3 小时". */
 export function span(ms: number): string {
   const t = text.bagstat.report

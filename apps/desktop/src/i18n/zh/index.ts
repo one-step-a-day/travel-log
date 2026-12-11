@@ -632,9 +632,9 @@ export const zh = {
     /** The report file's own wording; it is a page of its own, not a panel. */
     report: {
       title: (date: string) => `统计 ${date} · 背包材料`,
-      fileName: (date: string) => `旅行日志_${date}_大体分类.html`,
+      fileName: (span: string) => `旅行日志_${span}_大体分类.html`,
       /** The workbook that goes with the report, and its sheets and notes. */
-      bookFile: (date: string) => `旅行日志表_${date}_大体分类.xlsx`,
+      bookFile: (span: string) => `旅行日志表_${span}_大体分类.xlsx`,
       bookSheetChanged: "完整变化",
       bookSheetAll: "全部物品",
       bookSheetNotes: "说明",
@@ -656,8 +656,8 @@ export const zh = {
         `有中文名但不在现有分类中 ${count} 项（归入「${label}」）`,
       bookBasis: "分类依据：程序内置的大体分类（7 个大类）",
       /** The folder the section images go in, and the preview's name. */
-      sectionsDir: (date: string) => `分类段_${date}_大体分类`,
-      previewName: (date: string) => `旅行日志_${date}_大体分类_预览`,
+      sectionsDir: (span: string) => `分类段_${span}_大体分类`,
+      previewName: (span: string) => `旅行日志_${span}_大体分类_预览`,
       sectionsFailed: "分类段图没生成",
       source: "数据由游戏网络流量读取（望月Moongazer）",
       up: "增加",
