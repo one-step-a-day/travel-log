@@ -591,6 +591,8 @@ export const en: Text = {
     along: (end: string) => `${end} (holdings only)`,
     start: "From",
     end: "To",
+    /** The box that makes both ends of the span their day's first snapshot. */
+    dailyFirst: "Use each day's first snapshot for both ends",
     /** Which of a day's snapshots a list row is: the user reads a span day by day. */
     firstOfDay: "First of day",
     lastOfDay: "Last of day",

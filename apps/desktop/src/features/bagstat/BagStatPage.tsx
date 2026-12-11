@@ -44,6 +44,7 @@ import {
 } from "./compare"
 import { buildReport } from "./report/build"
 import { activeDays, eventsBlock } from "./report/events"
+import { pickSpan } from "./span"
 
 /** No snapshots of the account yet; a stable empty list. */
 const NONE: never[] = []
@@ -82,6 +83,7 @@ export function BagStatPage() {
   // The spans chosen by hand; `null` follows the newest against the one before it.
   const startId = useAccountStore(s => s.bagstatStartId)
   const endId = useAccountStore(s => s.bagstatEndId)
+  const daily = useAccountStore(s => s.bagstatDaily)
 
   // Read here rather than only inside the panels below: the box decides both what
   // a card draws and the order a block is built in, and the rows are built before
@@ -92,14 +94,10 @@ export function BagStatPage() {
   const grouping = useAccountStore(s => s.bagstatGrouping)
 
   // Newest first, so the end defaults to the first and the start to the second.
-  const end = useMemo(() => {
-    if (endId !== null) return readable.find(s => s.id === endId)
-    return readable[0]
-  }, [readable, endId])
-  const start = useMemo(() => {
-    if (startId !== null) return readable.find(s => s.id === startId)
-    return readable.find(s => s.id !== end?.id)
-  }, [readable, startId, end])
+  const { start, end } = useMemo(
+    () => pickSpan(readable, { startId, endId, daily }),
+    [readable, startId, endId, daily],
+  )
 
   const endEntry = useAccountStore(s => (end ? s.entries[end.id] : undefined))
   const startEntry = useAccountStore(s => (start ? s.entries[start.id] : undefined))
@@ -166,7 +164,16 @@ export function BagStatPage() {
             </span>
           )}
         </div>
-        {readable.length > 1 && <Span end={end} start={start} readable={readable} />}
+        {readable.length > 1 && (
+          <div className="flex flex-wrap items-center gap-3">
+            <Span end={end} start={start} readable={readable} />
+            <CheckboxField
+              checked={daily}
+              label={t.dailyFirst}
+              onChange={next => useAccountStore.setState({ bagstatDaily: next })}
+            />
+          </div>
+        )}
       </div>
       {rows && rows.length > 0 && start && grouping !== "tabs" && (
         <p className="text-[12px] text-muted">{t.generateTabsOnly}</p>

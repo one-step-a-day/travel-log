@@ -574,6 +574,8 @@ export const zh = {
     along: (end: string) => `${end}（仅存量）`,
     start: "起点",
     end: "终点",
+    /** The box that makes both ends of the span their day's first snapshot. */
+    dailyFirst: "默认选择两天的当日首次保存快照数据",
     /** Which of a day's snapshots a list row is: the user reads a span day by day. */
     firstOfDay: "当日首次",
     lastOfDay: "当日最后",

@@ -80,6 +80,12 @@ type AccountState = {
   bagstatStartId: number | null
   /** The snapshot the span ends at; null follows the newest readable one. */
   bagstatEndId: number | null
+  /**
+   * Each end of the span is its day's first snapshot, and the start's day is
+   * the one before the end's. The daily report's own rule, so it is on by
+   * default; without it the span is the two snapshots themselves.
+   */
+  bagstatDaily: boolean
 }
 
 /** Holds a token only, never a UID or a nickname. */
@@ -111,6 +117,7 @@ export const useAccountStore = create<AccountState>((set, get) => ({
   bagstatGroup: "all",
   bagstatStartId: null,
   bagstatEndId: null,
+  bagstatDaily: true,
 
   select(id) {
     set({ selectedId: id })
