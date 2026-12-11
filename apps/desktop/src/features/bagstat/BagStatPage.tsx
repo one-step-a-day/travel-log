@@ -3,7 +3,7 @@
 // Fork addition for the bag statistics page; no upstream page is touched.
 
 import { Button } from "@heroui/react"
-import { memo, useEffect, useMemo, useState } from "react"
+import { memo, type ReactNode, useEffect, useMemo, useState } from "react"
 import { CheckboxField } from "@/components/CheckboxField"
 import { EmptyState } from "@/components/EmptyState"
 import { FilterChip } from "@/components/FilterChip"
@@ -166,19 +166,7 @@ export function BagStatPage() {
             </span>
           )}
         </div>
-        <div className="flex flex-wrap items-center gap-3">
-          {readable.length > 1 && <Span end={end} start={start} readable={readable} />}
-          {rows && rows.length > 0 && start && (
-            <Button
-              variant="secondary"
-              size="sm"
-              isDisabled={writing || grouping !== "tabs"}
-              onPress={() => void write()}
-            >
-              {writing ? t.generating : t.generate}
-            </Button>
-          )}
-        </div>
+        {readable.length > 1 && <Span end={end} start={start} readable={readable} />}
       </div>
       {rows && rows.length > 0 && start && grouping !== "tabs" && (
         <p className="text-[12px] text-muted">{t.generateTabsOnly}</p>
@@ -204,7 +192,22 @@ export function BagStatPage() {
         />
       )}
       {failed && <Notice tone="err" detail={t.generateFailed} />}
-      {rows && rows.length > 0 && <Toolbar />}
+      {rows && rows.length > 0 && (
+        <Toolbar
+          action={
+            start ? (
+              <Button
+                variant="secondary"
+                size="sm"
+                isDisabled={writing || grouping !== "tabs"}
+                onPress={() => void write()}
+              >
+                {writing ? t.generating : t.generate}
+              </Button>
+            ) : undefined
+          }
+        />
+      )}
       {rows &&
         (rows.length === 0 ? (
           <EmptyState>{t.empty}</EmptyState>
@@ -293,8 +296,8 @@ function dayMark(mark: FirstLast): string | undefined {
   return undefined
 }
 
-/** "Only changed", the classification box and the search box. */
-function Toolbar() {
+/** "Only changed", the classification box, the search box and the page's own button. */
+function Toolbar({ action }: { action?: ReactNode }) {
   const onlyChanged = useAccountStore(s => s.bagstatOnlyChanged)
   const broad = useAccountStore(s => s.bagstatGrouping === "tabs")
   const query = useAccountStore(s => s.bagstatQuery)
@@ -322,6 +325,7 @@ function Toolbar() {
         label={t.search}
         onChange={next => useAccountStore.setState({ bagstatQuery: next })}
       />
+      {action}
     </div>
   )
 }
