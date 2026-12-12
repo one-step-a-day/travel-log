@@ -173,15 +173,24 @@ pub async fn export_bagstat_report(
         .path()
         .desktop_dir()
         .map_err(|err| ReportError::Save(err.to_string()))?;
+    // The browser that shoots the page works in the app's own data folder,
+    // where a run that fails leaves nothing on the desktop.
+    let work_root = app
+        .path()
+        .app_local_data_dir()
+        .map_err(|err| ReportError::Save(err.to_string()))?;
     // Reading the icon library and shooting the page take their time; the
     // window must not wait on them.
-    tauri::async_runtime::spawn_blocking(move || write_all(&dir, html, file_name, book, images))
-        .await
-        .map_err(|err| ReportError::Save(err.to_string()))?
+    tauri::async_runtime::spawn_blocking(move || {
+        write_all(&dir, &work_root, html, file_name, book, images)
+    })
+    .await
+    .map_err(|err| ReportError::Save(err.to_string()))?
 }
 
 fn write_all(
     dir: &Path,
+    work_root: &Path,
     html: String,
     file_name: String,
     book: Option<Book>,
@@ -215,6 +224,7 @@ fn write_all(
                 ask.sections,
                 ask.preview,
                 ask.small,
+                work_root,
             ) {
                 Ok(done) => {
                     tracing::info!(pictures = done.files.len(), dir = %done.dir.display(), "section images written");

@@ -13,7 +13,8 @@
 
 use std::fs;
 use std::path::{Path, PathBuf};
-use std::process::Command;
+use std::process::{Command, Stdio};
+use std::time::Duration;
 
 use image::RgbImage;
 use image::imageops::FilterType;
@@ -68,9 +69,11 @@ fn inject(page: &str, css: &str) -> String {
     page.replacen("</head>", &format!("<style>{css}</style></head>"), 1)
 }
 
-/// Shoots the page at `scale` into `out` and reads it back.
+/// Shoots the page at `scale` into `out` and reads it back. The browser's own
+/// words go to a log beside the work, which the error carries when it fails.
 fn shoot(
     browser: &Path,
+    work: &Path,
     profile: &Path,
     page: &Path,
     height: u32,
@@ -78,6 +81,11 @@ fn shoot(
     out: &Path,
 ) -> Result<RgbImage, ReportError> {
     let url = format!("file:///{}", page.display().to_string().replace('\\', "/"));
+    let log_path = work.join("_shot.log");
+    let log = fs::File::create(&log_path).map_err(|err| ReportError::Save(err.to_string()))?;
+    let errors = log
+        .try_clone()
+        .map_err(|err| ReportError::Save(err.to_string()))?;
     let status = Command::new(browser)
         .args([
             "--headless=new",
@@ -91,14 +99,50 @@ fn shoot(
             &format!("--screenshot={}", out.display()),
             &url,
         ])
-        .status()
-        .map_err(|err| ReportError::Save(err.to_string()))?;
+        // The app has no console to hand on, and a child that is given no
+        // stdio of its own can leave without writing anything.
+        .stdin(Stdio::null())
+        .stdout(Stdio::from(log))
+        .stderr(Stdio::from(errors))
+        .current_dir(work)
+        .status();
+    let status = match status {
+        Ok(status) => status,
+        Err(err) => {
+            return Err(ReportError::Save(format!(
+                "the browser at {} did not start: {err}",
+                browser.display()
+            )));
+        }
+    };
     if !status.success() {
-        return Err(ReportError::Save("the browser did not finish".to_owned()));
+        return Err(ReportError::Save(format!(
+            "the browser exited with {status}: {}",
+            tail(&log_path)
+        )));
     }
     image::open(out)
         .map(|image| image.to_rgb8())
-        .map_err(|err| ReportError::Save(err.to_string()))
+        .map_err(|err| {
+            ReportError::Save(format!(
+                "the browser wrote no picture at {} ({err}): {}",
+                out.display(),
+                tail(&log_path)
+            ))
+        })
+}
+
+/// The last words of the browser's log, on one line.
+fn tail(path: &Path) -> String {
+    let text = fs::read_to_string(path).unwrap_or_default();
+    let text = text.trim();
+    let from = text.len().saturating_sub(400);
+    let start = text
+        .char_indices()
+        .map(|(at, _)| at)
+        .find(|at| *at >= from)
+        .unwrap_or(text.len());
+    text[start..].replace('\n', " ")
 }
 
 /// What one row of the probe holds: how much of it changes from pixel to
@@ -184,13 +228,7 @@ fn white_of(image: &RgbImage, y: u32) -> f64 {
 
 /// Shoots a page taller than one image may hold, in slices that are stitched
 /// back together: each slice is the page moved up by its offset.
-fn tiled(
-    browser: &Path,
-    profile: &Path,
-    page: &Path,
-    logic_h: u32,
-    work: &Path,
-) -> Result<RgbImage, ReportError> {
+fn tiled(browser: &Path, page: &Path, logic_h: u32, work: &Path) -> Result<RgbImage, ReportError> {
     let source = fs::read_to_string(page).map_err(|err| ReportError::Save(err.to_string()))?;
     let seg = (PIXEL_CAP / (WIDTH as u64 * SCALE as u64 * SCALE as u64)) as u32;
     let seg = seg.clamp(800, 6000);
@@ -204,7 +242,8 @@ fn tiled(
             .map_err(|err| ReportError::Save(err.to_string()))?;
         let image = shoot(
             browser,
-            profile,
+            work,
+            &work.join("profile"),
             &slice,
             seg + 20,
             SCALE,
@@ -233,25 +272,41 @@ fn tiled(
 }
 
 /// Shoots one page at full width and crops the blank rows above and below it.
-fn full_width(
-    browser: &Path,
-    profile: &Path,
-    page: &Path,
-    work: &Path,
-) -> Result<RgbImage, ReportError> {
+fn full_width(browser: &Path, page: &Path, work: &Path) -> Result<RgbImage, ReportError> {
     let source = fs::read_to_string(page).map_err(|err| ReportError::Save(err.to_string()))?;
     let patched = work.join("_shot_patched.html");
     fs::write(&patched, inject(&source, SHOT_CSS))
         .map_err(|err| ReportError::Save(err.to_string()))?;
-    let probe = shoot(
+    // A browser that leaves without writing is tried once more with a profile
+    // of its own, which the one before cannot have left locked.
+    let probe = work.join("_fw_probe.png");
+    let probe_image = shoot(
         browser,
-        profile,
+        work,
+        &work.join("profile"),
         &patched,
         20_000,
         1,
-        &work.join("_fw_probe.png"),
-    )?;
-    let (top, bottom) = content_rows(&probe)
+        &probe,
+    )
+    .or_else(|first| {
+        std::thread::sleep(Duration::from_millis(1_500));
+        shoot(
+            browser,
+            work,
+            &work.join("profile-again"),
+            &patched,
+            20_000,
+            1,
+            &probe,
+        )
+        .map_err(|second| {
+            let ReportError::Save(first) = first;
+            let ReportError::Save(second) = second;
+            ReportError::Save(format!("{first}; and again: {second}"))
+        })
+    })?;
+    let (top, bottom) = content_rows(&probe_image)
         .ok_or_else(|| ReportError::Save("the page has no content to shoot".to_owned()))?;
     let logic_h = bottom + MARGIN;
     let top = top.saturating_sub(MARGIN);
@@ -259,14 +314,15 @@ fn full_width(
     let full = if pixels <= PIXEL_CAP {
         shoot(
             browser,
-            profile,
+            work,
+            &work.join("profile"),
             &patched,
             logic_h + 20,
             SCALE,
             &work.join("_fw_raw.png"),
         )?
     } else {
-        tiled(browser, profile, &patched, logic_h, work)?
+        tiled(browser, &patched, logic_h, work)?
     };
     let k = full.width() as f64 / WIDTH as f64;
     let from = ((top as f64 * k).round() as u32).min(full.height());
@@ -424,7 +480,8 @@ fn label_of(block: &str, index: usize) -> String {
 
 /// Writes the pictures asked for into `dir`, which is emptied of the pictures
 /// it held first: one image per section, the whole page, and the small copy
-/// of the whole page.
+/// of the whole page. The browser's own profile and the pages it shoots live
+/// under `work_root`, never beside the pictures, and go when it has.
 pub fn write(
     html: &Path,
     dir: &Path,
@@ -432,6 +489,7 @@ pub fn write(
     sections: bool,
     preview: bool,
     small: bool,
+    work_root: &Path,
 ) -> Result<Sections, ReportError> {
     let browser = browser()
         .ok_or_else(|| ReportError::Save("no Edge or Chrome to shoot the page with".to_owned()))?;
@@ -448,14 +506,20 @@ pub fn write(
         }
     }
     fs::create_dir_all(dir).map_err(|err| ReportError::Save(err.to_string()))?;
-    // The browser's own profile and the pages it shoots live beside the
-    // pictures while it works, and go when it has.
-    let work = dir.join("_work");
+    let work = work_root.join(format!("report-work-{}", std::process::id()));
+    let _ = fs::remove_dir_all(&work);
     fs::create_dir_all(&work).map_err(|err| ReportError::Save(err.to_string()))?;
     let done = render(
         &browser, &work, html, head, &blocks, tail, dir, stem, sections, preview, small,
     );
-    let _ = fs::remove_dir_all(&work);
+    // A browser may still be shutting down; give it a moment before the
+    // folder goes, and leave it to the next run when it will not.
+    for _ in 0..5 {
+        if fs::remove_dir_all(&work).is_ok() {
+            break;
+        }
+        std::thread::sleep(Duration::from_millis(400));
+    }
     done
 }
 
@@ -474,7 +538,6 @@ fn render(
     preview: bool,
     small: bool,
 ) -> Result<Sections, ReportError> {
-    let profile = work.join("profile");
     let mut files = Vec::new();
     for (index, block) in blocks.iter().enumerate() {
         if !sections {
@@ -493,7 +556,7 @@ fn render(
         let page = work.join(format!("secc_{index}.html"));
         let cut = inject(&format!("{head}{block}{tail}"), &hide);
         fs::write(&page, cut).map_err(|err| ReportError::Save(err.to_string()))?;
-        let image = full_width(browser, &profile, &page, work)?;
+        let image = full_width(browser, &page, work)?;
         let file = dir.join(format!("{index}_{}.png", label_of(block, index)));
         image
             .save(&file)
@@ -501,7 +564,7 @@ fn render(
         files.push(file);
     }
     if preview || small {
-        let whole = full_width(browser, &profile, html, work)?;
+        let whole = full_width(browser, html, work)?;
         if small {
             files.push(write_small(&whole, dir, stem)?);
         }
@@ -614,8 +677,16 @@ mod tests {
              <div class=\"foot\">foot</div></div></body></html>",
         )
         .expect("the page is written");
-        let done = write(&html, &dir.join("sections"), "preview", true, true, false)
-            .expect("the page is shot");
+        let done = write(
+            &html,
+            &dir.join("sections"),
+            "preview",
+            true,
+            true,
+            false,
+            &dir,
+        )
+        .expect("the page is shot");
         assert_eq!(done.files.len(), 3);
         for file in &done.files {
             let image = image::open(file).expect("the picture reads");
