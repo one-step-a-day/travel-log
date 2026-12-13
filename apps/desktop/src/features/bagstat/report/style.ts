@@ -9,10 +9,10 @@ export const REPORT_STYLE = `
 @font-face{font-family:"GenshinUI";font-weight:100 900;font-display:swap; src:local("HYWenHei-85W"),local("汉仪文黑-85W"),local("HYWenHei 85W"), local("汉仪文黑-85W Heavy"),local("HYWenHei"),local("汉仪文黑"), local("MiSans"),local("HarmonyOS Sans SC"),local("Source Han Sans SC"), local("Noto Sans SC"),local("思源黑体"),local("DengXian"),local("Microsoft YaHei")}
 :root{--paper:#F9F6EF;--cream-1:#F1E8D5;--cream-2:#E4D8BE;
  --gold:#C9AE79;--gold-2:#A98D57;--gold-deep:#8A6E3C;--gold-hi:#E9D9B2;
- --ink:#3E4655;--ink-2:#6E6A5E;--ink-3:#9A948A;
+ --ink:#4E4336;--ink-2:#6E6A5E;--ink-3:#9A948A;
  --line:rgba(178,158,120,.42);--line-2:rgba(160,140,105,.16);
  --up:#4E8A5F;--down:#C25341;--shadow:rgba(122,101,68,.15);
- --f:"GenshinUI","Noto Sans SC","Microsoft YaHei",sans-serif;; --cream-card:#E3D3AF; --f-title:"GenshinUI","Noto Sans SC","Source Han Sans SC","PingFang SC","Microsoft YaHei",sans-serif; --gold-btn:#DCBF85; --gold-orn:#C0AD8D; --ink-soft:#4A5364; --ink-title:#333B48; --page-1:#EFE9DC; --page-2:#E5DDCB; --paper-1:#FEFDFA; --paper-2:#F7F2E8; --paper-3:#F6F2E7; --shadow-2:rgba(122,101,68,.09); --teal:#299072; --teal-deep:#315440}
+ --f:"GenshinUI","Noto Sans SC","Microsoft YaHei",sans-serif; --cream-card:#E3D3AF; --f-title:"GenshinUI","Noto Sans SC","Source Han Sans SC","PingFang SC","Microsoft YaHei",sans-serif; --gold-btn:#DCBF85; --gold-orn:#C0AD8D; --ink-soft:#4A5364; --ink-title:#333B48; --page-1:#EFE9DC; --page-2:#E5DDCB; --paper-1:#FEFDFA; --paper-2:#F7F2E8; --paper-3:#F6F2E7; --shadow-2:rgba(122,101,68,.09); --teal:#299072; --teal-deep:#315440}
 *{box-sizing:border-box}
 body{margin:0;padding:36px 40px 70px;color:var(--ink);font-family:var(--f);
  letter-spacing:.02em;-webkit-font-smoothing:antialiased;background:
@@ -37,7 +37,6 @@ body{margin:0;padding:36px 40px 70px;color:var(--ink);font-family:var(--f);
 .fcnr.bl{left:-26.5px;bottom:-26.5px}.fcnr.br{right:-26.5px;bottom:-26.5px}
 /* 上下长边的中点菱形，让框线有节奏 */
 .fmid{display:none}   /* 长边中点菱形取消 */
- background:#C9AE79;transform:rotate(45deg);box-shadow:0 0 0 2px #F2EBDB}
 .fmid.t{left:50%;top:-16.5px;margin-left:-2.5px}
 .fmid.b{left:50%;bottom:-16.5px;margin-left:-2.5px}
 .hero{position:relative;border-radius:16px;height:344px;margin:0 0 14px;
@@ -210,7 +209,7 @@ tr.cat .catnum{float:right;margin:22px 26px 0 0;padding:0 0 0 14px;font-size:11.
 .hl .box{flex:1 1 320px;border-radius:14px;padding:14px 16px;border:1px solid var(--line);
  background:linear-gradient(180deg,#FEFDFA,#F6F1E6);box-shadow:0 8px 20px rgba(122,101,68,.10)}
 .hl .box h3{margin:0 0 8px;font-size:12.5px;font-weight:400;letter-spacing:.14em;color:var(--gold-deep)}
-.hl .li{display:flex;justify-content:space-between;align-items:center;font-size:13px;padding:3px 0;color:#3E4655}
+.hl .li{display:flex;justify-content:space-between;align-items:center;font-size:13px;padding:3px 0;color:var(--ink)}
 .hl .li b{font-weight:400}
 .hl .li .u{color:var(--up)}.hl .li .d{color:var(--down)}
 .hl .li .cat{display:inline-block;min-width:34px;text-align:center;font-size:10.5px;line-height:1.5;
@@ -584,11 +583,19 @@ export const REPORT_CARD_STYLE = `
 .gt-k{flex:0 0 36px;color:#8A7A5E;font-size:10.5px;white-space:nowrap}
 .gt-v{flex:1;min-width:0}
 /* ④-1 变化记录流水（替代四格存量）：一行一类，只有变化的那类才点亮 */
-.evts{margin-top:9px;padding:2px 0 0;border-top:1px dashed rgba(201,174,121,.55)}
+/* 双层边线：外层一条暖金线，框内一圈更细的金线 */
+.evts{margin-top:9px;padding:8px 10px 4px;border-radius:8px;
+      border:1px solid rgba(178,158,120,.52);background:#FDFAF3;
+      box-shadow:inset 0 0 0 1px rgba(201,174,121,.30),inset 0 1px 0 rgba(255,255,255,.85)}
 .ev-r{display:flex;gap:8px;align-items:baseline;padding:3.5px 0;
       font-size:11.5px;line-height:1.5;color:#4F4636;
       border-bottom:1px solid rgba(201,174,121,.16)}
 .ev-r:last-child{border-bottom:0}
+/* 类别图标：16×20 的槽，徽章类的图标竖长，按高度收才和方图一样大；
+   没有图标的类别留一个看不见的槽，各行的类别名左缘才对齐 */
+.ev-i{flex:0 0 16px;width:16px;height:20px;align-self:flex-start;
+      margin-top:-1px;object-fit:contain;display:block}
+.ev-i.none{visibility:hidden}
 .ev-k{flex:0 0 46px;font-size:10.5px;letter-spacing:.06em;color:#8A7A5E;white-space:nowrap}
 .ev-v{flex:1;min-width:0;word-break:break-word}
 /* 无变化的那类：整行压暗，值写成「无」，让人一眼扫过就知道今天没动 */

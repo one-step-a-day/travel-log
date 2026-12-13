@@ -16,6 +16,7 @@ mod planner;
 mod portable;
 mod reminders;
 mod report;
+mod retention;
 mod sections;
 mod snapshots;
 mod tasks;
@@ -206,6 +207,9 @@ fn main() {
             report::bagstat_report_baseline,
             report::bagstat_report_areas,
             report::export_bagstat_report,
+            retention::snapshot_keep_days,
+            retention::set_snapshot_keep_days,
+            retention::delete_snapshots,
             icons::prefetch_icons,
             icons::stop_icon_prefetch,
             notices::cached_notices,

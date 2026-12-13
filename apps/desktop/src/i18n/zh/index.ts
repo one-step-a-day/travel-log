@@ -581,6 +581,30 @@ export const zh = {
     lastOfDay: "当日最后",
     /** A day holding one snapshot: it is both ends of that day. */
     onlyOfDay: "当日唯一",
+    /** The most days of snapshots the app keeps; none keeps them all. */
+    keepDays: "最大保存天数",
+    keepForever: "一直保存",
+    keepOption: (days: number) => `最近 ${days} 天`,
+    keepTitle: "删除超期快照",
+    keepConfirm: (days: number, count: number) =>
+      `将删除所有账号早于 ${days} 天前的 ${count} 份快照，删除后无法恢复。` +
+      `以后每次保存新快照时，程序都会自动维持这个上限。`,
+    keepDone: (days: number | null, gone: number) => {
+      if (days === null) return "已改为一直保存所有快照"
+      return gone > 0
+        ? `已删除 ${gone} 份超期快照，以后最多保存最近 ${days} 天`
+        : `已设为最多保存最近 ${days} 天，目前没有更早的快照`
+    },
+    /** Deleting the snapshots of a range of days, of the account shown. */
+    deleteRecords: "删除保存记录",
+    rangeFrom: "从",
+    rangeTo: "到",
+    rangeCount: (count: number) => `当前账号在这段时间有 ${count} 份快照`,
+    rangeTitle: "删除这段时间的快照",
+    rangeConfirm: (count: number, from: string, to: string) =>
+      `将删除当前账号 ${from} 至 ${to} 的 ${count} 份快照，删除后无法恢复。`,
+    rangeDone: (gone: number) => `已删除 ${gone} 份快照`,
+    recordsFailed: "删除保存记录失败",
     onlyChanged: "仅显示有变化",
     search: "搜索物品",
     /** The box that swaps our sections for the author's broad tabs. */
@@ -631,7 +655,7 @@ export const zh = {
     desktopNote: "产物默认放到桌面",
     /** The report file's own wording; it is a page of its own, not a panel. */
     report: {
-      title: (date: string) => `统计 ${date} · 背包材料`,
+      title: (date: string) => `旅行日志 ${date}`,
       fileName: (span: string) => `旅行日志_${span}_大体分类.html`,
       /** The workbook that goes with the report, and its sheets and notes. */
       bookFile: (span: string) => `旅行日志表_${span}_大体分类.xlsx`,
@@ -752,8 +776,9 @@ export const zh = {
         stars: (stars: string, max: string) => `${stars}/${max} 星`,
         acts: (count: string) => `${count} 幕`,
         fullStars: (count: string) => `满星 ${count}`,
-        stygianLine: (difficulty: string, done: number, total: number) =>
-          `难度 ${difficulty} · ${done}/${total} 通关`,
+        stygianDifficulty: (n: string) => `难度 ${n}`,
+        stygianSeconds: (n: number) => `总 ${n} 秒`,
+        stygianFirst: "本期首次",
         exploreLine: (name: string, from: string, to: string) => `${name} ${from}→${to}`,
         reputationLine: (city: string, from: string, to: string) => `${city} ${from}→${to} 级`,
         achievements: (from: number, to: number) => `${from}→${to}（+${to - from}）`,

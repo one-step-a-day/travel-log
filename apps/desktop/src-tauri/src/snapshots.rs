@@ -198,6 +198,9 @@ fn save(
         },
         "import finished"
     );
+    // The lock is let go first: the limit reads and deletes under its own.
+    drop(guard);
+    crate::retention::enforce(storage);
     Ok(outcome)
 }
 
@@ -574,7 +577,7 @@ fn video_search_url(keyword: &str, english: bool) -> Result<reqwest::Url, Snapsh
         .map_err(|err| SnapshotError::OpenLink(err.to_string()))
 }
 
-fn now_ms() -> i64 {
+pub(crate) fn now_ms() -> i64 {
     SystemTime::now()
         .duration_since(UNIX_EPOCH)
         .map_or(0, |elapsed| {

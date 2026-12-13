@@ -10,6 +10,7 @@
 
 import { names, overview } from "@/domain/gameData"
 import { type Json, list, num, record, str } from "@/domain/json"
+import { STYGIAN_SEASONS } from "@/domain/overviewData"
 import { text } from "@/i18n"
 import { monthDay } from "./format"
 
@@ -37,6 +38,9 @@ const CITIES: Record<string, { name: string }> = overview.cities
 const AREAS: Record<string, { city: number; total: number }> = overview.areas
 const ABYSS: Record<string, number> = overview.abyss
 const THEATER: Record<string, number> = overview.theater
+
+/** The number of the first Stygian season, for one the game's own table lacks. */
+const STYGIAN_FIRST_SEASON = 5_269_000
 
 const shown = (value: number | undefined) => (value === undefined ? "" : String(value))
 
@@ -244,19 +248,51 @@ function theaterLines(start: Json | undefined, end: Json | undefined): string[] 
   return [parts.join(" · ")]
 }
 
-/** Records of the Stygian fights cleared since the start. */
+/** Which season of the Stygian fights a record is: its place in the game's own table. */
+function stygianPeriod(season: number | undefined): string | null {
+  if (season === undefined) return null
+  const index = STYGIAN_SEASONS.findIndex(s => s.season === season)
+  return index >= 0 ? String(index + 1) : String(season - STYGIAN_FIRST_SEASON)
+}
+
+/**
+ * The Stygian fights cleared since the start, as one line: the hardest of
+ * them, the latest of those. The records are whole seasons, so a line each
+ * would say the same thing over and over.
+ */
 function stygianLines(start: Json | undefined, end: Json | undefined): string[] {
   const e = text.bagstat.report.events
   const was = list(record(record(start?.gi_endgame)?.stygian)?.records) ?? []
   const now = list(record(record(end?.gi_endgame)?.stygian)?.records) ?? []
   if (now.length <= was.length) return []
-  return now.slice(was.length).flatMap(item => {
+  const cleared = now.slice(was.length).flatMap(item => {
     const entry = record(item)
-    if (!entry) return []
-    const fights = list(entry.fights) ?? []
-    const done = fights.filter(fight => record(fight)?.done).length
-    return [e.stygianLine(shown(num(entry.difficulty)), done, fights.length)]
+    return entry ? [entry] : []
   })
+  const best = cleared.reduce<Json | undefined>((best, entry) => {
+    if (best === undefined) return entry
+    const hard = num(entry.difficulty) ?? 0
+    const bestHard = num(best.difficulty) ?? 0
+    if (hard > bestHard) return entry
+    if (hard === bestHard && (num(entry.at) ?? 0) >= (num(best.at) ?? 0)) return entry
+    return best
+  }, undefined)
+  if (best === undefined) return []
+  const season = num(best.season)
+  const period = stygianPeriod(season)
+  const difficulty = num(best.difficulty)
+  const seconds = (list(best.fights) ?? []).reduce(
+    (sum, fight) => sum + (num(record(fight)?.time) ?? 0),
+    0,
+  )
+  const parts = [
+    period === null ? e.thisPeriod : e.period(period),
+    ...(difficulty === undefined ? [] : [e.stygianDifficulty(shown(difficulty))]),
+    e.stygianSeconds(seconds),
+  ]
+  // A season the start already held was fought again, not cleared for the first time.
+  if (!was.some(item => num(record(item)?.season) === season)) parts.push(e.stygianFirst)
+  return [parts.join(" · ")]
 }
 
 /** The exploration points the export reports, by area id. */
@@ -399,7 +435,8 @@ export function eventsBlock(
   const idle = kinds.filter(kind => kind.lines.length === 0).map(kind => kind.label)
   const rows = hit.map(
     kind =>
-      `<div class="ev-r"><span class="ev-k">${kind.label}</span><span class="ev-v">${kind.lines
+      `<div class="ev-r">{{EVI:${kind.label}}}` +
+      `<span class="ev-k">${kind.label}</span><span class="ev-v">${kind.lines
         .map(escaped)
         .join("；")}</span></div>`,
   )

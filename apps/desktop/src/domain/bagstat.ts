@@ -167,7 +167,12 @@ const EXCLUDE_FURNITURE = new Set([
   "FlowingSweetness",
   "WarmthWithinTheGrainTrough",
   "StableSupport",
+  "NightWindsRoamWithEveningStars",
+  "SteadySteps",
 ])
+
+/** Quest items the same rule leaves out, which no type text tells apart. */
+const EXCLUDE_UNTRACKED = new Set(["IntricatelyPatternedButton"])
 
 /** Monster drops all sit in 112001~112999; judged by id, not by type text. */
 const MONSTER_ID_MIN = 112001
@@ -292,8 +297,8 @@ export function sectionOf(item: SectionInput): SectionHit {
   const { key, name, type, id, rules } = item
   const zh = name
 
-  // 1. Excluded: currencies not counted, furnishings
-  if (CURRENCY.has(key) || EXCLUDE_FURNITURE.has(key)) {
+  // 1. Excluded: currencies not counted, furnishings, quest items
+  if (CURRENCY.has(key) || EXCLUDE_FURNITURE.has(key) || EXCLUDE_UNTRACKED.has(key)) {
     return { section: UNSORTED, source: "excluded" }
   }
 

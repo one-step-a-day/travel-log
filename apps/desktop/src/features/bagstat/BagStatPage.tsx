@@ -5,6 +5,7 @@
 import { Button } from "@heroui/react"
 import { memo, type ReactNode, useEffect, useMemo, useState } from "react"
 import { CheckboxField } from "@/components/CheckboxField"
+import { ConfirmDelete } from "@/components/ConfirmDelete"
 import { EmptyState } from "@/components/EmptyState"
 import { FilterChip } from "@/components/FilterChip"
 import { LabeledSelect } from "@/components/LabeledSelect"
@@ -24,6 +25,7 @@ import {
   bagstatReportBaseline,
   exportBagstatReport,
 } from "@/lib/backend/report"
+import { deleteSnapshots, setSnapshotKeepDays, snapshotKeepDays } from "@/lib/backend/retention"
 import { revealFile } from "@/lib/backend/wishes"
 import {
   type FirstLast,
@@ -36,6 +38,7 @@ import {
 } from "@/lib/format"
 import { useBatches } from "@/lib/useBatches"
 import { useAccountStore } from "@/stores/accountStore"
+import { useSnapshotStore } from "@/stores/snapshotStore"
 import { BagStatCard } from "./BagStatCard"
 import {
   type BagStatGroup,
@@ -49,6 +52,7 @@ import {
 import { buildReport } from "./report/build"
 import { activeDays, eventsBlock } from "./report/events"
 import { buildBook } from "./report/xlsx"
+import { daysOf, expiredIds, idsBetween, KEEP_DAYS } from "./retention"
 import { pickSpan } from "./span"
 
 /** No snapshots of the account yet; a stable empty list. */
@@ -139,6 +143,95 @@ export function BagStatPage() {
   const pick = (key: keyof typeof products) => (next: boolean) =>
     useAccountStore.setState({ bagstatProducts: { ...products, [key]: next } })
 
+  // The most days of snapshots kept, what a change to it is waiting for, and
+  // the range of days the user is about to delete.
+  const [keepDays, setKeepDays] = useState<number | null>(null)
+  const [pending, setPending] = useState<{ days: number; ids: number[] } | null>(null)
+  const [rangeOpen, setRangeOpen] = useState(false)
+  const [from, setFrom] = useState<number | null>(null)
+  const [to, setTo] = useState<number | null>(null)
+  const [rangeIds, setRangeIds] = useState<number[] | null>(null)
+  const [busy, setBusy] = useState(false)
+  const [kept, setKept] = useState<string | null>(null)
+  const [recordsFailed, setRecordsFailed] = useState(false)
+
+  useEffect(() => {
+    void snapshotKeepDays()
+      .then(setKeepDays)
+      .catch(() => {})
+  }, [])
+
+  const keepOptions = [
+    { value: "", label: t.keepForever },
+    ...KEEP_DAYS.map(days => ({ value: String(days), label: t.keepOption(days) })),
+  ]
+  const dayOptions = daysOf(list).map(day => ({ value: String(day), label: formatDate(day) }))
+  const rangeCount = from === null || to === null ? 0 : idsBetween(list, from, to).length
+
+  /** A limit picked: stored at once when nothing is older than it, else asked for. */
+  async function chooseKeep(value: string) {
+    const days = value === "" ? null : Number(value)
+    if (days === null) {
+      await applyKeep(null, [])
+      return
+    }
+    // What is older than the limit comes from the list, which may still be on its way.
+    if (useSnapshotStore.getState().snapshots === null) await useSnapshotStore.getState().load()
+    const ids = expiredIds(useSnapshotStore.getState().snapshots ?? NONE, days, Date.now())
+    if (ids.length === 0) {
+      await applyKeep(days, [])
+      return
+    }
+    setPending({ days, ids })
+  }
+
+  async function applyKeep(days: number | null, ids: number[]) {
+    setBusy(true)
+    setRecordsFailed(false)
+    try {
+      await setSnapshotKeepDays(days)
+      const gone = ids.length > 0 ? await deleteSnapshots(ids) : 0
+      await useSnapshotStore.getState().load()
+      setKeepDays(days)
+      setKept(t.keepDone(days, gone))
+    } catch {
+      setRecordsFailed(true)
+    } finally {
+      setBusy(false)
+      setPending(null)
+    }
+  }
+
+  /** Opens the range on its oldest day, so nothing wider is picked by accident. */
+  function openRange() {
+    const days = daysOf(list)
+    const oldest = days[days.length - 1] ?? null
+    setFrom(oldest)
+    setTo(oldest)
+    setRangeOpen(true)
+  }
+
+  function askRange() {
+    if (from === null || to === null) return
+    setRangeIds(idsBetween(list, from, to))
+  }
+
+  async function applyRange(ids: number[]) {
+    setBusy(true)
+    setRecordsFailed(false)
+    try {
+      const gone = await deleteSnapshots(ids)
+      await useSnapshotStore.getState().load()
+      setKept(t.rangeDone(gone))
+      setRangeOpen(false)
+    } catch {
+      setRecordsFailed(true)
+    } finally {
+      setBusy(false)
+      setRangeIds(null)
+    }
+  }
+
   /**
    * Writes the report of the chosen span and the products ticked beside the
    * button: the page's rows for the bag, and the two exports for everything
@@ -199,17 +292,69 @@ export function BagStatPage() {
             </span>
           )}
         </div>
-        {readable.length > 1 && (
-          <div className="flex flex-wrap items-center gap-3">
-            <Span end={end} start={start} readable={readable} />
-            <CheckboxField
-              checked={daily}
-              label={t.dailyFirst}
-              onChange={next => useAccountStore.setState({ bagstatDaily: next })}
-            />
-          </div>
-        )}
+        <div className="flex flex-wrap items-center gap-3">
+          {readable.length > 1 && (
+            <>
+              <Span end={end} start={start} readable={readable} />
+              <CheckboxField
+                checked={daily}
+                label={t.dailyFirst}
+                onChange={next => useAccountStore.setState({ bagstatDaily: next })}
+              />
+            </>
+          )}
+          <LabeledSelect
+            label={t.keepDays}
+            value={keepDays === null ? "" : String(keepDays)}
+            options={keepOptions}
+            isDisabled={busy}
+            onChange={value => void chooseKeep(value)}
+          />
+          <Button
+            variant="secondary"
+            size="sm"
+            isDisabled={busy || dayOptions.length === 0}
+            onPress={openRange}
+          >
+            {t.deleteRecords}
+          </Button>
+        </div>
       </div>
+      {rangeOpen && (
+        <div className="flex flex-wrap items-center gap-3">
+          <LabeledSelect
+            label={t.rangeFrom}
+            value={from === null ? "" : String(from)}
+            options={dayOptions}
+            onChange={value => setFrom(Number(value))}
+          />
+          <LabeledSelect
+            label={t.rangeTo}
+            value={to === null ? "" : String(to)}
+            options={dayOptions}
+            onChange={value => setTo(Number(value))}
+          />
+          <span className="text-[12px] text-muted tabular">{t.rangeCount(rangeCount)}</span>
+          <Button
+            variant="danger"
+            size="sm"
+            isDisabled={busy || rangeCount === 0}
+            onPress={askRange}
+          >
+            {t.deleteRecords}
+          </Button>
+          <Button
+            variant="tertiary"
+            size="sm"
+            isDisabled={busy}
+            onPress={() => setRangeOpen(false)}
+          >
+            {text.confirmDelete.cancel}
+          </Button>
+        </div>
+      )}
+      {kept && <Notice tone="ok" detail={kept} />}
+      {recordsFailed && <Notice tone="err" detail={t.recordsFailed} />}
       {rows && rows.length > 0 && start && grouping !== "tabs" && (
         <p className="text-[12px] text-muted">{t.generateTabsOnly}</p>
       )}
@@ -294,6 +439,30 @@ export function BagStatPage() {
         ) : (
           <Tabbed rows={rows} onlyChanged={onlyChanged} />
         ))}
+      <ConfirmDelete
+        open={pending !== null}
+        title={t.keepTitle}
+        busy={busy}
+        onAnswer={remove => {
+          if (remove && pending) void applyKeep(pending.days, pending.ids)
+          else setPending(null)
+        }}
+      >
+        {pending === null ? "" : t.keepConfirm(pending.days, pending.ids.length)}
+      </ConfirmDelete>
+      <ConfirmDelete
+        open={rangeIds !== null}
+        title={t.rangeTitle}
+        busy={busy}
+        onAnswer={remove => {
+          if (remove && rangeIds) void applyRange(rangeIds)
+          else setRangeIds(null)
+        }}
+      >
+        {rangeIds === null || from === null || to === null
+          ? ""
+          : t.rangeConfirm(rangeIds.length, formatDate(from), formatDate(to))}
+      </ConfirmDelete>
     </div>
   )
 }

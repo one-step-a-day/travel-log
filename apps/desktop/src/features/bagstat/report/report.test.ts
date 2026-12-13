@@ -8,11 +8,13 @@ import { describe, expect, it } from "vitest"
 import type { BagStatSection } from "@/domain/bagstat"
 import { overview } from "@/domain/gameData"
 import type { MaterialTab } from "@/domain/names"
+import { STYGIAN_SEASONS } from "@/domain/overviewData"
 import type { BagStatRow } from "@/features/bagstat/compare"
 import { text } from "@/i18n"
 import { buildReport } from "./build"
 import { activeDays, eventsBlock } from "./events"
 import { grouped, heroIndex, signed, span } from "./format"
+import { REPORT_CARD_STYLE, REPORT_STYLE } from "./style"
 import { buildBook } from "./xlsx"
 
 const t = text.bagstat.report
@@ -20,6 +22,11 @@ const tabs = text.materials.tabs
 const regions = text.bagstat.regions
 const at = (y: number, m: number, d: number, h = 0, min = 0, s = 0) =>
   new Date(y, m - 1, d, h, min, s).getTime()
+
+/** The latest season the game's own table holds, and the period that makes it. */
+const lastSeason = STYGIAN_SEASONS.at(-1)
+if (lastSeason === undefined) throw new Error("the bundled overview has no Stygian season")
+const lastPeriod = String(STYGIAN_SEASONS.length)
 
 function row(
   key: string,
@@ -169,7 +176,7 @@ describe("the report's blocks", () => {
   })
 
   it("writes the span, the date and its own name", () => {
-    expect(html).toContain("<title>统计 2026-12-10 · 背包材料</title>")
+    expect(html).toContain("<title>旅行日志 2026-12-10</title>")
     expect(html).toContain("2026-12-09 11:44:59")
     expect(html).toContain("2026-12-10 09:49:46")
     expect(html).toContain(t.spanHours(22, 5))
@@ -220,7 +227,20 @@ describe("the report's growth block", () => {
     gi_tasks: { abyss: { stars: 33, start: 1593532800, maxStars: 36 } },
     gi_endgame: {
       theater: { season: 1, acts: 3, difficulty: 1, level: 1, maxStars: 12 },
-      stygian: { records: [{ difficulty: 4, fights: [{ done: true }, { done: false }] }] },
+      stygian: {
+        records: [
+          {
+            season: lastSeason.season,
+            difficulty: 5,
+            at: 1_794_538_352,
+            fights: [
+              { done: true, time: 114 },
+              { done: true, time: 43 },
+              { done: true, time: 119 },
+            ],
+          },
+        ],
+      },
     },
     gi_exploration: { explore: explore(0), reputation: { "1": 9 } },
     gi_achievements: [1, 2, 3, 4, 5],
@@ -247,7 +267,14 @@ describe("the report's growth block", () => {
     expect(block).toContain(t.events.newMaxArtifacts(1, "冒险家×1"))
     expect(block).toContain(t.events.stars("33", "36"))
     expect(block).toContain(t.events.acts("3"))
-    expect(block).toContain(t.events.stygianLine("4", 1, 2))
+    expect(block).toContain(
+      [
+        t.events.period(lastPeriod),
+        t.events.stygianDifficulty("5"),
+        t.events.stygianSeconds(276),
+        t.events.stygianFirst,
+      ].join(" · "),
+    )
     expect(block).toContain("→100%")
     expect(block).toContain(t.events.reputationLine(regions.mondstadt, "8", "9"))
     expect(block).toContain(t.events.achievements(3, 5))
@@ -263,6 +290,24 @@ describe("the report's growth block", () => {
     const some = eventsBlock(before, { ...before, gi_achievements: [1, 2, 3, 4] }, null)
     expect(some).toContain(`<span class="ev-k">${t.events.achievement}</span>`)
     expect(some).toContain(t.events.idle(`${t.events.character} · ${t.events.friendship}`))
+  })
+
+  it("leaves each kind's icon to the backend, and a kind that did not move without one", () => {
+    expect(eventsBlock(before, after, 1635)).toContain(`{{EVI:${t.events.character}}}`)
+    expect(eventsBlock(before, before, null)).not.toContain("{{EVI:")
+  })
+
+  it("reports the hardest Stygian season cleared, and that one alone", () => {
+    const records = [
+      { season: lastSeason.season - 2, difficulty: 5, at: 100, fights: [{ time: 10 }] },
+      { season: lastSeason.season, difficulty: 5, at: 200, fights: [{ time: 114 }, { time: 43 }] },
+      { season: lastSeason.season - 1, difficulty: 4, at: 300, fights: [{ time: 50 }] },
+    ]
+    const after = { ...before, gi_endgame: { ...before.gi_endgame, stygian: { records } } }
+    const block = eventsBlock(before, after, null)
+    expect(block).toContain(t.events.stygianSeconds(157))
+    expect(block).not.toContain(t.events.stygianSeconds(10))
+    expect(block).not.toContain(t.events.stygianSeconds(50))
   })
 
   it("reports exploration by area once the game's own names are at hand", () => {
@@ -360,5 +405,28 @@ describe("the report's workbook", () => {
     expect(notes).toContain(t.bookCounts(10, 9))
     expect(notes).toContain(t.bookUnnamed(1))
     expect(notes).toContain(t.bookBasis)
+  })
+})
+
+describe("the report's stylesheet", () => {
+  it("is whole: no block left open, none closed without a rule, no doubled semicolon", () => {
+    for (const style of [REPORT_STYLE, REPORT_CARD_STYLE]) {
+      let depth = 0
+      let lowest = 0
+      for (const ch of style) {
+        if (ch === "{") depth += 1
+        else if (ch === "}") lowest = Math.min(lowest, --depth)
+      }
+      expect(lowest).toBe(0)
+      expect(depth).toBe(0)
+      expect(style).not.toContain(";;")
+    }
+  })
+
+  it("keeps the warm ink and the double gold line the report project settled on", () => {
+    expect(REPORT_STYLE).toContain("--ink:#4E4336")
+    expect(REPORT_CARD_STYLE).toContain(".evts{")
+    expect(REPORT_CARD_STYLE).toContain("inset 0 0 0 1px rgba(201,174,121,.30)")
+    expect(REPORT_CARD_STYLE).toContain(".ev-i.none{visibility:hidden}")
   })
 })

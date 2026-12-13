@@ -598,6 +598,30 @@ export const en: Text = {
     lastOfDay: "Last of day",
     /** A day holding one snapshot: it is both ends of that day. */
     onlyOfDay: "Only of day",
+    /** The most days of snapshots the app keeps; none keeps them all. */
+    keepDays: "Keep at most",
+    keepForever: "Keep everything",
+    keepOption: (days: number) => `Last ${days} days`,
+    keepTitle: "Delete expired snapshots",
+    keepConfirm: (days: number, count: number) =>
+      `This deletes ${count} snapshots of every account older than ${days} days, and cannot be ` +
+      `undone. Moongazer then keeps to this limit each time a snapshot is saved.`,
+    keepDone: (days: number | null, gone: number) => {
+      if (days === null) return "Every snapshot is kept from now on"
+      return gone > 0
+        ? `${gone} expired snapshots deleted; at most the last ${days} days are kept`
+        : `At most the last ${days} days are kept; nothing is older yet`
+    },
+    /** Deleting the snapshots of a range of days, of the account shown. */
+    deleteRecords: "Delete saved records",
+    rangeFrom: "From",
+    rangeTo: "To",
+    rangeCount: (count: number) => `${count} snapshots of this account in these days`,
+    rangeTitle: "Delete these days' snapshots",
+    rangeConfirm: (count: number, from: string, to: string) =>
+      `This deletes ${count} snapshots of the current account from ${from} to ${to}, and cannot be undone.`,
+    rangeDone: (gone: number) => `${gone} snapshots deleted`,
+    recordsFailed: "Deleting the saved records failed",
     onlyChanged: "Changed only",
     search: "Search items",
     /** The box that swaps our sections for the author's broad tabs. */
@@ -648,7 +672,7 @@ export const en: Text = {
     desktopNote: "The files go to the Desktop",
     /** The report file's own wording; it is a page of its own, not a panel. */
     report: {
-      title: (date: string) => `统计 ${date} · 背包材料`,
+      title: (date: string) => `旅行日志 ${date}`,
       fileName: (span: string) => `旅行日志_${span}_大体分类.html`,
       /** The workbook that goes with the report, and its sheets and notes. */
       bookFile: (span: string) => `旅行日志表_${span}_大体分类.xlsx`,
@@ -769,8 +793,9 @@ export const en: Text = {
         stars: (stars: string, max: string) => `${stars}/${max} 星`,
         acts: (count: string) => `${count} 幕`,
         fullStars: (count: string) => `满星 ${count}`,
-        stygianLine: (difficulty: string, done: number, total: number) =>
-          `难度 ${difficulty} · ${done}/${total} 通关`,
+        stygianDifficulty: (n: string) => `难度 ${n}`,
+        stygianSeconds: (n: number) => `总 ${n} 秒`,
+        stygianFirst: "本期首次",
         exploreLine: (name: string, from: string, to: string) => `${name} ${from}→${to}`,
         reputationLine: (city: string, from: string, to: string) => `${city} ${from}→${to} 级`,
         achievements: (from: number, to: number) => `${from}→${to}（+${to - from}）`,
