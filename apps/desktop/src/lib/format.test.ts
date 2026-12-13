@@ -5,6 +5,7 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest"
 import { text } from "@/i18n"
 import {
   formatAmount,
+  formatAmountFine,
   formatAmounts,
   formatDate,
   formatDateTime,
@@ -81,6 +82,20 @@ describe("formatNumber", () => {
     expect(formatNumber(1_234_567)).toBe("1,234,567")
     expect(formatNumber(-3_280)).toBe("-3,280")
     expect(formatNumber(1_234.6)).toBe("1,235")
+  })
+})
+
+describe("formatAmountFine", () => {
+  const { units } = text.number
+
+  it("writes millions and up down to the ten thousand", () => {
+    expect(formatAmountFine(644_800)).toBe("645K")
+    expect(formatAmountFine(104_532_123)).toBe("104.53M")
+    expect(formatAmountFine(1_045_321_234)).toBe("1.0453B")
+    setNumberStyle("wan")
+    expect(formatAmountFine(104_532_123)).toBe(`1.0453${units.hundredMillion}`)
+    expect(formatAmountFine(100_000_000)).toBe(`1${units.hundredMillion}`)
+    expect(formatAmountFine(12_345_678)).toBe(`1,235${units.tenThousand}`)
   })
 })
 
@@ -187,8 +202,9 @@ describe("formatDuration", () => {
 })
 
 describe("maskUid", () => {
-  it("keeps the first digit and hides each other digit", () => {
-    expect(maskUid(987654321)).toBe("9••••••••")
+  it("keeps the first and last three digits and hides the rest", () => {
+    expect(maskUid(987654321)).toBe("9•••••321")
+    expect(maskUid(1234)).toBe("1•••")
     expect(maskUid(5)).toBe("5")
   })
 })

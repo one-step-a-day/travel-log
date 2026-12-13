@@ -5,8 +5,6 @@ import { Button } from "@heroui/react"
 import { RotateCw } from "lucide-react"
 import { Panel } from "@/components/Panel"
 import { StatusDot, type Tone } from "@/components/StatusDot"
-import { Switch } from "@/components/Switch"
-import { Row } from "@/features/settings/parts"
 import { text } from "@/i18n"
 import { cn } from "@/lib/cn"
 import { type UpdateStatus, useUpdateStore } from "@/stores/updateStore"
@@ -40,7 +38,6 @@ export function UpdateCard() {
   const progress = useUpdateStore(s => s.progress)
   const failed = useUpdateStore(s => s.failed)
   const error = useUpdateStore(s => s.error)
-  const autoCheck = useUpdateStore(s => s.autoCheck)
   const version = update?.version ?? ""
 
   const message = {
@@ -98,17 +95,6 @@ export function UpdateCard() {
             {status === "ready" ? text.update.restart : text.update.openPage}
           </Button>
         )}
-      </div>
-      {/* The row as on the settings page; its padding stands in for the card's. */}
-      <div className="-mb-3 flex flex-col">
-        <Row title={text.update.autoCheck} hint={text.update.autoCheckHint}>
-          <Switch
-            checked={autoCheck}
-            label={text.update.autoCheck}
-            disabled={disabled}
-            onChange={on => useUpdateStore.getState().setAutoCheck(on)}
-          />
-        </Row>
       </div>
     </Panel>
   )

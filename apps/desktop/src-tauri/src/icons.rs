@@ -18,7 +18,7 @@ use std::time::{Duration, Instant};
 use anyhow::{Result, bail};
 use reqwest::Client;
 use serde::Serialize;
-use tauri::http::header::{CACHE_CONTROL, CONTENT_TYPE};
+use tauri::http::header::{ACCESS_CONTROL_ALLOW_ORIGIN, CACHE_CONTROL, CONTENT_TYPE};
 use tauri::http::{HeaderValue, Request, Response, StatusCode};
 use tauri::{AppHandle, Emitter, Manager, Runtime, UriSchemeContext, UriSchemeResponder};
 
@@ -313,6 +313,8 @@ fn png(bytes: Vec<u8>) -> Response<Vec<u8>> {
         CACHE_CONTROL,
         HeaderValue::from_static("max-age=31536000, immutable"),
     );
+    // Lets a CSS mask, which loads across origins, read the white glyphs.
+    headers.insert(ACCESS_CONTROL_ALLOW_ORIGIN, HeaderValue::from_static("*"));
     response
 }
 
@@ -338,6 +340,11 @@ impl Host {
             Self::Enka => "enka",
             Self::Yatta => "yatta",
         }
+    }
+
+    /// Snap's host answers an icon it lacks with a 200 HTML page, not a 404.
+    fn page_means_missing(self, content_type: Option<&str>) -> bool {
+        matches!(self, Self::Snap) && content_type.is_some_and(|t| t.starts_with("text/html"))
     }
 
     fn url(self, name: &str) -> String {
@@ -371,7 +378,7 @@ impl Host {
 /// `/meta.json` lists them, or `None` for the kinds it does not have:
 /// furnishings, element and profile frame icons among them.
 fn snap_dir(name: &str) -> Option<&'static str> {
-    const DIRS: [(&str, &str); 12] = [
+    const DIRS: [(&str, &str); 14] = [
         ("UI_AvatarIcon_", "AvatarIcon"),
         ("UI_ItemIcon_", "ItemIcon"),
         ("UI_Talent_", "Talent"),
@@ -384,6 +391,8 @@ fn snap_dir(name: &str) -> Option<&'static str> {
         ("UI_Beyd_Avatar_", "BeydAvatar"),
         ("UI_Beyd_HallThemeIcon_", "BeydHallThemeIcon"),
         ("UI_MonsterIcon_", "MonsterIcon"),
+        ("UI_GachaTypeIcon_", "GachaTypeIcon"),
+        ("UI_BtnIcon_RelicType", "RelicTypeIcon"),
     ];
     // The Lunar Arcana: a compact face (_01), its full art (_01_1), the back and the background.
     if let Some(card) = name.strip_prefix("UI_RoleCombat_Tarot_") {
@@ -438,7 +447,7 @@ async fn download(client: &Client, dir: &Path, name: &str, log: bool) -> Downloa
     let mut missing = true;
     for host in hosts(name) {
         let started = Instant::now();
-        match fetch(client, &host.url(name)).await {
+        match fetch(client, host, &host.url(name)).await {
             Ok(Some(bytes)) => {
                 if log {
                     tracing::info!(
@@ -475,16 +484,21 @@ async fn download(client: &Client, dir: &Path, name: &str, log: bool) -> Downloa
     }
 }
 
-/// The PNG at `url`, or `None` on 404. Errors leave out the URL, which names
-/// the icon.
-async fn fetch(client: &Client, url: &str) -> Result<Option<Vec<u8>>> {
+/// The PNG at `url`, or `None` when `host` lacks it. Errors leave out the
+/// URL, which names the icon.
+async fn fetch(client: &Client, host: Host, url: &str) -> Result<Option<Vec<u8>>> {
     let mut response = client
         .get(url)
         .send()
         .await
         .map_err(reqwest::Error::without_url)?;
     match response.status() {
-        StatusCode::OK => {}
+        StatusCode::OK => {
+            let content_type = response.headers().get(reqwest::header::CONTENT_TYPE);
+            if host.page_means_missing(content_type.and_then(|t| t.to_str().ok())) {
+                return Ok(None);
+            }
+        }
         StatusCode::NOT_FOUND => return Ok(None),
         status => bail!("status {status}"),
     }
@@ -574,6 +588,14 @@ mod tests {
         assert_eq!(hosts("UI_AvatarIcon_Shougun"), [Snap, Enka, Yatta]);
         assert_eq!(hosts("UI_RelicIcon_15031_4"), [Snap, Enka, Yatta]);
         assert_eq!(hosts("Skill_A_Catalyst_MD"), [Snap, Enka, Yatta]);
+    }
+
+    #[test]
+    fn only_snaps_html_page_means_an_icon_is_missing() {
+        assert!(Host::Snap.page_means_missing(Some("text/html; charset=utf-8")));
+        assert!(!Host::Snap.page_means_missing(Some("image/png")));
+        assert!(!Host::Snap.page_means_missing(None));
+        assert!(!Host::Enka.page_means_missing(Some("text/html")));
     }
 
     #[test]

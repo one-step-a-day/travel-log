@@ -52,8 +52,8 @@ export const furnishingPage: Text["furnishingPage"] = {
   wholeMissing: "Inventory counts not read",
   primogems: "Companion Primogems left",
   primogemsLine: (claimed: number, total: number) => `Claimed ${n(claimed)} / ${n(total)}`,
-  claimNeedNote:
-    "Only sets with rewards left to claim are counted. When several sets need the same furnishing, the set that needs the most is counted (it can be taken down after claiming and used for the next set).",
+  needNote: filter =>
+    `${{ all: "All sets are counted.", notLearned: "Only sets with blueprints not learned are counted.", claimable: "Only sets with rewards left to claim are counted." }[filter]} When several sets need the same furnishing, the set that needs the most is counted (it can be taken down after claiming and used for the next set).`,
   indoor: "Indoor",
   outdoor: "Outdoor",
   kinds: (kinds: number, pieces: number) =>
@@ -99,7 +99,7 @@ export const furnishingPage: Text["furnishingPage"] = {
   blueprintPrice: "Blueprint sold by Tubby: ",
   coins: "Realm Currency to buy",
   coinsWhole: "Realm Currency to buy (whole set)",
-  coinsHave: (have: number) => `${n(have)} held`,
+  coinsHave: (have: number) => `${n(have)} in inventory`,
   coinsNote:
     "Counts the blueprints not learned (set blueprints included) and the furnishings to buy that Tubby sells.",
   coinsOther: (kinds: number) =>
@@ -170,12 +170,19 @@ export const cookingPage: Text["cookingPage"] = {
     learning: "Incomplete",
     mastered: "Complete",
   },
-  showSpecials: "Show special dishes",
+  shownMenu: "Show",
+  shownHidden: (count: number) => `Show · ${n(count)} hidden`,
+  shownLine: "When off, such recipes not yet learned are neither listed nor counted.",
+  shownEnded: "Recipes past their deadline",
+  shownEndedHint: "Events, collabs and the like that have ended",
+  shownOtherServer: "Recipes of other servers",
+  shownOtherServerHint: "Not given on this account's server",
   search: "Search dishes",
   columns: {
     recipe: "Dish",
     type: "Type",
     proficiency: "Proficiency",
+    special: "Special dish",
     source: "How to obtain",
     status: "Status",
   },
@@ -206,8 +213,6 @@ export const cookingPage: Text["cookingPage"] = {
     quest: (type: string, quest: string) => `Reward from the ${type} ${quoted(quest)}`,
     separator: "; ",
   },
-  footnote:
-    "Learned recipes and Proficiency are read when you log in to the game. Where the game data does not say how to obtain a recipe, that information is compiled with reference to the Genshin Impact Wiki and other sources.",
   noMatch: "No matching dishes",
   notRead: "Recipes were not read in this snapshot.",
 }
@@ -451,13 +456,11 @@ export const arcanaPage: Text["arcanaPage"] = {
     "In Co-Op Mode with friends (outside the Serenitea Pot), use the Lunar Arcana Case to exchange Lunar Arcana.",
   close: "Close",
   siteTitle: "Open the Lunar Arcana exchange site?",
-  siteBody:
-    "The exchange site (las.bettergi.com) is a third-party site of the BetterGI project, not related to Moongazer. It opens in your browser.",
-  siteCopied: (kinds: number, copies: number) =>
-    `The Box code has been copied to the clipboard (${n(kinds)} kinds, ${counted(copies, "card")}, no UID). On the site, paste it under 我的 → 导入圣牌 Box (Import Box).`,
-  siteCapped: (kinds: number) =>
-    `${counted(kinds, "kind")} held more than 9 times; the Box code records them as 9.`,
-  siteUid: "The exchange site asks for your UID and uploads it to its server.",
+  siteBody: "las.bettergi.com opens in your browser.",
+  siteSends: (kinds: number, copies: number, uid: boolean) =>
+    `las.bettergi.com opens in your browser with your card counts (${counted(kinds, "kind")}, ${counted(copies, "card")})${uid ? " and UID" : ""}. Confirm on the site to import them.`,
+  siteCapped: (kinds: number) => `${counted(kinds, "kind")} held more than 9 times: imported as 9.`,
+  siteNote: "The exchange site is run by BetterGI.",
   cancel: "Cancel",
   openFailed: "Could not open the browser",
 }

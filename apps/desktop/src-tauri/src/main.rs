@@ -5,6 +5,9 @@
 
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
+#[cfg(all(unix, not(target_os = "linux")))]
+compile_error!("Moongazer's Unix support is Linux-only; macOS is not supported yet");
+
 mod background;
 mod capture;
 mod data_location;
@@ -14,21 +17,36 @@ mod logging;
 mod notices;
 mod planner;
 mod portable;
+mod protocol;
 mod reminders;
 mod report;
 mod retention;
 mod sections;
 mod snapshots;
+#[cfg(windows)]
+mod startup;
+#[cfg(target_os = "linux")]
+#[path = "startup_linux.rs"]
+mod startup;
 mod tasks;
 mod text;
 mod update;
 mod update_route;
 mod user_agent;
+#[cfg(windows)]
 mod webview2;
+#[cfg(windows)]
 #[expect(
     unsafe_code,
     reason = "the app's one Windows FFI module: dialogs, and auto sync's elevation and pipes"
 )]
+mod win;
+#[cfg(target_os = "linux")]
+#[expect(
+    unsafe_code,
+    reason = "the app's Unix FFI module: process scanning and peer credentials"
+)]
+#[path = "win_unix.rs"]
 mod win;
 mod wishes;
 
@@ -36,6 +54,7 @@ use anyhow::Context;
 use tauri::window::Color;
 use tauri::{Manager, Theme};
 use tauri_plugin_decorum::WebviewWindowExt;
+use tauri_plugin_dialog::DialogExt;
 
 /// `--background` of the dark theme in index.css.
 const DARK_BACKGROUND: Color = Color(0x14, 0x1c, 0x30, 0xff);
@@ -67,6 +86,7 @@ fn main() {
         fatal(info.payload_as_str().unwrap_or("unknown error"));
     }));
 
+    #[cfg(windows)]
     if !webview2::check() {
         return;
     }
@@ -103,15 +123,20 @@ fn main() {
     };
 
     let result = tauri::Builder::default()
-        // First, so a second launch only shows the running app and goes away.
-        .plugin(tauri_plugin_single_instance::init(|app, _, _| {
-            background::show_main(app);
+        // First, so subsequent launches deliver their callback to the existing app.
+        .plugin(tauri_plugin_single_instance::init(|app, args, _| {
+            let by_windows = startup::launched(&args);
+            protocol::dispatch(app, args);
+            if !by_windows {
+                background::show_main(app);
+            }
         }))
         .plugin(tauri_plugin_decorum::init())
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_notification::init())
         .plugin(tauri_plugin_opener::init())
         .plugin(tauri_plugin_updater::Builder::new().build())
+        .manage(protocol::restart_env(tauri::Env::default()))
         .manage(mode)
         .manage(hutao::ImportState::default())
         .manage(hutao::cloud::RestoreState::default())
@@ -140,13 +165,28 @@ fn main() {
             if window.theme()? == Theme::Dark {
                 window.set_background_color(Some(DARK_BACKGROUND))?;
             }
-            window.show()?;
+            // Started by Windows it stays in the tray, if set so.
+            if startup::launched(std::env::args_os()) {
+                background::set_page_shown(app.handle(), false);
+            } else {
+                window.show()?;
+            }
+            if protocol::dispatch(app.handle(), std::env::args_os()) {
+                // An authorization in a process that already exited has no verifier.
+                // Show only static text; never persist or forward the callback.
+                let labels = text::text();
+                app.dialog()
+                    .message(labels.hutao_restart_login)
+                    .title(labels.app_name)
+                    .show(|_| {});
+            }
             background::tray(app.handle())?;
             background::on_notification_click(app.handle())?;
-            app.manage(capture::service::AutoSync::spawn(
-                app.handle(),
-                window.hwnd().ok().map(|hwnd| hwnd.0 as isize),
-            ));
+            #[cfg(windows)]
+            let owner = window.hwnd().ok().map(|hwnd| hwnd.0 as isize);
+            #[cfg(target_os = "linux")]
+            let owner = None;
+            app.manage(capture::service::AutoSync::spawn(app.handle(), owner));
             tracing::info!(
                 version = %app.package_info().version,
                 portable = is_portable,
@@ -159,6 +199,8 @@ fn main() {
             background::notify,
             background::set_language,
             background::set_close_quits,
+            startup::start_with_windows,
+            startup::set_start_with_windows,
             snapshots::import_snapshot,
             snapshots::keep_snapshot,
             snapshots::delete_snapshot,

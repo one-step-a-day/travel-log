@@ -12,8 +12,8 @@ export const planner = {
   subtitle: (time: string, goals: number, off: number) =>
     `背包 ${time} · ${n(goals)} 个目标${off > 0 ? `（${n(off)} 个已停用）` : ""} · 规划按账号分别保存`,
   live: "实时",
-  settings: "设定",
-  settingsLabel: "规划设定",
+  settings: "设置",
+  settingsLabel: "规划设置",
   focusLabel: "优先顺序",
   focus: { important: "按重要度", ready: "按材料够" },
   focusDetail: [
@@ -47,6 +47,8 @@ export const planner = {
   emptyDetail: "点击上方的“添加角色”或“添加武器”。",
   tags: {
     unowned: "未拥有",
+    /** An owned character's base talent levels on the pick tile: "天赋 10/10/10". */
+    talentLine: (auto: number, skill: number, burst: number) => `天赋 ${auto}/${skill}/${burst}`,
     otherElement: "其他元素",
     missing: "背包中未找到",
     custom: "自定义",

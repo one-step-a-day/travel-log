@@ -73,8 +73,7 @@ const NO_KEY_GRACE: Duration = Duration::from_secs(15);
 /// ...but only once the server sent this many frames within one burst window
 /// (see `worker`): a login's data is a few MB in thousands of frames, while a
 /// game idling at its title screen sends almost nothing. Counting all frames
-/// since the connection read as "no key" at the title screen, first right
-/// away (2026-11-18), then after a long idle (2026-11-21).
+/// since the connection would read an idle title screen as "no key".
 pub(super) const LOGIN_BURST_FRAMES: u64 = 300;
 /// How long the capture mode gets to exit after a goodbye.
 const EXIT_WAIT: Duration = Duration::from_secs(5);
@@ -214,6 +213,7 @@ enum Event {
     /// Another way of capturing was picked in the settings.
     Method(Method),
     /// Npcap was just installed: a failed capture retries now.
+    #[cfg(windows)]
     NpcapInstalled,
     // The rest come from a run's own threads and name the run, so a late
     // event from a run that ended never touches the next one.
@@ -373,6 +373,7 @@ impl AutoSync {
         self.send(Event::Method(method));
     }
 
+    #[cfg(windows)]
     pub fn npcap_installed(&self) {
         self.send(Event::NpcapInstalled);
     }
@@ -598,6 +599,7 @@ impl Supervisor {
                     }
                 }
             }
+            #[cfg(windows)]
             Event::NpcapInstalled => {
                 if let Some(run) = &mut self.run
                     && let Capture::Failed { retry_at } = &mut run.capture
@@ -1349,7 +1351,7 @@ impl Supervisor {
     }
 
     fn scan_game(&mut self) {
-        let found = crate::win::capture::find_process(&GAME_PROCESSES, &mut self.processes);
+        let found = crate::win::find_process(&GAME_PROCESSES, &mut self.processes);
         match (&self.game, found) {
             (None, Some(found)) => {
                 self.game = Some(Game {

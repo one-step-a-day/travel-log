@@ -5,9 +5,10 @@ import type { ReactNode } from "react"
 import { ClearFilters } from "@/components/EmptyState"
 import { FilterChip } from "@/components/FilterChip"
 import { GameIcon } from "@/components/GameIcon"
+import { GlyphIcon } from "@/components/GlyphIcon"
 import { iconTone } from "@/components/RarityChip"
 import { useTip } from "@/components/Tip"
-import { ELEMENT_ICONS, ELEMENTS, WEAPON_TYPES } from "@/domain/elements"
+import { ELEMENT_ICONS, ELEMENTS, WEAPON_TYPE_ICONS, WEAPON_TYPES } from "@/domain/elements"
 import { characterData, lookup } from "@/domain/names"
 import { text } from "@/i18n"
 import { cn } from "@/lib/cn"
@@ -58,12 +59,23 @@ export function GoalPicker(props: Props) {
         <ChipGroup
           label={t.filters.weapon}
           value={filters.weapon}
-          options={WEAPON_TYPES.map(type => ({ value: type, label: text.game.weaponTypes[type] }))}
+          options={WEAPON_TYPES.map(type => ({
+            value: type,
+            label: text.game.weaponTypes[type],
+            glyph: WEAPON_TYPE_ICONS[type],
+          }))}
           onChange={weapon => set({ weapon })}
         />
       </div>
       <ul className="grid h-[52vh] grid-cols-[repeat(auto-fill,minmax(100px,1fr))] content-start gap-1.5 overflow-y-auto pr-1 [scrollbar-gutter:stable]">
-        {onCustom && <Tile name={t.addCustom[kind]} placeholder="?" onPick={onCustom} />}
+        {onCustom && (
+          <Tile
+            name={t.addCustom[kind]}
+            placeholder="?"
+            talents={kind === "character" ? "" : undefined}
+            onPick={onCustom}
+          />
+        )}
         {options.length === 0 && (
           <li className="col-span-full flex flex-col items-center gap-3 py-6 text-center text-muted">
             {t.noMatch}
@@ -78,6 +90,7 @@ export function GoalPicker(props: Props) {
             rarity={option.rarity}
             note={option.note}
             detail={option.detail}
+            talents={option.talents}
             badge={option.wielder ? <Wielder wielder={option.wielder} /> : undefined}
             onPick={() => onPick(option)}
           />
@@ -90,7 +103,7 @@ export function GoalPicker(props: Props) {
 type ChipGroupProps<T> = {
   label: string
   value: T | null
-  options: readonly { value: T; label: string; icon?: string }[]
+  options: readonly { value: T; label: string; icon?: string; glyph?: string }[]
   onChange: (value: T | null) => void
 }
 
@@ -131,6 +144,7 @@ function ChipGroup<T extends string | number>({
             onPress={() => onChange(option.value)}
             className="h-7 px-2.5"
           >
+            {option.glyph && <GlyphIcon icon={option.glyph} className="size-4" />}
             {option.label}
           </FilterChip>
         ),
@@ -146,12 +160,15 @@ type TileProps = {
   rarity?: number
   note?: string
   detail?: string
+  /** A line under the note, kept empty so tiles line up; none for weapons. */
+  talents?: string
   badge?: ReactNode
   onPick: () => void
 }
 
-function Tile({ name, icon, placeholder, rarity, note, detail, badge, onPick }: TileProps) {
-  const more = detail ?? note
+function Tile(props: TileProps) {
+  const { name, icon, placeholder, rarity, note, detail, talents, badge, onPick } = props
+  const more = [detail ?? note, talents].filter(Boolean).join(" · ")
   const tip = useTip<HTMLLIElement>(
     <>
       <span className="font-semibold">{name}</span>
@@ -179,6 +196,11 @@ function Tile({ name, icon, placeholder, rarity, note, detail, badge, onPick }: 
         <span className="h-4 w-full truncate text-center text-[11px] text-muted leading-4">
           {note}
         </span>
+        {talents !== undefined && (
+          <span className="h-4 w-full truncate text-center text-[11px] text-muted leading-4 tabular">
+            {talents}
+          </span>
+        )}
       </button>
       {tip.bubble}
     </li>

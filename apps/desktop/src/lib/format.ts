@@ -196,6 +196,21 @@ function inUnit(n: number, [size, name]: Unit, round: (n: number) => number, mor
   }
 }
 
+/**
+ * As formatAmount, but from a million (K, M and B) or a hundred million (the
+ * Chinese units) on, written down to the ten thousand: "104.53M", or 1.0453
+ * hundred million; four decimals at most, as in "1.0453B".
+ */
+export function formatAmountFine(n: number) {
+  const unit = UNITS[numberStyle].find(([size]) => Math.abs(n) >= size)
+  if (!unit || unit[0] < 1e6) return formatAmount(n)
+  const [size, name] = unit
+  const digits = Math.min(4, Math.log10(size / 1e4))
+  // Scaled before dividing, as in inUnit.
+  const value = Math.round((n * 10 ** digits) / size) / 10 ** digits
+  return text.number.unit(groupedDecimals.format(value), name)
+}
+
 /** "+160" or "-3"; from 10,000 on, in the units the settings name. */
 export function formatDelta(n: number) {
   const sign = n > 0 ? "+" : n < 0 ? "-" : ""
@@ -227,8 +242,16 @@ export function formatDuration(ms: number) {
   return hours > 0 ? text.time.hoursMinutes(hours, pad(minutes % 60)) : text.time.minutes(minutes)
 }
 
-/** The first digit, then a bullet for each other digit. */
+/** The first digit and the last three, with a bullet for each digit between. */
 export function maskUid(uid: number) {
   const digits = String(uid)
-  return digits.charAt(0) + "•".repeat(digits.length - 1)
+  const tail = digits.length > 4 ? 3 : 0
+  return (
+    digits.charAt(0) + "•".repeat(digits.length - 1 - tail) + digits.slice(digits.length - tail)
+  )
+}
+
+/** The UID as the "Hide UID" setting shows it. */
+export function shownUid(uid: number, masked: boolean) {
+  return masked ? maskUid(uid) : String(uid)
 }

@@ -8,6 +8,51 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.6.4] - 2026-12-12
+
+### Added
+
+- Can be built from source and run on Linux (community contribution).
+- The cooking page can hide recipes past their deadline or not given on the account's server, leaving them out of the counts.
+
+### Changed
+
+- When adding a character to the plan, owned characters show their talent levels.
+- On the cooking page, special dishes show within their recipe's row along with the character who makes them; long sources show in full on hover.
+- The planner's Ready to level list shows the highest level the materials reach, ascensions included, rather than stopping at the next level cap.
+
+### Fixed
+
+- Mora in the overview is written down to the ten thousand from a million (or 100 million) on, so it no longer stays at the same rounded number.
+- Event counters with no reward no longer count towards to-do progress, so events such as The Grand Defense no longer stop one short (39/40) once every reward is claimed.
+
+## [0.6.3] - 2026-12-12
+
+### Added
+
+- A Wish summary page lists every character and weapon the wishes brought and how many times; hover or open one to see when each came.
+- The Lunar Arcana page can copy a Box code, or open the Lunar Arcana exchange site and import it there.
+- While you view an older snapshot, a notice tells you when the account has newer data and can switch to it.
+- Settings and the welcome guide have a new "Start with Windows" option, off by default, with a choice of starting minimized to the tray.
+
+### Changed
+
+- The update source, connection test and automatic update check settings moved from the About page to Settings.
+- Settings are regrouped, with shorter descriptions.
+- Some wording on the wish and planner pages is clearer.
+- Artifact piece and weapon type filters show the game's icons.
+- The furnishing sets filter (All, Blueprint not learned, Primogems to claim) now works in every view.
+- Restoring wish backups from Hutao Passport now signs in through the browser; Moongazer no longer handles the password.
+
+### Fixed
+
+- Auto sync works on PCs that dial the broadband connection (PPPoE) themselves, with Npcap as the reading method.
+- The furnishing sets page shows the Realm Currency in your inventory, not the amount waiting in the Serenitea Pot.
+- Wishes imported from other tools (such as paimon.moe converters) are no longer duplicated when wishes are read from the game.
+- Wish forecast: multiple targets can include a custom weapon.
+- A hidden UID keeps its first and last three digits; the eye icon switches it everywhere, wish imports follow the setting too, and the UID in the bottom-left account card is no longer cut off.
+- Downloading all icons ahead no longer stops at the same count every time.
+
 ## [0.6.2] - 2026-12-10
 
 ### Added
@@ -549,7 +594,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - About page with help and feedback, acknowledgments and third-party
   licenses.
 
-[unreleased]: https://github.com/Capybara-sea/moongazer/compare/v0.6.2...HEAD
+[unreleased]: https://github.com/Capybara-sea/moongazer/compare/v0.6.4...HEAD
+[0.6.4]: https://github.com/Capybara-sea/moongazer/compare/v0.6.3...v0.6.4
+[0.6.3]: https://github.com/Capybara-sea/moongazer/compare/v0.6.2...v0.6.3
 [0.6.2]: https://github.com/Capybara-sea/moongazer/compare/v0.6.1...v0.6.2
 [0.6.1]: https://github.com/Capybara-sea/moongazer/compare/v0.6.0...v0.6.1
 [0.6.0]: https://github.com/Capybara-sea/moongazer/compare/v0.5.7...v0.6.0

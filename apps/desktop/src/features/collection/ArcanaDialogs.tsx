@@ -4,13 +4,18 @@
 import { AlertDialog, Button, toast } from "@heroui/react"
 import { ExternalLink } from "lucide-react"
 import { useState } from "react"
-import { ARCANA_BACKGROUND, type ArcanaView, type ArcanumRow, roman } from "@/domain/arcana"
+import {
+  ARCANA_BACKGROUND,
+  type ArcanaView,
+  type ArcanumRow,
+  boxCode,
+  roman,
+} from "@/domain/arcana"
 import { text } from "@/i18n"
 import { openArcanaExchange, toBackendError } from "@/lib/backend"
+import { iconUrl } from "@/lib/iconUrl"
 
 const t = text.arcanaPage
-
-export const iconUrl = (icon: string) => `http://icon.localhost/${icon}`
 
 /** A card's full art on the starry ground, how many are held and how cards are come by. */
 export function CardDialog({ row, onClose }: { row: ArcanumRow | null; onClose: () => void }) {
@@ -66,13 +71,16 @@ export function CardDialog({ row, onClose }: { row: ArcanumRow | null; onClose: 
 
 type SiteProps = {
   open: boolean
-  /** The cards whose Box code was copied, or undefined when nothing was. */
-  copied: ArcanaView | undefined
+  /** The cards held: their Box code goes with the site's address. */
+  view: ArcanaView
+  /** The account's UID, given to the site with the code; null when unknown. */
+  uid: number | null
   onClose: () => void
 }
 
-/** Asks before opening the third-party exchange site, saying what it is and what it asks for. */
-export function SiteDialog({ open, copied, onClose }: SiteProps) {
+/** Asks before opening the third-party exchange site, saying whose it is and what goes with the link. */
+export function SiteDialog({ open, view, uid, onClose }: SiteProps) {
+  const sent = view.kinds > 0
   return (
     <AlertDialog isOpen={open} onOpenChange={next => !next && onClose()}>
       {/* A question: a click outside does not close it, Esc does. */}
@@ -86,10 +94,9 @@ export function SiteDialog({ open, copied, onClose }: SiteProps) {
               <AlertDialog.Heading>{t.siteTitle}</AlertDialog.Heading>
             </AlertDialog.Header>
             <AlertDialog.Body className="flex flex-col gap-2 text-[13px]">
-              <p>{t.siteBody}</p>
-              {copied && <p>{t.siteCopied(copied.kinds, copied.boxCopies)}</p>}
-              {copied && copied.capped > 0 && <p>{t.siteCapped(copied.capped)}</p>}
-              <p>{t.siteUid}</p>
+              <p>{sent ? t.siteSends(view.kinds, view.boxCopies, uid !== null) : t.siteBody}</p>
+              {sent && view.capped > 0 && <p>{t.siteCapped(view.capped)}</p>}
+              <p className="text-[12px] text-muted">{t.siteNote}</p>
             </AlertDialog.Body>
             <AlertDialog.Footer>
               <Button autoFocus variant="tertiary" onPress={onClose}>
@@ -99,7 +106,8 @@ export function SiteDialog({ open, copied, onClose }: SiteProps) {
                 variant="primary"
                 onPress={() => {
                   onClose()
-                  openArcanaExchange().catch((error: unknown) => {
+                  const code = sent ? boxCode(view.rows.map(row => row.count)) : null
+                  openArcanaExchange(code, sent ? uid : null).catch((error: unknown) => {
                     toast(t.openFailed, {
                       description: toBackendError(error).message,
                       variant: "danger",
