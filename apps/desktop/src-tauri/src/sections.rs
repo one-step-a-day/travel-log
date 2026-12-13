@@ -105,6 +105,10 @@ fn shoot(
         .stdout(Stdio::from(log))
         .stderr(Stdio::from(errors))
         .current_dir(work)
+        // A Windows compatibility shim in the app's own environment reaches
+        // the browser and makes it leave at once, without a picture and
+        // without a word.
+        .env_remove("__COMPAT_LAYER")
         .status();
     let status = match status {
         Ok(status) => status,
