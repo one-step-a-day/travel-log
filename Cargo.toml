@@ -110,9 +110,10 @@ opt-level = 2
 # into vendor/teyvat/, and patched to the local paths below. No upstream
 # `git = ...` declaration is edited.
 # To move to a new upstream tag, download that tag's tarball and change the
-# four paths below. v1.18.9 (commit 5dcaf77) replaced v1.18.8 on 2026-12-10.
+# four paths below. v1.18.9 (commit 5dcaf77) replaced v1.18.8 on 2026-12-10,
+# and v1.18.10 (commit 99f0687) replaced v1.18.9 on 2026-12-13.
 [patch."https://github.com/tawan475/teyvat.me-capture"]
-teyvatme-core = { path = "vendor/teyvat/teyvat.me-capture-5dcaf773cfbb08ad1e406e3002c0f4f9a4780c3f/crates/core" }
-teyvatme-game-data = { path = "vendor/teyvat/teyvat.me-capture-5dcaf773cfbb08ad1e406e3002c0f4f9a4780c3f/crates/game-data" }
-teyvatme-protocol = { path = "vendor/teyvat/teyvat.me-capture-5dcaf773cfbb08ad1e406e3002c0f4f9a4780c3f/crates/protocol" }
-pktmon = { path = "vendor/teyvat/teyvat.me-capture-5dcaf773cfbb08ad1e406e3002c0f4f9a4780c3f/crates/pktmon" }
+teyvatme-core = { path = "vendor/teyvat/teyvat.me-capture-99f0687b3195a3bfcab012984ec82783d99ac085/crates/core" }
+teyvatme-game-data = { path = "vendor/teyvat/teyvat.me-capture-99f0687b3195a3bfcab012984ec82783d99ac085/crates/game-data" }
+teyvatme-protocol = { path = "vendor/teyvat/teyvat.me-capture-99f0687b3195a3bfcab012984ec82783d99ac085/crates/protocol" }
+pktmon = { path = "vendor/teyvat/teyvat.me-capture-99f0687b3195a3bfcab012984ec82783d99ac085/crates/pktmon" }
