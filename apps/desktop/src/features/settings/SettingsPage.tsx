@@ -35,7 +35,7 @@ import {
   WishAutoReadRow,
   WishFilesRow,
 } from "./rows"
-import { AutoCheckRow, UpdateRouteRow } from "./updateRows"
+import { AutoCheckRow } from "./updateRows"
 
 const THEMES: { value: ThemeMode; label: string }[] = [
   { value: "system", label: text.theme.system },
@@ -146,7 +146,6 @@ function UpdatesPanel() {
   return (
     <Section title={text.update.title}>
       <AutoCheckRow />
-      <UpdateRouteRow />
     </Section>
   )
 }

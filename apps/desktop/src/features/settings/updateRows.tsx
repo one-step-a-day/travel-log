@@ -3,13 +3,8 @@
 
 import { Switch } from "@/components/Switch"
 import { text } from "@/i18n"
-import { UPDATE_ROUTES } from "@/lib/backend"
 import { useUpdateStore } from "@/stores/updateStore"
-import { Row, Segments } from "./parts"
-
-const t = text.settings
-
-const ROUTES = UPDATE_ROUTES.map(route => ({ value: route, label: t.updateRoutes[route] }))
+import { Row } from "./parts"
 
 export function AutoCheckRow() {
   const autoCheck = useUpdateStore(s => s.autoCheck)
@@ -23,19 +18,5 @@ export function AutoCheckRow() {
         onChange={on => useUpdateStore.getState().setAutoCheck(on)}
       />
     </Row>
-  )
-}
-
-/** Where updates come from; the welcome guide shows it too. */
-export function UpdateRouteRow() {
-  const route = useUpdateStore(s => s.route)
-  return (
-    <Segments
-      label={t.updateRoute}
-      hint={t.updateRouteHint}
-      value={route}
-      options={ROUTES}
-      onPick={picked => useUpdateStore.getState().setRoute(picked)}
-    />
   )
 }
