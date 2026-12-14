@@ -20,7 +20,7 @@ export function CheckboxField({ checked, label, onChange, disabled = false }: Pr
   return (
     <label
       className={cn(
-        "relative flex h-9 select-none items-center gap-2 rounded-[9px] border pr-3 pl-2.5 text-[13px] transition-colors duration-150 ease-(--ease-out-soft) has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-(--focus) has-[:focus-visible]:outline-offset-2 motion-reduce:transition-none",
+        "group relative flex h-9 select-none items-center gap-2 rounded-[9px] border pr-3 pl-2.5 text-[13px] transition-colors duration-150 ease-(--ease-out-soft) has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-(--focus) has-[:focus-visible]:outline-offset-2 motion-reduce:transition-none",
         disabled ? "cursor-default" : "cursor-pointer",
         checked
           ? "border-accent bg-(--accent-soft)"
@@ -39,7 +39,7 @@ export function CheckboxField({ checked, label, onChange, disabled = false }: Pr
         data-checked={checked || undefined}
         className={cn(
           "mg-tick size-4 flex-none rounded-[5px] border-[1.5px] text-accent-foreground transition-colors duration-300 ease-(--mg-ease-fill) motion-reduce:transition-none",
-          checked ? "border-accent" : "border-muted",
+          checked ? "border-accent" : "border-muted group-hover:border-foreground",
         )}
       >
         <TickMark className="size-[11px] [stroke-width:3.5]" />
