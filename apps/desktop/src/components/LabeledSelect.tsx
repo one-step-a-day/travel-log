@@ -51,6 +51,8 @@ type Props = {
   value: string
   options: readonly SelectOption[]
   onChange: (value: string) => void
+  /** Told whenever the list opens or closes, such as to reload what it lists. */
+  onOpenChange?: (open: boolean) => void
   isDisabled?: boolean
   /**
    * The list exactly as wide as the frame, long labels cut short, for selects lined up in a grid.
@@ -77,6 +79,7 @@ export function LabeledSelect({
   value,
   options,
   onChange,
+  onOpenChange,
   isDisabled,
   fitList = false,
   className,
@@ -90,7 +93,10 @@ export function LabeledSelect({
       isDisabled={isDisabled}
       value={value}
       isOpen={hold.isOpen}
-      onOpenChange={hold.onOpenChange}
+      onOpenChange={open => {
+        hold.onOpenChange(open)
+        onOpenChange?.(open)
+      }}
       onChange={key => {
         if (key === null) return
         hold.pick()

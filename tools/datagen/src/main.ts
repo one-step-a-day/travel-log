@@ -98,6 +98,7 @@ const OVERVIEW_MINIMUM: Record<keyof Overview, number> = {
   abyss: 100,
   abyssBlessings: 100,
   areas: 60,
+  areaNames: 5,
   realmRates: 10,
 }
 

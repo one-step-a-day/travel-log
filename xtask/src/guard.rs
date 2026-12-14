@@ -52,6 +52,8 @@ const ASSET_DIRS: &[&str] = &[
     "apps/desktop/src-tauri/icons/",
     // Fork delta: the statistics report's art, built into the exe.
     "apps/desktop/src-tauri/report-assets/",
+    // Fork delta: the report's item icons, packed into the exe.
+    "apps/desktop/src-tauri/report-icons/",
 ];
 /// Where CJK text may appear: the Chinese README (and the English one, for the
 /// link to it) and the Chinese changelog, both the default `.md` files, the
@@ -80,6 +82,8 @@ const CJK_ALLOWLIST: &[&str] = &[
     "apps/desktop/src-tauri/src/sections.rs",
     "tools/datagen/src/bagstatSections.ts",
     "tools/datagen/build-bagstat-sections.py",
+    // Fork delta: the icon pack is built from the library's Chinese folders.
+    "tools/report-icons/build.py",
 ];
 /// Public wording that must not claim safety or ban avoidance (warnings only).
 const WORDING_FILES: &[&str] = CJK_ALLOWLIST;

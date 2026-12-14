@@ -578,6 +578,8 @@ export const zh = {
     end: "终点",
     /** The box that makes both ends of the span their day's first snapshot. */
     dailyFirst: "默认选择两天的当日首次保存快照数据",
+    /** The weekday a span list heads a day with. */
+    weekday: (name: string) => `周${name}`,
     /** Which of a day's snapshots a list row is: the user reads a span day by day. */
     firstOfDay: "当日首次",
     lastOfDay: "当日最后",
@@ -587,6 +589,8 @@ export const zh = {
     keepDays: "最大保存天数",
     keepForever: "一直保存",
     keepOption: (days: number) => `最近 ${days} 天`,
+    /** The note beside the kept-days picker, shown on hover while a limit is set. */
+    keepNote: (days: number) => `超过最近 ${days} 天的将被删除`,
     keepTitle: "删除超期快照",
     keepConfirm: (days: number, count: number) =>
       `将删除所有账号早于 ${days} 天前的 ${count} 份快照，删除后无法恢复。` +
@@ -609,8 +613,6 @@ export const zh = {
     recordsFailed: "删除保存记录失败",
     onlyChanged: "仅显示有变化",
     search: "搜索物品",
-    /** The box that swaps our sections for the author's broad tabs. */
-    broad: "使用大体分类",
     bySection: "统计分段",
     all: "全部",
     kinds: (n: string) => `${n} 种`,
@@ -652,12 +654,15 @@ export const zh = {
     showInFolder: "在文件夹中显示",
     missingIcons: (count: number) => `有 ${count} 种物品没有图标`,
     generateFailed: "旅行日志生成失败",
-    generateTabsOnly: "细致分类的旅行日志还没做完，先勾选「使用大体分类」再生成",
     /** Where the three files a run writes end up. */
     desktopNote: "产物默认放到桌面",
     /** The report file's own wording; it is a page of its own, not a panel. */
     report: {
       title: (date: string) => `旅行日志 ${date}`,
+      /** Which font the report asks for; the list is read from the fonts installed on this device. */
+      font: "字体",
+      fontSystem: "设备自带",
+      fontInstalled: (count: number) => `已装字体（${count}）`,
       fileName: (span: string) => `旅行日志_${span}_大体分类.html`,
       /** The workbook that goes with the report, and its sheets and notes. */
       bookFile: (span: string) => `旅行日志表_${span}_大体分类.xlsx`,
@@ -715,8 +720,6 @@ export const zh = {
       none: "无",
       now: "现有",
       growth: "养成与活动",
-      activeDays: (days: number) => `活跃 ${days} 天`,
-      accountState: "账号状态",
       kinds: (count: number) => `${count} 种`,
       otherRegion: "其它地区",
       full: "满",

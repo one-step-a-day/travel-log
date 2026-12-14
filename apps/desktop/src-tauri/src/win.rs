@@ -14,7 +14,10 @@ use webview2_com::Microsoft::Web::WebView2::Win32::{
     COREWEBVIEW2_MEMORY_USAGE_TARGET_LEVEL_LOW, COREWEBVIEW2_MEMORY_USAGE_TARGET_LEVEL_NORMAL,
     ICoreWebView2_19,
 };
-use windows::core::Interface;
+use windows::Win32::Graphics::DirectWrite::{
+    DWRITE_FACTORY_TYPE_SHARED, DWriteCreateFactory, IDWriteFactory, IDWriteLocalizedStrings,
+};
+use windows::core::{BOOL, Interface, PCWSTR};
 use windows_sys::Win32::Globalization::GetUserDefaultUILanguage;
 use windows_sys::Win32::UI::WindowsAndMessaging::{
     IDYES, MB_ICONERROR, MB_ICONWARNING, MB_OK, MB_YESNO, MESSAGEBOX_STYLE, MessageBoxW,
@@ -61,6 +64,84 @@ pub fn system_is_chinese() -> bool {
     language & 0x3ff == LANG_CHINESE
 }
 
+/// The font families installed on this computer, in the name its UI language
+/// shows them, sorted for a picker list. Empty when Windows cannot list them.
+pub fn installed_fonts() -> Vec<String> {
+    match system_font_families() {
+        Ok(mut names) => {
+            names.sort_by_key(|name| name.to_lowercase());
+            names.dedup();
+            names
+        }
+        Err(err) => {
+            tracing::warn!(%err, "could not list the installed fonts");
+            Vec::new()
+        }
+    }
+}
+
+/// Walks the system font collection DirectWrite keeps for this user.
+fn system_font_families() -> windows::core::Result<Vec<String>> {
+    // SAFETY: creates the shared DirectWrite factory; it lives for the whole
+    // read below and every family comes from it.
+    let factory: IDWriteFactory = unsafe { DWriteCreateFactory(DWRITE_FACTORY_TYPE_SHARED)? };
+    let mut collection = None;
+    // SAFETY: `collection` is a valid out-pointer the factory fills in.
+    unsafe { factory.GetSystemFontCollection(&mut collection, false)? };
+    let Some(collection) = collection else {
+        return Ok(Vec::new());
+    };
+    let mut names = Vec::new();
+    // SAFETY: the collection stays alive through the loop.
+    for index in 0..unsafe { collection.GetFontFamilyCount() } {
+        let Ok(family) = (unsafe { collection.GetFontFamily(index) }) else {
+            continue;
+        };
+        let Ok(list) = (unsafe { family.GetFamilyNames() }) else {
+            continue;
+        };
+        if let Some(name) = family_name(&list) {
+            names.push(name);
+        }
+    }
+    Ok(names)
+}
+
+/// A family's name in the system's UI language, else its English name, else
+/// the first name the font carries.
+fn family_name(list: &IDWriteLocalizedStrings) -> Option<String> {
+    // SAFETY: every call goes through the COM interface the family returned.
+    if unsafe { list.GetCount() } == 0 {
+        return None;
+    }
+    let locales: &[&str] = if system_is_chinese() {
+        &["zh-cn", "zh-hans", "en-us"]
+    } else {
+        &["en-us"]
+    };
+    let mut chosen = 0;
+    for locale in locales {
+        let locale = wide(locale);
+        let mut index = 0u32;
+        let mut exists = BOOL(0);
+        // SAFETY: the locale is a NUL-terminated UTF-16 buffer that outlives
+        // the call, and both out-pointers are valid for it.
+        if unsafe { list.FindLocaleName(PCWSTR(locale.as_ptr()), &mut index, &mut exists) }.is_ok()
+            && exists.as_bool()
+        {
+            chosen = index;
+            break;
+        }
+    }
+    // SAFETY: `chosen` is an index below the list's own count.
+    let len = unsafe { list.GetStringLength(chosen) }.ok()? as usize;
+    let mut buffer = vec![0u16; len + 1];
+    // SAFETY: the buffer holds the room `GetString` asks for.
+    unsafe { list.GetString(chosen, &mut buffer) }.ok()?;
+    let name = String::from_utf16_lossy(&buffer[..len]).trim().to_owned();
+    if name.is_empty() { None } else { Some(name) }
+}
+
 pub fn error_box(title: &str, message: &str) {
     message_box(title, message, MB_OK | MB_ICONERROR);
 }
@@ -87,4 +168,20 @@ fn message_box(title: &str, message: &str, style: MESSAGEBOX_STYLE) -> i32 {
 
 fn wide(text: &str) -> Vec<u16> {
     text.encode_utf16().chain(std::iter::once(0)).collect()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::installed_fonts;
+
+    #[test]
+    fn lists_the_installed_font_families() {
+        let fonts = installed_fonts();
+        assert!(!fonts.is_empty(), "Windows always has system fonts");
+        assert!(
+            fonts
+                .iter()
+                .all(|name| !name.is_empty() && name == name.trim())
+        );
+    }
 }

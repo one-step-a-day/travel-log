@@ -36,6 +36,8 @@ const WEAPONS: Record<string, { name: string; rarity: number }> = names.weapons
 const ARTIFACT_SETS: Record<string, { name: string }> = names.artifactSets
 const CITIES: Record<string, { name: string }> = overview.cities
 const AREAS: Record<string, { city: number; total: number }> = overview.areas
+/** The game's own name for each area, by area id; what the report shows them by. */
+const AREA_NAMES: Record<string, string> = overview.areaNames
 const ABYSS: Record<string, number> = overview.abyss
 const THEATER: Record<string, number> = overview.theater
 
@@ -395,14 +397,6 @@ function achievementLines(start: Json | undefined, end: Json | undefined): strin
 const escaped = (value: string) =>
   value.replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;")
 
-/** The account's active days today, from the report project's baseline. */
-export function activeDays(baseline: { date: string; value: number }, now = Date.now()): number {
-  const from = new Date(`${baseline.date}T00:00:00`).getTime()
-  const today = new Date(now)
-  today.setHours(0, 0, 0, 0)
-  return baseline.value + Math.round((today.getTime() - from) / 86_400_000)
-}
-
 /**
  * The block's markup: a line per kind that changed, then one muted line for
  * the kinds that did not, or a single line when nothing did. `areaNames` are
@@ -412,8 +406,7 @@ export function activeDays(baseline: { date: string; value: number }, now = Date
 export function eventsBlock(
   startRaw: unknown,
   endRaw: unknown,
-  days: number | null,
-  areaNames: Readonly<Record<string, string>> = {},
+  areaNames: Readonly<Record<string, string>> = AREA_NAMES,
 ): string {
   const t = text.bagstat.report
   const e = t.events
@@ -445,6 +438,5 @@ export function eventsBlock(
   } else if (idle.length > 0) {
     rows.push(`<div class="ev-r off"><span class="ev-v">${e.idle(idle.join(" · "))}</span></div>`)
   }
-  const sub = days === null ? t.accountState : t.activeDays(days)
-  return `<div class="dcol"><div class="dh"><b>${t.growth}</b><span>${sub}</span></div><div class="evts">${rows.join("")}</div></div>`
+  return `<div class="dcol"><div class="dh"><b>${t.growth}</b></div><div class="evts">${rows.join("")}</div></div>`
 }

@@ -12,9 +12,10 @@ export const REPORT_STYLE = `
  --ink:#4E4336;--ink-2:#6E6A5E;--ink-3:#9A948A;
  --line:rgba(178,158,120,.42);--line-2:rgba(160,140,105,.16);
  --up:#4E8A5F;--down:#C25341;--shadow:rgba(122,101,68,.15);
- --f:"GenshinUI","Noto Sans SC","Microsoft YaHei",sans-serif; --cream-card:#E3D3AF; --f-title:"GenshinUI","Noto Sans SC","Source Han Sans SC","PingFang SC","Microsoft YaHei",sans-serif; --gold-btn:#DCBF85; --gold-orn:#C0AD8D; --ink-soft:#4A5364; --ink-title:#333B48; --page-1:#EFE9DC; --page-2:#E5DDCB; --paper-1:#FEFDFA; --paper-2:#F7F2E8; --paper-3:#F6F2E7; --shadow-2:rgba(122,101,68,.09); --teal:#299072; --teal-deep:#315440}
+ --f:{{FONT}}; --cream-card:#E3D3AF; --f-title:"GenshinUI","Noto Sans SC","Source Han Sans SC","PingFang SC","Microsoft YaHei",sans-serif; --gold-btn:#DCBF85; --gold-orn:#C0AD8D; --ink-soft:#4A5364; --ink-title:#333B48; --page-1:#EFE9DC; --page-2:#E5DDCB; --paper-1:#FEFDFA; --paper-2:#F7F2E8; --paper-3:#F6F2E7; --shadow-2:rgba(122,101,68,.09); --teal:#299072; --teal-deep:#315440}
 *{box-sizing:border-box}
 body{margin:0;padding:36px 40px 70px;color:var(--ink);font-family:var(--f);
+ font-synthesis-weight:none;
  letter-spacing:.02em;-webkit-font-smoothing:antialiased;background:
  url("{{PAPER}}") repeat,
  radial-gradient(1000px 460px at 50% -140px,#FFFCF5 0%,rgba(255,252,245,0) 72%),

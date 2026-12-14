@@ -12,6 +12,7 @@ fn main() {
     upstream_source();
     capture_pack();
     report_assets();
+    report_icons();
     // The exe's own imports load from System32 only, not from the folder it
     // sits in: it also runs elevated, as auto sync's capture mode. Dynamic
     // loads are covered at run time (`win::capture`). The linker flag is
@@ -123,4 +124,41 @@ fn collect_assets(root: &Path, dir: &Path, files: &mut Vec<(String, std::path::P
             std::fs::canonicalize(&path).expect("report-assets is readable"),
         ));
     }
+}
+
+/// The report's item icons, built into the exe: every WebP under
+/// `report-icons`, keyed by the item name it is filed under. `tools/report-icons/build.py`
+/// writes them from the icon library.
+fn report_icons() {
+    let dir = Path::new("report-icons");
+    println!("cargo:rerun-if-changed={}", dir.display());
+    let out = std::env::var("OUT_DIR").expect("Cargo sets OUT_DIR");
+    let mut files: Vec<(String, std::path::PathBuf)> = Vec::new();
+    for entry in std::fs::read_dir(dir)
+        .expect("report-icons is readable")
+        .flatten()
+    {
+        let path = entry.path();
+        if path.extension().and_then(|ext| ext.to_str()) != Some("webp") {
+            continue;
+        }
+        let Some(stem) = path.file_stem().and_then(|stem| stem.to_str()) else {
+            continue;
+        };
+        files.push((
+            stem.to_owned(),
+            std::fs::canonicalize(&path).expect("report-icons is readable"),
+        ));
+    }
+    files.sort();
+    let mut table = String::from("pub static REPORT_ICONS: &[(&str, &[u8])] = &[\n");
+    for (key, path) in files {
+        table.push_str(&format!(
+            "    ({key:?}, include_bytes!({:?})),\n",
+            path.display().to_string()
+        ));
+    }
+    table.push_str("];\n");
+    std::fs::write(Path::new(&out).join("report_icons.rs"), table)
+        .expect("the build directory is writable");
 }

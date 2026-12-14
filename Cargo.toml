@@ -74,6 +74,7 @@ webview2-com = "0.39"
 # For the raw socket capture copied from Teyvat.me Capture, which upstream
 # builds on 0.61; 0.62 is the version Tauri already brings in.
 windows = { version = "0.62", features = [
+    "Win32_Graphics_DirectWrite",
     "Win32_NetworkManagement_IpHelper",
     "Win32_NetworkManagement_Ndis",
     "Win32_Networking_WinSock",

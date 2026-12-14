@@ -5,7 +5,6 @@ import { useEffect, useState } from "react"
 import { create } from "zustand"
 import { type Account, parseAccount } from "@/domain/account"
 import { type AccountGroup, groupAccounts, latestKept, newestAccount } from "@/domain/accounts"
-import type { BagStatGrouping } from "@/domain/bagstat"
 import { setTraveler } from "@/domain/names"
 import { text } from "@/i18n"
 import { getSnapshotExport, type Snapshot, toBackendError } from "@/lib/backend"
@@ -72,8 +71,6 @@ type AccountState = {
    */
   bagstatOnlyChanged: boolean
   bagstatQuery: string
-  /** Which classification the page groups by. */
-  bagstatGrouping: BagStatGrouping
   /** The chosen chip: a section key, a tab key, `all`, or `UNSORTED`. */
   bagstatGroup: string
   /** The snapshot the span starts at; null follows the one before the end. */
@@ -91,6 +88,8 @@ type AccountState = {
    * written.
    */
   bagstatProducts: { book: boolean; sections: boolean; preview: boolean; small: boolean }
+  /** The font the report asks for: `system` for the device's own, else a family installed here. */
+  bagstatFont: string
 }
 
 /** Holds a token only, never a UID or a nickname. */
@@ -118,12 +117,12 @@ export const useAccountStore = create<AccountState>((set, get) => ({
   shownSelected: null,
   bagstatOnlyChanged: true,
   bagstatQuery: "",
-  bagstatGrouping: "tabs",
   bagstatGroup: "all",
   bagstatStartId: null,
   bagstatEndId: null,
   bagstatDaily: true,
   bagstatProducts: { book: true, sections: true, preview: true, small: false },
+  bagstatFont: "system",
 
   select(id) {
     set({ selectedId: id })

@@ -25,6 +25,26 @@ export type ReportInput = {
   end: { takenAt: number; uid: number | null }
   /** The 养成与活动 block, built from the two exports. */
   growth: string
+  /** The font the report asks for: `system` for the device's own, else a family installed here. */
+  font: string
+}
+
+/** The device's own fonts, which every stack ends in. */
+const DEVICE_FONTS =
+  'system-ui,"Microsoft YaHei","PingFang SC","Hiragino Sans GB","Noto Sans SC","Source Han Sans SC",sans-serif'
+
+/** A font name as a stylesheet may hold it: nothing that ends the declaration or the style block. */
+const cssFontName = (name: string) =>
+  name
+    .replace(/["'\\{};<>]/g, "")
+    .replace(/\s+/g, " ")
+    .trim()
+
+/** The stack a choice stands for; a chosen family that sanitizes away leaves the device's own. */
+function fontStack(font: string): string {
+  if (font === "system") return DEVICE_FONTS
+  const picked = cssFontName(font)
+  return picked === "" ? DEVICE_FONTS : `"${picked}",${DEVICE_FONTS}`
 }
 
 /** Chefs whose name the fork's table spells differently from the sticker files. */
@@ -65,7 +85,7 @@ function card(row: BagStatRow): string {
     key === undefined || name === null ? "" : `{{CHEF:${key}|${name}|${t.chefTitle(name)}}}`
   return (
     `<div class="card${cls}" data-f="${up ? "up" : "down"}">` +
-    `<span class="cico">{{ICON:${row.name}}}</span>` +
+    `<span class="cico">{{ICON:${row.name}|${row.icon ?? ""}}}</span>` +
     `<div class="cmeta"><div class="cname">${escaped(row.name)}</div>` +
     `<div class="cnum${end.length >= 9 ? " long" : ""}">${end}<i class="${up ? "up" : "down"}">${signed(row.delta)}</i>${badge(row)}</div>` +
     (name === null ? "" : `<div class="cchef">${escaped(name)}</div>`) +
@@ -130,7 +150,8 @@ function star(row: BagStatRow | undefined, kind: "up" | "dn"): string {
     )
   }
   return (
-    `<div class="star ${kind}"><span class="sico">{{ICON:${row.name}}}</span><div class="smeta">` +
+    `<div class="star ${kind}"><span class="sico">{{ICON:${row.name}|${row.icon ?? ""}}}</span>` +
+    `<div class="smeta">` +
     `<div class="sk">${label}</div><div class="sn">${escaped(row.name)}</div>` +
     `<div class="sv">${signed(row.delta)}<small>${t.now} ${grouped(row.end)}</small></div></div></div>`
   )
@@ -145,7 +166,7 @@ function plaque(look: string, filter: string, label: string, count: number): str
 }
 
 /** The report's HTML, the name it is written under and the day it ends on. */
-export function buildReport({ rows, start, end, growth }: ReportInput) {
+export function buildReport({ rows, start, end, growth, font }: ReportInput) {
   const t = text.bagstat.report
   // The report's own order: by key, so a tie in a block keeps the same row
   // first whatever the page's order was.
@@ -176,7 +197,10 @@ export function buildReport({ rows, start, end, growth }: ReportInput) {
     row => row.end < CAP[row.section] && row.end >= CAP[row.section] * 0.95,
   ).length
 
-  const style = REPORT_STYLE.replaceAll("{{HERO}}", `{{HERO:${heroIndex(endDate)}}}`)
+  const style = REPORT_STYLE.replaceAll("{{HERO}}", `{{HERO:${heroIndex(endDate)}}}`).replaceAll(
+    "{{FONT}}",
+    fontStack(font),
+  )
   const longSpan = end.takenAt - start.takenAt > 36 * 3_600_000
   const topmeta =
     `<div class="topmeta"><p class="fmeta">${t.source} · ${t.up} <b class="up">${t.upColor}</b> ／ ` +

@@ -23,6 +23,8 @@ export type Overview = {
   abyss: Record<string, number>
   abyssBlessings: Record<string, Blessing>
   areas: Record<string, Area>
+  /** The game's own name for each area, by area id; the bag statistics report shows them. */
+  areaNames: Record<string, string>
   realmRates: RealmRate[]
 }
 
@@ -50,7 +52,7 @@ export async function buildOverview(
 ): Promise<Overview> {
   const load = async (path: string): Promise<Raw[]> =>
     list(JSON.parse(await download(snap.repo, snap.commit, path)), path)
-  const [theater, stygian, pictures, abyss, entities, totals, cities, materials, comfort] =
+  const [theater, stygian, pictures, abyss, entities, totals, cities, materials, comfort, world] =
     await Promise.all([
       load("Genshin/CHS/RoleCombatSchedule.json"),
       load("Genshin/CHS/HardChallengeSchedule.json"),
@@ -61,6 +63,7 @@ export async function buildOverview(
       g.table("CityConfigData.json"),
       g.table("MaterialExcelConfigData.json"),
       g.table("HomeWorldComfortLevelExcelConfigData.json"),
+      g.table("WorldAreaConfigData.json"),
     ])
   return {
     profilePictures: Object.fromEntries(
@@ -75,8 +78,27 @@ export async function buildOverview(
     abyss: Object.fromEntries(abyss.map(row => [num(row, "scheduleId"), abyssOpens(row)])),
     abyssBlessings: blessings(g, abyss, entities),
     areas: areas(totals, cities),
+    areaNames: areaNames(g, world),
     realmRates: realmRates(comfort),
   }
+}
+
+/**
+ * The game's own name for each top-level area, by area id. A sub-area row would name the first
+ * sub-area of its city instead, so only the top-level rows are read. The names are the Chinese
+ * ones: the report is written in Chinese whatever the app's language is.
+ */
+function areaNames(g: Game, rows: Raw[]): Record<string, string> {
+  const names: Record<string, string> = {}
+  for (const row of rows) {
+    const id = row.areaID1
+    const hash = row.areaNameTextMapHash
+    if (row.areaType !== "LEVEL_1" || typeof id !== "number" || typeof hash !== "number") continue
+    if (String(id) in names) continue
+    const name = g.chs(hash)
+    if (name !== "") names[String(id)] = name
+  }
+  return names
 }
 
 /**

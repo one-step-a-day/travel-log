@@ -26,6 +26,8 @@ type Table = {
   abyss: Record<string, number>
   abyssBlessings: Record<string, AbyssBlessing>
   areas: Record<string, { total: number; city: number }>
+  /** The game's own name for each area, by area id. */
+  areaNames: Record<string, string>
   cities: Record<string, { name: string; offerings: number[] }>
   offerings: Record<string, string>
   theaterLevels: Record<string, string>

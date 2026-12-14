@@ -165,6 +165,37 @@ fn show(flag: &str, title: &str, message: &str, question: bool) -> Option<bool> 
 /// already stops drawing when the window is hidden.
 pub fn set_webview_visible(_window: &tauri::WebviewWindow, _visible: bool) {}
 
+/// The font families fontconfig lists for this computer, sorted for a picker
+/// list. Empty when `fc-list` is missing or fails.
+pub fn installed_fonts() -> Vec<String> {
+    let output = match Command::new("fc-list")
+        .arg("--format=%{family}\n")
+        .stdin(Stdio::null())
+        .stderr(Stdio::null())
+        .output()
+    {
+        Ok(output) if output.status.success() => output,
+        Ok(output) => {
+            tracing::warn!(status = %output.status, "could not list the installed fonts");
+            return Vec::new();
+        }
+        Err(err) => {
+            tracing::warn!(%err, "could not list the installed fonts");
+            return Vec::new();
+        }
+    };
+    let mut names: Vec<String> = String::from_utf8_lossy(&output.stdout)
+        .lines()
+        .flat_map(|line| line.split(','))
+        .map(str::trim)
+        .filter(|name| !name.is_empty())
+        .map(str::to_owned)
+        .collect();
+    names.sort_by_key(|name| name.to_lowercase());
+    names.dedup();
+    names
+}
+
 /// Why an elevated start failed.
 #[derive(Debug)]
 #[allow(

@@ -3,28 +3,21 @@
 // Fork addition for the bag statistics page; no upstream page is touched.
 
 import { Button } from "@heroui/react"
-import { memo, type ReactNode, useEffect, useMemo, useState } from "react"
+import { Info } from "lucide-react"
+import { memo, type ReactNode, useCallback, useEffect, useMemo, useState } from "react"
 import { CheckboxField } from "@/components/CheckboxField"
 import { ConfirmDelete } from "@/components/ConfirmDelete"
 import { EmptyState } from "@/components/EmptyState"
 import { FilterChip } from "@/components/FilterChip"
-import { LabeledSelect } from "@/components/LabeledSelect"
+import { LabeledSelect, type SelectOption } from "@/components/LabeledSelect"
 import { Notice } from "@/components/Notice"
 import { SearchBox } from "@/components/SearchBox"
-import {
-  BAGSTAT_SECTIONS,
-  type BagStatGrouping,
-  type BagStatSection,
-  UNSORTED,
-} from "@/domain/bagstat"
+import { Tip } from "@/components/Tip"
+import { type BagStatGrouping, UNSORTED } from "@/domain/bagstat"
 import { MATERIAL_TABS, type MaterialTab } from "@/domain/names"
 import { text } from "@/i18n"
 import { getSnapshotExport, type Snapshot } from "@/lib/backend"
-import {
-  bagstatReportAreas,
-  bagstatReportBaseline,
-  exportBagstatReport,
-} from "@/lib/backend/report"
+import { exportBagstatReport, installedFonts } from "@/lib/backend/report"
 import { deleteSnapshots, setSnapshotKeepDays, snapshotKeepDays } from "@/lib/backend/retention"
 import { revealFile } from "@/lib/backend/wishes"
 import {
@@ -32,7 +25,6 @@ import {
   firstLastOfDay,
   formatDate,
   formatDateTime,
-  formatDateTimeWithSeconds,
   formatNumber,
   formatTimeWithSeconds,
 } from "@/lib/format"
@@ -50,7 +42,7 @@ import {
   visibleBagstatRows,
 } from "./compare"
 import { buildReport } from "./report/build"
-import { activeDays, eventsBlock } from "./report/events"
+import { eventsBlock } from "./report/events"
 import { buildBook } from "./report/xlsx"
 import { daysOf, expiredIds, idsBetween, KEEP_DAYS } from "./retention"
 import { pickSpan } from "./span"
@@ -99,9 +91,6 @@ export function BagStatPage() {
   // either panel exists.
   const onlyChanged = useAccountStore(s => s.bagstatOnlyChanged)
 
-  // Which classification the blocks follow: our own sections, or the author's tabs.
-  const grouping = useAccountStore(s => s.bagstatGrouping)
-
   // Newest first, so the end defaults to the first and the start to the second.
   const { start, end } = useMemo(
     () => pickSpan(readable, { startId, endId, daily }),
@@ -121,9 +110,9 @@ export function BagStatPage() {
   const rows = useMemo(
     () =>
       endAccount
-        ? bagstatRows(endAccount, startAccount ?? null, { byChange: onlyChanged, grouping })
+        ? bagstatRows(endAccount, startAccount ?? null, { byChange: onlyChanged, grouping: "tabs" })
         : undefined,
-    [endAccount, startAccount, onlyChanged, grouping],
+    [endAccount, startAccount, onlyChanged],
   )
   const totals = useMemo(() => (rows ? bagstatTotals(rows) : undefined), [rows])
 
@@ -140,6 +129,17 @@ export function BagStatPage() {
 
   // What a run writes besides the page, which is always written.
   const products = useAccountStore(s => s.bagstatProducts)
+  const font = useAccountStore(s => s.bagstatFont)
+  // The font families installed on this computer; null until the backend answers.
+  const [fonts, setFonts] = useState<string[] | null>(null)
+  const reloadFonts = useCallback(() => {
+    installedFonts()
+      .then(setFonts)
+      .catch(() => setFonts([]))
+  }, [])
+  useEffect(() => {
+    reloadFonts()
+  }, [reloadFonts])
   const pick = (key: keyof typeof products) => (next: boolean) =>
     useAccountStore.setState({ bagstatProducts: { ...products, [key]: next } })
 
@@ -243,19 +243,12 @@ export function BagStatPage() {
     setWriting(true)
     setFailed(false)
     try {
-      const [startRaw, endRaw, baseline, areas] = await Promise.all([
+      const [startRaw, endRaw] = await Promise.all([
         getSnapshotExport(start.id),
         getSnapshotExport(end.id),
-        bagstatReportBaseline(),
-        bagstatReportAreas(),
       ])
-      const growth = eventsBlock(
-        startRaw,
-        endRaw,
-        baseline === null ? null : activeDays(baseline),
-        areas,
-      )
-      const report = buildReport({ rows, start, end, growth })
+      const growth = eventsBlock(startRaw, endRaw)
+      const report = buildReport({ rows, start, end, growth, font })
       const book = products.book ? buildBook({ rows, start, end }) : null
       const images =
         products.sections || products.preview || products.small
@@ -310,6 +303,11 @@ export function BagStatPage() {
             isDisabled={busy}
             onChange={value => void chooseKeep(value)}
           />
+          {keepDays !== null && (
+            <Tip content={t.keepNote(keepDays)} className="flex flex-none cursor-help text-muted">
+              <Info role="img" aria-label={t.keepNote(keepDays)} className="size-4" />
+            </Tip>
+          )}
           <Button
             variant="secondary"
             size="sm"
@@ -355,9 +353,6 @@ export function BagStatPage() {
       )}
       {kept && <Notice tone="ok" detail={kept} />}
       {recordsFailed && <Notice tone="err" detail={t.recordsFailed} />}
-      {rows && rows.length > 0 && start && grouping !== "tabs" && (
-        <p className="text-[12px] text-muted">{t.generateTabsOnly}</p>
-      )}
       {written && (
         <Notice
           tone="ok"
@@ -396,7 +391,7 @@ export function BagStatPage() {
                 <Button
                   variant="secondary"
                   size="sm"
-                  isDisabled={writing || grouping !== "tabs"}
+                  isDisabled={writing}
                   onPress={() => void write()}
                 >
                   {writing ? t.generating : t.generate}
@@ -426,6 +421,15 @@ export function BagStatPage() {
                   checked={products.small}
                   label={t.report.wantSmall}
                   onChange={pick("small")}
+                />
+                <LabeledSelect
+                  label={t.report.font}
+                  value={font}
+                  options={fontOptions(fonts, font)}
+                  onOpenChange={open => {
+                    if (open) reloadFonts()
+                  }}
+                  onChange={value => useAccountStore.setState({ bagstatFont: value })}
                 />
                 <span className="text-[12px] text-muted">{t.desktopNote}</span>
               </div>
@@ -513,6 +517,24 @@ function Span({
 }
 
 /**
+ * The font picker's rows: the device's own fonts first, then every family the
+ * backend found installed on this computer under one heading. A picked family
+ * the list no longer holds (uninstalled meanwhile) stays listed so the frame
+ * still names it.
+ */
+export function fontOptions(installed: readonly string[] | null, chosen: string): SelectOption[] {
+  const families = installed ?? []
+  const heading = t.report.fontInstalled(families.length)
+  return [
+    { value: "system", label: t.report.fontSystem },
+    ...(chosen !== "system" && !families.includes(chosen)
+      ? [{ value: chosen, label: chosen }]
+      : []),
+    ...families.map(name => ({ value: name, label: name, group: heading })),
+  ]
+}
+
+/**
  * The rows of both selects. The day heads its rows and a row carries its time
  * alone: a day holding several snapshots would otherwise write its date on
  * every one of them, and the reader would have to pick the times out of that.
@@ -527,12 +549,18 @@ export function spanOptions(readable: readonly Pick<Snapshot, "id" | "takenAt">[
   return readable.map(s => ({
     value: String(s.id),
     label: formatTimeWithSeconds(s.takenAt),
-    group: formatDate(s.takenAt),
-    frame: formatDateTimeWithSeconds(s.takenAt),
+    group: dayHeading(s.takenAt),
+    frame: `${dayHeading(s.takenAt)} ${formatTimeWithSeconds(s.takenAt)}`,
     // A badge rather than a hint: the frame keeps showing it after the list
     // closes, so the chosen span still says it opens or closes that day.
     badge: dayMark(firstLastOfDay(times, s.takenAt)),
   }))
+}
+
+/** A day's date with its weekday, as the span lists head their rows. */
+function dayHeading(ms: number): string {
+  const weekday = (new Date(ms).getDay() + 6) % 7
+  return `${formatDate(ms)} ${t.weekday(text.planner.weekdays[weekday] ?? "")}`
 }
 
 /** The wording for which of its day a snapshot is; undefined for a day's middle. */
@@ -548,7 +576,6 @@ function dayMark(mark: FirstLast): string | undefined {
 /** "Only changed", the classification box, the search box and the page's own button. */
 function Toolbar({ action }: { action?: ReactNode }) {
   const onlyChanged = useAccountStore(s => s.bagstatOnlyChanged)
-  const broad = useAccountStore(s => s.bagstatGrouping === "tabs")
   const query = useAccountStore(s => s.bagstatQuery)
   return (
     <div className="flex flex-wrap items-center gap-3">
@@ -556,18 +583,6 @@ function Toolbar({ action }: { action?: ReactNode }) {
         checked={onlyChanged}
         label={t.onlyChanged}
         onChange={next => useAccountStore.setState({ bagstatOnlyChanged: next })}
-      />
-      <CheckboxField
-        checked={broad}
-        label={t.broad}
-        // The chosen chip belongs to the classification being left: a section key
-        // means nothing among the author's tabs, so it goes back to the first chip.
-        onChange={next =>
-          useAccountStore.setState({
-            bagstatGrouping: next ? "tabs" : "sections",
-            bagstatGroup: "all",
-          })
-        }
       />
       <SearchBox
         value={query}
@@ -582,7 +597,6 @@ function Toolbar({ action }: { action?: ReactNode }) {
 /** The chips of the chosen classification, then the chosen block's rows. */
 function Tabbed({ rows, onlyChanged }: { rows: readonly BagStatRow[]; onlyChanged: boolean }) {
   const query = useAccountStore(s => s.bagstatQuery)
-  const grouping = useAccountStore(s => s.bagstatGrouping)
   const chosen = useAccountStore(s => s.bagstatGroup)
   // Counted with the chip left out: a chip shows what pressing it would
   // show, so the numbers stay while the chosen one changes.
@@ -592,25 +606,17 @@ function Tabbed({ rows, onlyChanged }: { rows: readonly BagStatRow[]; onlyChange
   )
   const shown = useMemo(() => {
     const picked = chosen === "all" ? undefined : chosen
-    return visibleBagstatRows(rows, {
-      onlyChanged,
-      query,
-      tab: grouping === "tabs" ? (picked as MaterialTab | undefined) : undefined,
-      section:
-        grouping === "sections"
-          ? (picked as BagStatSection | typeof UNSORTED | undefined)
-          : undefined,
-    })
-  }, [rows, onlyChanged, query, grouping, chosen])
-  const counts = useMemo(() => groupCounts(elsewhere, grouping), [elsewhere, grouping])
-  const groups = useMemo(() => bagstatGroups(shown, grouping), [shown, grouping])
+    return visibleBagstatRows(rows, { onlyChanged, query, tab: picked as MaterialTab | undefined })
+  }, [rows, onlyChanged, query, chosen])
+  const counts = useMemo(() => groupCounts(elsewhere, "tabs"), [elsewhere])
+  const groups = useMemo(() => bagstatGroups(shown, "tabs"), [shown])
   return (
     <>
       <Chips counts={counts} />
       <Groups
         groups={groups}
-        grouping={grouping}
-        resetOn={[onlyChanged, query, chosen, grouping]}
+        grouping="tabs"
+        resetOn={[onlyChanged, query, chosen]}
         showDelta={onlyChanged}
       />
     </>
@@ -619,46 +625,27 @@ function Tabbed({ rows, onlyChanged }: { rows: readonly BagStatRow[]; onlyChange
 
 /** Pressed chips in a fieldset, as the other pages' filters are. */
 function Chips({ counts }: { counts: ReadonlyMap<string, number> }) {
-  const grouping = useAccountStore(s => s.bagstatGrouping)
   const chosen = useAccountStore(s => s.bagstatGroup)
-  const tabs = grouping === "tabs"
-  const options: readonly string[] = tabs ? MATERIAL_TABS : BAGSTAT_SECTIONS
   return (
-    <fieldset
-      aria-label={tabs ? text.materials.byTab : t.bySection}
-      className="flex flex-wrap gap-1.5"
-    >
+    <fieldset aria-label={text.materials.byTab} className="flex flex-wrap gap-1.5">
       <FilterChip
         pressed={chosen === "all"}
         onPress={() => useAccountStore.setState({ bagstatGroup: "all" })}
       >
         {t.all}
       </FilterChip>
-      {options.map(option => (
+      {MATERIAL_TABS.map(option => (
         <FilterChip
           key={option}
           pressed={chosen === option}
           onPress={() => useAccountStore.setState({ bagstatGroup: option })}
         >
-          {tabs
-            ? text.materials.tabs[option as MaterialTab]
-            : t.sections[option as keyof typeof t.sections]}
+          {text.materials.tabs[option]}
           <span className="font-normal text-[12px] text-muted tabular">
             {formatNumber(counts.get(option) ?? 0)}
           </span>
         </FilterChip>
       ))}
-      {!tabs && (counts.get(UNSORTED) ?? 0) > 0 && (
-        <FilterChip
-          pressed={chosen === UNSORTED}
-          onPress={() => useAccountStore.setState({ bagstatGroup: UNSORTED })}
-        >
-          {t.sections.unsorted}
-          <span className="font-normal text-[12px] text-muted tabular">
-            {formatNumber(counts.get(UNSORTED) ?? 0)}
-          </span>
-        </FilterChip>
-      )}
     </fieldset>
   )
 }

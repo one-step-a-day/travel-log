@@ -2,131 +2,26 @@
 // Copyright (c) 2026 Capybara_sea
 
 //! The bag statistics report's file. The page hands over the report's HTML
-//! with placeholders; this fills them with the art built into the exe and the
-//! item icons of the user's own icon library, writes the file to the desktop
-//! and opens it.
+//! with placeholders; this fills them with the art and the item icons built
+//! into the exe, and with the icons the app itself has downloaded, writes the
+//! file to the desktop and opens it.
 //!
-//! Fork addition: the icon libraries are read from disk, the user's own first
-//! and the report project's for what it lacks.
+//! Fork addition: the item icons are packed into the exe by
+//! `tools/report-icons/build.py`; the app's own icon cache stands in for the
+//! items the pack lacks.
 
 use std::collections::HashMap;
 use std::io::Write;
-use std::path::{Path, PathBuf};
+use std::path::Path;
 
 use base64::Engine as _;
 use base64::prelude::BASE64_STANDARD;
 use serde::{Deserialize, Serialize};
-use serde_json::Value;
 use tauri::{AppHandle, Manager};
 use zip::write::{SimpleFileOptions, ZipWriter};
 
 include!(concat!(env!("OUT_DIR"), "/report_assets.rs"));
-
-/// The report project, whose icon library holds the items the user's lacks.
-const PROJECT: &str = r"D:\WorkBuddyData\原神背包材料统计";
-
-/// The icon library's folders, in the order an item's icon is looked for.
-const ICON_DIRS: [&str; 7] = [
-    "outputs/icon_db/atlas/食材",
-    "outputs/icon_db/atlas/材料",
-    "outputs/icon_db/atlas/特产",
-    "outputs/icon_db/atlas/食物",
-    "outputs/icon_db/atlas/_补齐",
-    "outputs/icon_db/official_plate",
-    "outputs/icon_db/official",
-];
-
-/// The user's own icon library, which an item's icon is looked for in first;
-/// the report project's library is what is left for the items it lacks.
-const ICON_LIBRARY: &str = r"C:\Users\PC\Desktop\官方底纹图标库";
-
-/// The library's folders that hold item icons, in the order they are searched.
-const LIBRARY_DIRS: [&str; 5] = ["材料", "料理", "武器", "怪物", "圣遗物"];
-
-/// The report project's icons of the 养成与活动 categories, by category name.
-const EVENT_ICON_DIR: &str = "outputs/icon_db/活动图标";
-
-/// The account's active days at a known date; the page adds the days since.
-#[derive(Debug, Serialize)]
-pub struct Baseline {
-    pub date: String,
-    pub value: i64,
-}
-
-/// The report project's note of the account's active days, if it has one.
-#[tauri::command]
-pub fn bagstat_report_baseline() -> Option<Baseline> {
-    let text =
-        std::fs::read_to_string(Path::new(PROJECT).join("work/player_baseline.json")).ok()?;
-    let json: serde_json::Value = serde_json::from_str(&text).ok()?;
-    let days = json.get("activeDays")?;
-    Some(Baseline {
-        date: days.get("date")?.as_str()?.to_owned(),
-        value: days.get("value")?.as_i64()?,
-    })
-}
-
-/// The fork's data generator cache, which holds the game's own tables.
-const FORK_CACHE: &str = r"D:\_moongazer-fork\tools\datagen\.cache";
-
-/// The game's own names for the areas, by area id: the cache's
-/// `WorldAreaConfigData`, kept to its top-level rows and named through the
-/// MediumCHS text map. Empty when the cache is not there, which leaves the
-/// report's exploration on the cities.
-#[tauri::command]
-pub fn bagstat_report_areas() -> HashMap<i64, String> {
-    let mut names = HashMap::new();
-    let Some(root) = world_area_dir() else {
-        return names;
-    };
-    let Ok(areas) = read_json(&root.join("ExcelBinOutput").join("WorldAreaConfigData.json")) else {
-        return names;
-    };
-    let Ok(texts) = read_json(&root.join("TextMap").join("TextMap_MediumCHS.json")) else {
-        return names;
-    };
-    for row in areas.as_array().into_iter().flatten() {
-        // Only the top-level rows name an area; a sub-area row would name the
-        // first sub-area of its city instead.
-        if row.get("areaType").and_then(Value::as_str) != Some("LEVEL_1") {
-            continue;
-        }
-        let Some(id) = row.get("areaID1").and_then(Value::as_i64) else {
-            continue;
-        };
-        let hash = match row.get("areaNameTextMapHash") {
-            Some(Value::Number(n)) => n.to_string(),
-            Some(Value::String(s)) => s.clone(),
-            _ => continue,
-        };
-        let Some(name) = texts.get(&hash).and_then(Value::as_str) else {
-            continue;
-        };
-        names.entry(id).or_insert_with(|| name.to_owned());
-    }
-    names
-}
-
-/// The versioned folder of the cache that holds the game's tables.
-fn world_area_dir() -> Option<PathBuf> {
-    for version in std::fs::read_dir(FORK_CACHE).ok()?.flatten() {
-        for pack in std::fs::read_dir(version.path()).ok()?.flatten() {
-            let dir = pack.path();
-            if dir
-                .join("ExcelBinOutput")
-                .join("WorldAreaConfigData.json")
-                .is_file()
-            {
-                return Some(dir);
-            }
-        }
-    }
-    None
-}
-
-fn read_json(path: &Path) -> Result<Value, std::io::Error> {
-    serde_json::from_slice(&std::fs::read(path)?).map_err(std::io::Error::other)
-}
+include!(concat!(env!("OUT_DIR"), "/report_icons.rs"));
 
 #[derive(Debug, Serialize)]
 #[serde(tag = "kind", content = "message", rename_all = "camelCase")]
@@ -170,6 +65,15 @@ pub struct Written {
     pub images_error: Option<String>,
 }
 
+/// The font families installed on this computer, so the page's font picker can
+/// list the ones the report may ask for.
+#[tauri::command]
+pub async fn installed_fonts() -> Vec<String> {
+    tauri::async_runtime::spawn_blocking(crate::win::installed_fonts)
+        .await
+        .unwrap_or_default()
+}
+
 /// Writes the report to the desktop under `file_name` and opens it, with the
 /// workbook and the pictures the page asks for beside it.
 #[tauri::command]
@@ -190,10 +94,13 @@ pub async fn export_bagstat_report(
         .path()
         .app_local_data_dir()
         .map_err(|err| ReportError::Save(err.to_string()))?;
-    // Reading the icon library and shooting the page take their time; the
-    // window must not wait on them.
+    // The icons the app itself downloaded stand in for the items the pack
+    // built into the exe lacks.
+    let icon_cache = work_root.join("cache").join("icons");
+    // Reading the icons and shooting the page take their time; the window
+    // must not wait on them.
     tauri::async_runtime::spawn_blocking(move || {
-        write_all(&dir, &work_root, html, file_name, book, images)
+        write_all(&dir, &work_root, &icon_cache, html, file_name, book, images)
     })
     .await
     .map_err(|err| ReportError::Save(err.to_string()))?
@@ -202,12 +109,13 @@ pub async fn export_bagstat_report(
 fn write_all(
     dir: &Path,
     work_root: &Path,
+    icon_cache: &Path,
     html: String,
     file_name: String,
     book: Option<Book>,
     images: Option<Images>,
 ) -> Result<Written, ReportError> {
-    let (text, missing_icons) = expand(&html);
+    let (text, missing_icons) = expand(&html, icon_cache);
     let path = dir.join(file_name);
     std::fs::write(&path, text).map_err(|err| ReportError::Save(err.to_string()))?;
     // The page is written either way: what goes beside it is extra, and a
@@ -281,8 +189,8 @@ fn write_book(path: &Path, book: &Book) -> Result<(), ReportError> {
 }
 
 /// The HTML with every placeholder filled in, and how many items had no icon.
-fn expand(html: &str) -> (String, usize) {
-    let library = library_icons(Path::new(ICON_LIBRARY));
+fn expand(html: &str, icon_cache: &Path) -> (String, usize) {
+    let packed = packed_icons();
     let mut icons: HashMap<String, Option<String>> = HashMap::new();
     let mut missing = 0;
     let mut out = String::with_capacity(html.len() * 2);
@@ -295,50 +203,24 @@ fn expand(html: &str) -> (String, usize) {
         };
         let inner = &rest[2..end];
         rest = &rest[end + 2..];
-        out.push_str(&fill(inner, &mut icons, &library, &mut missing));
+        out.push_str(&fill(inner, &mut icons, &packed, icon_cache, &mut missing));
     }
     out.push_str(rest);
     (out, missing)
 }
 
 /// The name an icon is looked up by: the game writes a middle dot as ・ and
-/// the libraries write it as ·.
+/// the icon pack as ·.
 fn key(name: &str) -> String {
     name.replace(['\u{30fb}', '\u{2027}', '\u{ff65}'], "\u{b7}")
 }
 
-/// The item icons a library folder holds, by the name they are looked up by.
-fn collect(dir: &Path, icons: &mut HashMap<String, PathBuf>) {
-    let Ok(entries) = std::fs::read_dir(dir) else {
-        return;
-    };
-    let mut paths: Vec<PathBuf> = entries.flatten().map(|entry| entry.path()).collect();
-    paths.sort();
-    for path in paths {
-        if path.is_dir() {
-            collect(&path, icons);
-            continue;
-        }
-        let kind = path
-            .extension()
-            .and_then(|ext| ext.to_str())
-            .map(str::to_lowercase);
-        if !matches!(kind.as_deref(), Some("png" | "webp")) {
-            continue;
-        }
-        if let Some(stem) = path.file_stem().and_then(|stem| stem.to_str()) {
-            icons.entry(key(stem)).or_insert_with(|| path.clone());
-        }
-    }
-}
-
-/// The item icons of the library at `root`, which is empty when it is not there.
-fn library_icons(root: &Path) -> HashMap<String, PathBuf> {
-    let mut icons = HashMap::new();
-    for dir in LIBRARY_DIRS {
-        collect(&root.join(dir), &mut icons);
-    }
-    icons
+/// The item icons built into the exe, by the name they are looked up by.
+fn packed_icons() -> HashMap<String, &'static [u8]> {
+    REPORT_ICONS
+        .iter()
+        .map(|(name, bytes)| (key(name), *bytes))
+        .collect()
 }
 
 /// What one placeholder stands for. An unknown one, or art that is not there,
@@ -346,7 +228,8 @@ fn library_icons(root: &Path) -> HashMap<String, PathBuf> {
 fn fill(
     inner: &str,
     icons: &mut HashMap<String, Option<String>>,
-    library: &HashMap<String, PathBuf>,
+    packed: &HashMap<String, &'static [u8]>,
+    icon_cache: &Path,
     missing: &mut usize,
 ) -> String {
     let (kind, arg) = inner.split_once(':').unwrap_or((inner, ""));
@@ -379,7 +262,7 @@ fn fill(
                 String::new()
             }
         }
-        "ICON" => icon(arg, icons, library, missing),
+        "ICON" => icon(key, alt, icons, packed, icon_cache, missing),
         "EVI" => event_icon(arg),
         // An unknown placeholder would otherwise vanish without a trace, and
         // the page would only show that something is missing.
@@ -391,14 +274,11 @@ fn fill(
 }
 
 /// The icon of a 养成与活动 category, named by its label; the hidden slot
-/// that keeps the rows without one lined up when the library has none.
+/// that keeps the rows without one lined up when the exe has none.
 fn event_icon(label: &str) -> String {
-    let path = Path::new(PROJECT)
-        .join(EVENT_ICON_DIR)
-        .join(format!("{label}.png"));
-    match std::fs::read(&path) {
-        Ok(bytes) => format!("<img class=\"ev-i\" src=\"{}\" alt=\"\">", data_uri(&bytes)),
-        Err(_) => "<i class=\"ev-i none\"></i>".to_owned(),
+    match asset(&format!("ev/{label}")) {
+        Some(bytes) => format!("<img class=\"ev-i\" src=\"{}\" alt=\"\">", data_uri(bytes)),
+        None => "<i class=\"ev-i none\"></i>".to_owned(),
     }
 }
 
@@ -435,42 +315,30 @@ fn picture(class: &str, bytes: Option<&[u8]>, alt: &str, title: &str) -> String 
     )
 }
 
-/// A picture from a file, in the type its extension says.
-fn file_uri(path: &Path, bytes: &[u8]) -> String {
-    let kind = path
-        .extension()
-        .and_then(|ext| ext.to_str())
-        .map(str::to_lowercase);
-    let mime = match kind.as_deref() {
-        Some("webp") => "image/webp",
-        _ => "image/png",
-    };
-    format!("data:{mime};base64,{}", BASE64_STANDARD.encode(bytes))
-}
-
-/// An item's icon from the user's library, from the report project's own for
-/// the items it lacks, or nothing when neither holds one.
+/// An item's icon from the pack built into the exe, from the icons the app
+/// itself downloaded for the items the pack lacks, or nothing when neither
+/// holds one. `icon_key` is the game's own name for the picture.
 fn icon(
     name: &str,
+    icon_key: &str,
     icons: &mut HashMap<String, Option<String>>,
-    library: &HashMap<String, PathBuf>,
+    packed: &HashMap<String, &'static [u8]>,
+    icon_cache: &Path,
     missing: &mut usize,
 ) -> String {
     let uri = match icons.get(name) {
         Some(uri) => uri.clone(),
         None => {
-            let found = library
+            let found = packed
                 .get(&key(name))
-                .and_then(|path| std::fs::read(path).ok().map(|bytes| file_uri(path, &bytes)))
-                .or_else(|| {
-                    ICON_DIRS.iter().find_map(|dir| {
-                        [name.to_owned(), key(name)].iter().find_map(|name| {
-                            let path: PathBuf =
-                                Path::new(PROJECT).join(dir).join(format!("{name}.png"));
-                            std::fs::read(path).ok().map(|bytes| data_uri(&bytes))
-                        })
-                    })
-                });
+                .map(|bytes| format!("data:image/webp;base64,{}", BASE64_STANDARD.encode(bytes)));
+            let found = found.or_else(|| {
+                if icon_key.is_empty() {
+                    return None;
+                }
+                let path = icon_cache.join(format!("{icon_key}.png"));
+                std::fs::read(path).ok().map(|bytes| data_uri(&bytes))
+            });
             if found.is_none() {
                 *missing += 1;
             }
@@ -496,39 +364,34 @@ fn escape(text: &str) -> String {
 
 #[cfg(test)]
 mod tests {
+    use std::path::PathBuf;
+
     use super::*;
 
-    /// The library's files are found whichever way a middle dot is written,
-    /// and only pictures are taken for icons.
+    /// The packed icons answer to an item's name whichever way its middle dot
+    /// is written.
     #[test]
-    fn a_library_icon_is_found_by_either_dot() {
-        let dir = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
-            .join("../../../target/report-tests")
-            .join(format!("library-{}", std::process::id()));
-        let _ = std::fs::remove_dir_all(&dir);
-        let folder = dir.join("料理");
-        std::fs::create_dir_all(&folder).expect("the folder is made");
-        std::fs::write(folder.join("茶会序曲·拉花咖啡.png"), b"png").expect("the icon is written");
-        std::fs::write(folder.join("清单.txt"), b"text").expect("the note is written");
-        let icons = library_icons(&dir);
-        assert!(icons.contains_key(&key("茶会序曲・拉花咖啡")));
-        assert!(icons.contains_key(&key("茶会序曲·拉花咖啡")));
-        assert!(!icons.contains_key(&key("清单")));
-        let _ = std::fs::remove_dir_all(&dir);
+    fn a_packed_icon_is_found_by_either_dot() {
+        let packed = packed_icons();
+        let dotted = packed
+            .keys()
+            .find(|name| name.contains('\u{b7}'))
+            .expect("the pack holds a name with a middle dot");
+        let other = dotted.replace('\u{b7}', "\u{30fb}");
+        assert!(packed.contains_key(&key(&other)));
     }
 
-    /// On a machine that has the user's library, an item's icon comes from it.
+    /// An item's icon comes from the pack built into the exe.
     #[test]
-    fn the_library_is_where_an_item_icon_comes_from() {
-        let library = library_icons(Path::new(ICON_LIBRARY));
-        if library.is_empty() {
-            return;
-        }
+    fn an_item_icon_comes_from_the_pack() {
+        let packed = packed_icons();
+        let name = packed.keys().next().expect("the pack holds icons").clone();
+        let cache = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../../target/report-tests");
         let mut icons = HashMap::new();
         let mut missing = 0;
-        let text = icon("苹果", &mut icons, &library, &mut missing);
+        let text = icon(&name, "", &mut icons, &packed, &cache, &mut missing);
         assert!(
-            text.starts_with("<img src=\"data:image/png;base64,"),
+            text.starts_with("<img src=\"data:image/webp;base64,"),
             "{text}"
         );
         assert_eq!(missing, 0);
@@ -545,6 +408,9 @@ mod tests {
             "char/aether",
             "chef/Sandrone",
             "sigil/mondstadt",
+            // The categories of the 养成与活动 rows, by the label they wear.
+            "ev/角色",
+            "ev/成就",
         ] {
             assert!(asset(key).is_some(), "{key} is missing");
         }
@@ -559,10 +425,14 @@ mod tests {
             "{{ART:aether|空}}{{SIGIL:mondstadt|蒙德}}",
             "<div class=\"card{{CHEFCLASS:Sandrone}}\">{{CHEF:Sandrone|桑多涅|桑多涅 的特色料理}}</div>",
             "<div class=\"card{{CHEFCLASS:Xiangling}}\">{{CHEF:Xiangling|香菱|香菱 的特色料理}}</div>",
-            "<span class=\"cico\">{{ICON:__no_such_item__}}</span>",
+            "<span class=\"cico\">{{ICON:__no_such_item__|UI_ItemIcon_000000}}</span>",
             "<div class=\"ev-r\">{{EVI:__no_such_kind__}}<span class=\"ev-k\">角色</span></div>",
         );
-        let (text, missing) = expand(html);
+        let cache = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+            .join("../../../target/report-tests")
+            .join(format!("cache-{}", std::process::id()));
+        std::fs::create_dir_all(&cache).expect("the cache is made");
+        let (text, missing) = expand(html, &cache);
         assert_eq!(missing, 1);
         assert!(text.starts_with("url(\"data:image/png;base64,"));
         assert!(text.contains("--secbg:url(data:image/png;base64,"));

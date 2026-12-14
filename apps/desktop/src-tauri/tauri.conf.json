@@ -1,6 +1,6 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
-  "productName": "Moongazer Bagstat",
+  "productName": "\u671b\u6708\u00b7\u65c5\u884c\u65e5\u5fd7",
   "identifier": "local.wangyue.bagstat",
   "build": {
     "frontendDist": "../dist",

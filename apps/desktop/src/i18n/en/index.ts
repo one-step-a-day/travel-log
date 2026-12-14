@@ -595,6 +595,8 @@ export const en: Text = {
     end: "To",
     /** The box that makes both ends of the span their day's first snapshot. */
     dailyFirst: "Use each day's first snapshot for both ends",
+    /** The weekday a span list heads a day with. */
+    weekday: (name: string) => name,
     /** Which of a day's snapshots a list row is: the user reads a span day by day. */
     firstOfDay: "First of day",
     lastOfDay: "Last of day",
@@ -604,6 +606,8 @@ export const en: Text = {
     keepDays: "Keep at most",
     keepForever: "Keep everything",
     keepOption: (days: number) => `Last ${days} days`,
+    /** The note beside the kept-days picker, shown on hover while a limit is set. */
+    keepNote: (days: number) => `Snapshots older than the last ${days} days will be deleted`,
     keepTitle: "Delete expired snapshots",
     keepConfirm: (days: number, count: number) =>
       `This deletes ${count} snapshots of every account older than ${days} days, and cannot be ` +
@@ -626,8 +630,6 @@ export const en: Text = {
     recordsFailed: "Deleting the saved records failed",
     onlyChanged: "Changed only",
     search: "Search items",
-    /** The box that swaps our sections for the author's broad tabs. */
-    broad: "Use broad categories",
     bySection: "Report section",
     all: "All",
     kinds: (n: string) => `${n} ${pluralOf(n, "item", "items")}`,
@@ -668,13 +670,15 @@ export const en: Text = {
     showInFolder: "Show in folder",
     missingIcons: (count: number) => `${count} items have no icon`,
     generateFailed: "Your travel journal could not be written",
-    generateTabsOnly:
-      "The detailed travel journal is not written yet: tick “Use broad categories” first",
     /** Where the three files a run writes end up. */
     desktopNote: "The files go to the Desktop",
     /** The report file's own wording; it is a page of its own, not a panel. */
     report: {
       title: (date: string) => `旅行日志 ${date}`,
+      /** Which font the report asks for; the list is read from the fonts installed on this device. */
+      font: "字体",
+      fontSystem: "设备自带",
+      fontInstalled: (count: number) => `已装字体（${count}）`,
       fileName: (span: string) => `旅行日志_${span}_大体分类.html`,
       /** The workbook that goes with the report, and its sheets and notes. */
       bookFile: (span: string) => `旅行日志表_${span}_大体分类.xlsx`,
@@ -732,8 +736,6 @@ export const en: Text = {
       none: "无",
       now: "现有",
       growth: "养成与活动",
-      activeDays: (days: number) => `活跃 ${days} 天`,
-      accountState: "账号状态",
       kinds: (count: number) => `${count} 种`,
       otherRegion: "其它地区",
       full: "满",

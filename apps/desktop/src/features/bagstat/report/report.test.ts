@@ -12,7 +12,7 @@ import { STYGIAN_SEASONS } from "@/domain/overviewData"
 import type { BagStatRow } from "@/features/bagstat/compare"
 import { text } from "@/i18n"
 import { buildReport } from "./build"
-import { activeDays, eventsBlock } from "./events"
+import { eventsBlock } from "./events"
 import { grouped, heroIndex, signed, span } from "./format"
 import { REPORT_CARD_STYLE, REPORT_STYLE } from "./style"
 import { buildBook } from "./xlsx"
@@ -40,7 +40,7 @@ function row(
 }
 
 const rows = [
-  row("Mora", "currency", "currency", 1000, 2000),
+  row("Mora", "currency", "currency", 1000, 2000, { icon: "UI_ItemIcon_202" }),
   row("SweetFlower", "food", "ingredient", 10, 20),
   row("Apple", "food", "ingredient", 5, 3),
   row("Qingxin", "specialty", "specialty", 1, 11, { region: "liyue" }),
@@ -54,7 +54,13 @@ const rows = [
 
 const start = { takenAt: at(2026, 12, 9, 11, 44, 59) }
 const end = { takenAt: at(2026, 12, 10, 9, 49, 46), uid: 211954943 }
-const { html, fileName } = buildReport({ rows, start, end, growth: '<div class="dcol"></div>' })
+const { html, fileName } = buildReport({
+  rows,
+  start,
+  end,
+  growth: '<div class="dcol"></div>',
+  font: "system",
+})
 
 const titles = () => [...html.matchAll(/<span class="ctitle">([^<]*)<\/span>/g)].map(m => m[1])
 const blocks = () =>
@@ -145,9 +151,37 @@ describe("the report's blocks", () => {
     expect(html).toContain("{{HERO:17}}")
     expect(html).toContain("{{SECBG:currency}}")
     expect(html).toContain(`{{ART:zhongli|${t.art.zhongli}}}`)
-    expect(html).toContain("{{ICON:Mora}}")
+    // The item's name, then the game's own name for its picture.
+    expect(html).toContain("{{ICON:Mora|UI_ItemIcon_202}}")
     // A tab without a name-card background says so instead of asking for one.
     expect(html).not.toContain("{{SECBG:other}}")
+  })
+
+  it("asks for the fonts the reader chose", () => {
+    expect(html).toContain("--f:system-ui,")
+    const picked = buildReport({ rows, start, end, growth: "", font: "Microsoft YaHei" })
+    expect(picked.html).toContain('--f:"Microsoft YaHei",system-ui,')
+    // A single heavy face picked by name (HYWenHei 85W) would otherwise be
+    // synthetically bolded on 600/800 text and smear its dense strokes.
+    expect(picked.html).toContain("font-synthesis-weight:none")
+  })
+
+  it("names the installed font the reader picked, and keeps it a font name", () => {
+    const picked = buildReport({ rows, start, end, growth: "", font: "思源黑体" })
+    expect(picked.html).toContain('--f:"思源黑体",system-ui,')
+    // Nothing that could end the declaration or the style block comes through.
+    const odd = buildReport({
+      rows,
+      start,
+      end,
+      growth: "",
+      font: 'x";}</style><script>',
+    })
+    expect(odd.html).toContain('--f:"x/stylescript",system-ui,')
+    expect(odd.html).not.toContain("</style><script>")
+    // A name that sanitizes away leaves the device's own fonts.
+    const none = buildReport({ rows, start, end, growth: "", font: "  " })
+    expect(none.html).toContain("--f:system-ui,")
   })
 
   it("splits the specialty tab by nation, with each nation's sigil", () => {
@@ -192,6 +226,7 @@ describe("the report's blocks", () => {
       start: { takenAt: at(2026, 12, 7, 9, 0, 0) },
       end,
       growth: "",
+      font: "system",
     })
     expect(long.html).toContain(t.gap)
     expect(html).not.toContain(t.gap)
@@ -247,7 +282,7 @@ describe("the report's growth block", () => {
   }
 
   it("writes one line per kind that changed", () => {
-    const block = eventsBlock(before, after, 1635)
+    const block = eventsBlock(before, after)
     const labels = [...block.matchAll(/<span class="ev-k">([^<]*)<\/span>/g)].map(m => m[1])
     expect(labels).toEqual([
       t.events.character,
@@ -278,23 +313,21 @@ describe("the report's growth block", () => {
     expect(block).toContain("→100%")
     expect(block).toContain(t.events.reputationLine(regions.mondstadt, "8", "9"))
     expect(block).toContain(t.events.achievements(3, 5))
-    expect(block).toContain(t.activeDays(1635))
   })
 
   it("names the kinds that did not change on one muted line", () => {
-    const block = eventsBlock(before, before, null)
+    const block = eventsBlock(before, before)
     expect(block).toContain(t.events.nothing(t.word))
-    expect(block).toContain(t.accountState)
     expect(block.match(/class="ev-r off"/g)).toHaveLength(1)
 
-    const some = eventsBlock(before, { ...before, gi_achievements: [1, 2, 3, 4] }, null)
+    const some = eventsBlock(before, { ...before, gi_achievements: [1, 2, 3, 4] })
     expect(some).toContain(`<span class="ev-k">${t.events.achievement}</span>`)
     expect(some).toContain(t.events.idle(`${t.events.character} · ${t.events.friendship}`))
   })
 
   it("leaves each kind's icon to the backend, and a kind that did not move without one", () => {
-    expect(eventsBlock(before, after, 1635)).toContain(`{{EVI:${t.events.character}}}`)
-    expect(eventsBlock(before, before, null)).not.toContain("{{EVI:")
+    expect(eventsBlock(before, after)).toContain(`{{EVI:${t.events.character}}}`)
+    expect(eventsBlock(before, before)).not.toContain("{{EVI:")
   })
 
   it("reports the hardest Stygian season cleared, and that one alone", () => {
@@ -304,7 +337,7 @@ describe("the report's growth block", () => {
       { season: lastSeason.season - 1, difficulty: 4, at: 300, fights: [{ time: 50 }] },
     ]
     const after = { ...before, gi_endgame: { ...before.gi_endgame, stygian: { records } } }
-    const block = eventsBlock(before, after, null)
+    const block = eventsBlock(before, after)
     expect(block).toContain(t.events.stygianSeconds(157))
     expect(block).not.toContain(t.events.stygianSeconds(10))
     expect(block).not.toContain(t.events.stygianSeconds(50))
@@ -319,15 +352,11 @@ describe("the report's growth block", () => {
           `<span class="ev-k">${t.events.explore}</span><span class="ev-v">([^<]*)</span>`,
         ),
       )?.[1] ?? ""
-    const byArea = exploreRow(eventsBlock(before, after, null, { [areaId]: "坠星山谷" }))
+    const byArea = exploreRow(eventsBlock(before, after, { [areaId]: "坠星山谷" }))
     expect(byArea).toContain("坠星山谷")
     expect(byArea).not.toContain(regions.mondstadt)
     // Without the names it is the cities again.
-    expect(exploreRow(eventsBlock(before, after, null))).toContain(regions.mondstadt)
-  })
-
-  it("counts the days since the project's baseline", () => {
-    expect(activeDays({ date: "2026-12-06", value: 1631 }, at(2026, 12, 10, 23, 0))).toBe(1635)
+    expect(exploreRow(eventsBlock(before, after, {}))).toContain(regions.mondstadt)
   })
 })
 

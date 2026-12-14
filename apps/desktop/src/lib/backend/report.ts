@@ -2,34 +2,17 @@
 // Copyright (c) 2026 Capybara_sea
 
 /**
- * The bag statistics report's file: what the report project knows about the
- * account, and writing the report itself.
+ * The bag statistics report's file: writing the report itself, and the fonts
+ * this computer can offer it.
  */
 
-import { call, isNumber, isRecord, protocolError } from "@/lib/backend/shared"
+import { call, isNumber, isRecord, isStrings, protocolError } from "@/lib/backend/shared"
 
-/** The account's active days at a known date; the days since are added to it. */
-export type ReportBaseline = { date: string; value: number }
-
-/** The report project's note of the account's active days; null when it has none. */
-export async function bagstatReportBaseline(): Promise<ReportBaseline | null> {
-  const value = await call("bagstat_report_baseline")
-  if (value === null) return null
-  if (isRecord(value) && typeof value.date === "string" && isNumber(value.value)) {
-    return { date: value.date, value: value.value }
-  }
-  throw protocolError("report baseline")
-}
-
-/** The game's own names for the areas, by area id; empty when the data cache is not there. */
-export async function bagstatReportAreas(): Promise<Record<string, string>> {
-  const value = await call("bagstat_report_areas")
-  if (!isRecord(value)) throw protocolError("report areas")
-  const names: Record<string, string> = {}
-  for (const [id, name] of Object.entries(value)) {
-    if (typeof name === "string") names[id] = name
-  }
-  return names
+/** The font families installed on this computer, for the report's font picker. */
+export async function installedFonts(): Promise<string[]> {
+  const value = await call("installed_fonts")
+  if (isStrings(value)) return value
+  throw protocolError("installed fonts")
 }
 
 /** The workbook's parts, and the name it is written under. */
