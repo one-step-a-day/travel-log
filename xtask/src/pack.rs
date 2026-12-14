@@ -145,13 +145,9 @@ pub fn run(root: &Path) -> Result<()> {
 /// The upstream source as Cargo.lock names it (the app's build script reads
 /// the same string) and the root of Cargo's checkout of it.
 ///
-/// Fork delta: as in `apps/desktop/src-tauri/build.rs`, this machine cannot
-/// reach github.com over the git protocol, so the four crates are patched to
-/// `vendor/` and Cargo.lock names no `source` for them. A path patch has no
-/// checkout to read the keys from, so the vendored tree stands in for one and
-/// the source string the build script passes on is used here. Any other local
-/// replacement must be refused.
-const CAPTURE_UPSTREAM_VENDOR: &str = "git+https://github.com/tawan475/teyvat.me-capture?tag=v1.18.9#5dcaf773cfbb08ad1e406e3002c0f4f9a4780c3f";
+/// A local path patch has no checkout to read the keys from, so the pinned tag
+/// stands in for the source string and the patched tree for the checkout.
+const CAPTURE_UPSTREAM_VENDOR: &str = "git+https://github.com/tawan475/teyvat.me-capture?tag=v1.18.10#99f0687b3195a3bfcab012984ec82783d99ac085";
 
 fn upstream(root: &Path) -> Result<(String, PathBuf)> {
     let metadata = util::output(util::without_key(&mut util::cargo(root)).args([
@@ -177,8 +173,8 @@ fn upstream(root: &Path) -> Result<(String, PathBuf)> {
         .context("unexpected path to teyvatme-core")?;
     match core["source"].as_str() {
         Some(source) => Ok((source.to_owned(), checkout.to_owned())),
-        // No `source` means a path patch; the vendored tree is the only one
-        // this fork allows, and it holds the keys as the checkout would.
+        // No `source` means a path patch; the patched tree must hold the keys
+        // as the checkout would.
         None if checkout.join("apps/desktop/keys/gi.json").is_file() => {
             Ok((CAPTURE_UPSTREAM_VENDOR.to_owned(), checkout.to_owned()))
         }

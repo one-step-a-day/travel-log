@@ -27,12 +27,10 @@ fn main() {
 /// `source` of teyvatme-core in Cargo.lock, tag and commit. A capture pack
 /// built from any other is refused when it is loaded.
 ///
-/// Fork delta: this machine cannot reach github.com over the git protocol, so
-/// the four unpublished teyvat.me-capture crates are patched to `vendor/` and
-/// Cargo.lock names no `source` for them. The vendor tree is the same code at
-/// the same commit, so the tag and commit the lock would name are passed on
-/// here instead. Any other local replacement must be refused.
-const CAPTURE_UPSTREAM_VENDOR: &str = "git+https://github.com/tawan475/teyvat.me-capture?tag=v1.18.9#5dcaf773cfbb08ad1e406e3002c0f4f9a4780c3f";
+/// The upstream source the capture crates are pinned to; only a fallback for
+/// when Cargo.lock names no source (a local path patch), which the fork's own
+/// checkout never does now that it follows the upstream git dependency.
+const CAPTURE_UPSTREAM_VENDOR: &str = "git+https://github.com/tawan475/teyvat.me-capture?tag=v1.18.10#99f0687b3195a3bfcab012984ec82783d99ac085";
 
 fn upstream_source() {
     let manifest_dir = std::env::var("CARGO_MANIFEST_DIR").expect("Cargo sets CARGO_MANIFEST_DIR");
@@ -49,8 +47,7 @@ fn upstream_source() {
         .and_then(|rest| rest.split('"').next())
     {
         Some(source) => source,
-        // No `source` means a path patch; the vendored tree is the only one
-        // this fork allows.
+        // No `source` means a local path patch; fall back to the pinned tag.
         None => CAPTURE_UPSTREAM_VENDOR,
     };
     println!("cargo:rustc-env=CAPTURE_UPSTREAM={source}");
