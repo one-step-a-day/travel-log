@@ -6,6 +6,20 @@
 
 ## [Unreleased]
 
+## [0.6.5] - 2026-12-14
+
+### 变更
+
+- 规划的“可升级”在等级后面接着列出材料够升的天赋，天赋也写到能升到的最高级，不再等等级到目标才推荐。
+- 收集各页的表格统一样式，摆设套装列表加上表头，点表头可排序，部分列可筛选；料理的类型和状态、旋曜玉帛的状态筛选移到表头。
+
+### 修复
+
+- 学会食谱、做菜、往尘歌壶放入旋曜玉帛后，料理页和旋曜玉帛页马上更新，不用再重新登录。
+- 总览的幽境危战剩余时间改为按游戏给的本期实际结束时间，和待办一致。
+- 卡池历史每格里的上半、下半也改为新的在左，和版本从右往左的顺序一致。
+- 月谕圣牌页的卡片每行水平居中，最后不满的一行不再靠左。
+
 ## [0.6.4] - 2026-12-12
 
 ### 新增
@@ -465,7 +479,8 @@
 - 设置页、明暗主题、界面动效；游戏图标在第一次显示时下载。
 - 关于页：帮助与反馈、致谢和第三方许可。
 
-[unreleased]: https://github.com/Capybara-sea/moongazer/compare/v0.6.4...HEAD
+[unreleased]: https://github.com/Capybara-sea/moongazer/compare/v0.6.5...HEAD
+[0.6.5]: https://github.com/Capybara-sea/moongazer/compare/v0.6.4...v0.6.5
 [0.6.4]: https://github.com/Capybara-sea/moongazer/compare/v0.6.3...v0.6.4
 [0.6.3]: https://github.com/Capybara-sea/moongazer/compare/v0.6.2...v0.6.3
 [0.6.2]: https://github.com/Capybara-sea/moongazer/compare/v0.6.1...v0.6.2

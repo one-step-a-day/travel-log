@@ -8,6 +8,20 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.6.5] - 2026-12-14
+
+### Changed
+
+- The planner's Ready to level list adds the talents the materials cover after the level, each to the highest level it reaches, instead of waiting for the level goal.
+- The collection pages' tables share one look, the furnishing set list gets column headers, and the headers sort the list, some also filtering it; the cooking type and status filters and the spincrystal status filter move into the headers.
+
+### Fixed
+
+- Learning a recipe, cooking, or placing a Radiant Spincrystal in the Serenitea Pot now updates the Cooking and Radiant Spincrystals pages right away, without logging in again.
+- The overview's Stygian Onslaught time left follows the season's real end the game gives, matching the to-do list.
+- In the banner history, each version's two halves also run newest on the left, matching the version order.
+- The Lunar Arcana cards are centered in each row, so a short last row no longer sits on the left.
+
 ## [0.6.4] - 2026-12-12
 
 ### Added
@@ -594,7 +608,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - About page with help and feedback, acknowledgments and third-party
   licenses.
 
-[unreleased]: https://github.com/Capybara-sea/moongazer/compare/v0.6.4...HEAD
+[unreleased]: https://github.com/Capybara-sea/moongazer/compare/v0.6.5...HEAD
+[0.6.5]: https://github.com/Capybara-sea/moongazer/compare/v0.6.4...v0.6.5
 [0.6.4]: https://github.com/Capybara-sea/moongazer/compare/v0.6.3...v0.6.4
 [0.6.3]: https://github.com/Capybara-sea/moongazer/compare/v0.6.2...v0.6.3
 [0.6.2]: https://github.com/Capybara-sea/moongazer/compare/v0.6.1...v0.6.2
