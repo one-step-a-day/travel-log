@@ -13,7 +13,7 @@ import { names } from "@/domain/gameData"
 import { MATERIAL_TABS, type MaterialTab } from "@/domain/names"
 import type { BagStatRow } from "@/features/bagstat/compare"
 import { text } from "@/i18n"
-import { day, grouped, heroIndex, signed, span, spanStamp, stamp } from "./format"
+import { day, grouped, signed, span, spanStamp, stamp } from "./format"
 import { REPORT_SCRIPT } from "./script"
 import { REPORT_CARD_STYLE, REPORT_STYLE } from "./style"
 import { type Block, CAP, TAB_BLOCKS } from "./tables"
@@ -27,6 +27,8 @@ export type ReportInput = {
   growth: string
   /** The font the report asks for: `system` for the device's own, else a family installed here. */
   font: string
+  /** Which of the eighteen page headers the report shows (1..18). */
+  hero: number
 }
 
 /** The device's own fonts, which every stack ends in. */
@@ -166,7 +168,7 @@ function plaque(look: string, filter: string, label: string, count: number): str
 }
 
 /** The report's HTML, the name it is written under and the day it ends on. */
-export function buildReport({ rows, start, end, growth, font }: ReportInput) {
+export function buildReport({ rows, start, end, growth, font, hero }: ReportInput) {
   const t = text.bagstat.report
   // The report's own order: by key, so a tie in a block keeps the same row
   // first whatever the page's order was.
@@ -197,17 +199,15 @@ export function buildReport({ rows, start, end, growth, font }: ReportInput) {
     row => row.end < CAP[row.section] && row.end >= CAP[row.section] * 0.95,
   ).length
 
-  const style = REPORT_STYLE.replaceAll("{{HERO}}", `{{HERO:${heroIndex(endDate)}}}`).replaceAll(
+  const style = REPORT_STYLE.replaceAll("{{HERO}}", `{{HERO:${hero}}}`).replaceAll(
     "{{FONT}}",
     fontStack(font),
   )
   const longSpan = end.takenAt - start.takenAt > 36 * 3_600_000
   const topmeta =
-    `<div class="topmeta"><p class="fmeta">${t.source} · ${t.up} <b class="up">${t.upColor}</b> ／ ` +
-    `${t.down} <b class="down">${t.downColor}</b></p>` +
-    `<p class="fhint">${t.from} ${stamp(start.takenAt)} · ${t.to} ${stamp(end.takenAt)} · ` +
+    `<div class="topmeta"><p class="fhint">${t.from} ${stamp(start.takenAt)} · ${t.to} ${stamp(end.takenAt)} · ` +
     `${t.span} ${span(end.takenAt - start.takenAt)}${longSpan ? t.gap : ""} · ${t.uid} ${end.uid ?? ""}</p></div>`
-  const hero =
+  const heroBlock =
     `<div class="hero"><div class="hframe"></div><div class="eyebrow">${t.eyebrow}</div>` +
     `<div class="head"><h1>${t.head}</h1><div class="orn"><i></i><b></b><i></i></div></div>` +
     `<div class="stats">${plaque("on", "all", t.all, changed.length)}` +
@@ -228,7 +228,7 @@ export function buildReport({ rows, start, end, growth, font }: ReportInput) {
     `<!DOCTYPE html><html lang="zh-CN"><head><meta charset="utf-8">` +
     `<meta name="viewport" content="width=device-width,initial-scale=1">` +
     `<title>${t.title(date)}</title><style>${style}</style>${REPORT_CARD_STYLE}</head><body>` +
-    `<div class="wrap">${topmeta}${hero}${dash}<div class="cwrap">${sections.join("")}</div>${foot}</div>` +
+    `<div class="wrap">${topmeta}${heroBlock}${dash}<div class="cwrap">${sections.join("")}</div>${foot}</div>` +
     `<div id="top" title="${t.backToTop}">&#9650;</div>` +
     `<script>${REPORT_SCRIPT}</script></body></html>`
   const ends = spanStamp(start.takenAt, end.takenAt)

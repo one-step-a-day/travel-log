@@ -41,6 +41,15 @@ import {
   groupCounts,
   visibleBagstatRows,
 } from "./compare"
+import {
+  type FontUses,
+  loadFontUses,
+  MOST_USED_FONT,
+  recordFontUse,
+  resolveFont,
+  SYSTEM_FONT,
+} from "./fontUsage"
+import { loadLastHero, nextHero, saveLastHero } from "./heroRotation"
 import { buildReport } from "./report/build"
 import { eventsBlock } from "./report/events"
 import { buildBook } from "./report/xlsx"
@@ -130,6 +139,8 @@ export function BagStatPage() {
   // What a run writes besides the page, which is always written.
   const products = useAccountStore(s => s.bagstatProducts)
   const font = useAccountStore(s => s.bagstatFont)
+  // Reports written per font so far; kept across restarts for the most-used choice.
+  const [fontUses, setFontUses] = useState<FontUses>(loadFontUses)
   // The font families installed on this computer; null until the backend answers.
   const [fonts, setFonts] = useState<string[] | null>(null)
   const reloadFonts = useCallback(() => {
@@ -248,7 +259,9 @@ export function BagStatPage() {
         getSnapshotExport(end.id),
       ])
       const growth = eventsBlock(startRaw, endRaw)
-      const report = buildReport({ rows, start, end, growth, font })
+      const writtenFont = resolveFont(font, fontUses, fonts)
+      const hero = nextHero(loadLastHero())
+      const report = buildReport({ rows, start, end, growth, font: writtenFont, hero })
       const book = products.book ? buildBook({ rows, start, end }) : null
       const images =
         products.sections || products.preview || products.small
@@ -260,7 +273,10 @@ export function BagStatPage() {
               small: products.small,
             }
           : null
-      setWritten(await exportBagstatReport(report.html, report.fileName, book, images))
+      const written = await exportBagstatReport(report.html, report.fileName, book, images)
+      saveLastHero(hero)
+      setFontUses(recordFontUse(fontUses, writtenFont))
+      setWritten(written)
     } catch {
       setFailed(true)
     } finally {
@@ -425,7 +441,7 @@ export function BagStatPage() {
                 <LabeledSelect
                   label={t.report.font}
                   value={font}
-                  options={fontOptions(fonts, font)}
+                  options={fontOptions(fonts, font, fontUses)}
                   onOpenChange={open => {
                     if (open) reloadFonts()
                   }}
@@ -517,17 +533,30 @@ function Span({
 }
 
 /**
- * The font picker's rows: the device's own fonts first, then every family the
- * backend found installed on this computer under one heading. A picked family
- * the list no longer holds (uninstalled meanwhile) stays listed so the frame
- * still names it.
+ * The font picker's rows: the device's own fonts, then the most-used choice
+ * naming the family the most reports were written with (the device's own
+ * without history), then every family the backend found installed on this
+ * computer under one heading. A picked family the list no longer holds
+ * (uninstalled meanwhile) stays listed so the frame still names it.
  */
-export function fontOptions(installed: readonly string[] | null, chosen: string): SelectOption[] {
+export function fontOptions(
+  installed: readonly string[] | null,
+  chosen: string,
+  uses: FontUses = {},
+): SelectOption[] {
   const families = installed ?? []
   const heading = t.report.fontInstalled(families.length)
+  const frequent = resolveFont(MOST_USED_FONT, uses, installed)
+  const target = frequent === SYSTEM_FONT ? t.report.fontSystem : frequent
   return [
-    { value: "system", label: t.report.fontSystem },
-    ...(chosen !== "system" && !families.includes(chosen)
+    { value: SYSTEM_FONT, label: t.report.fontSystem },
+    {
+      value: MOST_USED_FONT,
+      label: t.report.fontMostUsed,
+      frame: t.report.fontMostUsedFrame(target),
+      hint: target,
+    },
+    ...(chosen !== SYSTEM_FONT && chosen !== MOST_USED_FONT && !families.includes(chosen)
       ? [{ value: chosen, label: chosen }]
       : []),
     ...families.map(name => ({ value: name, label: name, group: heading })),

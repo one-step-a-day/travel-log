@@ -88,7 +88,7 @@ type AccountState = {
    * written.
    */
   bagstatProducts: { book: boolean; sections: boolean; preview: boolean; small: boolean }
-  /** The font the report asks for: `system` for the device's own, else a family installed here. */
+  /** The font the report asks for: `system`, `most-used`, or a family installed here. */
   bagstatFont: string
 }
 

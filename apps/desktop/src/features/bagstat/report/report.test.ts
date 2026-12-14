@@ -13,7 +13,7 @@ import type { BagStatRow } from "@/features/bagstat/compare"
 import { text } from "@/i18n"
 import { buildReport } from "./build"
 import { eventsBlock } from "./events"
-import { grouped, heroIndex, signed, span } from "./format"
+import { grouped, signed, span } from "./format"
 import { REPORT_CARD_STYLE, REPORT_STYLE } from "./style"
 import { buildBook } from "./xlsx"
 
@@ -60,6 +60,7 @@ const { html, fileName } = buildReport({
   end,
   growth: '<div class="dcol"></div>',
   font: "system",
+  hero: 17,
 })
 
 const titles = () => [...html.matchAll(/<span class="ctitle">([^<]*)<\/span>/g)].map(m => m[1])
@@ -89,14 +90,6 @@ describe("the report's own formats", () => {
     expect(span(25 * 60_000)).toBe(t.spanMinutes(25))
     expect(span(end.takenAt - start.takenAt)).toBe(t.spanHours(22, 5))
     expect(span(51 * 3_600_000)).toBe(t.spanDays(2, 3))
-  })
-
-  it("takes the page header the finished report took for the same date", () => {
-    // The report project's own rotation: (ordinal % 18) + 1. 2026-12-10 is its 17th.
-    expect(heroIndex(new Date(2026, 11, 10))).toBe(17)
-    const days = Array.from({ length: 20 }, (_, i) => heroIndex(new Date(2026, 11, 10 + i)))
-    expect(new Set(days).size).toBe(18)
-    expect(days[18]).toBe(days[0])
   })
 })
 
@@ -159,7 +152,7 @@ describe("the report's blocks", () => {
 
   it("asks for the fonts the reader chose", () => {
     expect(html).toContain("--f:system-ui,")
-    const picked = buildReport({ rows, start, end, growth: "", font: "Microsoft YaHei" })
+    const picked = buildReport({ rows, start, end, growth: "", font: "Microsoft YaHei", hero: 1 })
     expect(picked.html).toContain('--f:"Microsoft YaHei",system-ui,')
     // A single heavy face picked by name (HYWenHei 85W) would otherwise be
     // synthetically bolded on 600/800 text and smear its dense strokes.
@@ -167,7 +160,7 @@ describe("the report's blocks", () => {
   })
 
   it("names the installed font the reader picked, and keeps it a font name", () => {
-    const picked = buildReport({ rows, start, end, growth: "", font: "思源黑体" })
+    const picked = buildReport({ rows, start, end, growth: "", font: "思源黑体", hero: 1 })
     expect(picked.html).toContain('--f:"思源黑体",system-ui,')
     // Nothing that could end the declaration or the style block comes through.
     const odd = buildReport({
@@ -176,11 +169,12 @@ describe("the report's blocks", () => {
       end,
       growth: "",
       font: 'x";}</style><script>',
+      hero: 1,
     })
     expect(odd.html).toContain('--f:"x/stylescript",system-ui,')
     expect(odd.html).not.toContain("</style><script>")
     // A name that sanitizes away leaves the device's own fonts.
-    const none = buildReport({ rows, start, end, growth: "", font: "  " })
+    const none = buildReport({ rows, start, end, growth: "", font: "  ", hero: 1 })
     expect(none.html).toContain("--f:system-ui,")
   })
 
@@ -217,6 +211,10 @@ describe("the report's blocks", () => {
     expect(html).toContain("UID 211954943")
     expect(html).toContain(t.tabsNote)
     expect(html).not.toContain("原作者")
+    // The source/colour line above the page is gone; the span line stays.
+    expect(html).not.toContain('<p class="fmeta">')
+    expect(html).not.toContain("数据由游戏网络流量读取")
+    expect(html).toContain('<p class="fhint">')
     expect(fileName).toBe("旅行日志_20261209-114459_20261210-094946_大体分类.html")
   })
 
@@ -227,6 +225,7 @@ describe("the report's blocks", () => {
       end,
       growth: "",
       font: "system",
+      hero: 1,
     })
     expect(long.html).toContain(t.gap)
     expect(html).not.toContain(t.gap)

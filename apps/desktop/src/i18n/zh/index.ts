@@ -664,6 +664,9 @@ export const zh = {
       font: "字体",
       fontSystem: "设备自带",
       fontInstalled: (count: number) => `已装字体（${count}）`,
+      /** The choice that stands for the font most reports were written with. */
+      fontMostUsed: "最常使用",
+      fontMostUsedFrame: (font: string) => `最常使用（${font}）`,
       fileName: (span: string) => `旅行日志_${span}_大体分类.html`,
       /** The workbook that goes with the report, and its sheets and notes. */
       bookFile: (span: string) => `旅行日志表_${span}_大体分类.xlsx`,
@@ -698,11 +701,8 @@ export const zh = {
       wantSmall: "全图小",
       bookFailed: "表格没生成",
       imagesFailed: "图片没生成",
-      source: "数据由游戏网络流量读取（望月Moongazer）",
       up: "增加",
-      upColor: "绿",
       down: "减少",
-      downColor: "红",
       from: "起始",
       to: "截止",
       span: "区间",

@@ -4,6 +4,7 @@
 import { describe, expect, it } from "vitest"
 import { text } from "@/i18n"
 import { fontOptions, spanOptions } from "./BagStatPage"
+import { MOST_USED_FONT, resolveFont, SYSTEM_FONT } from "./fontUsage"
 
 const t = text.bagstat
 const at = (day: number, hour: number, minute = 0, second = 0) =>
@@ -49,23 +50,62 @@ describe("the span selects' rows", () => {
 })
 
 describe("the font picker's rows", () => {
-  it("put the device's own fonts first, then the installed families under one heading", () => {
+  it("put the device's own fonts and most-used first, then the installed families under one heading", () => {
     const rows = fontOptions(["Arial", "Consolas"], "system")
-    expect(rows.map(row => row.label)).toEqual([t.report.fontSystem, "Arial", "Consolas"])
+    expect(rows.map(row => row.label)).toEqual([
+      t.report.fontSystem,
+      t.report.fontMostUsed,
+      "Arial",
+      "Consolas",
+    ])
     expect(rows.map(row => row.group)).toEqual([
+      undefined,
       undefined,
       t.report.fontInstalled(2),
       t.report.fontInstalled(2),
     ])
+    // Without any history most-used points at the device's own fonts.
+    expect(rows[1]?.hint).toBe(t.report.fontSystem)
+    expect(rows[1]?.frame).toBe(t.report.fontMostUsedFrame(t.report.fontSystem))
+  })
+
+  it("name the family most-used points at, and resolve it to that family", () => {
+    const uses = { Arial: 2, Consolas: 5 }
+    const rows = fontOptions(["Arial", "Consolas"], MOST_USED_FONT, uses)
+    expect(rows[1]?.hint).toBe("Consolas")
+    expect(rows[1]?.frame).toBe(t.report.fontMostUsedFrame("Consolas"))
+    expect(resolveFont(MOST_USED_FONT, uses, ["Arial", "Consolas"])).toBe("Consolas")
   })
 
   it("keep showing a picked family the list no longer holds", () => {
     const rows = fontOptions(["Arial"], "SimSun")
-    expect(rows.map(row => row.label)).toEqual([t.report.fontSystem, "SimSun", "Arial"])
-    expect(rows.map(row => row.value)).toEqual(["system", "SimSun", "Arial"])
+    expect(rows.map(row => row.label)).toEqual([
+      t.report.fontSystem,
+      t.report.fontMostUsed,
+      "SimSun",
+      "Arial",
+    ])
+    expect(rows.map(row => row.value)).toEqual(["system", "most-used", "SimSun", "Arial"])
   })
 
-  it("list only the device's own fonts until the installed list arrives", () => {
-    expect(fontOptions(null, "system").map(row => row.label)).toEqual([t.report.fontSystem])
+  it("list only the device's own fonts and most-used until the installed list arrives", () => {
+    expect(fontOptions(null, "system").map(row => row.label)).toEqual([
+      t.report.fontSystem,
+      t.report.fontMostUsed,
+    ])
+  })
+})
+
+describe("the most-used font", () => {
+  it("falls back to the device's own without history or when the family is gone", () => {
+    expect(resolveFont(MOST_USED_FONT, {}, ["Arial"])).toBe(SYSTEM_FONT)
+    expect(resolveFont(MOST_USED_FONT, { Consolas: 4 }, ["Arial"])).toBe(SYSTEM_FONT)
+    expect(resolveFont(MOST_USED_FONT, { Consolas: 4, Arial: 1 }, ["Arial"])).toBe("Arial")
+    expect(resolveFont(MOST_USED_FONT, { Arial: 1 }, null)).toBe("Arial")
+  })
+
+  it("leaves concrete choices as they are", () => {
+    expect(resolveFont("Arial", { Consolas: 5 }, ["Arial"])).toBe("Arial")
+    expect(resolveFont(SYSTEM_FONT, { Arial: 5 }, ["Arial"])).toBe(SYSTEM_FONT)
   })
 })

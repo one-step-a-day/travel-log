@@ -67,10 +67,3 @@ export function span(ms: number): string {
   const days = Math.trunc(hours / 24)
   return t.spanDays(days, Math.round(hours - days * 24))
 }
-
-/** Which of the eighteen page headers a date takes: (ordinal % 18) + 1. */
-export function heroIndex(d: Date): number {
-  const ordinal =
-    Math.floor(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()) / 86_400_000) + 719_163
-  return (ordinal % 18) + 1
-}

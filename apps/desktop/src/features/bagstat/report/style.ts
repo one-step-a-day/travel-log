@@ -216,13 +216,9 @@ tr.cat .catnum{float:right;margin:22px 26px 0 0;padding:0 0 0 14px;font-size:11.
 .hl .li .cat{display:inline-block;min-width:34px;text-align:center;font-size:10.5px;line-height:1.5;
  padding:0 6px;border-radius:999px;margin-right:7px;border:1px solid currentColor;opacity:.9;
  font-style:normal;vertical-align:1px}
-/* ★ 2026-12-03：数据来源与快照区间两行移到页头上方（.topmeta），页脚只留图例与提示 */
+/* 快照区间这一行在页头上方（.topmeta），页脚只留图例与提示 */
 .topmeta{text-align:center;font-size:11.5px;letter-spacing:.06em;color:var(--ink-3);line-height:1.9;margin:0 0 12px}
-.topmeta .fmeta{margin:0}
 .topmeta .fhint{margin:2px 0 0;font-size:10.5px;opacity:.82;letter-spacing:.08em}
-.topmeta b{color:var(--gold-deep);font-weight:400}
-.topmeta .up{color:var(--up)}
-.topmeta .down{color:var(--down)}
 /* ★ v3：页脚改为「版权页」结构 —— 细线开篇、图例两行、版本单独收尾 */
 .foot{margin-top:26px;padding-top:4px;text-align:center;font-size:11.5px;letter-spacing:.06em;color:var(--ink-3);line-height:1.9;position:relative}
 .foot::before{content:"";position:absolute;top:-14px;left:12%;right:12%;height:1px;
