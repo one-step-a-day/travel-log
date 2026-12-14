@@ -1,229 +1,75 @@
-<div align="center">
+# Wangyue · Travel Log (Moongazer travel-log fork)
 
-[简体中文](README.md) · **English**
+[简体中文](README.md)
 
-<a href="https://github.com/Capybara-sea/moongazer/releases/latest">
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="assets/screenshots/en/banner-dark.webp">
-  <source media="(prefers-color-scheme: light)" srcset="assets/screenshots/en/banner-light.webp">
-  <img src="assets/screenshots/en/banner-light.webp" alt="Moongazer: The sea of stars is vast and boundless, and we are not alone. Sync your Genshin Impact account, and every change is on record.">
-</picture>
-</a>
+A Windows desktop app forked from [Moongazer](https://github.com/Capybara-sea/moongazer): it syncs snapshots of your Genshin Impact account and records characters, weapons, bag materials, achievements, Primogems and wishes. This fork adds a **Travel Log** page on top of the bag page: pick two snapshots and export a web page, an xlsx workbook and section images in one click.
 
-<a href="https://github.com/Capybara-sea/moongazer/releases/latest">
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="assets/screenshots/en/download-dark.webp">
-  <source media="(prefers-color-scheme: light)" srcset="assets/screenshots/en/download-light.webp">
-  <img src="assets/screenshots/en/download-light.webp" width="200" alt="Download the latest version">
-</picture>
-</a>
+> Unofficial tool, not affiliated with HoYoverse. Game art, icons and game data belong to HoYoverse and are included for personal study only.
 
-Windows 10/11 (64-bit) · Free · English and Simplified Chinese interface · Early development
+## Travel Log (what this fork adds)
 
-In mainland China, you can also download from the [China mirror (CNB)](https://cnb.cool/capybara_sea/moongazer/-/releases/latest); the installer and the portable zip are the same files as on GitHub
+- **One-click export**: on the Travel Log page choose the start and end snapshots (by default the first snapshot of each day); it writes to the Desktop and opens the page:
+  - `旅行日志_<start>_<end>_大体分类.html` (the web report);
+  - `旅行日志表_<start>_<end>_大体分类.xlsx` (4 sheets: daily changes, all changes, all items, notes);
+  - `分类段_<start>_<end>_大体分类/` (one 3x screenshot per section plus a full-page preview).
+- **Bundled item icons**: 3206 WebP icons (128 px) built from the item library (materials + dishes) into the exe, matched by full item name, falling back to the app's own icon cache when missing.
+- **Header art**: 18 illustrations from the anniversary album recropped around their focal point and bundled into the exe; every export rotates to the next one.
+- **Font picker**: the report's font list is read from the fonts installed on this PC (DirectWrite on Windows). A "most used" choice picks the font that has written the most reports. Fonts are referenced by name only and never bundled.
+- **Retention hint**: when a finite keep-days limit is chosen, a note beside the picker explains on hover that snapshots older than N days are deleted; nothing is shown for "keep everything".
+- The page always groups by the author's 7 broad tabs; dates show the weekday; "active days" and the original author's name are removed.
+- **Auto update is disabled**: a local build with empty update endpoints and no update route / connection test in settings or welcome.
 
-</div>
+## Features from upstream
 
-## How it works
-
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="assets/screenshots/en/steps-dark.webp">
-  <source media="(prefers-color-scheme: light)" srcset="assets/screenshots/en/steps-light.webp">
-  <img src="assets/screenshots/en/steps-light.webp" alt="Three steps: download and install; turn on auto sync at the bottom left, then enter the game; characters, inventory, achievements and more update as you play.">
-</picture>
-
-## Features
-
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="assets/screenshots/en/features-dark.webp">
-  <source media="(prefers-color-scheme: light)" srcset="assets/screenshots/en/features-light.webp">
-  <img src="assets/screenshots/en/features-light.webp" alt="Features at a glance: auto sync, overview, change history, characters and inventory, planner, wish records, collection, reminders, multiple accounts">
-</picture>
-
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="assets/screenshots/en/feature-sync-dark.webp">
-  <source media="(prefers-color-scheme: light)" srcset="assets/screenshots/en/feature-sync-light.webp">
-  <img src="assets/screenshots/en/feature-sync-light.webp" alt="Auto sync and overview: live sync, recent changes, to-do list">
-</picture>
-
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="assets/screenshots/en/feature-wishes-dark.webp">
-  <source media="(prefers-color-scheme: light)" srcset="assets/screenshots/en/feature-wishes-light.webp">
-  <img src="assets/screenshots/en/feature-wishes-light.webp" alt="Wish records: pity and Radiance, 5-star pulls, wish forecast">
-</picture>
-
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="assets/screenshots/en/feature-planner-dark.webp">
-  <source media="(prefers-color-scheme: light)" srcset="assets/screenshots/en/feature-planner-light.webp">
-  <img src="assets/screenshots/en/feature-planner-light.webp" alt="Planner: goals, missing materials, craft first">
-</picture>
-
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="assets/screenshots/en/feature-collection-dark.webp">
-  <source media="(prefers-color-scheme: light)" srcset="assets/screenshots/en/feature-collection-light.webp">
-  <img src="assets/screenshots/en/feature-collection-light.webp" alt="Collection: achievement progress, Travelers' Tales, furnishing sets">
-</picture>
-
-<details>
-<summary>All features in detail</summary>
-
-- **Overview** (总览): daily tasks (Original Resin, Daily Commissions, Realm Currency and more), Spiral Abyss and other challenge progress, Mora and Primogem trends, and the changes from each login.
-- **Characters, weapons, artifacts and inventory**: synced automatically, with filters.
-- **Collection** (收集): achievements, Travelers' Tales, furnishing sets, spincrystals and cooking.
-- **Wishes** (祈愿): wish history by banner with pity and past banners, UIGF import and export, and what the wishes you have are likely to bring.
-- **Planner** (规划): set goals for characters and weapons, and see the missing materials and what to craft first.
-- **Reminders**: set per account on the overview's cards when each comes, such as Original Resin reaching an amount, Daily Commissions a while before reset or the Spiral Abyss before it ends; also sent as Windows notifications while Moongazer runs in the background.
-- **Multiple accounts**, switched automatically when you log in to the game.
-- Planned: artifact optimizer.
-
-</details>
-
-## Before you start
-
-- Requires 64-bit Windows 10 or 11, with the PC version of Genshin Impact running on the same computer. Mobile, cloud and console versions cannot be synced. Auto sync has so far been tested only with the Chinese (mainland) PC client.
-- No HoYoLAB, miHoYo or other login is required. Account data is stored only on this computer; Moongazer goes online only to check for updates, to download game icons, to read the official in-game notices (the current events on Home) and, once "read wish history automatically" is on, to read the wish history.
-- When auto sync records a change, it also keeps the game messages that caused it, to help track
-  down problems; they are deleted after 30 days.
-- Auto sync requires administrator rights. Windows asks for confirmation the first time it starts; after that, Moongazer copies itself into Program Files and adds a scheduled task that runs the sync helper with the highest privileges, so later starts no longer ask (after Moongazer updates, it asks once more). Once allowed, other programs running as this account can also start the sync helper without asking; turning off "Do not ask for administrator permission again" in Settings deletes the task and the copy. Auto sync only reads the game's network traffic; it never sends anything to the game and never modifies game files. Moongazer is an unofficial tool, used at your own risk.
+- **Auto sync**: reads game network traffic and saves snapshots (needs administrator rights).
+- **Overview / Characters / Weapons / Artifacts / Bag**: levels, talents, artifact scores and bag statistics per account.
+- **Collection**: cooking, furnishings, spincrystals, achievements and battle pass.
+- **Wishes and planner**: wish history, and materials / Mora needed to raise characters and weapons.
+- Chinese and English UI, light and dark themes; account data stays on this PC.
 
 ## Download and installation
 
-1. Open the [download page](https://github.com/Capybara-sea/moongazer/releases/latest) (no GitHub account required). In mainland China, where GitHub downloads are often slow, the [China mirror (CNB)](https://cnb.cool/capybara_sea/moongazer/-/releases/latest) has the same installer and portable zip; its "附件" list is the Assets. Do not use the green **Code** button on the repository's front page: it downloads the source code, which cannot be run directly.
-2. Scroll down to **Assets** and download one of the two versions. Both have the same features; if unsure, choose the installer.
+No prebuilt release yet. Once released, download the installer (setup.exe) or portable zip from this repository's Releases. If Windows SmartScreen appears on first run, confirm the file came from this repository's Releases before running it.
 
-   |               | Installer (recommended)                                | Portable                                                       |
-   | ------------- | ------------------------------------------------------ | -------------------------------------------------------------- |
-   | File          | Name ends in `setup.exe`                               | Name ends in `portable.zip`                                    |
-   | How to start  | Run the installer; no administrator rights required    | Extract, then run `Moongazer.exe`                              |
-   | Data location | Your user's AppData folder; can be changed in Settings | The `app-data` folder next to the program                      |
-   | Updates       | Automatic                                              | Automatic (the folder must be writable)                        |
-   | Uninstalling  | Through Apps in Windows Settings                       | Delete the whole folder, data included                         |
-   | Suitable for  | Most users                                             | Using without installing, or from another drive or a USB stick |
+## Before you start
 
-   The other files under Assets (`.sig`, `latest.json`, `SHA256SUMS.txt`, `THIRD_PARTY_NOTICES.txt`, Source code) are not needed. If the page does not load or the download is slow, try again later or use the China mirror.
-3. The following warnings may appear while downloading and running it, because Moongazer has no digital signature:
-   - The browser reports that the file is not commonly downloaded: choose **Keep** in the downloads list (Edge asks again; click **Show more** → **Keep anyway**).
-   - Running setup.exe or the extracted `Moongazer.exe` shows a blue "Windows protected your PC" box: after confirming the file came from the download page above, click **More info** → **Run anyway**.
-
-   Windows 11 with Smart App Control turned on blocks it outright, without a **Run anyway** option, and Moongazer cannot be used. To check whether it is on, search the Start menu for "Smart App Control".
-4. Installer: run setup.exe; it follows the Windows display language. Click **Next** to finish. In the Start menu it is named **Moongazer**.\
-   Portable: right-click the zip file and choose **Extract All**, then run `Moongazer.exe` in the extracted `Moongazer` folder. Do not delete the `portable` file next to it (it keeps the data in the program's folder), and do not place the folder where writing needs administrator rights, such as `C:\Program Files`.
-
-## First use
-
-Moongazer starts in English, or in Chinese when Windows is set to Chinese; change it under Settings › General › Language. The labels in brackets are the Chinese ones.
-
-1. Open Moongazer and click **Start sync** (开始同步) on the home page (首页).
-2. Windows asks "Do you want to allow this app from an unknown publisher to make changes to your device?"; click **Yes**. Reading network data requires administrator rights, which only the separate sync helper (同步助手) started by Moongazer uses. The prompt is yellow, again because there is no digital signature. After one yes, sync no longer asks when it starts; after Moongazer updates, it asks once more.
-3. Start Genshin Impact and enter Teyvat. Moongazer reads the account data automatically and records changes during play as they happen.\
-   If you were already in the game when sync started, return to the title screen and enter again.
-4. Before each later session, open Moongazer and start sync: click **Auto sync is off** (自动同步未开启) at the bottom left, then **Start auto sync** (开启自动同步). After sync is first started, Moongazer asks whether to start it whenever Moongazer opens; choose **Turn on** (自动开启) to skip this step. This can be changed later in Settings (设置).
-
-By default, closing the window does not quit Moongazer: it stays in the tray at the bottom right of the taskbar (click the ^ arrow there if the icon is not shown), as reminders and sync need it running. To quit, right-click the tray icon and choose **Quit Moongazer** (退出望月). To have closing the window quit instead, choose Quit Moongazer under Settings › General › When the window is closed. Moongazer does not start with Windows by default; turn on Settings › General › Start with Windows to change that. It then starts in the tray, or with its window if you prefer.
-
-As an alternative to auto sync, you can import a Leyline file (.json) exported by [Teyvat.me Capture](https://github.com/tawan475/teyvat.me-capture): click **Import file** (导入文件) on the Overview (总览) page. If you have not used Teyvat.me Capture, skip this.
-
-## Updating
-
-Moongazer checks for new versions and downloads them in the background. When **Restart to update** (重启更新) appears, click it to finish updating. You can also click **Check for updates** (检查更新) on the About (关于) page. **Update source** (更新线路) is Automatic by default: Moongazer checks GitHub and the China mirror at once, passes over one that cannot be reached, and downloads from the faster one when both have the new version. You can also fix the source under Settings (设置) › Updates (更新), where **Test connection** (检查连接) compares the two sources' speed. After a game update, if Moongazer reports that it needs updating, update Moongazer first.
-
-If an automatic update fails, update manually. Installer: run the new setup.exe and, on the "already installed" page, choose **Do not uninstall**. Portable: quit Moongazer, then replace `Moongazer.exe` with the one from the new zip, keeping the `app-data` folder. Your data is kept either way.
-
-## Uninstalling
-
-- Installer: first right-click the tray icon and choose **Quit Moongazer** (退出望月), then find **Moongazer** under Apps in Windows Settings and uninstall it. The uninstaller offers a "Delete the application data" option, unticked by default; if it stays unticked, your account data is kept. If auto sync was allowed to start without asking, Windows asks once more during uninstalling, to delete the scheduled task and the copy in Program Files.
-- Portable: if auto sync was allowed to start without asking, first turn off "Do not ask for administrator permission again" in Settings (this deletes the scheduled task and the copy in Program Files); then quit Moongazer and delete the whole folder; the data is deleted with it.
-
-## FAQ
-
-Moongazer's About (关于) page also has a FAQ inside the app.
-
-<details>
-<summary>Auto sync stays at “Waiting to enter Teyvat” (等待进入提瓦特) with an accelerator on?</summary>
-
-Auto sync reads the network data between the game and its server. Some accelerators send the game's data along another path, where Moongazer cannot read it. Try these in turn:
-
-1. Switch the accelerator to another mode (such as routing, process or network adapter mode), then quit the game completely, start it again and log in.
-2. In **Settings → Auto sync → Reading method** (设置 → 自动同步 → 读取方式), pick Npcap and install Npcap as prompted, then return to the title screen and enter again.
-3. Turn the accelerator off for one login, and turn it back on once the account has been read. Changes in the game after that are synced the next time you log in with the accelerator off.
-
-If it still cannot be read, click **Open log folder** (打开日志文件夹) on the About page and send the newest log file to the developer (for example in the community group below), together with the accelerator and mode you use.
-
-</details>
-
-<details>
-<summary>Auto sync stays at “Waiting to enter Teyvat” (等待进入提瓦特) when the PC dials the broadband connection (PPPoE) itself?</summary>
-
-In **Settings → Auto sync → Reading method** (设置 → 自动同步 → 读取方式), pick Npcap and install Npcap as prompted, then return to the title screen and enter again. The other methods do not support dial-up connections. You can also let the router dial instead, or use a phone hotspot.
-
-</details>
-
-<details>
-<summary>Where is the data stored? How do I back it up or move it to a new PC?</summary>
-
-In Moongazer, go to Settings (设置) → Data (数据) and click **Open folder** (打开文件夹). Quit Moongazer and copy the whole folder to make a backup. To move to a new PC, install Moongazer there, open its data folder the same way, quit Moongazer and replace that folder with your backup. The installed version can also change its data location here.
-
-</details>
-
-<details>
-<summary>Why do some cards show no data?</summary>
-
-Auto sync can only read what the game sends. Stygian Onslaught records, for example, are only available after you open its Battle Records Review in the game.
-
-</details>
-
-<details>
-<summary>What if my antivirus warns about it or blocks it?</summary>
-
-Moongazer has no digital signature, and its sync helper reads network data with administrator rights, so some antivirus programs may warn about it. Whether to allow it is your decision; you can verify the file first as described below.
-
-</details>
-
-<details>
-<summary>How can I verify that the downloaded file has not been modified? (advanced, optional)</summary>
-
-In the folder containing the file, hold Shift, right-click an empty area and choose **Open in Terminal** (or **Open PowerShell window here**), then run:
-
-```powershell
-Get-FileHash .\Moongazer*
-```
-
-Compare the Hash shown with the value starting with sha256: next to that file on the GitHub download page (the button beside it copies the value; letter case does not matter). If they match, the file is the one released; files from the China mirror are checked against the same GitHub values. With the [GitHub CLI](https://cli.github.com) installed and signed in, you can also run `gh attestation verify file-name --repo Capybara-sea/moongazer` to confirm it was built by this repository's GitHub Actions.
-
-</details>
-
-## Community and feedback
-
-Questions and suggestions are welcome in the QQ group 90376195 ([join](https://qm.qq.com/q/knbjLmXja0)), in Chinese, or in [Issues](https://github.com/Capybara-sea/moongazer/issues) with a GitHub account.
+- Unofficial tool; use at your own risk.
+- Auto sync needs administrator rights, only reads Genshin's network traffic, never sends data to the game or modifies game files.
+- Account data (snapshots, wishes) stays in the local data folder and is not uploaded.
+- Reports are local files; fonts render only when the PC opening the report has them installed.
 
 ## Building from source (for developers)
 
-Requirements: Windows 10/11 x64, Rust stable (1.100+), Node.js 24, pnpm (the version in `package.json` is picked up automatically), cargo-deny and 7-Zip (on PATH or in its default folder).
+Requires Windows 10/11 x64, Rust stable (1.100+), Node.js 24, pnpm, 7-Zip; `cargo xtask dist` also needs NSIS (prepared by Tauri).
 
-```sh
+```bash
 pnpm install --frozen-lockfile   # also installs the Git hooks
-cargo xtask gen-data             # game data and the UI font the frontend imports (not in git)
+cargo xtask gen-data             # generates game data and UI fonts (not in git; needs network)
 cargo xtask check                # everything CI runs
-pnpm --filter @moongazer/desktop tauri dev
+pnpm --dir apps/desktop build
+cargo build --release --features custom-protocol --manifest-path apps/desktop/src-tauri/Cargo.toml
 ```
+
+- Release builds must pass `--features custom-protocol`; without it the exe runs in dev mode.
+- `apps/desktop/src/generated/`, `tools/datagen/.cache/` and `capture-pack/` are not in git. `cargo xtask gen-data` builds the first from pinned public game-data repositories on GitHub (needs network); `cargo xtask pack` builds the capture pack for auto sync.
+- The capture crates `teyvat.me-capture` are fetched by Cargo from GitHub at tag `v1.18.10` (see root `Cargo.toml`).
+- Data-driven tests need the `BAGSTAT_SNAPSHOTS` and `BAGSTAT_RULES` fixture variables; the repository contains no real account data.
 
 ## Acknowledgments
 
-- [Teyvat.me Capture](https://github.com/tawan475/teyvat.me-capture): the Leyline format and the decoding behind auto sync.
-- [DimbreathBot/AnimeGameData](https://github.com/DimbreathBot/AnimeGameData): game data.
-- [Snap.Metadata](https://github.com/SnapHutaoRemasteringProject/Snap.Metadata): game data.
-- [Genshin Optimizer](https://github.com/frzyc/genshin-optimizer): the GOOD format, which Leyline builds on. Data generation checks item keys against it; the program includes none of its data.
-- [Snap Hutao](https://github.com/DGP-Studio/Snap.Hutao), [Enka.Network](https://enka.network) and [Project Amber](https://gi.yatta.moe): game icons.
-- [Sarasa Gothic](https://github.com/be5invis/Sarasa-Gothic): the UI font, under the SIL Open Font License 1.1.
-- [原神游逸旅闻](https://www.bilibili.com/toy/genshin-travelers-tales) by Bilibili creator 栖霆杨: where each anecdote is met, what brings the hidden ones on and what comes first; drawn on with the author's permission.
-- [Genshin Impact Wiki](https://genshin-impact.fandom.com/wiki/Genshin_Impact_Wiki): where to obtain the recipes the game data says nothing of, on the cooking page; compiled with reference to it, in our own words.
+- [Moongazer](https://github.com/Capybara-sea/moongazer): the original project (MIT).
+- [Teyvat.me Capture](https://github.com/tawan475/teyvat.me-capture): capture and decoding.
+- Snap Hutao, Enka.Network, Project Amber, AnimeGameData, Genshin Optimizer and others (see [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md)).
+- [Sarasa Gothic](https://github.com/be5invis/Sarasa-Gothic): UI font (SIL Open Font License 1.1).
 
 ## License
 
-The code is released under the [MIT](LICENSE) license. The logo and app icons are not; all rights are reserved. That covers `assets/logo/`, the icons generated from it in `apps/desktop/src-tauri/icons/`, the logo shown inside the app and the logo in the README images. Forks that publish builds must replace them with their own.
+Code is released under [MIT](LICENSE) (upstream copyright Capybara_sea). The following are not covered by MIT:
 
-[THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) covers the third-party code adapted into this repository, and the font (SIL Open Font License 1.1, not MIT), game keys and game data the released program carries. The full list of what ships inside the program is on the app's About page. The game's keys and data are not covered by the MIT license.
+- Upstream logo, app icons and README screenshots/images (`assets/logo/`, `assets/screenshots/`, `apps/desktop/src-tauri/icons/`). Per upstream, a fork that publishes the app must replace them with its own logo and icons (this private development repository has not replaced them yet).
+- Game art (header illustrations, character stickers, category and item icons, nation sigils) and game data, copyright HoYoverse.
+- Third-party components and fonts, see [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
 
 ## Disclaimer
 
-Moongazer is an unofficial fan-made tool. It is not affiliated with, endorsed by or sponsored by COGNOSPHERE PTE. LTD. (HoYoverse) or miHoYo. Genshin Impact and the names, images and data from the game are trademarks or copyrights of COGNOSPHERE PTE. LTD. and miHoYo. This repository holds no game art (apart from the game icons in the README screenshots), fonts or game data tables; the released program contains text and numbers taken from the game's data.
+Unofficial tool, not affiliated with HoYoverse in any way; do not use for commercial purposes or in violation of the game's terms of service.

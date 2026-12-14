@@ -8,6 +8,20 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- A Travel Log page on the bag view: pick two snapshots and export a web page, an xlsx workbook and section images to the Desktop in one click.
+- The travel log font picker lists the fonts installed on this PC and adds a "most used" choice; the keep-days picker shows a hover note while a finite limit is set.
+
+### Changed
+
+- 3206 item icons and 18 anniversary header illustrations are bundled into the app; the header rotates on every export and is cropped around its focal point.
+- Renamed the app to Wangyue · Travel Log and disabled auto update; removed the "active days" line, the original author wording and the source line above the report.
+
+### Fixed
+
+- A single-weight font such as HYWenHei 85W is no longer synthetically bolded in reports.
+
 ## [0.6.5] - 2026-12-14
 
 ### Changed
