@@ -151,7 +151,8 @@ pub enum Problem {
     CaptureFailed,
     /// The game was already past its login when sync started.
     AlreadyInGame,
-    /// The login's session key could not be recovered: log in again.
+    /// The login's session key could not be recovered, or its later messages
+    /// cannot be read: log in again.
     KeyLost,
     /// No key at all for the game's login: the pack is older than the game.
     PackOutdated,
@@ -203,6 +204,8 @@ enum Event {
     /// The user gave a wish history link to read with; answers whether it had
     /// a key.
     WishLink(String, Sender<bool>),
+    /// The user asked for the read under way to stop.
+    WishCancel,
     /// The link of the key held, to copy.
     WishCopyLink(Sender<Option<String>>),
     /// Serialized with scheduled reads, including links whose UID isn't known yet.
@@ -338,6 +341,10 @@ impl AutoSync {
     pub fn refresh_wishes(&self, all: bool) -> Refresh {
         self.ask(|reply| Event::WishRefresh(all, reply))
             .unwrap_or(Refresh::NoKey)
+    }
+
+    pub fn cancel_wish_read(&self) {
+        self.send(Event::WishCancel);
     }
 
     pub fn read_wish_link(&self, url: String) -> bool {
@@ -516,6 +523,8 @@ struct Supervisor {
     key: Option<KeyReport>,
     /// When the key situation last changed.
     key_since: Instant,
+    /// The login's later messages cannot be read.
+    unreadable: bool,
     /// When a login was last seen going by.
     connection_at: Option<Instant>,
     chinese_client: Option<bool>,
@@ -557,6 +566,7 @@ impl Supervisor {
             processes: Vec::new(),
             key: None,
             key_since: Instant::now(),
+            unreadable: false,
             connection_at: None,
             chinese_client: None,
             chain: None,
@@ -601,6 +611,7 @@ impl Supervisor {
             Event::WishLink(url, reply) => {
                 let _ = reply.send(self.wishes.read_link(&url));
             }
+            Event::WishCancel => self.wishes.cancel(),
             Event::DeleteWishArchive(selection, reply) => {
                 if !reply.is_closed() {
                     let result = if self.wishes.has_pending_read() {
@@ -751,6 +762,7 @@ impl Supervisor {
             tracing::warn!("the start command did not get through");
         }
         self.key = None;
+        self.unreadable = false;
         self.connection_at = None;
         self.game = None;
         self.raw_grace = RAW_GRACE;
@@ -907,6 +919,7 @@ impl Supervisor {
                 self.key = Some(report);
                 self.key_since = Instant::now();
             }
+            Output::Unreadable(unreadable) => self.unreadable = unreadable,
             Output::Connection => self.connection_at = Some(Instant::now()),
             // Who logged in is known again once the new login settles; its
             // session key came already.
@@ -1417,6 +1430,7 @@ impl Supervisor {
             // The next game starts at the title screen, not mid-login.
             self.raw_grace = RAW_GRACE;
             self.key = None;
+            self.unreadable = false;
             self.connection_at = None;
             self.chinese_client = None;
             self.status.login_at = None;
@@ -1490,7 +1504,8 @@ impl Supervisor {
             recovery_failed: false,
             login_uid: None,
         });
-        status.entered = key.state == KeyState::Session && self.game.is_some();
+        let readable = key.state == KeyState::Session && !self.unreadable;
+        status.entered = readable && self.game.is_some();
 
         let Some(run) = &self.run else {
             status.helper = if self.interrupted && status.problem == Some(Problem::HelperExited) {
@@ -1528,13 +1543,14 @@ impl Supervisor {
                 > 2 * SILENCE_LIMIT.as_millis() as u64;
 
         // What keeps a game from being read, worked out from the timings.
-        if self.game.is_some() && key.state != KeyState::Session {
+        if self.game.is_some() && !readable {
             let seen_login = self.connection_at.is_some();
             let in_game_already = !seen_login
                 && run.first_frame_ms.is_some_and(|first| {
                     now_ms().saturating_sub(first) >= IN_WORLD_GRACE.as_millis() as u64
                 });
-            let key_lost = key.recovery_failed
+            let key_lost = self.unreadable
+                || key.recovery_failed
                 || (key.state == KeyState::Dispatch
                     && now.saturating_duration_since(self.key_since) >= KEY_RECOVERY_GRACE);
             let no_key = key.state == KeyState::None

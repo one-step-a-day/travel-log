@@ -30,6 +30,21 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - A single-weight font such as HYWenHei 85W is no longer synthetically bolded in reports.
 
+## [0.6.8] - 2026-12-16
+
+### Added
+
+- Event wishes for the first half of version 7.3.
+- A version filter on the achievements page.
+- Reading the wish history now says when the official service is slow, and can be cancelled.
+
+### Fixed
+
+- Data no longer stops updating after auto sync misses something mid-game.
+- Fixed planned weapons still showing as not owned after you get them.
+- Fixed odes without records not being hidden.
+- Fixed the notification coming back after you close it while the wish history is read.
+
 ## [0.6.7] - 2026-12-16
 
 ### Added
@@ -676,7 +691,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - About page with help and feedback, acknowledgments and third-party
   licenses.
 
-[unreleased]: https://github.com/Capybara-sea/moongazer/compare/v0.6.7...HEAD
+[unreleased]: https://github.com/Capybara-sea/moongazer/compare/v0.6.8...HEAD
+[0.6.8]: https://github.com/Capybara-sea/moongazer/compare/v0.6.7...v0.6.8
 [0.6.7]: https://github.com/Capybara-sea/moongazer/compare/v0.6.6...v0.6.7
 [0.6.6]: https://github.com/Capybara-sea/moongazer/compare/v0.6.5...v0.6.6
 [0.6.5]: https://github.com/Capybara-sea/moongazer/compare/v0.6.4...v0.6.5

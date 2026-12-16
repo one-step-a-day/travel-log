@@ -102,14 +102,22 @@ export const wishes: Text["wishes"] = {
     last: (when: string) => `Last read ${when}`,
     settings: "Settings ›",
     reading: "Reading the wish history",
-    waiting: "Waiting",
+    waiting: "Waiting to read the wish history",
+    start: (seconds: number) => `Reading starts in ${n(seconds)} s`,
     pending: "Reading…",
     bannerAdded: (count: number) => `${n(count)} new`,
+    slow: "The wish history service is slow to respond. Please wait.",
+    retry: (seconds: number, retry: number, of: number) =>
+      `The wish history service is busy or not responding. Retrying in ${n(seconds)} s (${n(retry)} of ${n(of)}).`,
+    cancel: "Cancel",
+    cancelLabel: "Cancel reading the wish history",
   },
   notice: {
     close: "Close",
     readDone: (added: number, parts: string) =>
       added > 0 ? `Read: ${counted(added, "new record")} (${parts})` : "Read: no new records",
+    readDelay:
+      "Recent wishes usually take a while to appear in the official history. Update again later.",
     readSaved: (added: number, parts: string) => `Saved ${counted(added, "new record")} (${parts})`,
     readPart: (pool: string, count: number) => `${pool} ${n(count)}`,
     readingPage: (pool: string, page: number) => `${pool} · page ${n(page)}`,

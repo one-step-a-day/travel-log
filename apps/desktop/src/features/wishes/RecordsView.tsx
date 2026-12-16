@@ -4,7 +4,6 @@
 import { Check, CircleHelp, LoaderCircle, X } from "lucide-react"
 import { useCallback, useMemo, useState } from "react"
 import { Tip } from "@/components/Tip"
-import { summarizeUgc, ugcPoolOf } from "@/domain/ugcWishes"
 import {
   POOLS,
   type PoolKey,
@@ -24,8 +23,9 @@ import { FullRecords } from "./FullRecords"
 import { poolHidden } from "./items"
 import { PoolDeck } from "./PoolDeck"
 import { PoolDisplay } from "./PoolDisplay"
-import { type CardKey, poolCard, ugcCard } from "./poolCards"
+import { type CardKey, poolCard, ugcCards } from "./poolCards"
 import { ReadMenu } from "./ReadMenu"
+import { cancelRead, WaitText } from "./ReadProgress"
 import { bannerName } from "./readNotice"
 
 const t = text.wishes
@@ -49,14 +49,7 @@ export function RecordsView({ uid, name, records, pools }: Props) {
     const genshin = pools
       .filter(pool => !poolHidden(pool, hideEmpty, hideNovice))
       .map(pool => poolCard(pool, pulls[pool.key]))
-    if (ugc.length === 0) return genshin
-    const odes = summarizeUgc(ugc).map(pool =>
-      ugcCard(
-        pool,
-        ugc.filter(record => ugcPoolOf(record.op) === pool.key),
-      ),
-    )
-    return [...genshin, ...odes]
+    return [...genshin, ...ugcCards(ugc, hideEmpty)]
   }, [records, pools, hideEmpty, hideNovice, ugc])
   const onFull = useCallback((key: CardKey) => {
     const pool = POOLS.find(p => p === key)
@@ -70,7 +63,7 @@ export function RecordsView({ uid, name, records, pools }: Props) {
         onFull={onFull}
         tools={
           <>
-            <PoolDisplay pools={pools} uid={uid} name={name} records={records} />
+            <PoolDisplay pools={pools} ugc={ugc} uid={uid} name={name} records={records} />
             <ReadMenu uid={uid} />
           </>
         }
@@ -93,28 +86,57 @@ export function AutoReadLine({ uid }: { uid: number }) {
   const readAt = useWishStore(s => s.readAt)
   const progress = useWishStore(s => s.progress)
   if (autoRead === null) return null
-  if (progress && progress.uid === uid) {
+  // A link's account is 0 until its first records come.
+  if (progress && (progress.uid === uid || progress.uid === 0)) {
+    const { banners, wait } = progress
     return (
       <div
         role="status"
-        className="flex min-w-0 items-center gap-x-3 overflow-hidden text-[12px] text-muted"
+        // Cancel and the spinner always fit; the pools give way first, then the text.
+        className="flex min-w-16 items-center gap-x-2.5 overflow-hidden text-[12px] text-muted"
       >
-        <span className="flex items-center gap-1.5 font-medium text-foreground">
-          <LoaderCircle aria-hidden size={14} className="animate-spin motion-reduce:animate-none" />
-          {t.autoRead.reading}
+        <span className="flex min-w-3.5 items-center gap-1.5 font-medium text-foreground">
+          <LoaderCircle
+            aria-hidden
+            size={14}
+            className="flex-none animate-spin motion-reduce:animate-none"
+          />
+          <span className={cn("truncate", wait && wait.kind !== "start" && "text-(--warn)")}>
+            {wait ? <WaitText wait={wait} /> : t.autoRead.reading}
+          </span>
         </span>
-        {progress.banners.map(({ banner, added, done }, index) => {
-          const busy = !done && progress.banners.slice(0, index).every(b => b.done)
-          return (
-            <span key={banner} className={cn("flex items-center gap-1", done && "text-foreground")}>
-              {done && <Check aria-hidden size={13} className="text-(--ok)" />}
-              {bannerName(banner)}
-              <span className="tabular">
-                {done || added > 0 ? t.autoRead.bannerAdded(added) : busy ? t.autoRead.pending : ""}
-              </span>
-            </span>
-          )
-        })}
+        <button
+          type="button"
+          aria-label={t.autoRead.cancelLabel}
+          onClick={cancelRead}
+          className="flex-none cursor-pointer text-(--accent-text) hover:underline"
+        >
+          {t.autoRead.cancel}
+        </button>
+        {/* Left out while it waits: the reason needs the room. */}
+        {!wait && (
+          <span className="flex min-w-0 shrink-[9999] items-center gap-x-3 overflow-hidden">
+            {banners.map(({ banner, added, done }, index) => {
+              const busy = !done && banners.slice(0, index).every(b => b.done)
+              return (
+                <span
+                  key={banner}
+                  className={cn("flex flex-none items-center gap-1", done && "text-foreground")}
+                >
+                  {done && <Check aria-hidden size={13} className="text-(--ok)" />}
+                  {bannerName(banner)}
+                  <span className="tabular">
+                    {done || added > 0
+                      ? t.autoRead.bannerAdded(added)
+                      : busy
+                        ? t.autoRead.pending
+                        : ""}
+                  </span>
+                </span>
+              )
+            })}
+          </span>
+        )}
       </div>
     )
   }

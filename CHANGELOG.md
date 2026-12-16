@@ -28,6 +28,21 @@
 
 - 选用单字重字体（如 HYWenHei 85W）生成报告时不再被合成加粗，笔画不再发糊。
 
+## [0.6.8] - 2026-12-16
+
+### 新增
+
+- 收录 7.3 上半的祈愿。
+- 成就页新增版本筛选。
+- 读取祈愿记录时，官方接口响应慢会给出提示，并可取消。
+
+### 修复
+
+- 修复游戏中途漏读后不再更新的问题。
+- 修复规划中抽到的武器仍显示未拥有。
+- 修复没有记录的颂愿卡池未被隐藏。
+- 修复读取祈愿记录时关闭通知后反复弹出。
+
 ## [0.6.7] - 2026-12-16
 
 ### 新增
@@ -547,7 +562,8 @@
 - 设置页、明暗主题、界面动效；游戏图标在第一次显示时下载。
 - 关于页：帮助与反馈、致谢和第三方许可。
 
-[unreleased]: https://github.com/Capybara-sea/moongazer/compare/v0.6.7...HEAD
+[unreleased]: https://github.com/Capybara-sea/moongazer/compare/v0.6.8...HEAD
+[0.6.8]: https://github.com/Capybara-sea/moongazer/compare/v0.6.7...v0.6.8
 [0.6.7]: https://github.com/Capybara-sea/moongazer/compare/v0.6.6...v0.6.7
 [0.6.6]: https://github.com/Capybara-sea/moongazer/compare/v0.6.5...v0.6.6
 [0.6.5]: https://github.com/Capybara-sea/moongazer/compare/v0.6.4...v0.6.5
