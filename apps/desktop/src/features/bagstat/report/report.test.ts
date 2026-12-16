@@ -6,7 +6,7 @@
 
 import { describe, expect, it } from "vitest"
 import type { BagStatSection } from "@/domain/bagstat"
-import { overview } from "@/domain/gameData"
+import { collection, overview } from "@/domain/gameData"
 import type { MaterialTab } from "@/domain/names"
 import { STYGIAN_SEASONS } from "@/domain/overviewData"
 import { QUESTS } from "@/domain/quests"
@@ -306,7 +306,20 @@ describe("the report's growth block", () => {
       { key: "Aino", level: 90, constellation: 0, talent: { auto: 1, skill: 1, burst: 1 } },
     ],
     weapons: [{ key: "ATeaspoonOfTranscendence", gi_guid: "w1", level: 1, refinement: 1 }],
-    artifacts: [{ gi_guid: "a1", level: 20, setKey: "Adventurer" }],
+    artifacts: [
+      {
+        gi_guid: "a1",
+        level: 20,
+        setKey: "Adventurer",
+        rarity: 5,
+        slotKey: "flower",
+        mainStatKey: "hp",
+        substats: [
+          { key: "critRate_", value: 9.3 },
+          { key: "atk_", value: 10.5 },
+        ],
+      },
+    ],
     gi_characters: { Aino: { friendship: 4 } },
     gi_tasks: { abyss: { stars: 33, start: 1593532800, maxStars: 36 } },
     gi_endgame: {
@@ -461,7 +474,7 @@ describe("the report's growth block", () => {
     const questEnd = quests([...archon.quests, story.quests[0] as number], 5)
     const row = (block: string, label: string) =>
       block.match(
-        new RegExp(`<span class="ev-k">${label}</span><span class="ev-v">([^<]*)</span>`),
+        new RegExp(`<span class="ev-k">${label}</span><span class="ev-v">([^<]*)`),
       )?.[1] ?? ""
 
     const block = eventsBlock({ ...before, ...questStart }, { ...after, ...questEnd })
@@ -474,6 +487,17 @@ describe("the report's growth block", () => {
         ),
         t.events.questLine(t.events.questKinds.hangout, `${hangout.act} ${hangout.title}`),
       ].join("；"),
+    )
+    // The value carries a 查看详情 button, and the panel behind it lists every changed quest.
+    expect(block).toContain(`${t.events.detailMore}</button></span></div><div class="ev-d" hidden>`)
+    expect(block).toContain(`<div class="ev-d-h">${t.events.questDetail(3)}</div>`)
+    expect(block.match(/<div class="qd">/g)).toHaveLength(3)
+    expect(block).toContain(
+      `<div class="qd"><span class="qd-k">${t.events.questKinds.archon}</span><b>${archon.title}</b>`,
+    )
+    expect(block).toContain(
+      `<div class="qd"><span class="qd-k">${t.events.questKinds.story}</span>` +
+        `<b>${t.events.questProgress(story.title, "1", String(story.quests.length))}</b>`,
     )
     // No world quest was finished yet, so that kind does not show.
     expect(block).toContain("{{EVI:任务}}")
@@ -494,6 +518,36 @@ describe("the report's growth block", () => {
     expect(row(doneWorld, t.events.quest)).toBe(
       t.events.questLine(t.events.questKinds.world, world.title),
     )
+  })
+
+  it("opens the details of new artifacts and achievements behind a 查看详情 button", () => {
+    const block = eventsBlock(before, after)
+    // Only the artifact and achievement rows carry a button in this pair.
+    expect(block.match(/class="ev-more"/g)).toHaveLength(2)
+    expect(block).toContain(`${t.events.detailMore}</button></span></div><div class="ev-d" hidden>`)
+    // The artifact panel: icon placeholder, set and slot, main stat and substats.
+    expect(block).toContain(`<div class="ev-d-h">${t.events.artifactDetail(1)}</div>`)
+    expect(block).toContain("{{ICON:冒险家·生之花|UI_RelicIcon_10010_4}}")
+    expect(block).toContain('<div class="ad-name">冒险家<em>生之花</em></div>')
+    expect(block).toMatch(/<div class="ad-main">生命值 [\d,]+<\/div>/)
+    expect(block).toContain('<div class="ad-sub">暴击率 +9.3% · 攻击力 +10.5%</div>')
+    // Achievements without a table entry still show their id.
+    expect(block).toContain(`<div class="ev-d-h">${t.events.achievementDetail(2)}</div>`)
+    expect(block).toContain('<div class="ac"><b>#4</b></div>')
+    expect(block).toContain('<div class="ac"><b>#5</b></div>')
+    // A pair without artifact or achievement changes carries no detail panel.
+    expect(eventsBlock(before, before)).not.toContain('class="ev-d"')
+  })
+
+  it("names new achievements from the table in the detail panel", () => {
+    const [one, two] = collection.achievements
+    if (!one || !two) throw new Error("the achievement table is short")
+    const block = eventsBlock(
+      { ...before, gi_achievements: [one.id] },
+      { ...after, gi_achievements: [one.id, two.id], gi_achievement_times: { [two.id]: 1 } },
+    )
+    expect(block).toContain(`<div class="ev-d-h">${t.events.achievementDetail(1)}</div>`)
+    expect(block).toContain(`<div class="ac"><b>${two.title}</b>`)
   })
 })
 

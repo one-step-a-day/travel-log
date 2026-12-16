@@ -13,6 +13,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - A Travel Log page on the bag view: pick two snapshots and export a web page, an xlsx workbook and section images to the Desktop in one click.
 - The travel log font picker lists the fonts installed on this PC and adds a "most used" choice; the keep-days picker shows a hover note while a finite limit is set.
 - The travel log's growth block gains a "Quests" row: comparing the start and end snapshots, it lists the Archon Quests, story quests, world quests and hangouts finished in between (with progress noted for those under way), with its own category icon.
+- The artifact, achievement and quest rows of the growth block gain a "view details" button (collapsed by default): it opens the icons and stats of newly maxed artifacts, the titles and summaries of new achievements, and the kinds, names and summaries of new quests.
 
 ### Changed
 

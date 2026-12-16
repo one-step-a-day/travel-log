@@ -620,6 +620,37 @@ export const REPORT_CARD_STYLE = `
 /* 养成与活动标题：用冒险之证图标代替原来的菱形符号 */
 .dh b.ev-h::before{display:none}
 .dh .dh-ico{width:22px;height:22px;flex:0 0 22px;object-fit:contain;display:block}
+/* 圣遗物 / 成就 / 任务三行的「查看详情」：常态一行字，点开后在行下方展开明细 */
+.ev-more{margin-left:7px;display:inline-flex;align-items:center;gap:3px;padding:1px 9px 2px;border-radius:999px;border:1px solid rgba(178,158,120,.62);
+  background:#FFFDF8;color:#8A6E3C;font-family:inherit;font-size:10.5px;font-weight:700;letter-spacing:.04em;line-height:1.5;cursor:pointer;vertical-align:1px}
+.ev-more:hover{background:#F6ECD8;border-color:#C9AE79;color:#6E5428}
+.ev-more::after{content:"▾";font-size:9px;line-height:1;display:inline-block}
+.ev-more[aria-expanded="true"]::after{transform:rotate(180deg)}
+.ev-d[hidden]{display:none}
+.ev-d{margin:1px 0 7px 78px;padding:9px 11px 10px;border-radius:10px;background:#FBF7EC;border:1px solid rgba(201,174,121,.38);
+  box-shadow:inset 0 1px 0 #fff,0 2px 6px rgba(122,101,68,.06);font-size:11px;line-height:1.55;color:#4F4636}
+.ev-d-h{font-size:10.5px;font-weight:700;letter-spacing:.08em;color:#8A6E3C;margin-bottom:6px}
+.ad-list{display:flex;flex-direction:column;gap:5px}
+.ad{display:flex;align-items:center;gap:9px;padding:5px 8px 5px 6px;border-radius:10px;background:#FFFDF8;border:1px solid rgba(201,174,121,.26)}
+.ad-ico{width:40px;height:40px;flex:0 0 40px;border-radius:10px;overflow:hidden;background:#EFE6D2;box-shadow:0 0 0 1px #DFD0B0,0 2px 5px rgba(122,102,70,.18)}
+.ad-ico img{width:100%;height:100%;object-fit:cover;display:block}
+.ad-ico:empty{display:none}
+.ad-meta{flex:1;min-width:0}
+.ad-name{font-size:12px;font-weight:700;color:#3D3324;line-height:1.35}
+.ad-name em{font-style:normal;font-weight:600;font-size:10.5px;color:#8B7B64;margin-left:6px}
+.ad-main{font-size:11px;font-weight:700;color:#5C5245;margin-top:1px}
+.ad-sub{font-size:10.5px;color:#7A6E5C;margin-top:1px}
+.ac-grid{display:grid;grid-template-columns:1fr 1fr;gap:5px 14px}
+.ac{padding:1px 0;min-width:0}
+.ac b{display:block;font-size:11.5px;color:#3D3324;line-height:1.45}
+.ac b::before{content:"✦ ";color:#C9A45E;font-weight:400}
+.ac span{display:block;font-size:10.5px;color:#8B7B64;line-height:1.45;margin-top:1px}
+.qd-list{display:flex;flex-direction:column}
+.qd{display:flex;flex-wrap:wrap;align-items:baseline;gap:0 7px;padding:3px 0;border-bottom:1px dashed rgba(201,174,121,.28)}
+.qd:last-child{border-bottom:0}
+.qd-k{flex:none;font-size:10px;font-weight:700;letter-spacing:.04em;color:#8A6E3C;background:rgba(201,174,121,.2);border-radius:6px;padding:0 6px 1px;line-height:1.6}
+.qd b{font-size:11.5px;font-weight:700;color:#3D3324}
+.qd-d{flex-basis:100%;font-size:10.5px;color:#8B7B64;line-height:1.5;padding-left:2px}
 .ev-k{flex:0 0 46px;font-size:10.5px;letter-spacing:.06em;color:#8A7A5E;white-space:nowrap}
 .ev-v{flex:1;min-width:0;word-break:break-word}
 /* 无变化的那类：整行压暗，值写成「无」，让人一眼扫过就知道今天没动 */

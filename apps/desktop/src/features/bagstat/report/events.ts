@@ -9,7 +9,9 @@
  */
 
 import { REGION_ORDER } from "@/domain/bagstat"
-import { names, overview } from "@/domain/gameData"
+import { artifactIcon, formatStat, mainStatValue, statName } from "@/domain/builds"
+import { collection, names, overview } from "@/domain/gameData"
+import type { SlotKey } from "@/domain/good"
 import { type Json, list, num, record, str } from "@/domain/json"
 import { STYGIAN_SEASONS } from "@/domain/overviewData"
 import { QUEST_KINDS, QUESTS, type QuestInfo, type QuestKind } from "@/domain/quests"
@@ -28,14 +30,26 @@ type Weapon = {
   level: number | undefined
   refinement: number | undefined
 }
-type Artifact = { guid: string | undefined; level: number; setKey: string }
-type Kind = { label: string; lines: string[] }
+type Artifact = {
+  guid: string | undefined
+  level: number
+  setKey: string
+  rarity: number
+  slot: SlotKey | undefined
+  main: string
+  subs: { key: string; value: number }[]
+}
+type Kind = { label: string; lines: string[]; detail?: string }
+type AchievementRow = { title?: string; desc?: string }
 
 // The generated tables are typed by the keys they hold; the exports name
 // their items by key, which is only known at run time.
 const CHARACTERS: Record<string, { name: string }> = names.characters
 const WEAPONS: Record<string, { name: string; rarity: number }> = names.weapons
 const ARTIFACT_SETS: Record<string, { name: string }> = names.artifactSets
+const ACHIEVEMENTS = new Map<string, AchievementRow>(
+  collection.achievements.map(entry => [String(entry.id), entry]),
+)
 const CITIES: Record<string, { name: string }> = overview.cities
 const AREAS: Record<string, { city: number; total: number }> = overview.areas
 /** The game's own name for each area, by area id; what the report shows them by. */
@@ -81,13 +95,42 @@ function weapons(raw: Json | undefined): Weapon[] {
   })
 }
 
+const ARTIFACT_SLOTS: readonly SlotKey[] = ["flower", "plume", "sands", "goblet", "circlet"]
+
 function artifacts(raw: Json | undefined): Artifact[] {
   return (list(raw?.artifacts) ?? []).flatMap(item => {
     const entry = record(item)
     const setKey = str(entry?.setKey)
     if (!entry || !setKey) return []
-    return [{ guid: str(entry.gi_guid), level: num(entry.level) ?? 0, setKey }]
+    const slot = str(entry.slotKey)
+    return [
+      {
+        guid: str(entry.gi_guid),
+        level: num(entry.level) ?? 0,
+        setKey,
+        rarity: num(entry.rarity) ?? 5,
+        slot: ARTIFACT_SLOTS.find(known => known === slot),
+        main: str(entry.mainStatKey) ?? "",
+        subs: (list(entry.substats) ?? []).flatMap(sub => {
+          const fields = record(sub)
+          const key = str(fields?.key)
+          const value = num(fields?.value)
+          return key !== undefined && value !== undefined ? [{ key, value }] : []
+        }),
+      },
+    ]
   })
+}
+
+/** Pieces that reached level twenty since the start. */
+function freshMaxArtifacts(start: Json | undefined, end: Json | undefined): Artifact[] {
+  const before = new Map(artifacts(start).map(artifact => [artifact.guid, artifact]))
+  return [...artifacts(end)]
+    .filter(artifact => artifact.level === 20)
+    .filter(artifact => {
+      const was = before.get(artifact.guid)
+      return was === undefined || was.level < 20
+    })
 }
 
 /** One character's line: what it gained, or nothing when it did not change. */
@@ -190,13 +233,7 @@ function weaponLines(start: Json | undefined, end: Json | undefined): string[] {
 /** Pieces that reached level twenty since the start, by the sets they belong to. */
 function artifactLines(start: Json | undefined, end: Json | undefined): string[] {
   const e = text.bagstat.report.events
-  const before = new Map(artifacts(start).map(artifact => [artifact.guid, artifact]))
-  const fresh = [...artifacts(end)]
-    .filter(artifact => artifact.level === 20)
-    .filter(artifact => {
-      const was = before.get(artifact.guid)
-      return was === undefined || was.level < 20
-    })
+  const fresh = freshMaxArtifacts(start, end)
   if (fresh.length === 0) return []
   const counts = new Map<string, number>()
   for (const artifact of fresh) {
@@ -205,6 +242,58 @@ function artifactLines(start: Json | undefined, end: Json | undefined): string[]
   }
   const top = [...counts].sort((x, y) => y[1] - x[1]).slice(0, 3)
   return [e.newMaxArtifacts(fresh.length, top.map(([name, n]) => e.setCount(name, n)).join("、"))]
+}
+
+/** A main stat with its value at the piece's rarity and level, when the tables know it. */
+function mainStatText(rarity: number, key: string, level: number): string {
+  const name = statName(key)
+  const value = mainStatValue(rarity, key, level)
+  return value === undefined ? name : `${name} ${formatStat(key, value)}`
+}
+
+/** The piece's name as its icon is cached and read out: the set and the slot. */
+const artifactIconName = (setName: string, slotName: string) =>
+  (slotName ? `${setName}·${slotName}` : setName).replaceAll("|", " ")
+
+/**
+ * The expandable panel behind the artifact line: every newly maxed piece with
+ * its icon, set and slot, main stat and substats.
+ */
+function artifactDetail(start: Json | undefined, end: Json | undefined): string | undefined {
+  const e = text.bagstat.report.events
+  const fresh = freshMaxArtifacts(start, end)
+  if (fresh.length === 0) return undefined
+  const slots = text.game.slots
+  const ordered = [...fresh].sort((x, y) => {
+    const sx = ARTIFACT_SETS[x.setKey]?.name ?? x.setKey
+    const sy = ARTIFACT_SETS[y.setKey]?.name ?? y.setKey
+    if (sx !== sy) return sx < sy ? -1 : 1
+    const ix = x.slot === undefined ? ARTIFACT_SLOTS.length : ARTIFACT_SLOTS.indexOf(x.slot)
+    const iy = y.slot === undefined ? ARTIFACT_SLOTS.length : ARTIFACT_SLOTS.indexOf(y.slot)
+    return ix - iy
+  })
+  const cards = ordered.map(artifact => {
+    const setName = ARTIFACT_SETS[artifact.setKey]?.name ?? artifact.setKey
+    const slotName = artifact.slot === undefined ? "" : (slots[artifact.slot] ?? artifact.slot)
+    const iconKey =
+      artifact.slot === undefined ? "" : (artifactIcon(artifact.setKey, artifact.slot) ?? "")
+    const main =
+      artifact.main === "" ? "" : mainStatText(artifact.rarity, artifact.main, artifact.level)
+    const subs = artifact.subs
+      .map(sub => `${statName(sub.key)} +${formatStat(sub.key, sub.value)}`)
+      .join(" · ")
+    return (
+      `<div class="ad"><span class="ad-ico">{{ICON:${artifactIconName(setName, slotName)}|${iconKey}}}</span>` +
+      `<div class="ad-meta"><div class="ad-name">${escaped(setName)}${slotName ? `<em>${escaped(slotName)}</em>` : ""}</div>` +
+      (main ? `<div class="ad-main">${escaped(main)}</div>` : "") +
+      (subs ? `<div class="ad-sub">${escaped(subs)}</div>` : "") +
+      `</div></div>`
+    )
+  })
+  return (
+    `<div class="ev-d" hidden><div class="ev-d-h">${escaped(e.artifactDetail(fresh.length))}</div>` +
+    `<div class="ad-list">${cards.join("")}</div></div>`
+  )
 }
 
 /** Which period of the Abyss a start time is; the date alone when the table lacks it. */
@@ -400,6 +489,38 @@ function achievementLines(start: Json | undefined, end: Json | undefined): strin
   return was === now ? [] : [e.achievements(was, now)]
 }
 
+/** The achievements the end lists that the start did not, oldest first. */
+function newAchievements(start: Json | undefined, end: Json | undefined): number[] {
+  const before = new Set((list(start?.gi_achievements) ?? []).flatMap(item => num(item) ?? []))
+  const added = (list(end?.gi_achievements) ?? []).flatMap(item => {
+    const id = num(item)
+    return id !== undefined && !before.has(id) ? [id] : []
+  })
+  const times = record(end?.gi_achievement_times) ?? {}
+  return added.sort((x, y) => (num(times[String(x)]) ?? 0) - (num(times[String(y)]) ?? 0) || x - y)
+}
+
+/** The expandable panel behind the achievement line: every new achievement with its summary. */
+function achievementDetail(start: Json | undefined, end: Json | undefined): string | undefined {
+  const e = text.bagstat.report.events
+  const ids = newAchievements(start, end)
+  if (ids.length === 0) return undefined
+  const items = ids.map(id => {
+    const row = ACHIEVEMENTS.get(String(id))
+    const title = row?.title ?? `#${id}`
+    const desc = row?.desc ?? ""
+    return (
+      `<div class="ac"><b>${escaped(title)}</b>` +
+      (desc ? `<span>${escaped(desc)}</span>` : "") +
+      `</div>`
+    )
+  })
+  return (
+    `<div class="ev-d" hidden><div class="ev-d-h">${escaped(e.achievementDetail(ids.length))}</div>` +
+    `<div class="ac-grid">${items.join("")}</div></div>`
+  )
+}
+
 type QuestExport = {
   finished: ReadonlySet<number>
   hangoutEndings: ReadonlyMap<number, { claimed: number; total: number }>
@@ -439,40 +560,78 @@ function questCount(
 const questName = (info: QuestInfo) =>
   info.kind === "hangout" && info.act ? `${info.act} ${info.title}` : info.title
 
+type QuestChange = {
+  kind: QuestKind
+  name: string
+  complete: boolean
+  done: number
+  total: number
+  desc?: string
+}
+
+/** Quests that moved since the start: done once complete, otherwise how far they got. */
+function questChanges(start: Json | undefined, end: Json | undefined): QuestChange[] | undefined {
+  const was = questExport(start)
+  const now = questExport(end)
+  if (!was || !now) return undefined
+  const out: QuestChange[] = []
+  for (const info of QUESTS) {
+    const before = questCount(info, was)
+    const after = questCount(info, now)
+    if (!before || !after || after.done <= before.done) continue
+    out.push({
+      kind: info.kind,
+      name: questName(info),
+      complete: after.total > 0 && after.done === after.total,
+      done: after.done,
+      total: after.total,
+      ...(info.desc ? { desc: info.desc } : {}),
+    })
+  }
+  return out
+}
+
 /**
  * The quests finished since the start, by kind: an act or a world quest once
  * all its main quests are done, a hangout once all its endings are claimed.
  * One that moved without finishing yet says how far it got.
  */
-function questLines(start: Json | undefined, end: Json | undefined): string[] {
+function questLines(changes: QuestChange[] | undefined): string[] {
   const e = text.bagstat.report.events
-  const was = questExport(start)
-  const now = questExport(end)
-  if (!was || !now) return []
-  const done = new Map<QuestKind, string[]>()
-  const moving = new Map<QuestKind, string[]>()
-  const push = (map: Map<QuestKind, string[]>, kind: QuestKind, value: string) =>
-    map.set(kind, [...(map.get(kind) ?? []), value])
-  for (const info of QUESTS) {
-    const before = questCount(info, was)
-    const after = questCount(info, now)
-    if (!before || !after || after.done <= before.done) continue
-    if (after.total > 0 && after.done === after.total) {
-      push(done, info.kind, questName(info))
-    } else {
-      push(
-        moving,
-        info.kind,
-        e.questProgress(questName(info), shown(after.done), shown(after.total)),
-      )
-    }
-  }
+  if (!changes) return []
   const lines: string[] = []
   for (const kind of QUEST_KINDS) {
-    const items = [...(done.get(kind) ?? []), ...(moving.get(kind) ?? [])]
+    const items = changes
+      .filter(change => change.kind === kind)
+      .map(change =>
+        change.complete
+          ? change.name
+          : e.questProgress(change.name, shown(change.done), shown(change.total)),
+      )
     if (items.length > 0) lines.push(e.questLine(e.questKinds[kind], items.join("、")))
   }
   return lines
+}
+
+/** The expandable panel behind the quest line: each quest with its kind and summary. */
+function questDetail(changes: QuestChange[] | undefined): string | undefined {
+  const e = text.bagstat.report.events
+  if (!changes || changes.length === 0) return undefined
+  const items = changes.map(change => {
+    const title = change.complete
+      ? change.name
+      : e.questProgress(change.name, shown(change.done), shown(change.total))
+    return (
+      `<div class="qd"><span class="qd-k">${escaped(e.questKinds[change.kind])}</span>` +
+      `<b>${escaped(title)}</b>` +
+      (change.desc ? `<span class="qd-d">${escaped(change.desc)}</span>` : "") +
+      `</div>`
+    )
+  })
+  return (
+    `<div class="ev-d" hidden><div class="ev-d-h">${escaped(e.questDetail(changes.length))}</div>` +
+    `<div class="qd-list">${items.join("")}</div></div>`
+  )
 }
 
 const escaped = (value: string) =>
@@ -493,28 +652,46 @@ export function eventsBlock(
   const e = t.events
   const start = record(startRaw)
   const end = record(endRaw)
+  const quests = questChanges(start, end)
   const kinds: Kind[] = [
     { label: e.character, lines: characterLines(start, end) },
     { label: e.friendship, lines: friendshipLines(start, end) },
     { label: e.weapon, lines: weaponLines(start, end) },
-    { label: e.artifact, lines: artifactLines(start, end) },
+    {
+      label: e.artifact,
+      lines: artifactLines(start, end),
+      detail: artifactDetail(start, end),
+    },
     { label: e.abyss, lines: abyssLines(start, end) },
     { label: e.theater, lines: theaterLines(start, end) },
     { label: e.stygian, lines: stygianLines(start, end) },
     { label: e.explore, lines: exploreLines(start, end, areaNames) },
     { label: e.reputation, lines: reputationLines(start, end) },
-    { label: e.achievement, lines: achievementLines(start, end) },
-    { label: e.quest, lines: questLines(start, end) },
+    {
+      label: e.achievement,
+      lines: achievementLines(start, end),
+      detail: achievementDetail(start, end),
+    },
+    { label: e.quest, lines: questLines(quests), detail: questDetail(quests) },
   ]
   const hit = kinds.filter(kind => kind.lines.length > 0)
   const idle = kinds.filter(kind => kind.lines.length === 0).map(kind => kind.label)
-  const rows = hit.map(
-    kind =>
+  const moreButton =
+    `<button class="ev-more" type="button" aria-expanded="false" data-more="${e.detailMore}" data-close="${e.detailClose}"` +
+    ` onclick="var d=this.closest('.ev-r').nextElementSibling;if(!d||!d.classList.contains('ev-d'))return;` +
+    `var c=d.hasAttribute('hidden');if(c){d.removeAttribute('hidden');this.textContent=this.dataset.close}` +
+    `else{d.setAttribute('hidden','');this.textContent=this.dataset.more}this.setAttribute('aria-expanded',c?'true':'false')">` +
+    `${e.detailMore}</button>`
+  const rows: string[] = []
+  for (const kind of hit) {
+    rows.push(
       `<div class="ev-r">{{EVI:${kind.label}}}` +
-      `<span class="ev-k">${kind.label}</span><span class="ev-v">${kind.lines
-        .map(escaped)
-        .join("；")}</span></div>`,
-  )
+        `<span class="ev-k">${kind.label}</span><span class="ev-v">${kind.lines
+          .map(escaped)
+          .join("；")}${kind.detail ? moreButton : ""}</span></div>`,
+    )
+    if (kind.detail) rows.push(kind.detail)
+  }
   if (hit.length === 0) {
     rows.push(`<div class="ev-r off"><span class="ev-v">${e.nothing}</span></div>`)
   } else if (idle.length > 0) {
