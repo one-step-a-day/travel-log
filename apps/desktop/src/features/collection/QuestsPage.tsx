@@ -2,7 +2,7 @@
 // Copyright (c) 2026 Capybara_sea
 
 import { ChevronRight, Split } from "lucide-react"
-import { useId, useMemo } from "react"
+import { useId, useMemo, useState } from "react"
 import { ColumnHeader } from "@/components/ColumnHeader"
 import { ClearFilters, EmptyLine, EmptyState } from "@/components/EmptyState"
 import { FilterChip } from "@/components/FilterChip"
@@ -23,6 +23,7 @@ import {
   type QuestView,
   questItems,
   questView,
+  summaryKnown,
 } from "@/domain/quests"
 import { text } from "@/i18n"
 import { cn } from "@/lib/cn"
@@ -30,15 +31,17 @@ import { formatNumber } from "@/lib/format"
 import { type SortValues, sortRows } from "@/lib/sortRows"
 import { useCurrentAccount } from "@/stores/accountStore"
 import { type QuestSortKey, useQuestListStore } from "@/stores/questListStore"
+import { PeekButton } from "./PeekButton"
 import { AccountNotices, BackLink, ChipCount, PageHead } from "./parts"
 
 const t = text.questPage
+/** The statuses to filter and sort by; a missed quest only shows under all, and sorts last. */
 const STATUSES: QuestStatus[] = ["todo", "progress", "done"]
 const SORT_VALUES: SortValues<QuestItem, QuestSortKey> = {
   name: i => i.series ?? i.rows[0]?.info.title,
   city: i => i.city,
   progress: i => (i.total > 0 ? i.done / i.total : undefined),
-  status: i => (i.status ? STATUSES.indexOf(i.status) : undefined),
+  status: i => (i.status && i.status !== "missed" ? STATUSES.indexOf(i.status) : undefined),
 }
 /** Arrow, name, city, progress and status. */
 const GRID = "grid grid-cols-[14px_minmax(0,1fr)_96px_72px_96px] items-center gap-x-3"
@@ -46,6 +49,7 @@ const STATUS_TONES: Record<QuestStatus, string> = {
   done: "text-(--ok)",
   progress: "text-(--warn)",
   todo: "text-muted",
+  missed: "text-muted",
 }
 const cityName = (id: number | undefined) =>
   CITIES.find(city => city.id === id)?.name ?? text.number.missing
@@ -254,18 +258,21 @@ function ChoiceLines({ item, tagged }: { item: QuestItem; tagged: boolean }) {
 type LineProps = { row: QuestRow; tagged?: boolean; nested?: boolean; choice?: boolean }
 
 /**
- * An entry's line: its icon, act, title and the game's summary, cut to a line, whole in its tip;
- * in a choice, a quest not done once another is shows it was not chosen.
+ * An entry's line: its icon, act, title and the game's summary, cut to a line, whole in its tip,
+ * and behind a button until the entry is under way; in a choice, a quest not done once another is
+ * shows it was not chosen.
  */
-function QuestLine({ row, tagged = false, nested = false, choice = false }: LineProps) {
+export function QuestLine({ row, tagged = false, nested = false, choice = false }: LineProps) {
+  const [peek, setPeek] = useState(false)
   const { info } = row
+  const known = summaryKnown(row)
   const passed = choice && row.chosen === "done" && row.status !== "done"
   return (
     <div
       className={cn(
         GRID,
         "border-border border-t px-2.5 py-1.5",
-        (row.status === "done" || passed) && "text-muted",
+        (row.status === "done" || row.status === "missed" || passed) && "text-muted",
       )}
     >
       <span />
@@ -284,9 +291,21 @@ function QuestLine({ row, tagged = false, nested = false, choice = false }: Line
             {tagged && <KindTag kind={info.kind} />}
           </span>
           {info.desc && (
-            <Tip content={info.desc} className="block truncate text-[12px] text-muted">
-              {info.desc}
-            </Tip>
+            <span className="flex gap-2 text-[12px]">
+              {(known || peek) && (
+                <Tip content={info.desc} className="min-w-0 truncate text-muted">
+                  {info.desc}
+                </Tip>
+              )}
+              {!known && (
+                <PeekButton
+                  shown={peek}
+                  name={[info.act, info.title].filter(Boolean).join(" ")}
+                  onToggle={() => setPeek(!peek)}
+                  className="flex-none"
+                />
+              )}
+            </span>
           )}
         </span>
       </span>

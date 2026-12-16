@@ -11,7 +11,10 @@ export type QuestKind = "archon" | "story" | "world" | "hangout"
  */
 type QuestEntry = {
   kind: QuestKind
-  /** The act's number, such as "Chapter I: Act I"; missing for world quests without one. */
+  /**
+   * The act's number, such as "Chapter I: Act I", or the name its chapter shares with others;
+   * missing for world quests with neither.
+   */
   act?: string
   title: string
   /** A city id of the overview's cities. */
@@ -28,11 +31,21 @@ type QuestEntry = {
   icon: string
   /** The first main quest of the world quests it is a choice between, one of which an account can do. */
   choice?: number
+  /** The main quest after which it can no longer be accepted, missed unless under way by then. */
+  missedAfter?: number
+  /** True when that quest also removes it while under way. */
+  missedActive?: boolean
 }
 export type Quests = { quests: QuestEntry[] }
 
 /** ChapterExcelConfigData's style field, an obfuscated name that changes between versions. */
-const STYLE = "FOGHOPGBDML"
+const STYLE = "HBFFDCCKNMK"
+/**
+ * MainQuestExcelConfigData's mark of a world quest that comes back to be played again and never
+ * needs finishing: the schedules of a series' daily visits and the tea party re-invitations. An
+ * obfuscated name; it is the boolean only those quests carry.
+ */
+const REPLAYED = "GHLBEJALIGG"
 const STYLES: Record<string, QuestKind> = {
   CHAPTER_STYLE_TYPE_AQ: "archon",
   CHAPTER_STYLE_TYPE_PERSONALLINE: "story",
@@ -90,17 +103,37 @@ const cityIcon = (city: number | undefined) =>
 const KIND_ORDER: QuestKind[] = ["archon", "story", "world", "hangout"]
 /**
  * World quests listed on their own that no one can play or that repeat another: unplayed ones
- * (310, 423, 73044, 73046), steps of 418 (419, 420, 422), a second id of a chapter's quest (73248)
- * and second and third ids of 74259 (74260, 74261).
+ * (310, 423, 73044, 73046), steps of 418 (419, 420, 422), a second id of a chapter's quest
+ * (73248), and those of ended events that the tables mark as plain world quests: the 1.2
+ * treasure-seeker (70652), the 1.3 Lantern Rite (71033, 71815-71824), the 2.1 Moonchase Festival
+ * (70501, 71500) and the 6.4 fungus reunion (73355).
  */
-const DROPPED = new Set([310, 419, 420, 422, 423, 73044, 73046, 73248, 74260, 74261])
-/** World quests of which an account can only do one: a missable one and the one replacing it, branches and endings. */
+const DROPPED = new Set([
+  310, 419, 420, 422, 423, 70501, 70652, 71033, 71500, 71815, 71816, 71817, 71818, 71819, 71820,
+  71821, 71822, 71823, 71824, 73044, 73046, 73248, 73355,
+])
+/**
+ * Quests left out of a world quest chapter, by the chapter's lowest quest id. The Chasm Delvers'
+ * two are one optional guide under two ids, of which an account does one or neither.
+ */
+const CHAPTER_DROPPED: Record<number, number[]> = { 71037: [71048, 71049] }
+/**
+ * World quests of which an account can only do one: a missable one and the one replacing it, the
+ * same one from either of two characters, branches and endings.
+ */
 const CHOICES = [
   [20601, 70816],
+  [20602, 20603],
   [70102, 75197],
   [72184, 72185],
   [76047, 76139, 76153],
+  [76126, 76138],
 ]
+/** World quests that can be missed, with the main quest after which they are; see QuestEntry. */
+const MISSABLE: Record<number, Pick<QuestEntry, "missedAfter" | "missedActive">> = {
+  75169: { missedAfter: 75148 },
+  76125: { missedAfter: 6016, missedActive: true },
+}
 /**
  * Cities of world quest entries, by their lowest quest id, that the game's tables give wrong or
  * none, from the wiki. The Temple of Space, in the sky over Mondstadt, counts as Mondstadt.
@@ -114,7 +147,6 @@ const QUEST_CITIES: Record<number, number> = {
   23035: 4,
   70050: 2,
   70066: 2,
-  70652: 2,
   70814: 2,
   70815: 2,
   70822: 2,
@@ -124,7 +156,6 @@ const QUEST_CITIES: Record<number, number> = {
   76148: 1,
   76182: 5,
   76210: 1,
-  76225: 5,
 }
 
 /** Some names have two spaces before the act. */
@@ -216,9 +247,17 @@ export async function buildQuests(g: Game): Promise<Quests> {
     ["MainQuestExcelConfigData.json", "ChapterExcelConfigData.json"].map(g.table),
   )
   if (!chapters.some(row => STYLE in row)) throw new Error("ChapterExcelConfigData's style moved")
+  if (!mainQuests.some(row => row[REPLAYED] === true))
+    throw new Error("MainQuestExcelConfigData's mark of replayed quests moved")
   const played = (row: Raw) => {
     const title = g.chs(row.titleTextMapHash)
-    return row.showType !== "QUEST_HIDDEN" && title !== "" && !UNUSED.test(title) && !row.repeatable
+    return (
+      row.showType !== "QUEST_HIDDEN" &&
+      title !== "" &&
+      !UNUSED.test(title) &&
+      !row.repeatable &&
+      row[REPLAYED] !== true
+    )
   }
   const byChapter = new Map<number, Raw[]>()
   for (const row of mainQuests) {
@@ -247,12 +286,16 @@ export async function buildQuests(g: Game): Promise<Quests> {
     if (id !== undefined && id >= 1 && id <= CITIES) return id
     return BLOCK_CITIES[Math.floor(Math.min(...ids) / 1000)]
   }
-  const entry = (kind: QuestKind, chapter: Raw, ids: number[]): QuestEntry => {
-    const act = tidy(g.text(chapter.chapterNumTextMapHash))
-    const title = tidy(g.text(chapter.chapterTitleTextMapHash))
+  const entry = (kind: QuestKind, chapter: Raw, ids: number[], shared = false): QuestEntry => {
+    const begin = ids.includes(Number(chapter.beginQuestId)) ? Number(chapter.beginQuestId) : ids[0]
+    const actHash = shared ? chapter.chapterTitleTextMapHash : chapter.chapterNumTextMapHash
+    const titleHash = shared
+      ? mainById.get(begin ?? 0)?.titleTextMapHash
+      : chapter.chapterTitleTextMapHash
+    const act = tidy(g.text(actHash))
+    const title = tidy(g.text(titleHash))
     if (!title) throw new Error(`quest chapter ${chapter.id} has no title`)
     const where = kind === "hangout" ? undefined : city(chapter, ids)
-    const begin = ids.includes(Number(chapter.beginQuestId)) ? Number(chapter.beginQuestId) : ids[0]
     const made: QuestEntry = {
       kind,
       ...(act ? { act } : {}),
@@ -266,8 +309,8 @@ export async function buildQuests(g: Game): Promise<Quests> {
           ? chapter.chapterIcon
           : cityIcon(where),
     }
-    const actChinese = tidy(g.chs(chapter.chapterNumTextMapHash))
-    const key = seriesKey(kind, actChinese, tidy(g.chs(chapter.chapterTitleTextMapHash)))
+    const actChinese = tidy(g.chs(actHash))
+    const key = seriesKey(kind, actChinese, tidy(g.chs(titleHash)))
     if (key) chinese.set(made, key)
     if (actChinese) acts.set(made, actChinese)
     return made
@@ -314,12 +357,21 @@ export async function buildQuests(g: Game): Promise<Quests> {
     if (key) chinese.set(made, key)
     if (!DROPPED.has(id)) worldEntries.push({ first: id, entry: made })
   }
-  for (const [id, ids] of series) {
+  const worldChapters = [...series].flatMap(([id, ids]) => {
     const chapter = chapterById.get(id)
-    if (!chapter || unused(chapter)) continue
+    if (!chapter || unused(chapter)) return []
     // A world quest in an Archon act's chapter, such as an interlude's epilogue, is the act's.
-    if (STYLES[String(chapter[STYLE])]) continue
-    worldEntries.push({ first: Math.min(...ids), entry: entry("world", chapter, ids) })
+    return STYLES[String(chapter[STYLE])] ? [] : [{ chapter, ids }]
+  })
+  // Chapters of one name and no number are told apart by their quests' names.
+  const unnumbered = worldChapters
+    .filter(({ chapter }) => !g.chs(chapter.chapterNumTextMapHash))
+    .map(({ chapter }) => g.chs(chapter.chapterTitleTextMapHash))
+  for (const { chapter, ids } of worldChapters) {
+    const name = g.chs(chapter.chapterTitleTextMapHash)
+    const shared =
+      !g.chs(chapter.chapterNumTextMapHash) && unnumbered.filter(n => n === name).length > 1
+    worldEntries.push({ first: Math.min(...ids), entry: entry("world", chapter, ids, shared) })
   }
   worldEntries.sort((a, b) => a.first - b.first)
   entries.push(...worldEntries.map(({ entry }) => entry))
@@ -333,6 +385,18 @@ export async function buildQuests(g: Game): Promise<Quests> {
   const firsts = new Set(entries.flatMap(e => (e.kind === "world" ? [Math.min(...e.quests)] : [])))
   for (const id of Object.keys(QUEST_CITIES).map(Number))
     if (!firsts.has(id)) throw new Error(`world quest ${id} of a city does not start an entry`)
+  for (const [first, ids] of Object.entries(CHAPTER_DROPPED)) {
+    const e = entries.find(e => e.kind === "world" && Math.min(...e.quests) === Number(first))
+    if (!e || !ids.every(id => e.quests.includes(id)))
+      throw new Error(`world quests ${ids} are not in the chapter of ${first}`)
+    e.quests = e.quests.filter(id => !ids.includes(id))
+  }
+  for (const [id, missed] of Object.entries(MISSABLE)) {
+    const e = single.get(Number(id))
+    if (!e || e.series || !entries.some(a => a.quests.includes(missed.missedAfter ?? 0)))
+      throw new Error(`missable world quest ${id} is not a single quest after a listed one`)
+    Object.assign(e, missed)
+  }
   for (const ids of CHOICES) {
     const members = ids.map(id => single.get(id))
     const [first] = members

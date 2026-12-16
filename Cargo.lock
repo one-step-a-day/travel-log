@@ -4,7 +4,7 @@ version = 4
 
 [[package]]
 name = "account"
-version = "0.6.6"
+version = "0.6.7"
 dependencies = [
  "serde",
  "serde_json",
@@ -2317,7 +2317,7 @@ dependencies = [
 [[package]]
 name = "kcp"
 version = "0.6.0"
-source = "git+https://github.com/tawan475/teyvat.me-capture?tag=v1.18.10#99f0687b3195a3bfcab012984ec82783d99ac085"
+source = "git+https://github.com/tawan475/teyvat.me-capture?tag=v1.18.11#0ec8112114f0a2a922eac228e82a100c04a1b947"
 dependencies = [
  "bytes",
  "log",
@@ -2606,7 +2606,7 @@ dependencies = [
 
 [[package]]
 name = "moongazer"
-version = "0.6.6"
+version = "0.6.7"
 dependencies = [
  "account",
  "anyhow",
@@ -3342,7 +3342,7 @@ checksum = "f6b464fbc74e149a392436b17d523f769e057cb6877f6a5c4618bc6f11800548"
 [[package]]
 name = "pktmon"
 version = "0.6.2"
-source = "git+https://github.com/tawan475/teyvat.me-capture?tag=v1.18.10#99f0687b3195a3bfcab012984ec82783d99ac085"
+source = "git+https://github.com/tawan475/teyvat.me-capture?tag=v1.18.11#0ec8112114f0a2a922eac228e82a100c04a1b947"
 dependencies = [
  "async-stream",
  "cidr",
@@ -4453,7 +4453,7 @@ checksum = "ff7589a1859b09232522bb9edf076ca7fcf14ded96685d3fa629db73023ffbb7"
 
 [[package]]
 name = "storage"
-version = "0.6.6"
+version = "0.6.7"
 dependencies = [
  "account",
  "anyhow",
@@ -5111,7 +5111,7 @@ dependencies = [
 [[package]]
 name = "teyvatme-core"
 version = "0.0.0"
-source = "git+https://github.com/tawan475/teyvat.me-capture?tag=v1.18.10#99f0687b3195a3bfcab012984ec82783d99ac085"
+source = "git+https://github.com/tawan475/teyvat.me-capture?tag=v1.18.11#0ec8112114f0a2a922eac228e82a100c04a1b947"
 dependencies = [
  "anyhow",
  "base64 0.22.1",
@@ -5132,7 +5132,7 @@ dependencies = [
 [[package]]
 name = "teyvatme-game-data"
 version = "0.1.0"
-source = "git+https://github.com/tawan475/teyvat.me-capture?tag=v1.18.10#99f0687b3195a3bfcab012984ec82783d99ac085"
+source = "git+https://github.com/tawan475/teyvat.me-capture?tag=v1.18.11#0ec8112114f0a2a922eac228e82a100c04a1b947"
 dependencies = [
  "anyhow",
  "flate2",
@@ -5144,7 +5144,7 @@ dependencies = [
 [[package]]
 name = "teyvatme-protocol"
 version = "1.4.0"
-source = "git+https://github.com/tawan475/teyvat.me-capture?tag=v1.18.10#99f0687b3195a3bfcab012984ec82783d99ac085"
+source = "git+https://github.com/tawan475/teyvat.me-capture?tag=v1.18.11#0ec8112114f0a2a922eac228e82a100c04a1b947"
 dependencies = [
  "base64 0.22.1",
  "etherparse",
@@ -6441,7 +6441,7 @@ dependencies = [
 
 [[package]]
 name = "xtask"
-version = "0.6.6"
+version = "0.6.7"
 dependencies = [
  "anyhow",
  "flate2",

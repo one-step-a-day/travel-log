@@ -25,6 +25,9 @@ export const collection: Text["collection"] = {
   cookingLine: (mastered: number, specials: string) =>
     `Proficiency complete: ${n(mastered)} · Special dishes: ${specials}`,
   arcanaLine: (copies: number, spare: number) => `${n(copies)} held · ${n(spare)} tradable`,
+  codexLine: (held: string) => `Types in inventory: ${held}`,
+  peek: "Show summary (spoilers)",
+  unpeek: "Hide",
 }
 
 export const questPage: Text["questPage"] = {
@@ -53,10 +56,12 @@ export const questPage: Text["questPage"] = {
     progress: "Progress",
     status: "Status",
   },
-  status: { done: "Completed", progress: "In progress", todo: "Not completed" } as Record<
-    string,
-    string
-  >,
+  status: {
+    done: "Completed",
+    progress: "In progress",
+    todo: "Not completed",
+    missed: "Missed",
+  } as Record<string, string>,
   statusNotRead: "Not read",
   choice: "Mutually exclusive: completing any one counts",
   notChosen: "Not chosen",
@@ -155,6 +160,49 @@ export const furnishingPage: Text["furnishingPage"] = {
   noneCharacters: "No matching characters",
   allClaimed: "No companion Primogems to claim (all claimed, or the characters are not owned yet)",
   notRead: "Furnishing sets were not read in this snapshot.",
+}
+
+export const furnishingCodexPage: Text["furnishingCodexPage"] = {
+  shown: (shown: string, total: string) => `Showing ${shown} / ${total}`,
+  title: "Furnishing Archive",
+  placedNote: "Furnishings placed in the realm cannot be read and are not in the inventory counts",
+  learned: "Blueprints learned",
+  learnedLine: "Counts only the furnishings crafted from a blueprint",
+  held: "In inventory",
+  heldLine: "Furnishings placed in the realm are not included",
+  kinds: "types",
+  noBlueprints: "Learned furnishing blueprints were not read in this snapshot.",
+  noBag:
+    "This snapshot has no furnishing counts from the inventory. Log in to the game with auto sync on to read them.",
+  notRead: "Furnishing blueprints and inventory furnishings were not read in this snapshot.",
+  categories: "Category",
+  all: "All",
+  search: "Search furnishings",
+  allRarities: "All rarities",
+  columns: {
+    item: "Furnishing",
+    origin: "Source",
+    have: "Inventory",
+    status: "Status",
+  },
+  placeLabel: "Placement",
+  places: { all: "All", indoor: "Indoor", outdoor: "Outdoor" },
+  kindLine: of => {
+    const types = of.types.join(", ")
+    const place = [...(of.indoor ? ["Indoor"] : []), ...(of.outdoor ? ["Outdoor"] : [])].join(", ")
+    return [of.category, types, ...(/Indoor|Outdoor/.test(types) ? [] : [place])].join(" · ")
+  },
+  origins: { all: "All", craft: "Craftable", tubby: "Sold by Tubby", other: "Other" },
+  blueprints: {
+    all: "All",
+    learned: "Blueprint learned",
+    notLearned: "Blueprint not learned",
+    none: "No blueprint",
+    notRead: "Blueprint not read",
+  },
+  bagNotRead: "Inventory count not read",
+  maybePlaced: "None in inventory, may be placed",
+  noMatch: "No matching furnishings",
 }
 
 export const spincrystalPage: Text["spincrystalPage"] = {
@@ -417,8 +465,6 @@ export const anecdotePage: Text["anecdotePage"] = {
   needsLauma: "Requires Lauma",
   absent: "Does not appear without Lauma; not counted in the total",
   hiddenLine: "Hidden anecdote: appears by chance, cannot be wished for, at most 1 per day",
-  peek: "Show summary (spoilers)",
-  unpeek: "Hide",
   after: (name: string) => `Appears after ${quoted(name)}`,
   time: { day: "Appears only during the day", night: "Appears only at night" } as Record<
     string,
@@ -489,9 +535,9 @@ export const arcanaPage: Text["arcanaPage"] = {
     "In Co-Op Mode with friends (outside the Serenitea Pot), use the Lunar Arcana Case to exchange Lunar Arcana.",
   close: "Close",
   siteTitle: "Open the Lunar Arcana exchange site?",
-  siteBody: "las.bettergi.com opens in your browser.",
+  siteBody: "lunar.bettergi.com opens in your browser.",
   siteSends: (kinds: number, copies: number, uid: boolean) =>
-    `las.bettergi.com opens in your browser with your card counts (${counted(kinds, "kind")}, ${counted(copies, "card")})${uid ? " and UID" : ""}. Confirm on the site to import them.`,
+    `lunar.bettergi.com opens in your browser with your card counts (${counted(kinds, "kind")}, ${counted(copies, "card")})${uid ? " and UID" : ""}. Confirm on the site to import them.`,
   siteCapped: (kinds: number) => `${counted(kinds, "kind")} held more than 9 times: imported as 9.`,
   siteNote: "The exchange site is run by BetterGI.",
   cancel: "Cancel",

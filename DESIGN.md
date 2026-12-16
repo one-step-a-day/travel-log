@@ -42,7 +42,7 @@ disagree, fix whichever is wrong in the same change. Coding rules are in [AGENTS
 | `--surface-secondary`      | `rgb(170 195 245 / .11)`               | `rgb(22 104 220 / .06)`  | Segmented track, inset boxes, tag fill, row hover       |
 | `--overlay`                | `#1f2c4b`                              | `#fff`                   | Popovers, dialogs, toasts, tips                         |
 | `--muted`                  | `#93a2c3`                              | `#55617c`                | Secondary text and icons                                |
-| `--default`                | `#2a3b62`                              | HeroUI's                 | Gray button fill, chip and pager hover                  |
+| `--default`                | `#2a3b62`                              | `#deebff`                | Secondary button fill, chip and pager hover             |
 | `--field-background`       | `rgb(15 22 40 / .75)`                  | `#fff`                   | Inputs, selects, view toggle                            |
 | `--field-border`           | `#3a4f7e`                              | `#c9d4ea`                | Their borders, switch off, progress track               |
 | `--field-hover`            | field border mixed with 18% foreground | same                     | Input hover border                                      |
@@ -70,7 +70,7 @@ With glass on, these change:
 | `--separator`         | `rgb(160 185 235 / .14)` | `rgb(110 130 180 / .18)` |
 | `--overlay-glass`     | `rgb(31 44 75 / .72)`    | `rgb(255 255 255 / .78)` |
 
-Watch the naming: our `--muted` is gray **text**, `--default` is the gray **fill**, and
+Watch the naming: our `--muted` is gray **text**, `--default` is the pale blue **fill**, and
 `--accent` is the brand blue.
 
 ### Status
@@ -191,6 +191,8 @@ controls 36, centered. Switches are 44 x 24. Progress bars are 6 high.
 
 - The shell is a custom title bar (window buttons from tauri-plugin-decorum, which keep their
   system glyphs) and a sidebar; the page area scrolls beside them.
+- Sidebar items are 36 high, 32 in windows under 740 high and 28 under 650, so that the account
+  block and the launch button (size L, full width) below them still fit the smallest window.
 - A page has an `h1` outside any card, then blocks. A block is one card (`Panel`) with its title
   inside, top left, through `CardHeader`: one line, title on the left, a gray note or buttons on
   the right, nothing on a line of its own under the title. A block made of many small tiles
@@ -214,8 +216,8 @@ Use these instead of writing the look at the call site.
 | Clear filters                                                          | `ClearFilters` in the empty state's `action`, only when a filter or search emptied the list                                                                                                                                                                                                                                                                   |
 | Result count                                                           | `components/ShownCount.tsx` at the right end of the toolbar: "Showing N / total"                                                                                                                                                                                                                                                                              |
 | Search                                                                 | `components/SearchBox.tsx`: width 180 (only dialogs may stretch it), clear button and Esc built in; case-insensitive, current UI language only; placeholder "Search" + the object                                                                                                                                                                             |
-| Other text inputs                                                      | the `mg-field` class (`controls.css`): border, hover and focus ring; errors through `aria-invalid="true"`, with the message in 12 px `--err`                                                                                                                                                                                                                  |
-| Filter chips                                                           | `components/FilterChip.tsx`: surface fill and border, gray fill (`--default`) on hover, solid accent with white semibold text when selected. A group is single-choice with an "All" chip; the character list's rarity chips are the exception, toggles that clear when pressed again. A chip's number is collection progress x / y only, never a result count |
+| Other text inputs                                                      | the `mg-field` class (`controls.css`): border, hover and focus ring; errors through `aria-invalid="true"` (`data-invalid` on a frame around the input), with the message in 12 px `--err`                                                                                                                                                                     |
+| Filter chips                                                           | `components/FilterChip.tsx`: surface fill and border, blue fill (`--default`) on hover, solid accent with white semibold text when selected. A group is single-choice with an "All" chip; the character list's rarity chips are the exception, toggles that clear when pressed again. A chip's number is collection progress x / y only, never a result count |
 | Segments and tabs                                                      | `components/Segmented.tsx`; tab content in `components/TabFrame.tsx` (`mode="tab"`, `idBase`)                                                                                                                                                                                                                                                                 |
 | Collapsible rows                                                       | `components/Fold.tsx`; the row's arrow is a right chevron with `mg-fold-arrow` that turns 90 degrees when open; padding and text size follow the list's density; no glass inside                                                                                                                                                                              |
 | Live numbers                                                           | `components/RollingNumber.tsx`                                                                                                                                                                                                                                                                                                                                |
@@ -232,6 +234,11 @@ nothing ("No matching ..."), and all done ("All ... are ...", only when the one 
 is "only unfinished / unequipped / claimable"). Every new filter is added to its store's
 `reset`: category, search, status and checkboxes go back to default; sort, view and display
 settings stay.
+
+Selecting several cards (the planner): each card shows a `TickBox` (`components/CheckboxField.tsx`)
+where its drag grip was, as wide as the grip, and a click anywhere on it picks it; a picked card
+has an `--accent` border, and the controls inside are hidden with their room kept. The actions are
+in a glass bar like the pager's, sticky at the top of the cards, which slide to make room for it.
 
 ### Toasts
 
@@ -307,6 +314,8 @@ In JS, read these through `timingOf` in `lib/motion.ts` and call `el.animate` di
 - Switch knobs spring across and widen while held. Checkboxes scale their fill in from .7
   (300 ms `--mg-ease-fill`), then draw the check (300 ms `ease-out`, 200 ms later); unchecking
   takes the check away at once.
+- The launch button's looks (launch, launching, running) cross-fade their fills in place, the new
+  label rising in and the old one leaving upwards; its height glides when it appears or goes.
 - Content and icon swaps cross-fade with scale and blur; a select's new value rises from below.
 - Rolling numbers: live numbers shown on their own (overview cards, stat cards, "Showing N /
   total", pity counters, planner totals) roll digit by digit, up when growing, down when
@@ -327,8 +336,9 @@ In JS, read these through `timingOf` in `lib/motion.ts` and call `el.animate` di
   `filter: blur()`, `stroke-dashoffset`, and `@property`-registered custom properties.
 - Width and height only in these places: the held switch knob, a button's changing text, the
   selected block's width, the menu highlight's height, the tab frame's height, a toast's height
-  when its content changes, fold height, rolling number digits appearing, and the sync panel
-  summary's height. Everything else leaves layout properties alone.
+  when its content changes, fold height, rolling number digits appearing, the sync panel
+  summary's height, and the launch button's when it appears or goes. Everything else leaves
+  layout properties alone.
 - Positions of highlights and selected blocks are measured in JS and written as `translate`.
 - SVG details (stars, water glints, mist, logo parts) fade only through `fill-opacity` /
   `stroke-opacity`. Logo movement uses SMIL, never CSS transforms.
@@ -352,6 +362,10 @@ In JS, read these through `timingOf` in `lib/motion.ts` and call `el.animate` di
 
 ### Implementation
 
+- Inside `:has()` write only class names and states such as `:hover`. With an attribute, a bare tag
+  or `:not()` in its argument, Chromium restyles the whole page whenever an element is added or
+  removed; with `data-hovered` and the like, at every hover and press too. `index.css` therefore
+  imports HeroUI's stylesheets one by one, for the components in use.
 - Overrides go in `@layer components` inside the reduced-motion guard, written in `index.css`,
   `controls.css` or `heroui-overrides.css`. A stylesheet a page imports never names a layer: it is
   bundled first, and a layer named there first drops below Tailwind's base, so every HeroUI

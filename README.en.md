@@ -44,7 +44,8 @@ Requires Windows 10/11 x64, Rust stable (1.100+), Node.js 24, pnpm, 7-Zip; `carg
 
 ```bash
 pnpm install --frozen-lockfile   # also installs the Git hooks
-cargo xtask gen-data             # generates game data and UI fonts (not in git; needs network)
+cargo xtask gen-data             # game data and the UI font the frontend imports (not in git)
+cargo xtask pack                 # embed auto sync data on the next build. Rerun after game data or capture dependency updates.
 cargo xtask check                # everything CI runs
 pnpm --dir apps/desktop build
 cargo build --release --features custom-protocol --manifest-path apps/desktop/src-tauri/Cargo.toml
@@ -52,7 +53,7 @@ cargo build --release --features custom-protocol --manifest-path apps/desktop/sr
 
 - Release builds must pass `--features custom-protocol`; without it the exe runs in dev mode.
 - `apps/desktop/src/generated/`, `tools/datagen/.cache/` and `capture-pack/` are not in git. `cargo xtask gen-data` builds the first from pinned public game-data repositories on GitHub (needs network); `cargo xtask pack` builds the capture pack for auto sync.
-- The capture crates `teyvat.me-capture` are fetched by Cargo from GitHub at tag `v1.18.10` (see root `Cargo.toml`).
+- The capture crates `teyvat.me-capture` are fetched by Cargo from GitHub at tag `v1.18.11` (see root `Cargo.toml`).
 - Data-driven tests need the `BAGSTAT_SNAPSHOTS` and `BAGSTAT_RULES` fixture variables; the repository contains no real account data.
 
 ## Acknowledgments
@@ -60,6 +61,7 @@ cargo build --release --features custom-protocol --manifest-path apps/desktop/sr
 - [Moongazer](https://github.com/Capybara-sea/moongazer): the original project (MIT).
 - [Teyvat.me Capture](https://github.com/tawan475/teyvat.me-capture): capture and decoding.
 - Snap Hutao, Enka.Network, Project Amber, AnimeGameData, Genshin Optimizer and others (see [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md)).
+- [miao-plugin](https://github.com/yoimiya-kokomi/miao-plugin): the artifact score's method and weights.
 - [Sarasa Gothic](https://github.com/be5invis/Sarasa-Gothic): UI font (SIL Open Font License 1.1).
 
 ## License

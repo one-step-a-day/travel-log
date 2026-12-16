@@ -25,6 +25,35 @@
 
 - 选用单字重字体（如 HYWenHei 85W）生成报告时不再被合成加粗，笔画不再发糊。
 
+## [0.6.7] - 2026-12-16
+
+### 新增
+
+- 收录 7.3 版本的游戏内容。
+- 新增从旅行日志启动原神，可由 Starward 统计游戏时长。
+- 新增收集“摆设图鉴”页。
+- 角色页新增圣遗物评分和祈愿记录，可直接加入规划。
+- 规划新增修改目标、导出导入、批量操作和紧凑视图。
+
+### 变更
+
+- 角色页部分重构。
+- 角色属性与游戏内的面板一致。
+- 规划点“添加”后才加入目标。
+- 「盛材移涌」期间，规划显示秘境全部开放。
+- 任务页默认隐藏未完成任务的简介。
+- 月谕圣牌交换站更换地址。
+- 界面操作更流畅，部分样式优化。
+- 自动同步改用 Teyvat.me Capture v1.18.11。
+
+### 修复
+
+- 修复首页活动预告的开始时间和时间轴的文字重叠。
+- 修复任务页的部分任务和进度统计。
+- 修复摆设套装页部分摆设的获取方式。
+- 修复设置页未写明管理员授权失败的原因。
+- 修复英文界面下角色页的文字重叠。
+
 ## [0.6.6] - 2026-12-15
 
 ### 新增
@@ -515,7 +544,8 @@
 - 设置页、明暗主题、界面动效；游戏图标在第一次显示时下载。
 - 关于页：帮助与反馈、致谢和第三方许可。
 
-[unreleased]: https://github.com/Capybara-sea/moongazer/compare/v0.6.6...HEAD
+[unreleased]: https://github.com/Capybara-sea/moongazer/compare/v0.6.7...HEAD
+[0.6.7]: https://github.com/Capybara-sea/moongazer/compare/v0.6.6...v0.6.7
 [0.6.6]: https://github.com/Capybara-sea/moongazer/compare/v0.6.5...v0.6.6
 [0.6.5]: https://github.com/Capybara-sea/moongazer/compare/v0.6.4...v0.6.5
 [0.6.4]: https://github.com/Capybara-sea/moongazer/compare/v0.6.3...v0.6.4

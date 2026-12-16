@@ -27,6 +27,35 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - A single-weight font such as HYWenHei 85W is no longer synthetically bolded in reports.
 
+## [0.6.7] - 2026-12-16
+
+### Added
+
+- Game content for version 7.3.
+- Launch Genshin Impact from Travel Log, with playtime tracked by Starward if you use it.
+- A new Furnishing Archive page under Collection.
+- Artifact scores and wish records on the characters page, and adding a character to the planner from there.
+- Goal editing, export and import, batch actions and a compact view in the planner.
+
+### Changed
+
+- Parts of the characters page are reworked.
+- Characters' stats match the game's own panel.
+- A goal joins the plan only after you click Add.
+- The planner shows all Domains open during Overflowing Abundance.
+- The Quests page hides the summaries of quests you have not done.
+- The Lunar Arcana exchange site has a new address.
+- The interface responds more smoothly, with some style improvements.
+- Auto sync now links Teyvat.me Capture v1.18.11.
+
+### Fixed
+
+- Fixed the start times of announced events and overlapping text on the home page's timeline.
+- Fixed some quests and the progress counts on the Quests page.
+- Fixed how some furnishings on the Furnishing Sets page are obtained.
+- Fixed Settings not saying why administrator permission could not be set up.
+- Fixed overlapping text on a character's page in English.
+
 ## [0.6.6] - 2026-12-15
 
 ### Added
@@ -644,7 +673,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - About page with help and feedback, acknowledgments and third-party
   licenses.
 
-[unreleased]: https://github.com/Capybara-sea/moongazer/compare/v0.6.6...HEAD
+[unreleased]: https://github.com/Capybara-sea/moongazer/compare/v0.6.7...HEAD
+[0.6.7]: https://github.com/Capybara-sea/moongazer/compare/v0.6.6...v0.6.7
 [0.6.6]: https://github.com/Capybara-sea/moongazer/compare/v0.6.5...v0.6.6
 [0.6.5]: https://github.com/Capybara-sea/moongazer/compare/v0.6.4...v0.6.5
 [0.6.4]: https://github.com/Capybara-sea/moongazer/compare/v0.6.3...v0.6.4

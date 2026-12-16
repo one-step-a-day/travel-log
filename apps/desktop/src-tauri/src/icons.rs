@@ -363,6 +363,8 @@ impl Host {
                     "achievement/"
                 } else if name.starts_with("UI_Homeworld_") {
                     "furniture/"
+                } else if name.starts_with("UI_AnimalIcon_") {
+                    "monster/"
                 } else if name.starts_with("UI_Home_Suite_") {
                     "furnitureSuite/"
                 } else {
@@ -378,8 +380,10 @@ impl Host {
 /// `/meta.json` lists them, or `None` for the kinds it does not have:
 /// furnishings, element and profile frame icons among them.
 fn snap_dir(name: &str) -> Option<&'static str> {
-    const DIRS: [(&str, &str); 15] = [
+    const DIRS: [(&str, &str); 16] = [
         ("UI_AvatarIcon_", "AvatarIcon"),
+        // The game's question mark, apart from the other items' icons.
+        ("UI_ItemIcon_None", "Bg"),
         ("UI_ItemIcon_", "ItemIcon"),
         ("UI_Talent_", "Talent"),
         ("UI_RelicIcon_", "RelicIcon"),
@@ -415,10 +419,10 @@ fn snap_dir(name: &str) -> Option<&'static str> {
 /// profile frame and achievement goal icons try Project Amber first: Enka is
 /// missing some of them, the Cryo icon among them and 33 of the 75 goal icons.
 /// So does name card art, which Enka has only at half size. Enka has no
-/// furnishing or furnishing set icons.
+/// furnishing or furnishing set icons, and only half of the animals one can place.
 fn hosts(name: &str) -> Vec<Host> {
     let snap = snap_dir(name).map(|_| Host::Snap);
-    const AMBER_FIRST: [&str; 7] = [
+    const AMBER_FIRST: [&str; 8] = [
         "UI_ItemIcon_",
         "UI_Buff_Element_",
         "UI_AvatarFrameIcon_",
@@ -426,6 +430,7 @@ fn hosts(name: &str) -> Vec<Host> {
         "UI_AchievementIcon_",
         "UI_Homeworld_",
         "UI_Home_Suite_",
+        "UI_AnimalIcon_",
     ];
     let rest = if AMBER_FIRST.iter().any(|prefix| name.starts_with(prefix)) {
         [Host::Yatta, Host::Enka]
@@ -582,6 +587,7 @@ mod tests {
             hosts("UI_Homeworld_Exterior_Common_Plant_Tree_01_Lod0"),
             [Yatta, Enka]
         );
+        assert_eq!(hosts("UI_AnimalIcon_Cat_02"), [Yatta, Enka]);
         assert_eq!(hosts("UI_ItemIcon_202"), [Snap, Yatta, Enka]);
         assert_eq!(hosts("UI_NameCardPic_Bp1_P"), [Snap, Yatta, Enka]);
         assert_eq!(hosts("UI_AchievementIcon_A016"), [Snap, Yatta, Enka]);
@@ -610,6 +616,10 @@ mod tests {
             "https://static-tiny.snapgenshin.cn/Skill/Skill_A_00.png"
         );
         assert_eq!(
+            Host::Snap.url("UI_ItemIcon_None"),
+            "https://static-tiny.snapgenshin.cn/Bg/UI_ItemIcon_None.png"
+        );
+        assert_eq!(
             Host::Snap.url("UI_RoleCombat_Tarot_11"),
             "https://static-tiny.snapgenshin.cn/Tarot/UI/CompactCards/UI_RoleCombat_Tarot_11.png"
         );
@@ -633,6 +643,10 @@ mod tests {
         assert_eq!(
             Host::Yatta.url("UI_Homeworld_Exterior_Common_Plant_Tree_01_Lod0"),
             "https://gi.yatta.moe/assets/UI/furniture/UI_Homeworld_Exterior_Common_Plant_Tree_01_Lod0.png"
+        );
+        assert_eq!(
+            Host::Yatta.url("UI_AnimalIcon_Cat_02"),
+            "https://gi.yatta.moe/assets/UI/monster/UI_AnimalIcon_Cat_02.png"
         );
         assert_eq!(
             Host::Yatta.url("UI_Home_Suite_Camp_01"),

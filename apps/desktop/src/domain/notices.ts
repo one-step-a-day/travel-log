@@ -7,6 +7,7 @@
  * version (beginners' and standing offers).
  */
 
+import { uidRegion } from "@/domain/gameClient"
 import { BANNERS, type Banner } from "@/domain/wishes"
 import type { GameNotice, Region } from "@/lib/backend/notices"
 
@@ -25,21 +26,9 @@ export type ShownNotice = GameNotice & {
   detail: string
 }
 
-/** The board's server for an account, by the leading digit of its nine-digit UID. */
+/** The board defaults to China when the account's region is unknown. */
 export function regionOf(uid: number | null): Region {
-  if (uid === null || uid >= 1_000_000_000) return "cn_gf01"
-  switch (Math.floor(uid / 100_000_000)) {
-    case 6:
-      return "os_usa"
-    case 7:
-      return "os_euro"
-    case 8:
-      return "os_asia"
-    case 9:
-      return "os_cht"
-    default:
-      return "cn_gf01"
-  }
+  return uidRegion(uid) ?? "cn_gf01"
 }
 
 /** A name that is only a bracketed name, maybe followed by "wish", as the bare name; others as they are. */
@@ -168,6 +157,15 @@ export function timelineRows(notices: readonly ShownNotice[]): ShownNotice[][] {
 /** Whether `next` follows on from `notice` in a row, so needs no countdown between them. */
 export const followedBy = (notice: ShownNotice, next: ShownNotice | undefined) =>
   next !== undefined && Math.abs(next.start - notice.end) < FOLLOWS
+
+/**
+ * Whether the time until `notice` starts fits before it, after `prev` in its
+ * row. A running `prev` writes its time left in the same gap and goes first,
+ * so the gap has to hold both.
+ */
+export const startFits = (notice: ShownNotice, prev: ShownNotice | undefined, now: number) =>
+  prev === undefined ||
+  (!followedBy(prev, notice) && (prev.start > now || notice.start - prev.end >= 2 * ROOM))
 
 /** The days the timeline spans: from the day before the earliest start to two days past the latest end. */
 export function timelineDays(notices: readonly ShownNotice[], now: number) {

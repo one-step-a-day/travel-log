@@ -690,11 +690,13 @@ export const recipeSources: Record<number, string> = {
   3706: "至冬的精致的宝箱获得",
   3709: "新基捷城的精致的宝箱获得",
   3710: "新基捷城市区：完成弗拉斯特的挑战后的第二个奖励宝箱获得",
+  3712: "世界任务「宫廷女仆的自我修养」中获得",
   3901: "肯德基联动：游戏邮件全服发放（2024年8月28日截止）",
   3902: "网页活动「提瓦特心意速递」奖励（2024年10月7日截止，无其他途径）",
   3903: "脉动联动：游戏邮件全服发放（2026年1月14日截止）",
   3904: "肯德基联动：游戏邮件全服发放；或国服联动兑换码所得「乔装晚宴的邀请函」（均于2025年7月30日截止）",
   3905: "肯德基联动：游戏邮件全服发放；或国服联动兑换码所得「乔装晚宴的邀请函」（均于2025年7月30日截止）",
+  3906: "瑞幸咖啡联动奖励（2026年12月）",
   4002: "活动「异乡食记」奖励（2021年4月1日截止）",
   4101: "传说任务「料理对决」中获得",
   4102: "传说任务「向蒙德进发」中获得",
@@ -724,11 +726,27 @@ export const recipeSources: Record<number, string> = {
   5101: "庆云顶上空浮岛的华丽的宝箱获得",
   5502: "纳塔六个部族的部族声望均达到 4 级获得",
 }
+
+/**
+ * Where furnishings are obtained that the game data names no source for, by furnishing id: only
+ * those known to have been given out.
+ */
+export const furnishingSources: Record<number, string> = {
+  362220: "必胜客联动活动获取",
+  363105: "Google Play 礼品卡活动获取",
+  371129: "购买 3.3 版本纪行·珍珠之歌获取",
+  374203: "Google Play 礼品卡活动获取",
+  374311: "Google Play 礼品卡活动获取",
+}
+
 /**
  * The English of each Chinese text above that is written out, for generated/en/. The game's own
  * English where the game has the same text or its parts.
  */
 export const translations: Record<string, string> = {
+  "Google Play 礼品卡活动获取": "Obtained from the Google Play gift card promotion",
+  必胜客联动活动获取: "Obtained from the Pizza Hut collaboration",
+  "购买 3.3 版本纪行·珍珠之歌获取": "Obtained by purchasing the Gnostic Chorus in Version 3.3",
   "旅行者（风元素）": "Traveler (Anemo)",
   "旅行者（岩元素）": "Traveler (Geo)",
   "旅行者（雷元素）": "Traveler (Electro)",
@@ -916,6 +934,8 @@ export const translations: Record<string, string> = {
   在望舒客栈的厨房调查获得: "Investigate a spot in the Wangshu Inn kitchen",
   "魔神任务「留云」中获得": 'Obtained during the Archon Quest "Custodian of Clouds"',
   "世界任务「秘谷侠隐」中获得": 'Obtained during the World Quest "Shrouded Vale, Hidden Hero"',
+  "世界任务「宫廷女仆的自我修养」中获得":
+    'Obtained during the World Quest "Palace Maid\'s Discipline"',
   "完成游逸旅闻「嘉明·好好味」获得": 'Reward from the Anecdote "Gaming: Yummy!"',
   "世界任务「将夜晚放还于夜晚」中，雷格巴旁的宝箱获得":
     'From the chest beside Legba during the World Quest "To the Night, What is the Night\'s"',
@@ -1006,6 +1026,7 @@ export const translations: Record<string, string> = {
     "KFC collab: in-game mail to all players (until Aug 28, 2024)",
   "网页活动「提瓦特心意速递」奖励（2024年10月7日截止，无其他途径）":
     'Reward from the web event "Teyvat\'s Special Delivery" (until Oct 7, 2024; no other source)',
+  "瑞幸咖啡联动奖励（2026年12月）": "Luckin Coffee collab reward (Dec 2026)",
   "脉动联动：游戏邮件全服发放（2026年1月14日截止）":
     "Mizone collab: in-game mail to all players (until Jan 14, 2026)",
   "肯德基联动：游戏邮件全服发放；或国服联动兑换码所得「乔装晚宴的邀请函」（均于2025年7月30日截止）":

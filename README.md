@@ -44,7 +44,8 @@
 
 ```bash
 pnpm install --frozen-lockfile   # 同时装好 Git 钩子
-cargo xtask gen-data             # 生成游戏数据与界面字体（不入库，需联网）
+cargo xtask gen-data             # 生成前端要用的游戏数据和界面字体（不在 git 里）
+cargo xtask pack                 # 生成编译时嵌入的自动同步数据包，更新游戏数据或同步依赖后需重新生成
 cargo xtask check                # CI 跑的全部检查
 pnpm --dir apps/desktop build
 cargo build --release --features custom-protocol --manifest-path apps/desktop/src-tauri/Cargo.toml
@@ -52,7 +53,7 @@ cargo build --release --features custom-protocol --manifest-path apps/desktop/sr
 
 - 发布构建必须带 `--features custom-protocol`，否则得到的是开发模式 exe。
 - `apps/desktop/src/generated/`、`tools/datagen/.cache/`、`capture-pack/` 不入库：前者由 `cargo xtask gen-data` 从 GitHub 上锁定版本的公开游戏数据仓库生成（需要联网），`cargo xtask pack` 用于生成自动同步的抓包数据包。
-- 抓包依赖 `teyvat.me-capture` 由 Cargo 按 tag `v1.18.10` 从 GitHub 拉取（见根 `Cargo.toml`）。
+- 抓包依赖 `teyvat.me-capture` 由 Cargo 按 tag `v1.18.11` 从 GitHub 拉取（见根 `Cargo.toml`）。
 - 本地测试数据驱动的用例需要 `BAGSTAT_SNAPSHOTS`、`BAGSTAT_RULES` 两个 fixture 环境变量（仓库不含真实账号数据）。
 
 ## 致谢
@@ -60,6 +61,7 @@ cargo build --release --features custom-protocol --manifest-path apps/desktop/sr
 - [望月 Moongazer](https://github.com/Capybara-sea/moongazer)：本 fork 的原项目（MIT）。
 - [Teyvat.me Capture](https://github.com/tawan475/teyvat.me-capture)：抓包与解码。
 - Snap Hutao、Enka.Network、Project Amber、AnimeGameData、Genshin Optimizer 等数据与图标来源（详见 [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md)）。
+- [喵喵 miao-plugin](https://github.com/yoimiya-kokomi/miao-plugin)：圣遗物评分的算法与权重。
 - [更纱黑体 Sarasa Gothic](https://github.com/be5invis/Sarasa-Gothic)：界面字体（SIL Open Font License 1.1）。
 
 ## 许可证
