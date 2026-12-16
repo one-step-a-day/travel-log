@@ -147,7 +147,7 @@ pub fn run(root: &Path) -> Result<()> {
 ///
 /// A local path patch has no checkout to read the keys from, so the pinned tag
 /// stands in for the source string and the patched tree for the checkout.
-const CAPTURE_UPSTREAM_VENDOR: &str = "git+https://github.com/tawan475/teyvat.me-capture?tag=v1.18.10#99f0687b3195a3bfcab012984ec82783d99ac085";
+const CAPTURE_UPSTREAM_VENDOR: &str = "git+https://github.com/tawan475/teyvat.me-capture?tag=v1.18.11#0ec8112114f0a2a922eac228e82a100c04a1b947";
 
 fn upstream(root: &Path) -> Result<(String, PathBuf)> {
     let metadata = util::output(util::without_key(&mut util::cargo(root)).args([
