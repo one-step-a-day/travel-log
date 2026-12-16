@@ -255,6 +255,8 @@ fn fill(
         "EVSIG" => picture("ev-sig", asset(&format!("sigil/{key}")), alt, alt),
         // The 冒险之证 emblem before the 养成与活动 heading, in place of the diamond.
         "ADV" => picture("dh-ico", asset("ev/冒险之证"), "", ""),
+        // The backpack emblem before the 变化之最 heading.
+        "BAG" => picture("dh-ico", asset("ev/背包"), "", ""),
         "CHEF" => match chef_art(key) {
             Some((class, bytes)) => picture(class, Some(bytes), alt, title),
             None => String::new(),
@@ -434,6 +436,7 @@ mod tests {
             "<div class=\"ev-r\">{{EVI:__no_such_kind__}}<span class=\"ev-k\">角色</span></div>",
             "<div class=\"ev-v\">{{EVSIG:mondstadt|蒙德}}{{EVSIG:__no_such_region__|无}}</div>",
             "<div class=\"dh\"><b class=\"ev-h\">{{ADV}}养成与活动</b></div>",
+            "<div class=\"dh\"><b class=\"ev-h\">{{BAG}}变化之最</b></div>",
         );
         let cache = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
             .join("../../../target/report-tests")
@@ -463,6 +466,8 @@ mod tests {
         assert!(
             text.contains("<b class=\"ev-h\"><img class=\"dh-ico\" src=\"data:image/png;base64,")
         );
+        assert!(text.contains("alt=\"\" title=\"\">变化之最</b></div>"));
+        assert!(text.contains("alt=\"\" title=\"\">养成与活动</b></div>"));
         assert!(!text.contains("{{"));
         assert!(!text.contains("Xiangling"));
     }

@@ -243,7 +243,7 @@ export function buildReport({ rows, start, end, growth, font, hero }: ReportInpu
     ? `<div class="tops">${topList(ups, "up")}${topList(downs, "dn")}</div>`
     : `<div class="stars">${star(topUp, "up")}${star(topDown, "dn")}</div>`
   const dash =
-    `<div class="dash"><div class="dcol"><div class="dh"><b>${t.starTitle}</b>` +
+    `<div class="dash"><div class="dcol"><div class="dh"><b class="ev-h">{{BAG}}${t.starTitle}</b>` +
     `<span>${t.starNote}</span></div>${overview}</div>` +
     `${growth}</div>`
   const foot =

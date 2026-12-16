@@ -212,7 +212,7 @@ describe("the report's blocks", () => {
     expect(html).toContain("UID 211954943")
     expect(html).toContain(t.tabsNote)
     // The span is chosen by hand, so the dashboard does not call it today.
-    expect(html).toContain(`<div class="dh"><b>${t.starTitle}</b>`)
+    expect(html).toContain(`<div class="dh"><b class="ev-h">{{BAG}}${t.starTitle}</b>`)
     expect(html).not.toContain("今日之星")
     expect(html).not.toContain("原作者")
     // The source/colour line above the page is gone; the span line stays.
