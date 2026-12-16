@@ -148,7 +148,7 @@ export const furnishingCodexPage = {
   heldLine: "不含已摆放在洞天中的摆设",
   kinds: "种",
   noBlueprints: "此快照未读取到已学会的摆设图纸。",
-  noBag: "此快照未读取到背包中的摆设数量。使用望月的自动同步登录游戏后即可读取。",
+  noBag: "此快照未读取到背包中的摆设数量。使用旅行日志的自动同步登录游戏后即可读取。",
   notRead: "此快照未读取到摆设图纸和背包中的摆设。",
   categories: "分类",
   all: "全部",

@@ -1127,7 +1127,7 @@ export const en: Text = {
     runningLabel: "Session",
     elapsed: "Game session duration",
     prompt: (name: string) => `Genshin Impact (${name}) detected`,
-    ask: "Save this path to launch the game from the bottom left of Moongazer next time.",
+    ask: "Save this path to launch the game from the bottom left of Travel Log next time.",
     moved: "A different game file was detected. Replace the saved path?",
     previous: "Saved path",
     detected: "Detected path",
@@ -1139,7 +1139,7 @@ export const en: Text = {
     askOn: "Ask when a new path is detected",
     starward: "Track playtime with Starward",
     starwardHint:
-      "Starward tracks playtime when you launch Genshin Impact from Moongazer. Applies to both China and Global clients.",
+      "Starward tracks playtime when you launch Genshin Impact from Travel Log. Applies to both China and Global clients.",
     starwardUnavailable:
       "Starward protocol not detected. Check that Starward is installed and set up.",
     starwardFailed:
@@ -1183,7 +1183,7 @@ export const en: Text = {
     grantFolder: (folder: string) =>
       `Cannot be set up, so Windows still asks each time sync turns on. The folder "${folder}" holds other files; move them out, then turn sync on again.`,
     grantNotSetUp:
-      "Setup failed, so Windows still asks each time sync turns on. Moongazer will try again the next time.",
+      "Setup failed, so Windows still asks each time sync turns on. Travel Log will try again the next time.",
     grantUnavailable:
       "Not available for this Windows account: it must be an administrator with User Account Control on.",
     grantSyncOn: "Stop auto sync first.",
