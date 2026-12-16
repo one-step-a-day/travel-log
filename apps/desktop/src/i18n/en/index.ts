@@ -687,9 +687,10 @@ export const en: Text = {
       /** The choice that stands for the font most reports were written with. */
       fontMostUsed: "最常使用",
       fontMostUsedFrame: (font: string) => `最常使用（${font}）`,
-      fileName: (span: string) => `旅行日志_${span}_大体分类.html`,
+      /** The file name's tag is the span's two ends and the account's UID. */
+      fileName: (tag: string) => `旅行日志_${tag}.html`,
       /** The workbook that goes with the report, and its sheets and notes. */
-      bookFile: (span: string) => `旅行日志表_${span}_大体分类.xlsx`,
+      bookFile: (tag: string) => `旅行日志表_${tag}.xlsx`,
       bookSheetChanged: "完整变化",
       bookSheetAll: "全部物品",
       bookSheetNotes: "说明",
@@ -711,8 +712,8 @@ export const en: Text = {
         `有中文名但不在现有分类中 ${count} 项（归入「${label}」）`,
       bookBasis: "分类依据：程序内置的大体分类（7 个大类）",
       /** The folder the section images go in, and the preview's name. */
-      sectionsDir: (span: string) => `分类段_${span}_大体分类`,
-      previewName: (span: string) => `旅行日志_${span}_大体分类_预览`,
+      sectionsDir: (tag: string) => `分类段_${tag}`,
+      previewName: (tag: string) => `旅行日志_${tag}_预览`,
       /** What a run writes; the page itself is always written. */
       wantPage: "旅行日志",
       wantBook: "表格",

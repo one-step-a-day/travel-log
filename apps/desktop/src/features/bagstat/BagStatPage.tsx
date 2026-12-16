@@ -266,8 +266,8 @@ export function BagStatPage() {
       const images =
         products.sections || products.preview || products.small
           ? {
-              dir: t.report.sectionsDir(report.span),
-              stem: t.report.previewName(report.span),
+              dir: t.report.sectionsDir(report.tag),
+              stem: t.report.previewName(report.tag),
               sections: products.sections,
               preview: products.preview,
               small: products.small,

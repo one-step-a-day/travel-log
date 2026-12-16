@@ -17,6 +17,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- Travel log file names no longer carry the old broad-tabs suffix; they end with the generating account's UID instead (left out when the snapshot has none). The page, workbook, section folder and preview images all share the same name tag.
 - 3232 item icons and 18 anniversary header illustrations are bundled into the app; the header rotates on every export and is cropped around its focal point.
 - Renamed the app to Travel Log and disabled auto update; removed the "active days" line, the original author wording and the source line above the report.
 - Unified the brand as Travel Log: dropped the "Wangyue ·" prefix from the window title, tray menu, product name, desktop executable name, UI wording and the workbook's source note.

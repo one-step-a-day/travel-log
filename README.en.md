@@ -8,10 +8,10 @@ A Windows desktop app forked from [Moongazer](https://github.com/Capybara-sea/mo
 
 ## Travel Log (what this fork adds)
 
-- **One-click export**: on the Travel Log page choose the start and end snapshots (by default the first snapshot of each day); it writes to the Desktop and opens the page:
-  - `旅行日志_<start>_<end>_大体分类.html` (the web report);
-  - `旅行日志表_<start>_<end>_大体分类.xlsx` (4 sheets: daily changes, all changes, all items, notes);
-  - `分类段_<start>_<end>_大体分类/` (one 3x screenshot per section plus a full-page preview).
+- **One-click export**: on the Travel Log page choose the start and end snapshots (by default the first snapshot of each day); it writes to the Desktop and opens the page; file names end with the generating account's UID (omitted when the snapshot has none):
+  - `旅行日志_<start>_<end>_<uid>.html` (the web report);
+  - `旅行日志表_<start>_<end>_<uid>.xlsx` (4 sheets: daily changes, all changes, all items, notes);
+  - `分类段_<start>_<end>_<uid>/` (one 3x screenshot per section plus a full-page preview).
 - **Bundled item icons**: 3232 WebP icons (128 px) built from the item library (materials + dishes) into the exe, matched by full item name, falling back to the app's own icon cache when missing.
 - **Header art**: 18 illustrations from the anniversary album recropped around their focal point and bundled into the exe; every export rotates to the next one.
 - **Font picker**: the report's font list is read from the fonts installed on this PC (DirectWrite on Windows). A "most used" choice picks the font that has written the most reports. Fonts are referenced by name only and never bundled.

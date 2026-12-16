@@ -13,7 +13,7 @@ import { names } from "@/domain/gameData"
 import { MATERIAL_TABS, type MaterialTab } from "@/domain/names"
 import type { BagStatRow } from "@/features/bagstat/compare"
 import { text } from "@/i18n"
-import { day, grouped, signed, span, spanStamp, stamp } from "./format"
+import { day, grouped, nameTag, signed, span, stamp } from "./format"
 import { REPORT_SCRIPT } from "./script"
 import { REPORT_CARD_STYLE, REPORT_STYLE } from "./style"
 import { type Block, CAP, TAB_BLOCKS } from "./tables"
@@ -258,6 +258,6 @@ export function buildReport({ rows, start, end, growth, font, hero }: ReportInpu
     `<div class="wrap">${topmeta}${heroBlock}${dash}<div class="cwrap">${sections.join("")}</div>${foot}</div>` +
     `<div id="top" title="${t.backToTop}">&#9650;</div>` +
     `<script>${REPORT_SCRIPT}</script></body></html>`
-  const ends = spanStamp(start.takenAt, end.takenAt)
-  return { html, fileName: t.fileName(ends), span: ends }
+  const tag = nameTag(start.takenAt, end.takenAt, end.uid)
+  return { html, fileName: t.fileName(tag), tag }
 }

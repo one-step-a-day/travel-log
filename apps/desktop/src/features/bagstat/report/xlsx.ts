@@ -11,7 +11,7 @@ import { UNSORTED } from "@/domain/bagstat"
 import { MATERIAL_TABS } from "@/domain/names"
 import type { BagStatRow } from "@/features/bagstat/compare"
 import { text } from "@/i18n"
-import { day, grouped, span, spanStamp, stamp } from "./format"
+import { day, grouped, nameTag, span, stamp } from "./format"
 
 export type BookInput = {
   /** Every row in scope, changed or not. */
@@ -233,5 +233,8 @@ export function buildBook(input: BookInput): { name: string; entries: Record<str
   sheets.forEach((sheet, i) => {
     entries[`xl/worksheets/sheet${i + 1}.xml`] = sheet
   })
-  return { name: t.bookFile(spanStamp(input.start.takenAt, input.end.takenAt)), entries }
+  return {
+    name: t.bookFile(nameTag(input.start.takenAt, input.end.takenAt, input.end.uid)),
+    entries,
+  }
 }

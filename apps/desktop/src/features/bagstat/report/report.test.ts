@@ -219,7 +219,22 @@ describe("the report's blocks", () => {
     expect(html).not.toContain('<p class="fmeta">')
     expect(html).not.toContain("数据由游戏网络流量读取")
     expect(html).toContain('<p class="fhint">')
-    expect(fileName).toBe("旅行日志_20261209-114459_20261210-094946_大体分类.html")
+    expect(fileName).toBe("旅行日志_20261209-114459_20261210-094946_211954943.html")
+  })
+
+  it("names the files for the account's UID, and leaves it out when there is none", () => {
+    const anonymous = buildReport({
+      rows,
+      start,
+      end: { takenAt: end.takenAt, uid: null },
+      growth: "",
+      font: "system",
+      hero: 1,
+    })
+    expect(anonymous.fileName).toBe("旅行日志_20261209-114459_20261210-094946.html")
+    expect(anonymous.tag).toBe("20261209-114459_20261210-094946")
+    expect(t.sectionsDir("x_211954943")).toBe("分类段_x_211954943")
+    expect(t.previewName("x_211954943")).toBe("旅行日志_x_211954943_预览")
   })
 
   it("says when the span is long enough to hide a missing save point", () => {
@@ -569,7 +584,7 @@ describe("the report's workbook", () => {
   const notes = sheet(4)
 
   it("is named for the day it ends on, and holds the four sheets", () => {
-    expect(book.name).toBe("旅行日志表_20261209-114459_20261210-094946_大体分类.xlsx")
+    expect(book.name).toBe("旅行日志表_20261209-114459_20261210-094946_211954943.xlsx")
     expect(Object.keys(book.entries).sort()).toEqual([
       "[Content_Types].xml",
       "_rels/.rels",

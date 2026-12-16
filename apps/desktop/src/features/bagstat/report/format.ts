@@ -56,6 +56,16 @@ export function spanStamp(start: number, end: number): string {
   return `${one(start)}_${one(end)}`
 }
 
+/**
+ * A file name's tag for a span: the span's two ends and the account's UID,
+ * "20261210-094946_20261211-111433_211954943"; just the ends when the
+ * snapshot has no UID.
+ */
+export function nameTag(start: number, end: number, uid: number | null): string {
+  const ends = spanStamp(start, end)
+  return uid === null ? ends : `${ends}_${uid}`
+}
+
 /** "25 分钟", "24 小时 42 分" or "2 天 3 小时". */
 export function span(ms: number): string {
   const t = text.bagstat.report
