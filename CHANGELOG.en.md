@@ -17,7 +17,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
-- 3206 item icons and 18 anniversary header illustrations are bundled into the app; the header rotates on every export and is cropped around its focal point.
+- 3232 item icons and 18 anniversary header illustrations are bundled into the app; the header rotates on every export and is cropped around its focal point.
 - Renamed the app to Travel Log and disabled auto update; removed the "active days" line, the original author wording and the source line above the report.
 - Unified the brand as Travel Log: dropped the "Wangyue ·" prefix from the window title, tray menu, product name, desktop executable name, UI wording and the workbook's source note.
 - Renamed the travel log's "Today's Stars" panel to "Top changes" (the span is picked by hand now), and the empty-change notice now reads "No growth or activity changes in this span".
@@ -28,6 +28,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- Item names that put a space before the middle dot (such as the Lucky Latte dish) now find their bundled icon instead of falling back to the plain cached one.
 - A single-weight font such as HYWenHei 85W is no longer synthetically bolded in reports.
 
 ## [0.6.8] - 2026-12-16

@@ -12,7 +12,7 @@ A Windows desktop app forked from [Moongazer](https://github.com/Capybara-sea/mo
   - `旅行日志_<start>_<end>_大体分类.html` (the web report);
   - `旅行日志表_<start>_<end>_大体分类.xlsx` (4 sheets: daily changes, all changes, all items, notes);
   - `分类段_<start>_<end>_大体分类/` (one 3x screenshot per section plus a full-page preview).
-- **Bundled item icons**: 3206 WebP icons (128 px) built from the item library (materials + dishes) into the exe, matched by full item name, falling back to the app's own icon cache when missing.
+- **Bundled item icons**: 3232 WebP icons (128 px) built from the item library (materials + dishes) into the exe, matched by full item name, falling back to the app's own icon cache when missing.
 - **Header art**: 18 illustrations from the anniversary album recropped around their focal point and bundled into the exe; every export rotates to the next one.
 - **Font picker**: the report's font list is read from the fonts installed on this PC (DirectWrite on Windows). A "most used" choice picks the font that has written the most reports. Fonts are referenced by name only and never bundled.
 - **Retention hint**: when a finite keep-days limit is chosen, a note beside the picker explains on hover that snapshots older than N days are deleted; nothing is shown for "keep everything".

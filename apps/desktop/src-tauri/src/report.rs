@@ -210,9 +210,16 @@ fn expand(html: &str, icon_cache: &Path) -> (String, usize) {
 }
 
 /// The name an icon is looked up by: the game writes a middle dot as ・ and
-/// the icon pack as ·.
+/// the icon pack as ·, and sometimes puts a space before the dot that the
+/// pack's file name leaves out.
 fn key(name: &str) -> String {
-    name.replace(['\u{30fb}', '\u{2027}', '\u{ff65}'], "\u{b7}")
+    name.chars()
+        .filter(|c| !c.is_whitespace())
+        .map(|c| match c {
+            '\u{30fb}' | '\u{2027}' | '\u{ff65}' => '\u{b7}',
+            c => c,
+        })
+        .collect()
 }
 
 /// The item icons built into the exe, by the name they are looked up by.
@@ -385,6 +392,19 @@ mod tests {
             .expect("the pack holds a name with a middle dot");
         let other = dotted.replace('\u{b7}', "\u{30fb}");
         assert!(packed.contains_key(&key(&other)));
+    }
+
+    /// The game writes a space before a name's middle dot that the icon pack's
+    /// file name leaves out, as with 茶会序曲 ·幸运拿铁.
+    #[test]
+    fn a_packed_icon_is_found_whatever_the_spacing() {
+        let packed = packed_icons();
+        let name = packed
+            .keys()
+            .find(|name| name.ends_with("\u{b7}幸运拿铁"))
+            .expect("the pack holds 茶会序曲·幸运拿铁");
+        let spaced = name.replacen('\u{b7}', " \u{b7}", 1);
+        assert!(packed.contains_key(&key(&spaced)));
     }
 
     /// An item's icon comes from the pack built into the exe.
