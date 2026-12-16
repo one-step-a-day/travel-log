@@ -360,8 +360,31 @@ describe("the report's growth block", () => {
       ].join(" · "),
     )
     expect(block).toContain("→100%")
-    expect(block).toContain(t.events.reputationLine(regions.mondstadt, "8", "9"))
+    expect(block).toContain(
+      `{{EVSIG:mondstadt|${regions.mondstadt}}}` +
+        t.events.reputationLine(regions.mondstadt, "8", "9"),
+    )
     expect(block).toContain(t.events.achievements(3, 5))
+  })
+
+  it("puts each city's own emblem ahead of its reputation line, and none where none is known", () => {
+    const withRep = (reputation: Record<string, number>) => ({
+      ...after,
+      gi_exploration: { ...after.gi_exploration, reputation },
+    })
+    const block = eventsBlock(
+      withRep({ "1": 8, "4": 9, "9": 1 }),
+      withRep({ "1": 9, "4": 10, "9": 2 }),
+    )
+    const row =
+      block.match(/<span class="ev-k">声望<\/span><span class="ev-v">([^<]*)<\/span>/)?.[1] ?? ""
+    expect(row).toBe(
+      [
+        `{{EVSIG:mondstadt|${regions.mondstadt}}}${t.events.reputationLine(regions.mondstadt, "8", "9")}`,
+        `{{EVSIG:sumeru|${regions.sumeru}}}${t.events.reputationLine(regions.sumeru, "9", "10")}`,
+        t.events.reputationLine("9", "1", "2"),
+      ].join("；"),
+    )
   })
 
   it("names the kinds that did not change on one muted line", () => {

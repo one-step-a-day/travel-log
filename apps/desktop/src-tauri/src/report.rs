@@ -251,6 +251,8 @@ fn fill(
         },
         "ART" => picture("cava", asset(&format!("char/{key}")), alt, alt),
         "SIGIL" => picture("csub-ico", asset(&format!("sigil/{key}")), alt, alt),
+        // The emblem ahead of a 声望 line's city: the city's sigil in row size.
+        "EVSIG" => picture("ev-sig", asset(&format!("sigil/{key}")), alt, alt),
         "CHEF" => match chef_art(key) {
             Some((class, bytes)) => picture(class, Some(bytes), alt, title),
             None => String::new(),
@@ -428,6 +430,7 @@ mod tests {
             "<div class=\"card{{CHEFCLASS:Xiangling}}\">{{CHEF:Xiangling|香菱|香菱 的特色料理}}</div>",
             "<span class=\"cico\">{{ICON:__no_such_item__|UI_ItemIcon_000000}}</span>",
             "<div class=\"ev-r\">{{EVI:__no_such_kind__}}<span class=\"ev-k\">角色</span></div>",
+            "<div class=\"ev-v\">{{EVSIG:mondstadt|蒙德}}{{EVSIG:__no_such_region__|无}}</div>",
         );
         let cache = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
             .join("../../../target/report-tests")
@@ -448,6 +451,11 @@ mod tests {
         assert!(text.contains("<span class=\"cico\"></span>"));
         // A category with no icon keeps the slot its label lines up in.
         assert!(text.contains("<div class=\"ev-r\"><i class=\"ev-i none\"></i>"));
+        // A reputation line's emblem becomes a picture; a region without one leaves nothing.
+        assert!(
+            text.contains("<div class=\"ev-v\"><img class=\"ev-sig\" src=\"data:image/png;base64,")
+        );
+        assert!(text.contains("alt=\"蒙德\" title=\"蒙德\"></div>"));
         assert!(!text.contains("{{"));
         assert!(!text.contains("Xiangling"));
     }

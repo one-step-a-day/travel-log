@@ -8,6 +8,7 @@
  * they are stored, which is what the report project's rules were checked on.
  */
 
+import { REGION_ORDER } from "@/domain/bagstat"
 import { names, overview } from "@/domain/gameData"
 import { type Json, list, num, record, str } from "@/domain/json"
 import { STYGIAN_SEASONS } from "@/domain/overviewData"
@@ -383,7 +384,11 @@ function reputationLines(start: Json | undefined, end: Json | undefined): string
   for (const [key, value] of Object.entries(now)) {
     if (!Object.hasOwn(was, key) || was[key] === value) continue
     const city = CITIES[key]?.name ?? key
-    lines.push(e.reputationLine(city, shown(num(was[key])), shown(num(value))))
+    // Ahead of each line stands that city's own emblem; a city the emblems do not
+    // cover (the reputation table holds the classic five) keeps its text alone.
+    const region = /^\d+$/.test(key) ? REGION_ORDER[Number(key) - 1] : undefined
+    const sigil = region === undefined ? "" : `{{EVSIG:${region}|${city}}}`
+    lines.push(sigil + e.reputationLine(city, shown(num(was[key])), shown(num(value))))
   }
   return lines
 }
