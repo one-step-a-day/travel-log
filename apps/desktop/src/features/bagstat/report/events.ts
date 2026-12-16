@@ -520,5 +520,5 @@ export function eventsBlock(
   } else if (idle.length > 0) {
     rows.push(`<div class="ev-r off"><span class="ev-v">${e.idle(idle.join(" · "))}</span></div>`)
   }
-  return `<div class="dcol"><div class="dh"><b>${t.growth}</b></div><div class="evts">${rows.join("")}</div></div>`
+  return `<div class="dcol"><div class="dh"><b class="ev-h">{{ADV}}${t.growth}</b></div><div class="evts">${rows.join("")}</div></div>`
 }

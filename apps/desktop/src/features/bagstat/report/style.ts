@@ -617,6 +617,9 @@ export const REPORT_CARD_STYLE = `
 .ev-i.none{visibility:hidden}
 /* 声望行的地区徽记：紧跟类别名之后，在每个变化的地区名前面 */
 .ev-sig{display:inline-block;width:15px;height:15px;object-fit:contain;vertical-align:-2.5px;margin:0 5px 0 0;opacity:.8}
+/* 养成与活动标题：用冒险之证图标代替原来的菱形符号 */
+.dh b.ev-h::before{display:none}
+.dh .dh-ico{width:22px;height:22px;flex:0 0 22px;object-fit:contain;display:block}
 .ev-k{flex:0 0 46px;font-size:10.5px;letter-spacing:.06em;color:#8A7A5E;white-space:nowrap}
 .ev-v{flex:1;min-width:0;word-break:break-word}
 /* 无变化的那类：整行压暗，值写成「无」，让人一眼扫过就知道今天没动 */

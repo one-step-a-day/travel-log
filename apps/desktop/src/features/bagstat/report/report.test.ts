@@ -401,6 +401,10 @@ describe("the report's growth block", () => {
   it("leaves each kind's icon to the backend, and a kind that did not move without one", () => {
     expect(eventsBlock(before, after)).toContain(`{{EVI:${t.events.character}}}`)
     expect(eventsBlock(before, before)).not.toContain("{{EVI:")
+    // The growth heading's emblem is the adventure handbook icon.
+    expect(eventsBlock(before, after)).toContain(
+      `<div class="dh"><b class="ev-h">{{ADV}}${t.growth}</b></div>`,
+    )
   })
 
   it("reports the hardest Stygian season cleared, and that one alone", () => {

@@ -23,6 +23,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The travel log's output picker now ticks only the report page by default; the workbook, section images and full-page images stay unticked until asked for.
 - On spans of seven days or more the travel log's "Top changes" panel lists the top five gains and the top five spends (currencies excluded); shorter spans keep one of each.
 - In the growth block each changed reputation line now starts with that region's own emblem (the classic five cities the reputation data covers) instead of the old generic reputation icon.
+- The growth block's Quests row now uses the in-game quest icon, and its heading shows the adventure handbook icon in place of the diamond.
 
 ### Fixed
 

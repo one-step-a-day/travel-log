@@ -253,6 +253,8 @@ fn fill(
         "SIGIL" => picture("csub-ico", asset(&format!("sigil/{key}")), alt, alt),
         // The emblem ahead of a 声望 line's city: the city's sigil in row size.
         "EVSIG" => picture("ev-sig", asset(&format!("sigil/{key}")), alt, alt),
+        // The 冒险之证 emblem before the 养成与活动 heading, in place of the diamond.
+        "ADV" => picture("dh-ico", asset("ev/冒险之证"), "", ""),
         "CHEF" => match chef_art(key) {
             Some((class, bytes)) => picture(class, Some(bytes), alt, title),
             None => String::new(),
@@ -431,6 +433,7 @@ mod tests {
             "<span class=\"cico\">{{ICON:__no_such_item__|UI_ItemIcon_000000}}</span>",
             "<div class=\"ev-r\">{{EVI:__no_such_kind__}}<span class=\"ev-k\">角色</span></div>",
             "<div class=\"ev-v\">{{EVSIG:mondstadt|蒙德}}{{EVSIG:__no_such_region__|无}}</div>",
+            "<div class=\"dh\"><b class=\"ev-h\">{{ADV}}养成与活动</b></div>",
         );
         let cache = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
             .join("../../../target/report-tests")
@@ -456,6 +459,10 @@ mod tests {
             text.contains("<div class=\"ev-v\"><img class=\"ev-sig\" src=\"data:image/png;base64,")
         );
         assert!(text.contains("alt=\"蒙德\" title=\"蒙德\"></div>"));
+        // The growth heading carries the adventure handbook icon.
+        assert!(
+            text.contains("<b class=\"ev-h\"><img class=\"dh-ico\" src=\"data:image/png;base64,")
+        );
         assert!(!text.contains("{{"));
         assert!(!text.contains("Xiangling"));
     }
