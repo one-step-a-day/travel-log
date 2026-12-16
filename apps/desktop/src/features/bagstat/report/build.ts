@@ -159,6 +159,28 @@ function star(row: BagStatRow | undefined, kind: "up" | "dn"): string {
   )
 }
 
+/** The span from which the overview lists the five biggest gains and losses each. */
+const TOP5_SPAN = 7 * 24 * 3_600_000
+
+/** One of the overview band's TOP5 lists: the five items that moved most, up or down. */
+function topList(rows: readonly BagStatRow[], kind: "up" | "dn"): string {
+  const t = text.bagstat.report
+  const label = kind === "up" ? t.mostGained : t.mostSpent
+  const top = [...rows]
+    .sort((x, y) => (kind === "up" ? y.delta - x.delta : x.delta - y.delta))
+    .slice(0, 5)
+  const items = top.map(
+    row =>
+      `<li><span class="ti">{{ICON:${row.name}|${row.icon ?? ""}}}</span>` +
+      `<span class="tn">${escaped(row.name)}</span><span class="tv">${signed(row.delta)}</span></li>`,
+  )
+  return (
+    `<div class="top ${kind}"><div class="top-h"><span class="sk">${label}</span><em>TOP5</em></div>` +
+    (items.length > 0 ? `<ol>${items.join("")}</ol>` : `<div class="top-none">${t.none}</div>`) +
+    `</div>`
+  )
+}
+
 function plaque(look: string, filter: string, label: string, count: number): string {
   const t = text.bagstat.report
   return (
@@ -203,10 +225,12 @@ export function buildReport({ rows, start, end, growth, font, hero }: ReportInpu
     "{{FONT}}",
     fontStack(font),
   )
-  const longSpan = end.takenAt - start.takenAt > 36 * 3_600_000
+  const spanMs = end.takenAt - start.takenAt
+  const longSpan = spanMs > 36 * 3_600_000
+  const weekly = spanMs >= TOP5_SPAN
   const topmeta =
     `<div class="topmeta"><p class="fhint">${t.from} ${stamp(start.takenAt)} · ${t.to} ${stamp(end.takenAt)} · ` +
-    `${t.span} ${span(end.takenAt - start.takenAt)}${longSpan ? t.gap : ""} · ${t.uid} ${end.uid ?? ""}</p></div>`
+    `${t.span} ${span(spanMs)}${longSpan ? t.gap : ""} · ${t.uid} ${end.uid ?? ""}</p></div>`
   const heroBlock =
     `<div class="hero"><div class="hframe"></div><div class="eyebrow">${t.eyebrow}</div>` +
     `<div class="head"><h1>${t.head}</h1><div class="orn"><i></i><b></b><i></i></div></div>` +
@@ -215,9 +239,12 @@ export function buildReport({ rows, start, end, growth, font, hero }: ReportInpu
     `${plaque("down", "down", t.down, changed.filter(row => row.delta < 0).length)}` +
     `<div class="stat plain"><span class="k">${t.fullOrWarn}</span>` +
     `<span class="v"><b>${full + warn}</b><span class="unit">${t.unit}</span></span></div></div></div>`
+  const overview = weekly
+    ? `<div class="tops">${topList(ups, "up")}${topList(downs, "dn")}</div>`
+    : `<div class="stars">${star(topUp, "up")}${star(topDown, "dn")}</div>`
   const dash =
-    `<div class="dash"><div class="dcol"><div class="dh"><b>${t.word}${t.starOf}</b>` +
-    `<span>${t.starNote}</span></div><div class="stars">${star(topUp, "up")}${star(topDown, "dn")}</div></div>` +
+    `<div class="dash"><div class="dcol"><div class="dh"><b>${t.starTitle}</b>` +
+    `<span>${t.starNote}</span></div>${overview}</div>` +
     `${growth}</div>`
   const foot =
     `<div class="foot"><div class="brand"><i></i><b></b><i></i></div>` +

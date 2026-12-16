@@ -81,9 +81,9 @@ const licenseGroups: Record<string, string> = {
 }
 
 export const en: Text = {
-  appName: "Moongazer Bagstat",
+  appName: "Travel Log",
   // Shown after appName on the About and licenses pages.
-  appNameLatin: "望月·旅行日志",
+  appNameLatin: "旅行日志",
   devBuild: "Dev build",
   testBuild: "Test build",
   withReason: (prefix: string, reason: string) => `${prefix}: ${reason}`,
@@ -109,7 +109,7 @@ export const en: Text = {
     system: "System",
   },
   home: {
-    title: "Welcome to Moongazer",
+    title: "Welcome to Travel Log",
     startSync: "Start sync",
     /** In place of the start button once auto sync is on, with its stage. */
     syncStage: (stage: string) => `Auto sync · ${stage}`,
@@ -134,7 +134,7 @@ export const en: Text = {
       readAt: (when: string) => `Read ${when}`,
       stale: (when: string) => `Could not read; showing ${when}`,
       reading: "Reading the in-game notices…",
-      failed: "The in-game notices could not be read. Moongazer will try again later.",
+      failed: "The in-game notices could not be read. Travel Log will try again later.",
       none: "No events running.",
       wish: (pool: string) => `${pool} Wish`,
       endsIn: (left: string) => `${left} left`,
@@ -614,7 +614,7 @@ export const en: Text = {
     keepTitle: "Delete expired snapshots",
     keepConfirm: (days: number, count: number) =>
       `This deletes ${count} snapshots of every account older than ${days} days, and cannot be ` +
-      `undone. Moongazer then keeps to this limit each time a snapshot is saved.`,
+      `undone. Travel Log then keeps to this limit each time a snapshot is saved.`,
     keepDone: (days: number | null, gone: number) => {
       if (days === null) return "Every snapshot is kept from now on"
       return gone > 0
@@ -698,7 +698,7 @@ export const en: Text = {
       bookDelta: "增加数量",
       bookChanged: (count: number) => `变动 ${count} 项`,
       bookSums: (up: string, down: string) => `增 +${up} / 减 ${down}`,
-      bookSource: "数据来源：望月（Moongazer）本地快照，非截图识别",
+      bookSource: "数据来源：旅行日志本地快照，非截图识别",
       bookUid: (uid: string) => `UID：${uid}`,
       bookStart: (id: number, at: string) => `起点快照 #${id}  ${at}`,
       bookEnd: (id: number, at: string) => `终点快照 #${id}  ${at}`,
@@ -728,11 +728,10 @@ export const en: Text = {
       gap: "（⚠ 中间漏了保存点，为累计变化）",
       eyebrow: "TEYVAT · TRAVEL LOG",
       head: "旅行日志",
-      word: "今日",
       all: "全部",
       fullOrWarn: "满仓 / 预警",
       unit: "项",
-      starOf: "之星",
+      starTitle: "变化之最",
       starNote: "按变化量 · 不含货币",
       mostGained: "收获最多",
       mostSpent: "消耗最多",
@@ -776,7 +775,7 @@ export const en: Text = {
         reputation: "声望",
         achievement: "成就",
         idle: (labels: string) => `未变化：${labels}`,
-        nothing: (word: string) => `${word}无养成与活动变化`,
+        nothing: "区间内无养成与活动变化",
         new: "新获得",
         level: (from: string, to: string) => `Lv.${from}→${to}`,
         levelNow: (level: string) => `Lv.${level}`,
@@ -806,6 +805,15 @@ export const en: Text = {
         exploreLine: (name: string, from: string, to: string) => `${name} ${from}→${to}`,
         reputationLine: (city: string, from: string, to: string) => `${city} ${from}→${to} 级`,
         achievements: (from: number, to: number) => `${from}→${to}（+${to - from}）`,
+        quest: "任务",
+        questKinds: {
+          archon: "魔神任务",
+          story: "传说任务",
+          world: "世界任务",
+          hangout: "邀约事件",
+        },
+        questLine: (kind: string, items: string) => `${kind}：${items}`,
+        questProgress: (name: string, done: string, total: string) => `${name}（${done}/${total}）`,
       },
     },
   },
@@ -880,7 +888,7 @@ export const en: Text = {
     skipped: "Skipped",
     unknownTitle: "Data outdated",
     unknownHint:
-      "Moongazer's built-in game data does not have these entries yet, so they are shown by their keys for now. Their names will show after Moongazer is updated.",
+      "Travel Log's built-in game data does not have these entries yet, so they are shown by their keys for now. Their names will show after Travel Log is updated.",
     kinds: {
       characters: "Characters",
       weapons: "Weapons",
@@ -947,8 +955,8 @@ export const en: Text = {
       interrupted: "Connection lost",
     },
     askAutoStart: {
-      title: "Turn on sync whenever Moongazer opens?",
-      body: "You will not need to turn it on each time. Unless allowed, Windows asks for administrator permission every time Moongazer opens.",
+      title: "Turn on sync whenever Travel Log opens?",
+      body: "You will not need to turn it on each time. Unless allowed, Windows asks for administrator permission every time Travel Log opens.",
       later: "You can change this in Settings later.",
       no: "Not now",
       yes: "Turn on",
@@ -980,7 +988,7 @@ export const en: Text = {
     },
     servers: { china: "China", global: "Global" },
     summary: {
-      off: "When on, Moongazer reads the game's network data in the background and syncs your account whenever you log in to the game.",
+      off: "When on, Travel Log reads the game's network data in the background and syncs your account whenever you log in to the game.",
       starting: "Starting the sync helper. If Windows asks for permission, choose Yes.",
       helperStarting: "The sync helper is starting.",
       retrying: "The sync helper cannot read network data. Retrying automatically.",
@@ -1003,17 +1011,17 @@ export const en: Text = {
       declined: "Administrator permission was not granted, so auto sync is off.",
       launchFailed: "The sync helper failed to start. Try again; if it still fails, check the log.",
       packUnavailable:
-        "This build lacks the data auto sync needs. Download and reinstall Moongazer, then try again.",
+        "This build lacks the data auto sync needs. Download and reinstall Travel Log, then try again.",
       captureFailed: "The sync helper cannot read network data. Retrying automatically.",
       alreadyInGame:
         "You were already in the game when auto sync started, so this login was not read. Return to the title screen and enter again.",
       keyLost: "This login was not read. Return to the title screen and enter again.",
       packOutdated:
-        "This login has not been read yet. If you have only been on the title screen for a long time and have not entered Teyvat, sync starts once you do, and you can ignore this. If you have entered Teyvat and still see this, Moongazer may not support this game version yet. Please update Moongazer.",
+        "This login has not been read yet. If you have only been on the title screen for a long time and have not entered Teyvat, sync starts once you do, and you can ignore this. If you have entered Teyvat and still see this, Travel Log may not support this game version yet. Please update Travel Log.",
       dataOutdated: (list: string) =>
         list
-          ? `The game has been updated and Moongazer cannot recognize some new content yet, so snapshots lack it (${list}). Please update Moongazer.`
-          : "The game has been updated and Moongazer cannot recognize some new content yet, so snapshots lack it. Please update Moongazer.",
+          ? `The game has been updated and Travel Log cannot recognize some new content yet, so snapshots lack it (${list}). Please update Travel Log.`
+          : "The game has been updated and Travel Log cannot recognize some new content yet, so snapshots lack it. Please update Travel Log.",
       switchedToCompatible:
         "The sync helper switched to another way of reading, so this login was not read. Return to the title screen and enter again.",
       updateFailed: "The update failed to install and auto sync stopped. You can turn it on again.",
@@ -1076,20 +1084,20 @@ export const en: Text = {
     openLog: "View log",
     settings: "Sync settings",
     startNote:
-      "Unless allowed before, Windows will ask for administrator permission; after one yes it no longer asks (this can be changed in Settings). Only the separate process Moongazer starts for syncing (the sync helper) needs it; it only receives network data and does not parse it.",
+      "Unless allowed before, Windows will ask for administrator permission; after one yes it no longer asks (this can be changed in Settings). Only the separate process Travel Log starts for syncing (the sync helper) needs it; it only receives network data and does not parse it.",
     failed: "Action failed",
   },
   settings: {
     title: "Settings",
     sync: "Auto sync",
-    autoStart: "Turn on when Moongazer opens",
-    autoStartHint: "Starts syncing when Moongazer opens, with nothing to click.",
+    autoStart: "Turn on when Travel Log opens",
+    autoStartHint: "Starts syncing when Travel Log opens, with nothing to click.",
     grant: "Do not ask for administrator permission again",
     grantHint:
-      "Asks once, then again only after Moongazer updates. Once allowed, other programs on this PC can also start Moongazer's sync helper.",
+      "Asks once, then again only after Travel Log updates. Once allowed, other programs on this PC can also start Travel Log's sync helper.",
     grantStates: {
       missing: "Not allowed yet; confirm the next time sync turns on.",
-      outdated: "Moongazer was updated; confirm once more the next time sync turns on.",
+      outdated: "Travel Log was updated; confirm once more the next time sync turns on.",
       ready: "Allowed.",
     },
     grantUnavailable:
@@ -1109,7 +1117,7 @@ export const en: Text = {
     captureMethodNote: " After switching, enter the game again.",
     npcap: "Npcap",
     npcapHint:
-      "A free driver for reading network data. Moongazer downloads the official installer; follow its steps.",
+      "A free driver for reading network data. Travel Log downloads the official installer; follow its steps.",
     npcapInstalled: "Installed.",
     npcapMissing: "Not installed.",
     npcapInstall: "Download and install",
@@ -1137,7 +1145,8 @@ export const en: Text = {
       "Keeps the full UID out of screenshots and screen sharing. The eye icon next to a UID also switches it.",
     general: "General",
     notify: "Send system notifications in the background",
-    notifyHint: "Sends reminders as Windows notifications when Moongazer's window is out of sight.",
+    notifyHint:
+      "Sends reminders as Windows notifications when Travel Log's window is out of sight.",
     updateRoute: "Update source",
     updateRouteHint: "Automatic picks the faster source that works.",
     updateRoutes: { auto: "Automatic", github: "GitHub", cnb: "China mirror" },
@@ -1153,9 +1162,9 @@ export const en: Text = {
     resetTitle: "Restore default data location",
     moveTo: (dir: string) => `Data will be moved to: ${dir}`,
     switchTo: (dir: string) =>
-      `This folder already has Moongazer data, which will be used instead: ${dir}. The current data stays where it is and is not merged.`,
+      `This folder already has Travel Log data, which will be used instead: ${dir}. The current data stays where it is and is not merged.`,
     moveNote:
-      "Takes effect after Moongazer restarts. Moving to another drive copies the data, so that startup takes longer.",
+      "Takes effect after Travel Log restarts. Moving to another drive copies the data, so that startup takes longer.",
     moveFailed: "Failed to change data location",
     locationErrors: new Map([
       [
@@ -1164,7 +1173,7 @@ export const en: Text = {
       ],
       ["same", "This is already the current data location."],
       ["nested", "The new location cannot be inside the current data folder or contain it."],
-      ["notEmpty", "This folder is not empty and has no Moongazer data. Choose an empty folder."],
+      ["notEmpty", "This folder is not empty and has no Travel Log data. Choose an empty folder."],
       ["unwritable", "Cannot write to this folder. Choose another folder."],
     ]),
     snapshots: "Snapshots",
@@ -1184,12 +1193,12 @@ export const en: Text = {
     numberStyles: { kmb: "K · M · B", wan: "万 · 亿 (Chinese)" },
     numbersEnglish: "Always K, M and B in English",
     startup: "Start with Windows",
-    startupHint: "Starts Moongazer when you sign in to Windows.",
+    startupHint: "Starts Travel Log when you sign in to Windows.",
     startupTray: "Start minimized to the tray",
     startupTrayHint: "Starts with Windows in the tray, with no window.",
-    startupLoadFailed: "Could not read whether Moongazer starts with Windows",
+    startupLoadFailed: "Could not read whether Travel Log starts with Windows",
     closeWindow: "When the window is closed",
-    closeActions: { tray: "Keep in tray", quit: "Quit Moongazer" },
+    closeActions: { tray: "Keep in tray", quit: "Quit Travel Log" },
     glass: "Glass effect",
     glassHint: "Translucency and background blur. Turn off for better performance.",
     motion: "Animations",
@@ -1203,7 +1212,7 @@ export const en: Text = {
     syncManual:
       "Auto sync is running, and restarting will interrupt it. To keep syncing after the restart, turn on auto sync, then return to the title screen in the game and enter again.",
     updateTitle: "Restart to update",
-    updateBody: "Moongazer will close and restart once the new version is installed.",
+    updateBody: "Travel Log will close and restart once the new version is installed.",
   },
   time: {
     justNow: "Just now",
@@ -1274,15 +1283,15 @@ export const en: Text = {
   changelog: {
     title: "Changelog",
     current: "Current version",
-    updated: (version: string) => `Moongazer has been updated to ${version}`,
+    updated: (version: string) => `Travel Log has been updated to ${version}`,
     viewAll: "View full changelog",
     done: "OK",
   },
   licenses: {
     title: "Third-party licenses",
-    own: "Moongazer's license",
+    own: "Travel Log's license",
     ownBody:
-      "Moongazer's code is released under the MIT License. The logo and app icon are all rights reserved and are not covered by the MIT License.",
+      "Travel Log's code is released under the MIT License. The logo and app icon are all rights reserved and are not covered by the MIT License.",
     groups: licenseGroups,
     count: (n: number) => `${n} ${plural(n, "item", "items")}`,
     noLicense: "No license",
@@ -1316,7 +1325,7 @@ export const en: Text = {
     readyToast: (version: string) =>
       `Version ${version} has been downloaded in the background. Click "Restart to update" to install it.`,
     portableToast:
-      "Moongazer's folder cannot be written to, so it cannot be replaced automatically. Download the new version and replace the current program manually.",
+      "Travel Log's folder cannot be written to, so it cannot be replaced automatically. Download the new version and replace the current program manually.",
     openPageShort: "Download page",
     failedToast: "Possibly a network problem. It will retry at the next update check.",
     retry: "Retry",
@@ -1336,13 +1345,13 @@ export const en: Text = {
     ofAccount: (name: string) => ` · ${name}`,
     syncInterrupted: "Auto sync connection lost",
     syncRelogin: "Log in to the game again",
-    syncOutdated: "Moongazer needs an update",
+    syncOutdated: "Travel Log needs an update",
     syncNoLogin: "This login has not been read yet",
     syncReview: "A snapshot needs review",
     syncReviewBody: (when: string) =>
       `The snapshot auto sync saved at ${when} has fewer items than the previous one. Keep or delete it on Overview.`,
-    stillRunning: "Moongazer is still running in the background",
+    stillRunning: "Travel Log is still running in the background",
     stillRunningBody:
-      'Closing the window does not quit Moongazer. To quit, right-click the tray icon and choose "Quit Moongazer", or set "When the window is closed" to "Quit Moongazer" in Settings.',
+      'Closing the window does not quit Travel Log. To quit, right-click the tray icon and choose "Quit Travel Log", or set "When the window is closed" to "Quit Travel Log" in Settings.',
   },
 }

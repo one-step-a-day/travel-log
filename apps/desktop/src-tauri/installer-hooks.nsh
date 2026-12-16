@@ -16,7 +16,7 @@
 ; PRODUCTNAME. This file is included before the languages load, which these
 ; two still take; 2052 is LANG_SIMPCHINESE, not yet defined here.
 SetFont /LANG=2052 "Microsoft YaHei UI" 9
-LangString ^Name 2052 "望月·旅行日志"
+LangString ^Name 2052 "旅行日志"
 
 !macro MOONGAZER_CHECK_SYNC
   !define MoongazerId ${__LINE__}
@@ -37,9 +37,9 @@ LangString ^Name 2052 "望月·旅行日志"
       ${EndIf}
       ; 2052: Simplified Chinese, the installer's other language is English.
       ${If} $LANGUAGE = 2052
-        MessageBox MB_OK|MB_ICONSTOP "望月的同步助手还在运行，不能继续。$\n$\n请先在望月里停止自动同步，或者右键托盘图标选“退出望月”，然后再运行一次。" /SD IDOK
+        MessageBox MB_OK|MB_ICONSTOP "旅行日志的同步助手还在运行，不能继续。$\n$\n请先在旅行日志里停止自动同步，或者右键托盘图标选“退出旅行日志”，然后再运行一次。" /SD IDOK
       ${Else}
-        MessageBox MB_OK|MB_ICONSTOP "Moongazer's sync helper is still running, so setup cannot go on.$\n$\nStop auto sync in Moongazer first, or right-click its tray icon and choose 退出望月 (Quit Moongazer), then run this again." /SD IDOK
+        MessageBox MB_OK|MB_ICONSTOP "Travel Log's sync helper is still running, so setup cannot go on.$\n$\nStop auto sync in Travel Log first, or right-click its tray icon and choose 退出旅行日志 (Quit Travel Log), then run this again." /SD IDOK
       ${EndIf}
       Abort
     ${EndIf}

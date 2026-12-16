@@ -11,6 +11,7 @@
 import { names, overview } from "@/domain/gameData"
 import { type Json, list, num, record, str } from "@/domain/json"
 import { STYGIAN_SEASONS } from "@/domain/overviewData"
+import { QUEST_KINDS, QUESTS, type QuestInfo, type QuestKind } from "@/domain/quests"
 import { text } from "@/i18n"
 import { monthDay } from "./format"
 
@@ -394,6 +395,81 @@ function achievementLines(start: Json | undefined, end: Json | undefined): strin
   return was === now ? [] : [e.achievements(was, now)]
 }
 
+type QuestExport = {
+  finished: ReadonlySet<number>
+  hangoutEndings: ReadonlyMap<number, { claimed: number; total: number }>
+}
+
+/** The finished main quests and the claimed hangout endings an export lists. */
+function questExport(raw: Json | undefined): QuestExport | undefined {
+  const collections = record(raw?.gi_collections)
+  const finished = list(record(collections?.quests)?.finished)
+  if (!finished) return undefined
+  const hangoutEndings = new Map<number, { claimed: number; total: number }>()
+  for (const [id, chapter] of Object.entries(record(collections?.hangouts) ?? {})) {
+    if (!/^\d+$/.test(id)) continue
+    const endings = Object.values(record(record(chapter)?.endings) ?? {})
+    hangoutEndings.set(Number(id), {
+      claimed: endings.filter(ending => ending === "claimed").length,
+      total: endings.length,
+    })
+  }
+  return { finished: new Set(finished.flatMap(item => num(item) ?? [])), hangoutEndings }
+}
+
+/** How far a quest entry is: main quests finished of all, or a hangout's endings claimed. */
+function questCount(
+  info: QuestInfo,
+  raw: QuestExport,
+): { done: number; total: number } | undefined {
+  if (info.kind === "hangout") {
+    const endings = info.hangout === undefined ? undefined : raw.hangoutEndings.get(info.hangout)
+    return endings && { done: endings.claimed, total: endings.total }
+  }
+  if (info.quests.length === 0) return undefined
+  return { done: info.quests.filter(id => raw.finished.has(id)).length, total: info.quests.length }
+}
+
+/** A hangout's name carries its act, as the quests page lists it; the others are their title. */
+const questName = (info: QuestInfo) =>
+  info.kind === "hangout" && info.act ? `${info.act} ${info.title}` : info.title
+
+/**
+ * The quests finished since the start, by kind: an act or a world quest once
+ * all its main quests are done, a hangout once all its endings are claimed.
+ * One that moved without finishing yet says how far it got.
+ */
+function questLines(start: Json | undefined, end: Json | undefined): string[] {
+  const e = text.bagstat.report.events
+  const was = questExport(start)
+  const now = questExport(end)
+  if (!was || !now) return []
+  const done = new Map<QuestKind, string[]>()
+  const moving = new Map<QuestKind, string[]>()
+  const push = (map: Map<QuestKind, string[]>, kind: QuestKind, value: string) =>
+    map.set(kind, [...(map.get(kind) ?? []), value])
+  for (const info of QUESTS) {
+    const before = questCount(info, was)
+    const after = questCount(info, now)
+    if (!before || !after || after.done <= before.done) continue
+    if (after.total > 0 && after.done === after.total) {
+      push(done, info.kind, questName(info))
+    } else {
+      push(
+        moving,
+        info.kind,
+        e.questProgress(questName(info), shown(after.done), shown(after.total)),
+      )
+    }
+  }
+  const lines: string[] = []
+  for (const kind of QUEST_KINDS) {
+    const items = [...(done.get(kind) ?? []), ...(moving.get(kind) ?? [])]
+    if (items.length > 0) lines.push(e.questLine(e.questKinds[kind], items.join("、")))
+  }
+  return lines
+}
+
 const escaped = (value: string) =>
   value.replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;")
 
@@ -423,6 +499,7 @@ export function eventsBlock(
     { label: e.explore, lines: exploreLines(start, end, areaNames) },
     { label: e.reputation, lines: reputationLines(start, end) },
     { label: e.achievement, lines: achievementLines(start, end) },
+    { label: e.quest, lines: questLines(start, end) },
   ]
   const hit = kinds.filter(kind => kind.lines.length > 0)
   const idle = kinds.filter(kind => kind.lines.length === 0).map(kind => kind.label)
@@ -434,7 +511,7 @@ export function eventsBlock(
         .join("；")}</span></div>`,
   )
   if (hit.length === 0) {
-    rows.push(`<div class="ev-r off"><span class="ev-v">${e.nothing(t.word)}</span></div>`)
+    rows.push(`<div class="ev-r off"><span class="ev-v">${e.nothing}</span></div>`)
   } else if (idle.length > 0) {
     rows.push(`<div class="ev-r off"><span class="ev-v">${e.idle(idle.join(" · "))}</span></div>`)
   }

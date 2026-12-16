@@ -63,7 +63,7 @@ const licenseGroups: Record<string, string> = {
 }
 
 export const zh = {
-  appName: "望月·旅行日志",
+  appName: "旅行日志",
   appNameLatin: "Moongazer Bagstat",
   devBuild: "开发版",
   testBuild: "测试版",
@@ -91,7 +91,7 @@ export const zh = {
     system: "跟随系统",
   },
   home: {
-    title: "欢迎使用望月",
+    title: "欢迎使用旅行日志",
     startSync: "开始同步",
     /** In place of the start button once auto sync is on, with its stage. */
     syncStage: (stage: string) => `自动同步 · ${stage}`,
@@ -682,7 +682,7 @@ export const zh = {
       bookDelta: "增加数量",
       bookChanged: (count: number) => `变动 ${count} 项`,
       bookSums: (up: string, down: string) => `增 +${up} / 减 ${down}`,
-      bookSource: "数据来源：望月（Moongazer）本地快照，非截图识别",
+      bookSource: "数据来源：旅行日志本地快照，非截图识别",
       bookUid: (uid: string) => `UID：${uid}`,
       bookStart: (id: number, at: string) => `起点快照 #${id}  ${at}`,
       bookEnd: (id: number, at: string) => `终点快照 #${id}  ${at}`,
@@ -712,11 +712,10 @@ export const zh = {
       gap: "（⚠ 中间漏了保存点，为累计变化）",
       eyebrow: "TEYVAT · TRAVEL LOG",
       head: "旅行日志",
-      word: "今日",
       all: "全部",
       fullOrWarn: "满仓 / 预警",
       unit: "项",
-      starOf: "之星",
+      starTitle: "变化之最",
       starNote: "按变化量 · 不含货币",
       mostGained: "收获最多",
       mostSpent: "消耗最多",
@@ -760,7 +759,7 @@ export const zh = {
         reputation: "声望",
         achievement: "成就",
         idle: (labels: string) => `未变化：${labels}`,
-        nothing: (word: string) => `${word}无养成与活动变化`,
+        nothing: "区间内无养成与活动变化",
         new: "新获得",
         level: (from: string, to: string) => `Lv.${from}→${to}`,
         levelNow: (level: string) => `Lv.${level}`,
@@ -790,6 +789,15 @@ export const zh = {
         exploreLine: (name: string, from: string, to: string) => `${name} ${from}→${to}`,
         reputationLine: (city: string, from: string, to: string) => `${city} ${from}→${to} 级`,
         achievements: (from: number, to: number) => `${from}→${to}（+${to - from}）`,
+        quest: "任务",
+        questKinds: {
+          archon: "魔神任务",
+          story: "传说任务",
+          world: "世界任务",
+          hangout: "邀约事件",
+        },
+        questLine: (kind: string, items: string) => `${kind}：${items}`,
+        questProgress: (name: string, done: string, total: string) => `${name}（${done}/${total}）`,
       },
     },
   },
@@ -863,7 +871,7 @@ export const zh = {
     skipped: "已跳过",
     unknownTitle: "数据未更新",
     unknownHint:
-      "望月内置的游戏数据中尚无这些条目，界面暂以英文键名显示。更新望月后将显示中文名称。",
+      "旅行日志内置的游戏数据中尚无这些条目，界面暂以英文键名显示。更新旅行日志后将显示中文名称。",
     kinds: {
       characters: "角色",
       weapons: "武器",
@@ -926,8 +934,8 @@ export const zh = {
       interrupted: "连接中断",
     },
     askAutoStart: {
-      title: "打开望月时自动开启同步？",
-      body: "开启后无需每次手动开启。未授权时，每次打开望月系统都会弹出管理员权限确认。",
+      title: "打开旅行日志时自动开启同步？",
+      body: "开启后无需每次手动开启。未授权时，每次打开旅行日志系统都会弹出管理员权限确认。",
       later: "之后可在设置中更改。",
       no: "暂不开启",
       yes: "自动开启",
@@ -957,7 +965,7 @@ export const zh = {
     },
     servers: { china: "国服", global: "国际服" },
     summary: {
-      off: "开启后，望月将在后台读取游戏的网络数据，登录游戏时自动同步账号。",
+      off: "开启后，旅行日志将在后台读取游戏的网络数据，登录游戏时自动同步账号。",
       starting: "正在开启同步助手，如系统弹出确认窗口，请点击“是”。",
       helperStarting: "同步助手正在启动。",
       retrying: "同步助手无法读取网络数据，正在自动重试。",
@@ -978,16 +986,16 @@ export const zh = {
     notes: {
       declined: "未获得管理员权限，自动同步未开启。",
       launchFailed: "同步助手启动失败。请重试，如仍失败请查看日志。",
-      packUnavailable: "此版本缺少自动同步所需的数据，请重新下载并安装望月后再试。",
+      packUnavailable: "此版本缺少自动同步所需的数据，请重新下载并安装旅行日志后再试。",
       captureFailed: "同步助手无法读取网络数据，正在自动重试。",
       alreadyInGame: "开启自动同步时已在游戏中，未读取到本次登录。请返回标题界面重新进入。",
       keyLost: "未读取到本次登录。请返回标题界面重新进入。",
       packOutdated:
-        "还没读到这次登录。如果只是在标题界面停了很久、还没进入提瓦特，进入后就会开始同步，不用管这条；如果已经进入提瓦特还是这样，可能是望月还不支持这个版本的游戏，请更新望月。",
+        "还没读到这次登录。如果只是在标题界面停了很久、还没进入提瓦特，进入后就会开始同步，不用管这条；如果已经进入提瓦特还是这样，可能是旅行日志还不支持这个版本的游戏，请更新旅行日志。",
       dataOutdated: (list: string) =>
         list
-          ? `游戏已更新，部分新内容望月暂无法识别，快照中缺少这些内容（${list}）。请更新望月。`
-          : "游戏已更新，部分新内容望月暂无法识别，快照中缺少这些内容。请更新望月。",
+          ? `游戏已更新，部分新内容旅行日志暂无法识别，快照中缺少这些内容（${list}）。请更新旅行日志。`
+          : "游戏已更新，部分新内容旅行日志暂无法识别，快照中缺少这些内容。请更新旅行日志。",
       switchedToCompatible: "同步助手已切换读取方式，未读取到本次登录。请返回标题界面重新进入。",
       updateFailed: "更新安装失败，自动同步已停止，可重新开启。",
       npcapMissing: "读取方式为 Npcap，但尚未安装 Npcap。请在设置中安装，或换一种读取方式。",
@@ -1048,20 +1056,20 @@ export const zh = {
     openLog: "查看日志",
     settings: "相关设置",
     startNote:
-      "未授权时系统将弹出管理员权限确认，确认一次后不再询问（可在设置中更改）。仅望月单独启动的同步进程（同步助手）需要管理员权限，它只接收网络数据，不解析内容。",
+      "未授权时系统将弹出管理员权限确认，确认一次后不再询问（可在设置中更改）。仅旅行日志单独启动的同步进程（同步助手）需要管理员权限，它只接收网络数据，不解析内容。",
     failed: "操作失败",
   },
   settings: {
     title: "设置",
     sync: "自动同步",
-    autoStart: "打开望月时自动开启",
-    autoStartHint: "打开望月后自动开始同步，无需手动开启。",
+    autoStart: "打开旅行日志时自动开启",
+    autoStartHint: "打开旅行日志后自动开始同步，无需手动开启。",
     grant: "开启时不再确认管理员权限",
     grantHint:
-      "确认一次后不再询问，望月更新后需再确认一次。授权后，电脑上的其他程序也能启动望月的同步助手。",
+      "确认一次后不再询问，旅行日志更新后需再确认一次。授权后，电脑上的其他程序也能启动旅行日志的同步助手。",
     grantStates: {
       missing: "尚未授权，下次开启同步时确认即可。",
-      outdated: "望月已更新，下次开启同步时需再确认一次。",
+      outdated: "旅行日志已更新，下次开启同步时需再确认一次。",
       ready: "已授权。",
     },
     grantUnavailable: "当前 Windows 账户无法使用此功能，需为开启了用户账户控制的管理员账户。",
@@ -1078,7 +1086,7 @@ export const zh = {
     },
     captureMethodNote: "切换后需重新进入游戏。",
     npcap: "Npcap",
-    npcapHint: "免费的网络读取驱动。望月会下载官方安装程序，按提示安装即可。",
+    npcapHint: "免费的网络读取驱动。旅行日志会下载官方安装程序，按提示安装即可。",
     npcapInstalled: "已安装。",
     npcapMissing: "尚未安装。",
     npcapInstall: "下载并安装",
@@ -1105,7 +1113,7 @@ export const zh = {
     maskUidHint: "截图或共享屏幕时不会露出完整 UID。点击 UID 旁的眼睛图标也可切换。",
     general: "常规",
     notify: "在后台时发系统通知",
-    notifyHint: "看不到望月窗口时，用 Windows 通知发送提醒。",
+    notifyHint: "看不到旅行日志窗口时，用 Windows 通知发送提醒。",
     updateRoute: "更新线路",
     updateRouteHint: "自动：选择可用且较快的线路。",
     updateRoutes: { auto: "自动", github: "GitHub", cnb: "国内镜像" },
@@ -1120,14 +1128,14 @@ export const zh = {
     resetTitle: "恢复默认数据位置",
     moveTo: (dir: string) => `数据将迁移到：${dir}`,
     switchTo: (dir: string) =>
-      `此文件夹中已有望月的数据，将改用该数据：${dir}。当前数据保留在原位置，不会合并。`,
-    moveNote: "重启望月后生效。迁移到其他磁盘时需复制数据，启动会稍慢。",
+      `此文件夹中已有旅行日志的数据，将改用该数据：${dir}。当前数据保留在原位置，不会合并。`,
+    moveNote: "重启旅行日志后生效。迁移到其他磁盘时需复制数据，启动会稍慢。",
     moveFailed: "更改数据位置失败",
     locationErrors: new Map([
       ["notMovable", "便携版的数据固定在程序所在目录，无法更改。"],
       ["same", "此位置即为当前数据位置。"],
       ["nested", "新位置不能位于当前数据文件夹内，也不能包含该文件夹。"],
-      ["notEmpty", "此文件夹不为空，且不含望月的数据。请选择空文件夹。"],
+      ["notEmpty", "此文件夹不为空，且不含旅行日志的数据。请选择空文件夹。"],
       ["unwritable", "无法写入此文件夹，请选择其他文件夹。"],
     ]),
     snapshots: "快照",
@@ -1146,13 +1154,13 @@ export const zh = {
     numbers: "大数字写法",
     numberStyles: { kmb: "K · M · B", wan: "万 · 亿" },
     numbersEnglish: "英文界面固定使用 K、M、B",
-    startup: "开机时自动启动望月",
-    startupHint: "登录 Windows 后自动启动望月。",
+    startup: "开机时自动启动旅行日志",
+    startupHint: "登录 Windows 后自动启动旅行日志。",
     startupTray: "开机启动时最小化到托盘",
     startupTrayHint: "开机启动时不显示窗口，仅在托盘中运行。",
     startupLoadFailed: "读取开机启动设置失败",
     closeWindow: "关闭窗口时",
-    closeActions: { tray: "收起到托盘", quit: "退出望月" },
+    closeActions: { tray: "收起到托盘", quit: "退出旅行日志" },
     glass: "玻璃效果",
     glassHint: "半透明和背景模糊。关闭可优化性能。",
     motion: "动效",
@@ -1166,7 +1174,7 @@ export const zh = {
     syncManual:
       "自动同步正在进行，重启将中断同步。如需在重启后继续同步，请先开启自动同步，再在游戏中返回标题界面并重新进入。",
     updateTitle: "重启更新",
-    updateBody: "望月将关闭，并在新版本安装完成后自动重新启动。",
+    updateBody: "旅行日志将关闭，并在新版本安装完成后自动重新启动。",
   },
   time: {
     justNow: "刚刚",
@@ -1234,14 +1242,15 @@ export const zh = {
   changelog: {
     title: "更新日志",
     current: "当前版本",
-    updated: (version: string) => `望月已更新到 ${version}`,
+    updated: (version: string) => `旅行日志已更新到 ${version}`,
     viewAll: "查看全部更新日志",
     done: "知道了",
   },
   licenses: {
     title: "第三方许可",
-    own: "望月的许可",
-    ownBody: "望月的代码以 MIT 许可证发布。logo 和应用图标保留所有权利，不在 MIT 许可证范围内。",
+    own: "旅行日志的许可",
+    ownBody:
+      "旅行日志的代码以 MIT 许可证发布。logo 和应用图标保留所有权利，不在 MIT 许可证范围内。",
     groups: licenseGroups,
     count: (n: number) => `${n} 项`,
     noLicense: "无许可证",
@@ -1271,7 +1280,7 @@ export const zh = {
     autoCheckHint: "启动时和之后每小时检查一次。",
     readyTitle: "新版本已准备好",
     readyToast: (version: string) => `${version} 已在后台下载完成，点击“重启更新”即可安装。`,
-    portableToast: "望月所在的文件夹不可写入，无法自动替换。请手动下载新版本并替换当前程序。",
+    portableToast: "旅行日志所在的文件夹不可写入，无法自动替换。请手动下载新版本并替换当前程序。",
     openPageShort: "打开下载页",
     failedToast: "可能是网络问题，下次检查更新时将重试。",
     retry: "重试",
@@ -1291,13 +1300,13 @@ export const zh = {
     ofAccount: (name: string) => ` · ${name}`,
     syncInterrupted: "自动同步连接中断",
     syncRelogin: "需要重新登录游戏",
-    syncOutdated: "望月需要更新",
+    syncOutdated: "旅行日志需要更新",
     syncNoLogin: "还没读到这次登录",
     syncReview: "有一份快照待确认",
     syncReviewBody: (when: string) =>
       `自动同步于 ${when} 保存的快照数量少于上一份，请在总览中选择保留或删除。`,
-    stillRunning: "望月仍在后台运行",
+    stillRunning: "旅行日志仍在后台运行",
     stillRunningBody:
-      "关闭窗口不会退出望月。如需退出，请右键点击托盘图标并选择“退出望月”，也可在设置中改为关闭窗口时退出。",
+      "关闭窗口不会退出旅行日志。如需退出，请右键点击托盘图标并选择“退出旅行日志”，也可在设置中改为关闭窗口时退出。",
   },
 } as const

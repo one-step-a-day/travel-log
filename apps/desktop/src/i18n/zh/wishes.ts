@@ -35,7 +35,7 @@ export const wishes = {
     total: (count: number) => `共抽到 ${n(count)} 次`,
   },
   viewLabel: "祈愿",
-  noAccount: "请先导入或同步账号数据。祈愿记录按账号保存，望月需要先识别此账号。",
+  noAccount: "请先导入或同步账号数据。祈愿记录按账号保存，旅行日志需要先识别此账号。",
   noUid: "此快照中没有 UID，无法保存祈愿记录。",
   loadFailed: "读取祈愿记录失败",
   pools: {
@@ -123,7 +123,7 @@ export const wishes = {
     notUigf: "此文件不是 UIGF 文件",
     oldVersion: (version: string) => `暂不支持 UIGF ${version}，仅支持 v2 至 v4`,
     noGenshin: "文件中没有原神的祈愿记录",
-    noMatch: "文件中的账号在望月中均不存在，未导入",
+    noMatch: "文件中的账号在旅行日志中均不存在，未导入",
     importFailed: "导入失败",
     misfiled: (count: number) =>
       `其中 ${n(count)} 条记录应属于「角色活动祈愿-2」，文件中记为「角色活动祈愿」`,
@@ -137,7 +137,7 @@ export const wishes = {
   importDialog: {
     title: "选择要导入的账号",
     line: (uid: string, count: number) => `UID ${uid} · ${n(count)} 条`,
-    unknown: "望月中没有此账号，将跳过",
+    unknown: "旅行日志中没有此账号，将跳过",
     confirm: "导入",
     cancel: "取消",
   },
@@ -221,7 +221,7 @@ export const wishes = {
     confirmTitle: "删除这份本地祈愿档案？",
     counts: (ordinary: number, ugc: number) =>
       `原神祈愿 ${n(ordinary)} 条 · 千星奇域颂愿 ${n(ugc)} 条`,
-    warning: "这些记录将从望月中永久删除。其他 UID、账号快照、云端备份和已导出的文件不受影响。",
+    warning: "这些记录将从旅行日志中永久删除。其他 UID、账号快照、云端备份和已导出的文件不受影响。",
     backup: "如需保留副本，请先取消，再导出 UIGF 文件。",
     keyword: "删除",
     instruction: (word: string) => `输入「${word}」以确认`,
@@ -287,16 +287,16 @@ export const wishes = {
     autoTitle: "从游戏读取（推荐）",
     steps: [
       "开启下方的“读取祈愿记录”",
-      "开启望月的自动同步并进入游戏",
+      "开启旅行日志的自动同步并进入游戏",
       "在游戏中打开一次「祈愿 → 历史记录」",
-      "回到望月，点“更新记录”",
+      "回到旅行日志，点“更新记录”",
     ],
     autoNote:
       "读取时用游戏发来的临时密钥联网访问官方的祈愿记录接口。密钥只保存在内存中，不写入文件和日志，约一天后失效。",
     importTitle: "导入文件",
     importBody:
       "支持 UIGF v2 至 v4 的文件，例如 Teyvat.me Capture 的“保存记录…”导出的文件。可以补上游戏中已查不到的早期记录。",
-    footnote: "游戏只能查到最近约 6 个月的记录；读取或导入后，望月会一直保留。",
+    footnote: "游戏只能查到最近约 6 个月的记录；读取或导入后，旅行日志会一直保留。",
   },
   autoReadSwitch: "读取祈愿记录",
   calc: {

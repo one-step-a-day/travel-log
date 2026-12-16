@@ -9,6 +9,7 @@ import type { BagStatSection } from "@/domain/bagstat"
 import { overview } from "@/domain/gameData"
 import type { MaterialTab } from "@/domain/names"
 import { STYGIAN_SEASONS } from "@/domain/overviewData"
+import { QUESTS } from "@/domain/quests"
 import type { BagStatRow } from "@/features/bagstat/compare"
 import { text } from "@/i18n"
 import { buildReport } from "./build"
@@ -210,6 +211,9 @@ describe("the report's blocks", () => {
     expect(html).toContain(t.spanHours(22, 5))
     expect(html).toContain("UID 211954943")
     expect(html).toContain(t.tabsNote)
+    // The span is chosen by hand, so the dashboard does not call it today.
+    expect(html).toContain(`<div class="dh"><b>${t.starTitle}</b>`)
+    expect(html).not.toContain("今日之星")
     expect(html).not.toContain("原作者")
     // The source/colour line above the page is gone; the span line stays.
     expect(html).not.toContain('<p class="fmeta">')
@@ -229,6 +233,52 @@ describe("the report's blocks", () => {
     })
     expect(long.html).toContain(t.gap)
     expect(html).not.toContain(t.gap)
+  })
+
+  it("lists the top five gains and losses once the span reaches seven days", () => {
+    // A day and a night: one star per side, no list.
+    expect(html).toContain('<div class="stars">')
+    expect(html).not.toContain('class="tops"')
+    const report = (days: number) =>
+      buildReport({
+        rows,
+        start: { takenAt: end.takenAt - days * 24 * 3_600_000 },
+        end,
+        growth: '<div class="dcol"></div>',
+        font: "system",
+        hero: 1,
+      }).html
+    // One minute short of seven days is still the short layout.
+    expect(report(7 - 1 / 1440)).toContain('<div class="stars">')
+    const week = report(7)
+    expect(week).toContain('<div class="tops">')
+    expect(week).not.toContain('<div class="stars">')
+    const list = (kind: "up" | "dn") => {
+      const found = week.match(
+        new RegExp(`<div class="top ${kind}">[\\s\\S]*?<ol>([\\s\\S]*?)</ol>`),
+      )
+      return [
+        ...(found?.[1] ?? "").matchAll(
+          /<span class="tn">([^<]*)<\/span><span class="tv">([^<]*)<\/span>/g,
+        ),
+      ].map(m => [m[1], m[2]])
+    }
+    // Mora gained the most of all, but a currency never takes a star.
+    expect(list("up")).toEqual([
+      ["SlimeCondensate", "+100"],
+      ["Qingxin", "+10"],
+      ["SweetFlower", "+10"],
+      ["SweetMadame", "+10"],
+      ["IronChunk", "+9"],
+    ])
+    expect(list("dn")).toEqual([
+      ["Apple", "-2"],
+      ["Cecilia", "-2"],
+    ])
+    expect(week).toContain(`{{ICON:SlimeCondensate|}}`)
+    expect(week.match(/<em>TOP5<\/em>/g)).toHaveLength(2)
+    expect(week).toContain(`<span class="sk">${t.mostGained}</span>`)
+    expect(week).toContain(`<span class="sk">${t.mostSpent}</span>`)
   })
 })
 
@@ -316,7 +366,8 @@ describe("the report's growth block", () => {
 
   it("names the kinds that did not change on one muted line", () => {
     const block = eventsBlock(before, before)
-    expect(block).toContain(t.events.nothing(t.word))
+    expect(block).toContain(t.events.nothing)
+    expect(block).not.toContain("今日")
     expect(block.match(/class="ev-r off"/g)).toHaveLength(1)
 
     const some = eventsBlock(before, { ...before, gi_achievements: [1, 2, 3, 4] })
@@ -356,6 +407,66 @@ describe("the report's growth block", () => {
     expect(byArea).not.toContain(regions.mondstadt)
     // Without the names it is the cities again.
     expect(exploreRow(eventsBlock(before, after, {}))).toContain(regions.mondstadt)
+  })
+
+  it("lists the quests finished since the start, by kind, and how far the others got", () => {
+    const archon = QUESTS.find(q => q.kind === "archon" && q.quests.length > 1)
+    const story = QUESTS.find(q => q.kind === "story" && q.quests.length > 1)
+    const world = QUESTS.find(q => q.kind === "world" && q.quests.length === 1 && !q.series)
+    const hangout = QUESTS.find(q => q.kind === "hangout" && q.hangout !== undefined)
+    if (!archon || !story || !world || !hangout?.hangout)
+      throw new Error("the quest table is short")
+    const chapter = String(hangout.hangout)
+    const endings = (claimed: number) =>
+      Object.fromEntries(
+        Array.from({ length: 5 }, (_, i) => [
+          `${chapter}0${i + 1}`,
+          i < claimed ? "claimed" : "open",
+        ]),
+      )
+    const quests = (finished: number[], claimed: number) => ({
+      gi_collections: {
+        quests: { finished, active: [] },
+        hangouts: { [chapter]: { endings: endings(claimed) } },
+      },
+    })
+    const questStart = quests([...archon.quests.slice(0, -1)], 1)
+    const questEnd = quests([...archon.quests, story.quests[0] as number], 5)
+    const row = (block: string, label: string) =>
+      block.match(
+        new RegExp(`<span class="ev-k">${label}</span><span class="ev-v">([^<]*)</span>`),
+      )?.[1] ?? ""
+
+    const block = eventsBlock({ ...before, ...questStart }, { ...after, ...questEnd })
+    expect(row(block, t.events.quest)).toBe(
+      [
+        t.events.questLine(t.events.questKinds.archon, archon.title),
+        t.events.questLine(
+          t.events.questKinds.story,
+          t.events.questProgress(story.title, "1", String(story.quests.length)),
+        ),
+        t.events.questLine(t.events.questKinds.hangout, `${hangout.act} ${hangout.title}`),
+      ].join("；"),
+    )
+    // No world quest was finished yet, so that kind does not show.
+    expect(block).toContain("{{EVI:任务}}")
+    // The same exports without progress leave quests out of the changed rows.
+    const unchanged = eventsBlock({ ...before, ...questStart }, { ...after, ...questStart })
+    expect(unchanged).not.toContain(`<span class="ev-k">${t.events.quest}</span>`)
+    const idle = unchanged.match(/<div class="ev-r off">.*?<\/div>/)?.[0] ?? ""
+    expect(idle).toContain(t.events.quest)
+    // An export without a quest list tells nothing about quests.
+    const missing = eventsBlock(before, { ...after, ...questEnd })
+    expect(missing).not.toContain(`<span class="ev-k">${t.events.quest}</span>`)
+    expect(missing.match(/<div class="ev-r off">.*?<\/div>/)?.[0] ?? "").toContain(t.events.quest)
+    // A lone world quest finished inside the span is listed by its title.
+    const doneWorld = eventsBlock(
+      { ...before, ...quests([], 0) },
+      { ...after, ...quests(world.quests, 0) },
+    )
+    expect(row(doneWorld, t.events.quest)).toBe(
+      t.events.questLine(t.events.questKinds.world, world.title),
+    )
   })
 })
 

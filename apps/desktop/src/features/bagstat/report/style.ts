@@ -293,7 +293,7 @@ export const REPORT_CARD_STYLE = `
       养成材料 → 道具 → 货币 相邻 / 只列有变化的物品
    ── 本轮改动：
       ① 页头加高到 380px，四枚「数据牌」跨出页头下沿；日期行改金色小牌
-      ② 新增深色「数据总览」带（今日之星 / 近 N 日变化项数 / 分类构成）
+      ② 新增深色「数据总览」带（变化之最 / 近 N 日变化项数 / 分类构成）
       ③ 卡片改官方背包格：金色描边 + 双层图标框 + 库存水位条 + 悬停抬升
       ④ 本段合计加「增/减比例条」；页脚加装帧
    ⚠️ 本块必须整体位于样式表末尾（templates/capture_report.css 之后），
@@ -546,7 +546,7 @@ export const REPORT_CARD_STYLE = `
 </style>
 
 <style id="final-2026-12-06">
-/* ① 仪表盘：今日之星 : 养成进度 = 1 : 1.55（分类构成已移除） */
+/* ① 仪表盘：变化之最 : 养成进度 = 1 : 1.55（分类构成已移除） */
 .dash{grid-template-columns:1fr 1.55fr!important}
 /* ② 分类构成：细实心金条，无轨道、无把柄、无渐变 */
 .ct{background:none!important;box-shadow:none!important;height:8px!important;border-radius:0!important}
@@ -557,9 +557,31 @@ export const REPORT_CARD_STYLE = `
 .csum-bar{display:none!important}
 /* ③-0 没有图标时不留空槽（家具等图标库里没有的物品） */
 .card .cico:empty{display:none}
-/* ③-1 今日之星：把「现有 N」压到数字下方单独一行，避免窄卡里被拆成两行 */.star .sv{display:flex;flex-direction:column;align-items:flex-start;gap:1px}
+/* ③-1 变化之最：把「现有 N」压到数字下方单独一行，避免窄卡里被拆成两行 */.star .sv{display:flex;flex-direction:column;align-items:flex-start;gap:1px}
 .star .sv small{display:block;margin-left:0;white-space:nowrap;font-size:11px;
                 line-height:1.35;color:#8A7E68;letter-spacing:.02em}
+/* ③-2 变化之最 TOP5（时间跨度 ≥ 7 天）：收获最多、消耗最多各列前五 */
+.tops{display:flex;gap:12px;align-items:stretch}
+.top{flex:1;min-width:0;padding:9px 11px 9px;border-radius:12px;
+     background:linear-gradient(180deg,#FFFFFF 0%,#FBF6EA 100%);
+     border:1px solid #E9DDC4;box-shadow:0 2px 6px rgba(122,101,68,.08)}
+.top-h{display:flex;align-items:center;justify-content:space-between;gap:6px;margin-bottom:6px}
+.top-h .sk{font-size:10.5px;letter-spacing:.14em;color:#A2957C}
+.top-h em{font-style:normal;font-size:9.5px;font-weight:800;letter-spacing:.06em;color:#B49566;
+          padding:1px 6px 2px;border-radius:999px;background:rgba(201,174,121,.16);line-height:1.3}
+.top ol{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:5px}
+.top li{display:flex;align-items:center;gap:6px;min-width:0;padding-top:5px;border-top:1px solid rgba(201,174,121,.18)}
+.top li:first-child{border-top:0;padding-top:0}
+.top .ti{flex:0 0 24px;width:24px;height:24px;border-radius:6px;overflow:hidden;
+         box-shadow:0 0 0 1px #DFD0B0,0 0 0 2px #FFFDF7,0 2px 4px rgba(122,102,70,.18)}
+.top .ti img{width:100%;height:100%;object-fit:cover;display:block}
+.top .tn{flex:1;min-width:0;font-size:11.5px;font-weight:700;color:#333B48;line-height:1.3;
+         overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.top .tv{flex:none;font-size:12.5px;font-weight:800;letter-spacing:.2px;white-space:nowrap;
+         font-variant-numeric:tabular-nums}
+.top.up .tv{color:#2C7350}
+.top.dn .tv{color:#9B3A2D}
+.top-none{font-size:12px;color:#A2957C;padding:6px 0 4px}
 /* ④ 养成与活动块 */
 /* ★ 2026-12-11：原 .pgrid4b 四格存量（已持有角色/满好感度/圣遗物满级/成就总数）
    按用户要求整行去掉，换成下面 .evts 的变化流水。.pgrid4b 系列样式保留，
@@ -623,7 +645,7 @@ export const REPORT_CARD_STYLE = `
   .csec-h .cava{height:50px;margin-left:8px}
   .csec-h .ctitle{font-size:14px;padding:5px 12px;margin-left:7px;white-space:nowrap}
   .csec-h .ccnt{font-size:10px;margin-right:8px;padding-left:6px;white-space:nowrap}
-  .stars{flex-direction:column!important}
+  .stars,.tops{flex-direction:column!important}
   .star{width:100%}
   .pgrid4b{grid-template-columns:repeat(2,1fr)}
 }

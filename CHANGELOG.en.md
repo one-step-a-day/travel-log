@@ -12,11 +12,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - A Travel Log page on the bag view: pick two snapshots and export a web page, an xlsx workbook and section images to the Desktop in one click.
 - The travel log font picker lists the fonts installed on this PC and adds a "most used" choice; the keep-days picker shows a hover note while a finite limit is set.
+- The travel log's growth block gains a "Quests" row: comparing the start and end snapshots, it lists the Archon Quests, story quests, world quests and hangouts finished in between (with progress noted for those under way), with its own category icon.
 
 ### Changed
 
 - 3206 item icons and 18 anniversary header illustrations are bundled into the app; the header rotates on every export and is cropped around its focal point.
-- Renamed the app to Wangyue · Travel Log and disabled auto update; removed the "active days" line, the original author wording and the source line above the report.
+- Renamed the app to Travel Log and disabled auto update; removed the "active days" line, the original author wording and the source line above the report.
+- Unified the brand as Travel Log: dropped the "Wangyue ·" prefix from the window title, tray menu, product name, desktop executable name, UI wording and the workbook's source note.
+- Renamed the travel log's "Today's Stars" panel to "Top changes" (the span is picked by hand now), and the empty-change notice now reads "No growth or activity changes in this span".
+- The travel log's output picker now ticks only the report page by default; the workbook, section images and full-page images stay unticked until asked for.
+- On spans of seven days or more the travel log's "Top changes" panel lists the top five gains and the top five spends (currencies excluded); shorter spans keep one of each.
 
 ### Fixed
 

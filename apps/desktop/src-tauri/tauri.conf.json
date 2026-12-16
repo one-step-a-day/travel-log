@@ -1,6 +1,6 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
-  "productName": "\u671b\u6708\u00b7\u65c5\u884c\u65e5\u5fd7",
+  "productName": "\u65c5\u884c\u65e5\u5fd7",
   "identifier": "local.wangyue.bagstat",
   "build": {
     "frontendDist": "../dist",
@@ -12,7 +12,7 @@
     "windows": [
       {
         "label": "main",
-        "title": "Moongazer Bagstat",
+        "title": "\u65c5\u884c\u65e5\u5fd7",
         "width": 1280,
         "height": 800,
         "minWidth": 900,

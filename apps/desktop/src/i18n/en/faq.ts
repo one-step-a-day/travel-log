@@ -11,7 +11,7 @@ export const faq: Text["faq"] = {
     {
       question: 'Auto sync stays at "Waiting to enter Teyvat" with an accelerator on?',
       answer: [
-        "Auto sync reads the network data between the game and its server. Some accelerators send the game's data along another path, where Moongazer cannot read it. Try these in turn:",
+        "Auto sync reads the network data between the game and its server. Some accelerators send the game's data along another path, where Travel Log cannot read it. Try these in turn:",
         [
           "Switch the accelerator to another mode (such as routing, process or network adapter mode), then quit the game completely, start it again and log in.",
           "In Settings → Auto sync → Reading method, pick Npcap and install Npcap as prompted, then return to the title screen and enter again.",
@@ -32,7 +32,7 @@ export const faq: Text["faq"] = {
       question: 'Auto sync shows "This login was not read"?',
       answer: [
         "Auto sync was turned on while you were already in the game, or this login's data could not be read. Return to the game's title screen and enter again.",
-        'If it still shows after that, quit the game completely, turn on auto sync in Moongazer, and start the game and log in once it shows "Waiting for the game".',
+        'If it still shows after that, quit the game completely, turn on auto sync in Travel Log, and start the game and log in once it shows "Waiting for the game".',
       ],
     },
     {
@@ -44,14 +44,14 @@ export const faq: Text["faq"] = {
     {
       question: "Where is the data stored? How do I back it up or move it to a new PC?",
       answer: [
-        'Go to Settings → Data and click "Open folder". Quit Moongazer and copy the whole folder to make a backup.',
-        "To move to a new PC, install Moongazer there, open its data folder the same way, quit Moongazer and replace that folder with your backup. The installed version can also change its data location here.",
+        'Go to Settings → Data and click "Open folder". Quit Travel Log and copy the whole folder to make a backup.',
+        "To move to a new PC, install Travel Log there, open its data folder the same way, quit Travel Log and replace that folder with your backup. The installed version can also change its data location here.",
       ],
     },
     {
       question: "What if my antivirus warns about it or blocks it?",
       answer: [
-        "Moongazer has no digital signature, and its sync helper reads network data with administrator rights, so some antivirus programs may warn about it. Whether to allow it is your decision; the project page describes how to verify the downloaded file.",
+        "Travel Log has no digital signature, and its sync helper reads network data with administrator rights, so some antivirus programs may warn about it. Whether to allow it is your decision; the project page describes how to verify the downloaded file.",
       ],
     },
   ],

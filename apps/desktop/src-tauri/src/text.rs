@@ -43,10 +43,10 @@ pub struct Sync {
 
 const ZH: Text = Text {
     hutao_restart_login: "胡桃通行证登录已结束。请回到设置，重新开始恢复祈愿备份。",
-    app_name: "望月·旅行日志",
+    app_name: "旅行日志",
     test_build: "测试版",
-    tray_open: "打开望月·旅行日志",
-    tray_quit: "退出望月·旅行日志",
+    tray_open: "打开旅行日志",
+    tray_quit: "退出旅行日志",
     sync: Sync {
         off: "自动同步：未开启",
         starting: "自动同步：正在开启",
@@ -81,10 +81,10 @@ const ZH: Text = Text {
 
 const EN: Text = Text {
     hutao_restart_login: "The Hutao Passport sign-in has ended. Return to Settings and start wish restoration again.",
-    app_name: "Moongazer Bagstat",
+    app_name: "Travel Log",
     test_build: "Test build",
-    tray_open: "Open Moongazer Bagstat",
-    tray_quit: "Quit Moongazer Bagstat",
+    tray_open: "Open Travel Log",
+    tray_quit: "Quit Travel Log",
     sync: Sync {
         off: "Auto sync: off",
         starting: "Auto sync: starting",

@@ -38,7 +38,7 @@ export const wishes: Text["wishes"] = {
     total: (count: number) => (count === 1 ? "Pulled once" : `Pulled ${n(count)} times`),
   },
   noAccount:
-    "Import or sync account data first. Wish history is kept per account, so Moongazer needs to know the account.",
+    "Import or sync account data first. Wish history is kept per account, so Travel Log needs to know the account.",
   noUid: "This snapshot has no UID, so its wish history cannot be kept.",
   loadFailed: "Failed to read the wish history",
   pools: {
@@ -130,7 +130,7 @@ export const wishes: Text["wishes"] = {
     notUigf: "This is not a UIGF file",
     oldVersion: (version: string) => `UIGF ${version} is not supported; only v2 to v4 are`,
     noGenshin: "The file has no Genshin Impact wish history",
-    noMatch: "None of the file's accounts is in Moongazer; nothing was imported",
+    noMatch: "None of the file's accounts is in Travel Log; nothing was imported",
     importFailed: "Import failed",
     misfiled: (count: number) =>
       `${counted(count, "record")} belong to Character Event Wish-2; the file has them as Character Event Wish`,
@@ -145,7 +145,7 @@ export const wishes: Text["wishes"] = {
   importDialog: {
     title: "Choose the accounts to import",
     line: (uid: string, count: number) => `UID ${uid} · ${counted(count, "record")}`,
-    unknown: "Not in Moongazer; skipped",
+    unknown: "Not in Travel Log; skipped",
     confirm: "Import",
     cancel: "Cancel",
   },
@@ -231,7 +231,7 @@ export const wishes: Text["wishes"] = {
     counts: (ordinary: number, ugc: number) =>
       `Genshin Impact: ${n(ordinary)} records · Miliastra Wonderland: ${n(ugc)} records`,
     warning:
-      "This permanently deletes these records from Moongazer. Other UIDs, account snapshots, cloud backups and exported files are not affected.",
+      "This permanently deletes these records from Travel Log. Other UIDs, account snapshots, cloud backups and exported files are not affected.",
     backup: "To keep a copy, cancel and export a UIGF file first.",
     keyword: "DELETE",
     instruction: (word: string) => `Type ${word} to confirm`,
@@ -298,9 +298,9 @@ export const wishes: Text["wishes"] = {
     autoTitle: "Read from the game (recommended)",
     steps: [
       'Turn on "Read the wish history" below',
-      "Start Moongazer's auto sync and enter the game",
+      "Start Travel Log's auto sync and enter the game",
       'Open "Wish → History" in the game once',
-      "Back in Moongazer, click Update records",
+      "Back in Travel Log, click Update records",
     ],
     autoNote:
       "Reading uses the temporary key the game sends to reach the official wish history service online. The key stays in memory only, is never written to files or logs, and expires after about a day.",
@@ -308,7 +308,7 @@ export const wishes: Text["wishes"] = {
     importBody:
       'UIGF v2 to v4 files are supported, such as those saved with "Save records…" in Teyvat.me Capture. They can add records older than the game still shows.',
     footnote:
-      "The game shows only about the last 6 months; once read or imported, Moongazer keeps them.",
+      "The game shows only about the last 6 months; once read or imported, Travel Log keeps them.",
   },
   autoReadSwitch: "Read the wish history",
   calc: {

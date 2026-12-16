@@ -101,7 +101,7 @@ export const hutao: Text["hutao"] = {
   unavailable: kind => `Some or all tables for ${kind} could not be read.`,
   skipped: n => `${n} unreadable or unsupported ${n === "1" ? "record" : "records"} skipped`,
   unknownItems: n =>
-    `${n} wish ${n === "1" ? "record names an item" : "records name items"} this version does not know yet; update Moongazer to recognize them`,
+    `${n} wish ${n === "1" ? "record names an item" : "records name items"} this version does not know yet; update Travel Log to recognize them`,
   resultLine: (added, known, skipped) =>
     `${added} added · ${known} already present · ${skipped} skipped`,
   viewWishes: "View wishes",
@@ -123,7 +123,8 @@ export const hutao: Text["hutao"] = {
     browserHelp:
       "Sign in and grant access in your system browser. If your account is already authorized, you can view your backups directly.",
     login: "Continue with Hutao Passport",
-    loggingIn: "Checking your account. If a browser opens, approve access and return to Moongazer.",
+    loggingIn:
+      "Checking your account. If a browser opens, approve access and return to Travel Log.",
     choose: "Select the Genshin Impact UIDs to restore",
     empty: "This Hutao Passport account has no wish backups to restore.",
     reauthorize: "Authorize again in browser",
@@ -139,7 +140,7 @@ export const hutao: Text["hutao"] = {
         "Access to read wish backups was not granted. Sign in again to grant access.",
       rateLimited: "Too many requests. Wait before trying again.",
       protocolConflict:
-        "This copy cannot receive sign-in callbacks. Start sign-in from the registered Moongazer copy, or reinstall it.",
+        "This copy cannot receive sign-in callbacks. Start sign-in from the registered Travel Log copy, or reinstall it.",
       credentialStore:
         "Could not access the system credential store. Check your Windows sign-in and try again.",
       sessionExpired: "The Hutao Passport session expired. Sign in again.",

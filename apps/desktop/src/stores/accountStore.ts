@@ -85,7 +85,7 @@ type AccountState = {
   bagstatDaily: boolean
   /**
    * Which of the report's products a run writes; the page itself is always
-   * written.
+   * written. Only the page is on by default, and the rest are ticked by hand.
    */
   bagstatProducts: { book: boolean; sections: boolean; preview: boolean; small: boolean }
   /** The font the report asks for: `system`, `most-used`, or a family installed here. */
@@ -121,7 +121,7 @@ export const useAccountStore = create<AccountState>((set, get) => ({
   bagstatStartId: null,
   bagstatEndId: null,
   bagstatDaily: true,
-  bagstatProducts: { book: true, sections: true, preview: true, small: false },
+  bagstatProducts: { book: false, sections: false, preview: false, small: false },
   bagstatFont: "system",
 
   select(id) {

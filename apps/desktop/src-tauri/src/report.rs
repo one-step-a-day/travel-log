@@ -411,6 +411,7 @@ mod tests {
             // The categories of the 养成与活动 rows, by the label they wear.
             "ev/角色",
             "ev/成就",
+            "ev/任务",
         ] {
             assert!(asset(key).is_some(), "{key} is missing");
         }

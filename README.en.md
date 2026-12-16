@@ -1,4 +1,4 @@
-# Wangyue · Travel Log (Moongazer travel-log fork)
+# Travel Log (Moongazer travel-log fork)
 
 [简体中文](README.md)
 
