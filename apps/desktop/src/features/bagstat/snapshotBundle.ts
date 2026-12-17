@@ -32,9 +32,14 @@ export function defaultExportIds(
   )
 }
 
-/** The time points ticked when a found bundle is shown: every one this device does not hold yet. */
+/** A time point this device can take in: not here yet, and not past the keep-days limit. */
+export function importable(point: { existing: boolean; expiring?: boolean }): boolean {
+  return !point.existing && !point.expiring
+}
+
+/** The time points ticked when a found bundle is shown: every one this device can take in. */
 export function defaultImportIndices(
-  snapshots: readonly { index: number; existing: boolean }[],
+  snapshots: readonly { index: number; existing: boolean; expiring?: boolean }[],
 ): number[] {
-  return snapshots.filter(point => !point.existing).map(point => point.index)
+  return snapshots.filter(importable).map(point => point.index)
 }

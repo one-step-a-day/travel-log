@@ -654,10 +654,13 @@ export const zh = {
     scanning: "正在检索…",
     scanFailed: "检查可导入数据失败",
     noImport:
-      "当前设备没有检测到可导入的快照数据：把导出的快照文件（旅行日志快照_*.json）放到桌面后再点「导入快照」",
+      "当前设备没有检测到可导入的快照数据：把导出的快照文件（旅行日志快照_*.json）放到桌面、下载或文档文件夹后再点「导入快照」",
     foundBundles: "桌面上的导出文件",
     bundleSummary: (total: number, fresh: number) => `共 ${total} 个时间点，其中 ${fresh} 个可导入`,
     alreadySaved: "已存在",
+    expiringTag: "超出保留期限",
+    expiringWarning: (days: number, count: number) =>
+      `已设置最大保存天数（最近 ${days} 天）：有 ${count} 个时间点早于该期限，导入后会被立即删除，不能勾选。`,
     importConfirm: (count: number) => `导入（${count} 个）`,
     importing: "正在导入…",
     importDone: (added: number, skipped: number) =>

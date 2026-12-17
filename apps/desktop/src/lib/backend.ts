@@ -346,15 +346,22 @@ export type BundlePoint = {
   uid: number | null
   /** This device already holds a snapshot with the same content. */
   existing: boolean
+  /** Read before the stored keep-days limit: importing it would delete it right away. */
+  expiring: boolean
 }
 
-/** A snapshot bundle file found on the desktop by the import scan. */
+/** A snapshot bundle file found on this device by the import scan. */
 export type FoundBundle = {
   path: string
   name: string
+  /** The folder it sits in (Desktop, Downloads, ...), to tell same-named files apart. */
+  folder: string
   exportedAt: number
   snapshots: BundlePoint[]
 }
+
+/** What the import scan found: the bundles, and the keep-days limit they were judged against. */
+export type BundleScan = { keepDays: number | null; bundles: FoundBundle[] }
 
 function parseBundlePoint(value: unknown): BundlePoint {
   if (
@@ -362,11 +369,38 @@ function parseBundlePoint(value: unknown): BundlePoint {
     isNumber(value.index) &&
     isNumber(value.takenAt) &&
     isNullableNumber(value.uid) &&
-    typeof value.existing === "boolean"
+    typeof value.existing === "boolean" &&
+    typeof value.expiring === "boolean"
   ) {
-    return { index: value.index, takenAt: value.takenAt, uid: value.uid, existing: value.existing }
+    return {
+      index: value.index,
+      takenAt: value.takenAt,
+      uid: value.uid,
+      existing: value.existing,
+      expiring: value.expiring,
+    }
   }
   throw protocolError("snapshot bundle point")
+}
+
+function parseFoundBundle(item: unknown): FoundBundle {
+  if (
+    isRecord(item) &&
+    typeof item.path === "string" &&
+    typeof item.name === "string" &&
+    typeof item.folder === "string" &&
+    isNumber(item.exportedAt) &&
+    Array.isArray(item.snapshots)
+  ) {
+    return {
+      path: item.path,
+      name: item.name,
+      folder: item.folder,
+      exportedAt: item.exportedAt,
+      snapshots: item.snapshots.map(parseBundlePoint),
+    }
+  }
+  throw protocolError("snapshot bundles")
 }
 
 /**
@@ -388,29 +422,17 @@ export async function exportSnapshotBundle(ids: number[], fileName: string) {
 }
 
 /**
- * The snapshot bundles on the desktop whose names start with `prefix`, newest
- * first; every time point says whether this device already has its content.
+ * The snapshot bundles on this device (desktop, downloads and documents)
+ * whose names start with `prefix`, newest first; every time point says
+ * whether this device already has its content or would drop it as past the
+ * keep-days limit.
  */
-export async function scanSnapshotBundles(prefix: string): Promise<FoundBundle[]> {
+export async function scanSnapshotBundles(prefix: string): Promise<BundleScan> {
   const value = await call("scan_snapshot_bundles", { prefix })
-  if (!Array.isArray(value)) throw protocolError("snapshot bundles")
-  return value.map(item => {
-    if (
-      isRecord(item) &&
-      typeof item.path === "string" &&
-      typeof item.name === "string" &&
-      isNumber(item.exportedAt) &&
-      Array.isArray(item.snapshots)
-    ) {
-      return {
-        path: item.path,
-        name: item.name,
-        exportedAt: item.exportedAt,
-        snapshots: item.snapshots.map(parseBundlePoint),
-      }
-    }
-    throw protocolError("snapshot bundles")
-  })
+  if (isRecord(value) && isNullableNumber(value.keepDays) && Array.isArray(value.bundles)) {
+    return { keepDays: value.keepDays, bundles: value.bundles.map(parseFoundBundle) }
+  }
+  throw protocolError("snapshot bundles")
 }
 
 /** Saves the chosen time points (by bundle index); says how many were added and how many were here already. */

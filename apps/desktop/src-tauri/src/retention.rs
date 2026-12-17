@@ -15,7 +15,7 @@ use tauri::State;
 use crate::snapshots::{SnapshotError, Storage, now_ms};
 
 /// The setting that holds the most days of snapshots; empty keeps them all.
-const KEY: &str = "snapshot_keep_days";
+pub(crate) const KEY: &str = "snapshot_keep_days";
 
 /// A day in milliseconds.
 const DAY_MS: i64 = 24 * 60 * 60 * 1000;
@@ -68,8 +68,15 @@ pub fn enforce(storage: &Storage) {
 }
 
 /// The stored limit; `None` keeps every snapshot.
-fn keep_days(storage: &Storage) -> Option<u32> {
+pub fn keep_days(storage: &Storage) -> Option<u32> {
     storage.setting(KEY)?.trim().parse().ok()
+}
+
+/// Snapshots read before this time are past the stored keep-days limit;
+/// `None` while every snapshot is kept.
+pub fn expires_before(storage: &Storage) -> Option<i64> {
+    let days = keep_days(storage)?;
+    Some(now_ms() - i64::from(days) * DAY_MS)
 }
 
 /// The snapshots `ids` names that are listed, deleted; how many they were.

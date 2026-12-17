@@ -11,8 +11,8 @@ import { NoteTip } from "@/components/NoteTip"
 import { text } from "@/i18n"
 import {
   type BundlePoint,
+  type BundleScan,
   exportSnapshotBundle,
-  type FoundBundle,
   importSnapshotBundle,
   type Snapshot,
   scanSnapshotBundles,
@@ -20,7 +20,7 @@ import {
 } from "@/lib/backend"
 import { cn } from "@/lib/cn"
 import { useSnapshotStore } from "@/stores/snapshotStore"
-import { bundleTag, defaultExportIds, defaultImportIndices } from "./snapshotBundle"
+import { bundleTag, defaultExportIds, defaultImportIndices, importable } from "./snapshotBundle"
 import { dayGroups, spanOptions } from "./spanRows"
 
 const t = text.bagstat
@@ -45,7 +45,7 @@ type Props = {
 /** The export and import buttons of the page header, with their pick dialogs. */
 export function SnapshotTransfer({ readable, startId, endId, onNotice }: Props) {
   const [exportOpen, setExportOpen] = useState(false)
-  const [found, setFound] = useState<FoundBundle[] | null>(null)
+  const [found, setFound] = useState<BundleScan | null>(null)
   const [scanning, setScanning] = useState(false)
   const scanningRef = useRef(false)
 
@@ -54,20 +54,20 @@ export function SnapshotTransfer({ readable, startId, endId, onNotice }: Props) 
     setExportOpen(true)
   }
 
-  // Import first asks what this device holds: a desktop with no exported
+  // Import first asks what this device holds: a device with no exported
   // bundle is told so instead of opening an empty picker.
   const startImport = async () => {
     if (scanningRef.current) return
     scanningRef.current = true
     setScanning(true)
     try {
-      const bundles = await scanSnapshotBundles(t.snapshotPrefix)
-      if (bundles.length === 0) {
+      const scan = await scanSnapshotBundles(t.snapshotPrefix)
+      if (scan.bundles.length === 0) {
         onNotice({ tone: "warn", detail: t.noImport })
         return
       }
       onNotice(null)
-      setFound(bundles)
+      setFound(scan)
     } catch (error) {
       onNotice({ tone: "err", detail: `${t.scanFailed} · ${toBackendError(error).message}` })
     } finally {
@@ -205,15 +205,15 @@ function ExportDialog({ open, onClose, readable, startId, endId, onNotice }: Exp
 }
 
 type ImportProps = {
-  /** The bundles the desktop held when import was pressed; null closes the dialog. */
-  found: FoundBundle[] | null
+  /** The bundles the device held when import was pressed; null closes the dialog. */
+  found: BundleScan | null
   onClose: () => void
   onNotice: (notice: TransferNotice | null) => void
 }
 
-/** Picks which time points of the bundles found on the desktop come into this device. */
+/** Picks which time points of the bundles found on this device come into it. */
 function ImportDialog({ found, onClose, onNotice }: ImportProps) {
-  const [shown, setShown] = useState<FoundBundle[] | null>(found)
+  const [shown, setShown] = useState<BundleScan | null>(found)
   const [bundleIndex, setBundleIndex] = useState(0)
   const [ticked, setTicked] = useState<ReadonlySet<number>>(new Set())
   const [busy, setBusy] = useState(false)
@@ -222,11 +222,12 @@ function ImportDialog({ found, onClose, onNotice }: ImportProps) {
   if (found !== null && found !== shown) {
     setShown(found)
     setBundleIndex(0)
-    setTicked(new Set(defaultImportIndices(found[0]?.snapshots ?? [])))
+    setTicked(new Set(defaultImportIndices(found.bundles[0]?.snapshots ?? [])))
     busyRef.current = false
     setBusy(false)
   }
-  const bundles = shown ?? []
+  const bundles = shown?.bundles ?? []
+  const keepDays = shown?.keepDays ?? null
   const bundle = bundles[bundleIndex]
   const rows = useMemo(() => {
     if (!bundle) return []
@@ -243,6 +244,17 @@ function ImportDialog({ found, onClose, onNotice }: ImportProps) {
   const held = useMemo(
     () =>
       new Set((bundle?.snapshots ?? []).filter(point => point.existing).map(point => point.index)),
+    [bundle],
+  )
+  // Past the keep-days limit and not here yet: importing them would delete
+  // them the moment they land, so the dialog warns and leaves them unticked.
+  const expired = useMemo(
+    () =>
+      new Set(
+        (bundle?.snapshots ?? [])
+          .filter(point => !point.existing && point.expiring)
+          .map(point => point.index),
+      ),
     [bundle],
   )
   const pickable = bundle ? defaultImportIndices(bundle.snapshots) : []
@@ -300,7 +312,7 @@ function ImportDialog({ found, onClose, onNotice }: ImportProps) {
                   options={bundles.map((item, index) => ({
                     value: String(index),
                     label: item.name,
-                    hint: t.bundleSummary(item.snapshots.length, freshCount(item.snapshots)),
+                    hint: `${item.folder} · ${t.bundleSummary(item.snapshots.length, importableCount(item.snapshots))}`,
                   }))}
                   onChange={selectBundle}
                 />
@@ -308,15 +320,26 @@ function ImportDialog({ found, onClose, onNotice }: ImportProps) {
               {bundle && (
                 <>
                   <p className="text-muted">
-                    {bundles.length === 1 ? `${bundle.name} · ` : ""}
-                    {t.bundleSummary(bundle.snapshots.length, freshCount(bundle.snapshots))}
+                    {`${bundle.name} · ${bundle.folder} · `}
+                    {t.bundleSummary(bundle.snapshots.length, importableCount(bundle.snapshots))}
                   </p>
+                  {keepDays !== null && expired.size > 0 && (
+                    <p className="rounded-[8px] border border-(--warn)/45 bg-[color-mix(in_oklab,var(--warn)_9%,var(--surface))] px-2.5 py-2 text-[12px] leading-relaxed">
+                      {t.expiringWarning(keepDays, expired.size)}
+                    </p>
+                  )}
                   <PickBar
                     picked={t.pickedCount(ticked.size)}
                     onAll={() => setTicked(new Set(pickable))}
                     onNone={() => setTicked(new Set())}
                   />
-                  <PickList groups={groups} ticked={ticked} held={held} onToggle={toggle} />
+                  <PickList
+                    groups={groups}
+                    ticked={ticked}
+                    held={held}
+                    expired={expired}
+                    onToggle={toggle}
+                  />
                 </>
               )}
             </AlertDialog.Body>
@@ -339,9 +362,9 @@ function ImportDialog({ found, onClose, onNotice }: ImportProps) {
   )
 }
 
-/** Time points of a found bundle this device does not hold yet. */
-function freshCount(snapshots: readonly BundlePoint[]): number {
-  return snapshots.filter(point => !point.existing).length
+/** Time points of a found bundle this device can take in. */
+function importableCount(snapshots: readonly BundlePoint[]): number {
+  return snapshots.filter(importable).length
 }
 
 type PickBarProps = { picked: string; onAll: () => void; onNone: () => void }
@@ -374,11 +397,13 @@ type PickListProps = {
   ticked: ReadonlySet<number>
   /** Values this device already holds: shown, unticked and not pickable. */
   held?: ReadonlySet<number>
+  /** Values past the keep-days limit: shown, unticked and not pickable. */
+  expired?: ReadonlySet<number>
   onToggle: (value: number, checked: boolean) => void
 }
 
 /** The time points as rows under their day headings, each a checkbox. */
-function PickList({ groups, ticked, held, onToggle }: PickListProps) {
+function PickList({ groups, ticked, held, expired, onToggle }: PickListProps) {
   return (
     <div className="flex flex-col gap-2">
       {groups.map(group => (
@@ -387,13 +412,15 @@ function PickList({ groups, ticked, held, onToggle }: PickListProps) {
           {group.rows.map(row => {
             const value = Number(row.value)
             const already = held?.has(value) ?? false
-            const checked = !already && ticked.has(value)
+            const past = !already && (expired?.has(value) ?? false)
+            const blocked = already || past
+            const checked = !blocked && ticked.has(value)
             return (
               <label
                 key={row.value}
                 className={cn(
                   "group flex h-8 items-center gap-2.5 rounded-[8px] px-2",
-                  already
+                  blocked
                     ? "cursor-default opacity-55"
                     : "cursor-pointer hover:bg-(--field-background)",
                 )}
@@ -402,7 +429,7 @@ function PickList({ groups, ticked, held, onToggle }: PickListProps) {
                   type="checkbox"
                   className="sr-only"
                   checked={checked}
-                  disabled={already}
+                  disabled={blocked}
                   onChange={event => onToggle(value, event.currentTarget.checked)}
                 />
                 <TickBox checked={checked} />
@@ -412,8 +439,10 @@ function PickList({ groups, ticked, held, onToggle }: PickListProps) {
                     {row.badge}
                   </span>
                 )}
-                {already && (
-                  <span className="ml-auto text-[11px] text-muted">{t.alreadySaved}</span>
+                {(already || past) && (
+                  <span className="ml-auto text-[11px] text-muted">
+                    {already ? t.alreadySaved : t.expiringTag}
+                  </span>
                 )}
               </label>
             )

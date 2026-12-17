@@ -14,7 +14,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The travel log font picker lists the fonts installed on this PC and adds a "most used" choice; the keep-days picker shows a hover note while a finite limit is set.
 - The travel log's growth block gains a "Quests" row: comparing the start and end snapshots, it lists the Archon Quests, story quests, world quests and hangouts finished in between (with progress noted for those under way), with its own category icon.
 - The artifact, achievement and quest rows of the growth block gain a "view details" button (collapsed by default): it opens the icons and stats of newly maxed artifacts, the titles and summaries of new achievements, and the kinds, names and summaries of new quests.
-- The Travel Log page gains "Export snapshots" and "Import snapshots": exporting ticks any snapshot time points (the current span's two ends by default) and writes one bundle file to the Desktop; importing first checks the Desktop for bundled files, says so when this device has none, and otherwise lists every time point (those already saved are marked and cannot be ticked) to bring in with their original read times.
+- The Travel Log page gains "Export snapshots" and "Import snapshots": exporting ticks any snapshot time points (the current span's two ends by default) and writes one bundle file to the Desktop; importing first looks through the Desktop, Downloads and Documents for bundled files, says so when this device has none, and otherwise lists every time point: those already saved, or older than the keep-days limit (which would be deleted right after import), are marked and cannot be ticked; the ticked ones come in with their original read times.
 
 ### Changed
 

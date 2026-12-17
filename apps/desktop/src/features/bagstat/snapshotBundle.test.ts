@@ -4,7 +4,7 @@
 
 import { describe, expect, it } from "vitest"
 import { text } from "@/i18n"
-import { bundleTag, defaultExportIds, defaultImportIndices } from "./snapshotBundle"
+import { bundleTag, defaultExportIds, defaultImportIndices, importable } from "./snapshotBundle"
 
 const t = text.bagstat
 const at = (day: number, hour: number, minute = 0, second = 0) =>
@@ -51,5 +51,15 @@ describe("the ticks a dialog opens with", () => {
         { index: 2, existing: false },
       ]),
     ).toEqual([1, 2])
+  })
+
+  it("leaves out time points past the keep-days limit, which importing would delete at once", () => {
+    const points = [
+      { index: 0, existing: false, expiring: true },
+      { index: 1, existing: false, expiring: false },
+      { index: 2, existing: true, expiring: false },
+    ]
+    expect(defaultImportIndices(points)).toEqual([1])
+    expect(points.map(importable)).toEqual([false, true, false])
   })
 })

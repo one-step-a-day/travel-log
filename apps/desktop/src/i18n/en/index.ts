@@ -671,10 +671,13 @@ export const en: Text = {
     scanning: "Searching…",
     scanFailed: "Checking for importable data failed",
     noImport:
-      "No importable snapshot data was found on this device: put the exported file (旅行日志快照_*.json) on the Desktop, then press Import snapshots again",
+      "No importable snapshot data was found on this device: put the exported file (旅行日志快照_*.json) on the Desktop, in Downloads or in Documents, then press Import snapshots again",
     foundBundles: "Exported files on the Desktop",
     bundleSummary: (total: number, fresh: number) => `${total} time points, ${fresh} importable`,
     alreadySaved: "Already saved",
+    expiringTag: "Past keep limit",
+    expiringWarning: (days: number, count: number) =>
+      `Keep-at-most is set to the last ${days} days: ${count} time points are older than that and would be deleted right after import, so they cannot be ticked.`,
     importConfirm: (count: number) => `Import (${count})`,
     importing: "Importing…",
     importDone: (added: number, skipped: number) =>

@@ -3,8 +3,9 @@
 
 //! Snapshot bundles: chosen snapshots' read times and the exports behind
 //! them, written to the desktop as one JSON file, and brought back on another
-//! device. Import looks for those files on the desktop itself, so a device
-//! with none is told apart before the user picks anything.
+//! device. Import looks for those files on this device itself (desktop,
+//! downloads and documents), so a device with none is told apart before the
+//! user picks anything.
 
 use std::collections::HashSet;
 use std::fmt::Write as _;
@@ -64,16 +65,30 @@ pub struct BundlePoint {
     pub uid: Option<u64>,
     /// This device already holds a snapshot with the same content.
     pub existing: bool,
+    /// Read before the stored keep-days limit: importing it would delete it
+    /// right away, so the page leaves it out.
+    pub expiring: bool,
 }
 
-/// A bundle file found on the desktop.
+/// A bundle file found on this device.
 #[derive(Debug, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct FoundBundle {
     pub path: String,
     pub name: String,
+    /// The folder it sits in, to tell same-named files apart.
+    pub folder: String,
     pub exported_at: i64,
     pub snapshots: Vec<BundlePoint>,
+}
+
+/// What the import scan found: the bundles, and the keep-days limit they
+/// were judged against (`None` while every snapshot is kept).
+#[derive(Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct BundleScan {
+    pub keep_days: Option<u32>,
+    pub bundles: Vec<FoundBundle>,
 }
 
 /// How many of the chosen time points were saved, and how many were here already.
@@ -97,16 +112,21 @@ pub async fn export_snapshot_bundle(
     write_bundle(&storage, &ids, &desktop, &file_name)
 }
 
-/// The bundles on the desktop whose names start with `prefix`, newest first;
-/// each time point says whether this device already has its content.
+/// The bundles in the folders this device holds them in whose names start
+/// with `prefix`, newest first; each time point says whether this device
+/// already has its content, or would drop it as past the keep-days limit.
 #[tauri::command]
 pub async fn scan_snapshot_bundles(
     app: AppHandle,
     storage: State<'_, Storage>,
     prefix: String,
-) -> Result<Vec<FoundBundle>, SnapshotError> {
-    let desktop = desktop_dir(&app)?;
-    scan_bundles(&storage, &desktop, &prefix)
+) -> Result<BundleScan, SnapshotError> {
+    let dirs = scan_dirs(&app);
+    let bundles = scan_bundles(&storage, &dirs, &prefix)?;
+    Ok(BundleScan {
+        keep_days: crate::retention::keep_days(&storage),
+        bundles,
+    })
 }
 
 /// Saves the chosen time points (by their index in the bundle) of the bundle
@@ -124,6 +144,25 @@ fn desktop_dir(app: &AppHandle) -> Result<PathBuf, SnapshotError> {
     app.path()
         .desktop_dir()
         .map_err(|err| SnapshotError::Save(err.to_string()))
+}
+
+/// The folders the import scan looks through: the desktop, where exports
+/// land, then the user's downloads and documents. Missing ones are left out.
+fn scan_dirs(app: &AppHandle) -> Vec<PathBuf> {
+    let path = app.path();
+    [path.desktop_dir(), path.download_dir(), path.document_dir()]
+        .into_iter()
+        .filter_map(Result::ok)
+        .collect()
+}
+
+/// The name of the folder a bundle sits in.
+fn folder_name(path: &Path) -> String {
+    path.parent()
+        .and_then(|parent| parent.file_name())
+        .and_then(|name| name.to_str())
+        .unwrap_or_default()
+        .to_owned()
 }
 
 /// Reads and checks a bundle file; `None` for anything else, or a bundle of
@@ -254,28 +293,44 @@ fn write_bundle(
 
 fn scan_bundles(
     storage: &Storage,
-    desktop: &Path,
+    dirs: &[PathBuf],
     prefix: &str,
 ) -> Result<Vec<FoundBundle>, SnapshotError> {
     if prefix.is_empty() {
         return Ok(Vec::new());
     }
-    let Ok(reading) = std::fs::read_dir(desktop) else {
-        return Ok(Vec::new());
-    };
-    let mut paths: Vec<PathBuf> = reading
-        .flatten()
-        .map(|entry| entry.path())
-        .filter(|path| path.is_file())
-        .filter(|path| {
-            path.file_name()
+    // A folder named twice, or missing, is read once or not at all.
+    let mut seen_dirs = HashSet::new();
+    let mut seen_files = HashSet::new();
+    let mut paths: Vec<PathBuf> = Vec::new();
+    for dir in dirs {
+        let key = std::fs::canonicalize(dir).unwrap_or_else(|_| dir.clone());
+        if !seen_dirs.insert(key) {
+            continue;
+        }
+        let Ok(reading) = std::fs::read_dir(dir) else {
+            continue;
+        };
+        for path in reading.flatten().map(|entry| entry.path()) {
+            if !path.is_file() {
+                continue;
+            }
+            let matches = path
+                .file_name()
                 .and_then(|name| name.to_str())
                 .is_some_and(|name| {
                     name.starts_with(prefix) && name.to_ascii_lowercase().ends_with(".json")
-                })
-        })
-        .collect();
-    paths.sort();
+                });
+            if !matches {
+                continue;
+            }
+            let file = std::fs::canonicalize(&path).unwrap_or_else(|_| path.clone());
+            if seen_files.insert(file) {
+                paths.push(path);
+            }
+        }
+    }
+    let cutoff = crate::retention::expires_before(storage);
     let mut found = Vec::new();
     for path in paths {
         let Some(bundle) = read_bundle(&path) else {
@@ -287,11 +342,13 @@ fn scan_bundles(
                 continue;
             };
             let existing = storage.with_db(|db| db.has_content(&hash))?;
+            let expiring = cutoff.is_some_and(|before| taken_at < before);
             points.push(BundlePoint {
                 index,
                 taken_at,
                 uid,
                 existing,
+                expiring,
             });
         }
         if points.is_empty() {
@@ -305,6 +362,7 @@ fn scan_bundles(
         found.push(FoundBundle {
             path: path.display().to_string(),
             name,
+            folder: folder_name(&path),
             exported_at: bundle.exported_at,
             snapshots: points,
         });
@@ -313,8 +371,13 @@ fn scan_bundles(
         b.exported_at
             .cmp(&a.exported_at)
             .then_with(|| a.name.cmp(&b.name))
+            .then_with(|| a.folder.cmp(&b.folder))
     });
-    tracing::info!(bundles = found.len(), "snapshot bundles scanned");
+    tracing::info!(
+        bundles = found.len(),
+        folders = dirs.len(),
+        "snapshot bundles scanned"
+    );
     Ok(found)
 }
 
@@ -434,7 +497,7 @@ mod tests {
         std::fs::write(desktop.join("elsewhere.json"), "{}").unwrap();
 
         let target = Storage::in_memory();
-        let found = scan_bundles(&target, &desktop, "snap_").unwrap();
+        let found = scan_bundles(&target, std::slice::from_ref(&desktop), "snap_").unwrap();
         assert_eq!(found.len(), 1);
         let bundle = &found[0];
         assert_eq!(bundle.name, "snap_a.json");
@@ -465,7 +528,7 @@ mod tests {
             .collect();
         assert_eq!(times, vec![9_000, 5_000]);
 
-        let rescan = scan_bundles(&target, &desktop, "snap_").unwrap();
+        let rescan = scan_bundles(&target, std::slice::from_ref(&desktop), "snap_").unwrap();
         assert!(rescan[0].snapshots.iter().all(|point| point.existing));
 
         let _ = std::fs::remove_dir_all(&desktop);
@@ -494,7 +557,7 @@ mod tests {
         assert_eq!(written.count, 1);
 
         let target = Storage::in_memory();
-        let found = scan_bundles(&target, &desktop, "snap_").unwrap();
+        let found = scan_bundles(&target, std::slice::from_ref(&desktop), "snap_").unwrap();
         assert_eq!(found.len(), 1);
         assert_eq!(
             found[0]
@@ -529,7 +592,7 @@ mod tests {
         std::fs::write(desktop.join("snap_plain.json"), body.to_string()).unwrap();
 
         let target = Storage::in_memory();
-        let found = scan_bundles(&target, &desktop, "snap_").unwrap();
+        let found = scan_bundles(&target, std::slice::from_ref(&desktop), "snap_").unwrap();
         assert_eq!(found.len(), 1);
         let point = &found[0].snapshots[0];
         assert_eq!(
@@ -550,7 +613,7 @@ mod tests {
             ],
         });
         std::fs::write(desktop.join("snap_broken.json"), broken.to_string()).unwrap();
-        let found = scan_bundles(&target, &desktop, "snap_").unwrap();
+        let found = scan_bundles(&target, std::slice::from_ref(&desktop), "snap_").unwrap();
         let broken = found
             .iter()
             .find(|item| item.name == "snap_broken.json")
@@ -582,7 +645,11 @@ mod tests {
                 Err(SnapshotError::Save(_))
             ));
         }
-        assert!(scan_bundles(&storage, &desktop, "").unwrap().is_empty());
+        assert!(
+            scan_bundles(&storage, std::slice::from_ref(&desktop), "")
+                .unwrap()
+                .is_empty()
+        );
         assert!(matches!(
             import_bundle(&storage, &desktop.join("missing.json"), &[0]),
             Err(SnapshotError::Invalid(_))
@@ -590,14 +657,85 @@ mod tests {
         let _ = std::fs::remove_dir_all(&desktop);
     }
 
-    /// A desktop folder that does not exist holds no bundles.
+    /// Folders that do not exist hold no bundles.
     #[test]
     fn a_scan_without_a_desktop_finds_nothing() {
         let storage = Storage::in_memory();
         assert!(
-            scan_bundles(&storage, Path::new(""), "snap_")
+            scan_bundles(&storage, &[PathBuf::new()], "snap_")
                 .unwrap()
                 .is_empty()
         );
+    }
+
+    /// The scan reads every folder it is given, once each, and tells
+    /// same-named bundles apart by their folder.
+    #[test]
+    fn the_scan_looks_through_every_folder_given() {
+        let first = scratch("folders_a");
+        let second = scratch("folders_b");
+        let storage = Storage::in_memory();
+        let one = save(&storage, &leyline(1), 5_000);
+        write_bundle(&storage, &[one], &first, "snap_a.json").unwrap();
+        write_bundle(&storage, &[one], &second, "snap_b.json").unwrap();
+        let missing =
+            std::env::temp_dir().join(format!("travel-log-bundle-missing-{}", std::process::id()));
+
+        let target = Storage::in_memory();
+        let dirs = vec![missing, second.clone(), first.clone(), first.clone()];
+        let mut found = scan_bundles(&target, &dirs, "snap_").unwrap();
+        found.sort_by(|a, b| a.name.cmp(&b.name));
+        let (name_a, name_b) = (
+            first
+                .file_name()
+                .and_then(|name| name.to_str())
+                .unwrap_or_default(),
+            second
+                .file_name()
+                .and_then(|name| name.to_str())
+                .unwrap_or_default(),
+        );
+        assert_eq!(
+            found
+                .iter()
+                .map(|bundle| (bundle.name.as_str(), bundle.folder.as_str()))
+                .collect::<Vec<_>>(),
+            vec![("snap_a.json", name_a), ("snap_b.json", name_b)]
+        );
+        assert!(found.iter().all(|bundle| bundle.snapshots.len() == 1));
+
+        let _ = std::fs::remove_dir_all(&first);
+        let _ = std::fs::remove_dir_all(&second);
+    }
+
+    /// With keep-days set, time points older than the limit are marked
+    /// expiring; without one, none is.
+    #[test]
+    fn time_points_past_the_keep_limit_are_marked_expiring() {
+        let desktop = scratch("expire");
+        let day = 24 * 60 * 60 * 1000i64;
+        let now = now_ms();
+        let storage = Storage::in_memory();
+        let old = save(&storage, &leyline(1), now - 10 * day);
+        let fresh = save(&storage, &leyline(2), now - day / 2);
+        write_bundle(&storage, &[old, fresh], &desktop, "snap_exp.json").unwrap();
+
+        let target = Storage::in_memory();
+        let scan = scan_bundles(&target, std::slice::from_ref(&desktop), "snap_").unwrap();
+        assert!(scan[0].snapshots.iter().all(|point| !point.expiring));
+
+        // Keep the last seven days: only the ten-day-old time point is past it.
+        target.set_setting(crate::retention::KEY, "7").unwrap();
+        let scan = scan_bundles(&target, std::slice::from_ref(&desktop), "snap_").unwrap();
+        assert_eq!(
+            scan[0]
+                .snapshots
+                .iter()
+                .map(|point| point.expiring)
+                .collect::<Vec<_>>(),
+            vec![true, false]
+        );
+
+        let _ = std::fs::remove_dir_all(&desktop);
     }
 }
