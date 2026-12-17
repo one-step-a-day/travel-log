@@ -634,6 +634,34 @@ export const zh = {
       `将删除当前账号 ${from} 至 ${to} 的 ${count} 份快照，删除后无法恢复。`,
     rangeDone: (gone: number) => `已删除 ${gone} 份快照`,
     recordsFailed: "删除保存记录失败",
+    /** Moving snapshot time points to another device and back, as one file on the desktop. */
+    exportSnapshots: "导出快照",
+    importSnapshots: "导入快照",
+    exportTitle: "导出快照数据",
+    exportHint: (count: number) =>
+      `选择要导出的时间点（共 ${count} 个，只列出仍保留完整数据的快照）。`,
+    selectAll: "全选",
+    selectNone: "全不选",
+    pickedCount: (count: number) => `已选 ${count} 个`,
+    exportConfirm: (count: number) => `导出（${count} 个）`,
+    exportDone: (count: number, name: string) => `已导出 ${count} 个时间点到桌面：${name}`,
+    exportFailed: "导出快照失败",
+    importTitle: "导入快照数据",
+    scanFailed: "检查可导入数据失败",
+    noImport:
+      "当前设备没有检测到可导入的快照数据：把导出的快照文件（旅行日志快照_*.json）放到桌面后再点「导入快照」",
+    foundBundles: "桌面上的导出文件",
+    bundleSummary: (total: number, fresh: number) => `共 ${total} 个时间点，其中 ${fresh} 个可导入`,
+    alreadySaved: "已存在",
+    importConfirm: (count: number) => `导入（${count} 个）`,
+    importDone: (added: number, skipped: number) =>
+      skipped > 0
+        ? `已导入 ${added} 个时间点，跳过 ${skipped} 个已存在的`
+        : `已导入 ${added} 个时间点`,
+    importFailed: "导入快照失败",
+    /** The bundle file's own name on the desktop, and the prefix the import scan looks for. */
+    snapshotFile: (tag: string) => `旅行日志快照_${tag}.json`,
+    snapshotPrefix: "旅行日志快照_",
     onlyChanged: "仅显示有变化",
     search: "搜索物品",
     bySection: "统计分段",

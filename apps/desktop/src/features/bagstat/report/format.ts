@@ -43,17 +43,19 @@ export function stamp(ms: number): string {
   return `${day(d)} ${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}`
 }
 
+/** "20261210-094946" in local time: one time as a file name writes it. */
+export function fileStamp(ms: number): string {
+  const d = new Date(ms)
+  const time = `${pad(d.getHours())}${pad(d.getMinutes())}${pad(d.getSeconds())}`
+  return `${day(d).replaceAll("-", "")}-${time}`
+}
+
 /**
  * The span's two ends for a file name: "20261210-094946_20261211-111433".
  * A name that carries both ends keeps one run from overwriting another's.
  */
 export function spanStamp(start: number, end: number): string {
-  const one = (ms: number) => {
-    const d = new Date(ms)
-    const time = `${pad(d.getHours())}${pad(d.getMinutes())}${pad(d.getSeconds())}`
-    return `${day(d).replaceAll("-", "")}-${time}`
-  }
-  return `${one(start)}_${one(end)}`
+  return `${fileStamp(start)}_${fileStamp(end)}`
 }
 
 /**

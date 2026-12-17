@@ -398,6 +398,34 @@ impl Storage {
     pub fn clear_live(&self) -> bool {
         self.live().take().is_some()
     }
+
+    /// Saves an entry of a snapshot bundle: confirmed (no prompts), with the
+    /// bundle's own read time and no auto sync session.
+    pub fn import_bundle_entry(
+        &self,
+        export: &Export,
+        raw: &[u8],
+        taken_at: i64,
+    ) -> Result<Outcome, SnapshotError> {
+        let now = now_ms();
+        let mut guard = self.lock();
+        let db = guard
+            .as_mut()
+            .map_err(|err| SnapshotError::Storage(err.clone()))?;
+        db.import(export, raw, taken_at, now, Check::Confirmed, None)
+            .map_err(storage_error)
+    }
+
+    /// An in-memory database behind a `Storage`, for tests.
+    #[cfg(test)]
+    pub(crate) fn in_memory() -> Self {
+        Self {
+            dir: PathBuf::new(),
+            db: Mutex::new(Ok(Db::open_in_memory().expect("in-memory database"))),
+            live: Mutex::new(None),
+            wish_imports: RwLock::default(),
+        }
+    }
 }
 
 /// Every snapshot and every session's head row, newest first.
@@ -429,7 +457,7 @@ pub async fn snapshot_export(
     export_text(&storage, id)
 }
 
-fn export_text(storage: &Storage, id: i64) -> Result<Option<String>, SnapshotError> {
+pub(crate) fn export_text(storage: &Storage, id: i64) -> Result<Option<String>, SnapshotError> {
     if id < 0 {
         // Not logged: one comes every 15 s while playing.
         return head_export(storage, id);

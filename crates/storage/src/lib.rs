@@ -685,6 +685,27 @@ impl Db {
         compressed.map(|bytes| decompress(&bytes)).transpose()
     }
 
+    /// When snapshot `id` was read, if it exists.
+    pub fn taken_at(&self, id: i64) -> Result<Option<i64>> {
+        Ok(self
+            .conn
+            .query_row(
+                "SELECT taken_at FROM snapshots WHERE id = ?1",
+                [id],
+                |row| row.get(0),
+            )
+            .optional()?)
+    }
+
+    /// Whether a snapshot with `hash` as its content is saved.
+    pub fn has_content(&self, hash: &[u8; 32]) -> Result<bool> {
+        Ok(self.conn.query_row(
+            "SELECT EXISTS (SELECT 1 FROM snapshots WHERE content_hash = ?1)",
+            [&hash[..]],
+            |row| row.get(0),
+        )?)
+    }
+
     /// Keeps a snapshot marked for review: the mark goes.
     pub fn keep(&self, id: i64) -> Result<()> {
         self.conn

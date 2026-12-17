@@ -650,6 +650,35 @@ export const en: Text = {
       `This deletes ${count} snapshots of the current account from ${from} to ${to}, and cannot be undone.`,
     rangeDone: (gone: number) => `${gone} snapshots deleted`,
     recordsFailed: "Deleting the saved records failed",
+    /** Moving snapshot time points to another device and back, as one file on the desktop. */
+    exportSnapshots: "Export snapshots",
+    importSnapshots: "Import snapshots",
+    exportTitle: "Export snapshot data",
+    exportHint: (count: number) =>
+      `Pick the time points to export (${count} in all; only snapshots whose full data is still kept are listed).`,
+    selectAll: "Select all",
+    selectNone: "None",
+    pickedCount: (count: number) => `${count} picked`,
+    exportConfirm: (count: number) => `Export (${count})`,
+    exportDone: (count: number, name: string) =>
+      `${count} time points exported to the Desktop: ${name}`,
+    exportFailed: "Exporting the snapshots failed",
+    importTitle: "Import snapshot data",
+    scanFailed: "Checking for importable data failed",
+    noImport:
+      "No importable snapshot data was found on this device: put the exported file (旅行日志快照_*.json) on the Desktop, then press Import snapshots again",
+    foundBundles: "Exported files on the Desktop",
+    bundleSummary: (total: number, fresh: number) => `${total} time points, ${fresh} importable`,
+    alreadySaved: "Already saved",
+    importConfirm: (count: number) => `Import (${count})`,
+    importDone: (added: number, skipped: number) =>
+      skipped > 0
+        ? `${added} time points imported, ${skipped} already saved skipped`
+        : `${added} time points imported`,
+    importFailed: "Importing the snapshots failed",
+    /** The bundle file's own name on the desktop, and the prefix the import scan looks for. */
+    snapshotFile: (tag: string) => `旅行日志快照_${tag}.json`,
+    snapshotPrefix: "旅行日志快照_",
     onlyChanged: "Changed only",
     search: "Search items",
     bySection: "Report section",

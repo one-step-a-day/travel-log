@@ -24,6 +24,7 @@ mod reminders;
 mod report;
 mod retention;
 mod sections;
+mod snapshot_bundle;
 mod snapshots;
 #[cfg(windows)]
 mod startup;
@@ -222,6 +223,9 @@ fn main() {
             snapshots::list_snapshots,
             snapshots::snapshot_export,
             snapshots::export_good_file,
+            snapshot_bundle::export_snapshot_bundle,
+            snapshot_bundle::scan_snapshot_bundles,
+            snapshot_bundle::import_snapshot_bundle,
             snapshots::session_timeline,
             data_location::data_dir,
             data_location::plan_data_dir,

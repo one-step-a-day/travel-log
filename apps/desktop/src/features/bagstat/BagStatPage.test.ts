@@ -3,8 +3,9 @@
 
 import { describe, expect, it } from "vitest"
 import { text } from "@/i18n"
-import { fontOptions, spanOptions } from "./BagStatPage"
+import { fontOptions } from "./BagStatPage"
 import { MOST_USED_FONT, resolveFont, SYSTEM_FONT } from "./fontUsage"
+import { spanOptions } from "./spanRows"
 
 const t = text.bagstat
 const at = (day: number, hour: number, minute = 0, second = 0) =>

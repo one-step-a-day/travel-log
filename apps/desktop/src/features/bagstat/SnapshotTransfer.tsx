@@ -1,0 +1,408 @@
+// SPDX-License-Identifier: MIT
+// Copyright (c) 2026 Capybara_sea
+// Fork addition for the travel log page: moving the saved snapshot time points
+// to another device (a bundle file on the desktop) and back.
+
+import { AlertDialog, Button } from "@heroui/react"
+import { useMemo, useState } from "react"
+import { TickBox } from "@/components/CheckboxField"
+import { LabeledSelect } from "@/components/LabeledSelect"
+import { text } from "@/i18n"
+import {
+  type BundlePoint,
+  exportSnapshotBundle,
+  type FoundBundle,
+  importSnapshotBundle,
+  type Snapshot,
+  scanSnapshotBundles,
+  toBackendError,
+} from "@/lib/backend"
+import { cn } from "@/lib/cn"
+import { useSnapshotStore } from "@/stores/snapshotStore"
+import { bundleTag, defaultExportIds, defaultImportIndices } from "./snapshotBundle"
+import { dayGroups, spanOptions } from "./spanRows"
+
+const t = text.bagstat
+
+/** What the page reports after an export or an import, in its notice bar. */
+export type TransferNotice = {
+  tone: "ok" | "warn" | "err"
+  detail: string
+  /** The file written, for a "show in folder" button. */
+  path?: string
+}
+
+type Props = {
+  /** The account's snapshots that still carry their export: the time points to export. */
+  readable: readonly Snapshot[]
+  /** The span the page compares; both ends start ticked for export. */
+  startId: number | undefined
+  endId: number | undefined
+  onNotice: (notice: TransferNotice | null) => void
+}
+
+/** The export and import buttons of the page header, with their pick dialogs. */
+export function SnapshotTransfer({ readable, startId, endId, onNotice }: Props) {
+  const [exportOpen, setExportOpen] = useState(false)
+  const [found, setFound] = useState<FoundBundle[] | null>(null)
+  const [scanning, setScanning] = useState(false)
+
+  const openExport = () => {
+    onNotice(null)
+    setExportOpen(true)
+  }
+
+  // Import first asks what this device holds: a desktop with no exported
+  // bundle is told so instead of opening an empty picker.
+  const startImport = async () => {
+    if (scanning) return
+    setScanning(true)
+    try {
+      const bundles = await scanSnapshotBundles(t.snapshotPrefix)
+      if (bundles.length === 0) {
+        onNotice({ tone: "warn", detail: t.noImport })
+        return
+      }
+      onNotice(null)
+      setFound(bundles)
+    } catch (error) {
+      onNotice({ tone: "err", detail: `${t.scanFailed} · ${toBackendError(error).message}` })
+    } finally {
+      setScanning(false)
+    }
+  }
+
+  return (
+    <>
+      <Button variant="secondary" size="sm" isDisabled={readable.length === 0} onPress={openExport}>
+        {t.exportSnapshots}
+      </Button>
+      <Button
+        variant="secondary"
+        size="sm"
+        isDisabled={scanning}
+        onPress={() => void startImport()}
+      >
+        {t.importSnapshots}
+      </Button>
+      <ExportDialog
+        open={exportOpen}
+        onClose={() => setExportOpen(false)}
+        readable={readable}
+        startId={startId}
+        endId={endId}
+        onNotice={onNotice}
+      />
+      <ImportDialog found={found} onClose={() => setFound(null)} onNotice={onNotice} />
+    </>
+  )
+}
+
+type ExportProps = {
+  open: boolean
+  onClose: () => void
+  readable: readonly Snapshot[]
+  startId: number | undefined
+  endId: number | undefined
+  onNotice: (notice: TransferNotice | null) => void
+}
+
+/** Picks which time points of the account go into one bundle file on the desktop. */
+function ExportDialog({ open, onClose, readable, startId, endId, onNotice }: ExportProps) {
+  const [ticked, setTicked] = useState<ReadonlySet<number>>(new Set())
+  const [busy, setBusy] = useState(false)
+  const [wasOpen, setWasOpen] = useState(false)
+  const rows = useMemo(() => spanOptions(readable), [readable])
+  const groups = useMemo(() => dayGroups(rows), [rows])
+  if (open !== wasOpen) {
+    setWasOpen(open)
+    setBusy(false)
+    if (open) setTicked(new Set(defaultExportIds(readable, startId, endId)))
+  }
+  const chosen = readable.filter(snapshot => ticked.has(snapshot.id))
+  const toggle = (value: number, checked: boolean) => {
+    setTicked(prev => {
+      const next = new Set(prev)
+      if (checked) next.add(value)
+      else next.delete(value)
+      return next
+    })
+  }
+  const exportNow = async () => {
+    if (busy || chosen.length === 0) return
+    setBusy(true)
+    try {
+      const name = t.snapshotFile(bundleTag(chosen))
+      const written = await exportSnapshotBundle(
+        chosen.map(snapshot => snapshot.id),
+        name,
+      )
+      onClose()
+      onNotice({
+        tone: "ok",
+        detail: t.exportDone(written.count, written.path.split(/[\\/]/).at(-1) ?? written.path),
+        path: written.path,
+      })
+    } catch (error) {
+      onClose()
+      onNotice({ tone: "err", detail: `${t.exportFailed} · ${toBackendError(error).message}` })
+    } finally {
+      setBusy(false)
+    }
+  }
+  return (
+    <AlertDialog
+      isOpen={open}
+      onOpenChange={next => {
+        if (!next && !busy) onClose()
+      }}
+    >
+      <AlertDialog.Backdrop isDismissable isKeyboardDismissDisabled={busy}>
+        <AlertDialog.Container>
+          <AlertDialog.Dialog className="w-[460px] max-w-full" aria-busy={busy || undefined}>
+            <AlertDialog.Header>
+              <AlertDialog.Heading>{t.exportTitle}</AlertDialog.Heading>
+            </AlertDialog.Header>
+            <AlertDialog.Body className="flex max-h-[60vh] flex-col gap-3 overflow-y-auto text-[13px]">
+              <p className="text-muted">{t.exportHint(readable.length)}</p>
+              <PickBar
+                picked={t.pickedCount(chosen.length)}
+                onAll={() => setTicked(new Set(readable.map(snapshot => snapshot.id)))}
+                onNone={() => setTicked(new Set())}
+              />
+              <PickList groups={groups} ticked={ticked} onToggle={toggle} />
+            </AlertDialog.Body>
+            <AlertDialog.Footer>
+              <Button variant="tertiary" isDisabled={busy} onPress={onClose}>
+                {text.confirmDelete.cancel}
+              </Button>
+              <Button
+                variant="primary"
+                isDisabled={busy || chosen.length === 0}
+                onPress={() => void exportNow()}
+              >
+                {t.exportConfirm(chosen.length)}
+              </Button>
+            </AlertDialog.Footer>
+          </AlertDialog.Dialog>
+        </AlertDialog.Container>
+      </AlertDialog.Backdrop>
+    </AlertDialog>
+  )
+}
+
+type ImportProps = {
+  /** The bundles the desktop held when import was pressed; null closes the dialog. */
+  found: FoundBundle[] | null
+  onClose: () => void
+  onNotice: (notice: TransferNotice | null) => void
+}
+
+/** Picks which time points of the bundles found on the desktop come into this device. */
+function ImportDialog({ found, onClose, onNotice }: ImportProps) {
+  const [shown, setShown] = useState<FoundBundle[] | null>(found)
+  const [bundleIndex, setBundleIndex] = useState(0)
+  const [ticked, setTicked] = useState<ReadonlySet<number>>(new Set())
+  const [busy, setBusy] = useState(false)
+  // The last bundles stay rendered while the dialog fades out.
+  if (found !== null && found !== shown) {
+    setShown(found)
+    setBundleIndex(0)
+    setTicked(new Set(defaultImportIndices(found[0]?.snapshots ?? [])))
+    setBusy(false)
+  }
+  const bundles = shown ?? []
+  const bundle = bundles[bundleIndex]
+  const rows = useMemo(() => {
+    if (!bundle) return []
+    const options = spanOptions(
+      bundle.snapshots.map(point => ({ id: point.index, takenAt: point.takenAt })),
+    )
+    const existing = new Map(bundle.snapshots.map(point => [point.index, point.existing]))
+    return options.map(option => ({
+      ...option,
+      existing: existing.get(Number(option.value)) ?? false,
+    }))
+  }, [bundle])
+  const groups = useMemo(() => dayGroups(rows), [rows])
+  const held = useMemo(
+    () =>
+      new Set((bundle?.snapshots ?? []).filter(point => point.existing).map(point => point.index)),
+    [bundle],
+  )
+  const pickable = bundle ? defaultImportIndices(bundle.snapshots) : []
+  const selectBundle = (value: string) => {
+    const index = Number(value)
+    setBundleIndex(index)
+    setTicked(new Set(defaultImportIndices(bundles[index]?.snapshots ?? [])))
+  }
+  const toggle = (value: number, checked: boolean) => {
+    setTicked(prev => {
+      const next = new Set(prev)
+      if (checked) next.add(value)
+      else next.delete(value)
+      return next
+    })
+  }
+  const importNow = async () => {
+    if (!bundle || busy || ticked.size === 0) return
+    setBusy(true)
+    try {
+      const done = await importSnapshotBundle(
+        bundle.path,
+        [...ticked].sort((a, b) => a - b),
+      )
+      await useSnapshotStore.getState().load()
+      onClose()
+      onNotice({ tone: "ok", detail: t.importDone(done.added, done.skipped) })
+    } catch (error) {
+      onClose()
+      onNotice({ tone: "err", detail: `${t.importFailed} · ${toBackendError(error).message}` })
+    } finally {
+      setBusy(false)
+    }
+  }
+  return (
+    <AlertDialog
+      isOpen={found !== null}
+      onOpenChange={next => {
+        if (!next && !busy) onClose()
+      }}
+    >
+      <AlertDialog.Backdrop isDismissable isKeyboardDismissDisabled={busy}>
+        <AlertDialog.Container>
+          <AlertDialog.Dialog className="w-[460px] max-w-full" aria-busy={busy || undefined}>
+            <AlertDialog.Header>
+              <AlertDialog.Heading>{t.importTitle}</AlertDialog.Heading>
+            </AlertDialog.Header>
+            <AlertDialog.Body className="flex max-h-[60vh] flex-col gap-3 overflow-y-auto text-[13px]">
+              {bundles.length > 1 && (
+                <LabeledSelect
+                  label={t.foundBundles}
+                  value={String(bundleIndex)}
+                  options={bundles.map((item, index) => ({
+                    value: String(index),
+                    label: item.name,
+                    hint: t.bundleSummary(item.snapshots.length, freshCount(item.snapshots)),
+                  }))}
+                  onChange={selectBundle}
+                />
+              )}
+              {bundle && (
+                <>
+                  <p className="text-muted">
+                    {bundles.length === 1 ? `${bundle.name} · ` : ""}
+                    {t.bundleSummary(bundle.snapshots.length, freshCount(bundle.snapshots))}
+                  </p>
+                  <PickBar
+                    picked={t.pickedCount(ticked.size)}
+                    onAll={() => setTicked(new Set(pickable))}
+                    onNone={() => setTicked(new Set())}
+                  />
+                  <PickList groups={groups} ticked={ticked} held={held} onToggle={toggle} />
+                </>
+              )}
+            </AlertDialog.Body>
+            <AlertDialog.Footer>
+              <Button variant="tertiary" isDisabled={busy} onPress={onClose}>
+                {text.confirmDelete.cancel}
+              </Button>
+              <Button
+                variant="primary"
+                isDisabled={busy || ticked.size === 0}
+                onPress={() => void importNow()}
+              >
+                {t.importConfirm(ticked.size)}
+              </Button>
+            </AlertDialog.Footer>
+          </AlertDialog.Dialog>
+        </AlertDialog.Container>
+      </AlertDialog.Backdrop>
+    </AlertDialog>
+  )
+}
+
+/** Time points of a found bundle this device does not hold yet. */
+function freshCount(snapshots: readonly BundlePoint[]): number {
+  return snapshots.filter(point => !point.existing).length
+}
+
+type PickBarProps = { picked: string; onAll: () => void; onNone: () => void }
+
+/** How many are ticked, with the pick-all and pick-none buttons beside it. */
+function PickBar({ picked, onAll, onNone }: PickBarProps) {
+  return (
+    <div className="flex items-center justify-between gap-3">
+      <span className="text-[12px] text-muted tabular">{picked}</span>
+      <span className="flex gap-2">
+        <Button size="sm" variant="secondary" onPress={onAll}>
+          {t.selectAll}
+        </Button>
+        <Button size="sm" variant="tertiary" onPress={onNone}>
+          {t.selectNone}
+        </Button>
+      </span>
+    </div>
+  )
+}
+
+type PickGroup = {
+  heading: string
+  rows: readonly { value: string; label: string; badge?: string }[]
+}
+
+type PickListProps = {
+  groups: readonly PickGroup[]
+  /** Ticked values; those this device already holds stay out of it. */
+  ticked: ReadonlySet<number>
+  /** Values this device already holds: shown, unticked and not pickable. */
+  held?: ReadonlySet<number>
+  onToggle: (value: number, checked: boolean) => void
+}
+
+/** The time points as rows under their day headings, each a checkbox. */
+function PickList({ groups, ticked, held, onToggle }: PickListProps) {
+  return (
+    <div className="flex flex-col gap-2">
+      {groups.map(group => (
+        <div key={group.heading} className="flex flex-col">
+          <div className="px-2 pb-1 text-[12px] font-semibold text-muted">{group.heading}</div>
+          {group.rows.map(row => {
+            const value = Number(row.value)
+            const already = held?.has(value) ?? false
+            const checked = !already && ticked.has(value)
+            return (
+              <label
+                key={row.value}
+                className={cn(
+                  "group flex h-8 items-center gap-2.5 rounded-[8px] px-2",
+                  already
+                    ? "cursor-default opacity-55"
+                    : "cursor-pointer hover:bg-(--field-background)",
+                )}
+              >
+                <input
+                  type="checkbox"
+                  className="sr-only"
+                  checked={checked}
+                  disabled={already}
+                  onChange={event => onToggle(value, event.currentTarget.checked)}
+                />
+                <TickBox checked={checked} />
+                <span className="tabular">{row.label}</span>
+                {row.badge !== undefined && (
+                  <span className="flex-none rounded-full bg-(--accent-soft) px-1.5 py-px text-[11px] leading-snug font-medium whitespace-nowrap text-(--accent-text)">
+                    {row.badge}
+                  </span>
+                )}
+                {already && (
+                  <span className="ml-auto text-[11px] text-muted">{t.alreadySaved}</span>
+                )}
+              </label>
+            )
+          })}
+        </div>
+      ))}
+    </div>
+  )
+}

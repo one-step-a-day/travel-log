@@ -338,6 +338,90 @@ export async function exportGoodFile(id: number, fileName: string) {
   throw protocolError("GOOD export")
 }
 
+/** One time point of a snapshot bundle found on this device. */
+export type BundlePoint = {
+  /** Where it sits in the bundle's own list; sent back when importing. */
+  index: number
+  takenAt: number
+  uid: number | null
+  /** This device already holds a snapshot with the same content. */
+  existing: boolean
+}
+
+/** A snapshot bundle file found on the desktop by the import scan. */
+export type FoundBundle = {
+  path: string
+  name: string
+  exportedAt: number
+  snapshots: BundlePoint[]
+}
+
+function parseBundlePoint(value: unknown): BundlePoint {
+  if (
+    isRecord(value) &&
+    isNumber(value.index) &&
+    isNumber(value.takenAt) &&
+    isNullableNumber(value.uid) &&
+    typeof value.existing === "boolean"
+  ) {
+    return { index: value.index, takenAt: value.takenAt, uid: value.uid, existing: value.existing }
+  }
+  throw protocolError("snapshot bundle point")
+}
+
+/**
+ * Writes the snapshots `ids` names (head rows too) to a bundle file on the
+ * desktop under `fileName`: where it went, how many time points it holds and
+ * how large it is.
+ */
+export async function exportSnapshotBundle(ids: number[], fileName: string) {
+  const value = await call("export_snapshot_bundle", { ids, fileName })
+  if (
+    isRecord(value) &&
+    typeof value.path === "string" &&
+    isNumber(value.count) &&
+    isNumber(value.bytes)
+  ) {
+    return { path: value.path, count: value.count, bytes: value.bytes }
+  }
+  throw protocolError("snapshot bundle export")
+}
+
+/**
+ * The snapshot bundles on the desktop whose names start with `prefix`, newest
+ * first; every time point says whether this device already has its content.
+ */
+export async function scanSnapshotBundles(prefix: string): Promise<FoundBundle[]> {
+  const value = await call("scan_snapshot_bundles", { prefix })
+  if (!Array.isArray(value)) throw protocolError("snapshot bundles")
+  return value.map(item => {
+    if (
+      isRecord(item) &&
+      typeof item.path === "string" &&
+      typeof item.name === "string" &&
+      isNumber(item.exportedAt) &&
+      Array.isArray(item.snapshots)
+    ) {
+      return {
+        path: item.path,
+        name: item.name,
+        exportedAt: item.exportedAt,
+        snapshots: item.snapshots.map(parseBundlePoint),
+      }
+    }
+    throw protocolError("snapshot bundles")
+  })
+}
+
+/** Saves the chosen time points (by bundle index); says how many were added and how many were here already. */
+export async function importSnapshotBundle(path: string, indices: number[]) {
+  const value = await call("import_snapshot_bundle", { path, indices })
+  if (isRecord(value) && isNumber(value.added) && isNumber(value.skipped)) {
+    return { added: value.added, skipped: value.skipped }
+  }
+  throw protocolError("snapshot bundle import")
+}
+
 /** Clears a snapshot's review mark. */
 export async function keepSnapshot(id: number) {
   await call("keep_snapshot", { id })

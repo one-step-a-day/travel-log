@@ -20,14 +20,7 @@ import { getSnapshotExport, type Snapshot } from "@/lib/backend"
 import { exportBagstatReport, installedFonts } from "@/lib/backend/report"
 import { deleteSnapshots, setSnapshotKeepDays, snapshotKeepDays } from "@/lib/backend/retention"
 import { revealFile } from "@/lib/backend/wishes"
-import {
-  type FirstLast,
-  firstLastOfDay,
-  formatDate,
-  formatDateTime,
-  formatNumber,
-  formatTimeWithSeconds,
-} from "@/lib/format"
+import { formatDate, formatDateTime, formatNumber } from "@/lib/format"
 import { useBatches } from "@/lib/useBatches"
 import { useAccountStore } from "@/stores/accountStore"
 import { useSnapshotStore } from "@/stores/snapshotStore"
@@ -54,7 +47,9 @@ import { buildReport } from "./report/build"
 import { eventsBlock } from "./report/events"
 import { buildBook } from "./report/xlsx"
 import { daysOf, expiredIds, idsBetween, KEEP_DAYS } from "./retention"
+import { SnapshotTransfer, type TransferNotice } from "./SnapshotTransfer"
 import { pickSpan } from "./span"
+import { spanOptions } from "./spanRows"
 
 /** No snapshots of the account yet; a stable empty list. */
 const NONE: never[] = []
@@ -135,6 +130,7 @@ export function BagStatPage() {
     imagesError: string | null
   } | null>(null)
   const [failed, setFailed] = useState(false)
+  const [transfer, setTransfer] = useState<TransferNotice | null>(null)
 
   // What a run writes besides the page, which is always written.
   const products = useAccountStore(s => s.bagstatProducts)
@@ -332,6 +328,12 @@ export function BagStatPage() {
           >
             {t.deleteRecords}
           </Button>
+          <SnapshotTransfer
+            readable={readable}
+            startId={start?.id}
+            endId={end?.id}
+            onNotice={setTransfer}
+          />
         </div>
       </div>
       {rangeOpen && (
@@ -369,6 +371,23 @@ export function BagStatPage() {
       )}
       {kept && <Notice tone="ok" detail={kept} />}
       {recordsFailed && <Notice tone="err" detail={t.recordsFailed} />}
+      {transfer && (
+        <Notice
+          tone={transfer.tone}
+          detail={transfer.detail}
+          actions={
+            transfer.path === undefined ? undefined : (
+              <Button
+                variant="secondary"
+                size="sm"
+                onPress={() => void revealFile(transfer.path ?? "").catch(() => {})}
+              >
+                {t.showInFolder}
+              </Button>
+            )
+          }
+        />
+      )}
       {written && (
         <Notice
           tone="ok"
@@ -561,45 +580,6 @@ export function fontOptions(
       : []),
     ...families.map(name => ({ value: name, label: name, group: heading })),
   ]
-}
-
-/**
- * The rows of both selects. The day heads its rows and a row carries its time
- * alone: a day holding several snapshots would otherwise write its date on
- * every one of them, and the reader would have to pick the times out of that.
- *
- * Seconds, not minutes: two snapshots of one minute would otherwise read as
- * two identical rows, and the mark on the earlier one would look arbitrary.
- * The frame keeps the whole date and time, since the heading is gone once the
- * list closes.
- */
-export function spanOptions(readable: readonly Pick<Snapshot, "id" | "takenAt">[]) {
-  const times = readable.map(s => s.takenAt)
-  return readable.map(s => ({
-    value: String(s.id),
-    label: formatTimeWithSeconds(s.takenAt),
-    group: dayHeading(s.takenAt),
-    frame: `${dayHeading(s.takenAt)} ${formatTimeWithSeconds(s.takenAt)}`,
-    // A badge rather than a hint: the frame keeps showing it after the list
-    // closes, so the chosen span still says it opens or closes that day.
-    badge: dayMark(firstLastOfDay(times, s.takenAt)),
-  }))
-}
-
-/** A day's date with its weekday, as the span lists head their rows. */
-function dayHeading(ms: number): string {
-  const weekday = (new Date(ms).getDay() + 6) % 7
-  return `${formatDate(ms)} ${t.weekday(text.planner.weekdays[weekday] ?? "")}`
-}
-
-/** The wording for which of its day a snapshot is; undefined for a day's middle. */
-function dayMark(mark: FirstLast): string | undefined {
-  if (mark === "first") return t.firstOfDay
-  if (mark === "last") return t.lastOfDay
-  if (mark === "both") return t.onlyOfDay
-  // Several snapshots in one minute define neither end alone: saying nothing is
-  // truer than picking one of them as the day's edge.
-  return undefined
 }
 
 /** "Only changed", the classification box, the search box and the page's own button. */
