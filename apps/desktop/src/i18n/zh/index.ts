@@ -638,7 +638,7 @@ export const zh = {
     exportSnapshots: "导出快照",
     importSnapshots: "导入快照",
     /** The note beside the import button: what it checks before opening its dialog. */
-    importNote: "导入前自动检查桌面上的快照导出文件",
+    importNote: "程序会自动检索当前设备的快照导出文件",
     exportTitle: "导出快照数据",
     exportHint: (count: number) =>
       `选择要导出的时间点（共 ${count} 个，只列出仍保留完整数据的快照）。`,

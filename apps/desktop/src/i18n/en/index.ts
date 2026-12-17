@@ -654,7 +654,7 @@ export const en: Text = {
     exportSnapshots: "Export snapshots",
     importSnapshots: "Import snapshots",
     /** The note beside the import button: what it checks before opening its dialog. */
-    importNote: "Import first checks the Desktop for exported snapshot files",
+    importNote: "The app automatically searches this device for exported snapshot files",
     exportTitle: "Export snapshot data",
     exportHint: (count: number) =>
       `Pick the time points to export (${count} in all; only snapshots whose full data is still kept are listed).`,
