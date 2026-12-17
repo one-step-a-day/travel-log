@@ -37,6 +37,9 @@ vi.mock("react", async original => {
       const { mount, at } = slot(() => ({ current: initial }))
       return mount.slots[at]
     },
+    useCallback(fn: unknown) {
+      return fn
+    },
     useEffect() {},
   }
 })
@@ -55,13 +58,14 @@ class Box {
   }
 }
 
-type Probe = Mount & { content: ReactNode; tip: ReturnType<typeof useTip> }
+type Probe = Mount & { content: ReactNode; click?: boolean; tip: ReturnType<typeof useTip> }
 
 type Handlers = {
   ref: { current: unknown }
   onPointerEnter: (event: { pointerType: string; clientX: number; clientY: number }) => void
   onPointerLeave: () => void
   onPointerDown: () => void
+  onClick?: () => void
   onFocus: (event: { target: { matches: (selector: string) => boolean } }) => void
 }
 
@@ -84,17 +88,18 @@ function Probed(probe: Probe) {
   const before = hooks.current
   hooks.current = probe
   probe.at = 0
-  probe.tip = useTip(probe.content)
+  probe.tip = useTip(probe.content, undefined, { click: probe.click })
   hooks.current = before
 }
 
 /** useTip in a component, rendered again whenever its state changes. */
-function mount(content: ReactNode) {
+function mount(content: ReactNode, click = false) {
   const probe: Probe = {
     slots: [],
     at: 0,
     render: () => Probed(probe),
     content,
+    click,
     tip: { props: {}, bubble: null },
   }
   probe.render()
@@ -213,6 +218,36 @@ describe("useTip", () => {
     on.onFocus(KEYBOARD)
     expect(bubbleOf(probe)).toBe("open")
     on.onPointerDown()
+  })
+
+  it("pins a clicked tip open beside the element until it is clicked again", () => {
+    const probe = mount("Note", true)
+    const on = spread(probe, new Box(null, false))
+    // A click opens it at once, even before hover's wait is over, beside the element itself.
+    on.onPointerEnter(MOUSE)
+    on.onPointerDown()
+    expect(bubbleOf(probe)).toBe("none")
+    on.onClick?.()
+    expect(bubbleOf(probe)).toBe("open")
+    expect(follows(probe)).toBe(false)
+    // The pointer leaving no longer closes it; hovering again keeps it in place.
+    on.onPointerLeave()
+    expect(bubbleOf(probe)).toBe("open")
+    on.onPointerEnter(MOUSE)
+    expect(follows(probe)).toBe(false)
+    // Clicking it again closes it, and a press on it without the click option still closes hover.
+    on.onClick?.()
+    expect(bubbleOf(probe)).toBe("leaving")
+    vi.advanceTimersByTime(450)
+    expect(bubbleOf(probe)).toBe("none")
+
+    const plain = mount("Name")
+    const other = spread(plain, new Box(null, false))
+    other.onPointerEnter(MOUSE)
+    vi.advanceTimersByTime(400)
+    other.onPointerDown()
+    expect(bubbleOf(plain)).toBe("leaving")
+    vi.advanceTimersByTime(450)
   })
 
   it("sits by the pointer when the pointer opens it, and by the element on focus", () => {

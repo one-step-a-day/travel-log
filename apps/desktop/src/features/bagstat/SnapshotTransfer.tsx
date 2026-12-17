@@ -7,6 +7,7 @@ import { AlertDialog, Button } from "@heroui/react"
 import { useMemo, useState } from "react"
 import { TickBox } from "@/components/CheckboxField"
 import { LabeledSelect } from "@/components/LabeledSelect"
+import { NoteTip } from "@/components/NoteTip"
 import { text } from "@/i18n"
 import {
   type BundlePoint,
@@ -85,7 +86,7 @@ export function SnapshotTransfer({ readable, startId, endId, onNotice }: Props) 
       >
         {t.importSnapshots}
       </Button>
-      <span className="text-[12px] text-muted">{t.importNote}</span>
+      <NoteTip note={t.importNote} />
       <ExportDialog
         open={exportOpen}
         onClose={() => setExportOpen(false)}

@@ -55,10 +55,14 @@ const track = (event: { clientX: number; clientY: number }) => {
  * opens it at once, and so does the pointer while another tip is open or has
  * just closed. Opened by the pointer, the bubble sits by the pointer and
  * follows it over the element; opened by focus, it sits by the element.
+ *
+ * With `click`, a press on the element pins the bubble to it until the
+ * element is pressed again, Escape is hit or anything else is pressed.
  */
 export function useTip<E extends HTMLElement = HTMLElement>(
   content: ReactNode,
   bubbleClassName = TEXT_BUBBLE,
+  { click = false }: { click?: boolean } = {},
 ) {
   const [phase, setPhase] = useState<"closed" | "open" | "leaving">("closed")
   const anchor = useRef<E>(null)
@@ -66,29 +70,10 @@ export function useTip<E extends HTMLElement = HTMLElement>(
   const opening = useRef<number | undefined>(undefined)
   const leaving = useRef<number | undefined>(undefined)
   const shown = useRef(false)
+  // A pressed trigger's bubble stays until the trigger is pressed again or something else is.
+  const pinned = useRef(false)
   // State, not a ref: a source change while open must re-render the bubble.
   const [byPointer, setByPointer] = useState(true)
-  // <Activity> runs this on hiding a page and again on showing it, keeping state and refs.
-  useEffect(() => {
-    setPhase("closed")
-    return () => {
-      clearTimeout(opening.current)
-      clearTimeout(leaving.current)
-      if (shown.current) tips.open--
-      shown.current = false
-    }
-  }, [])
-  if (content === undefined || content === null || content === false || content === "") {
-    // Content gone while open: no bubble, and it counts as closed.
-    if (phase !== "closed") {
-      clearTimeout(opening.current)
-      clearTimeout(leaving.current)
-      if (shown.current) tips.open--
-      shown.current = false
-      setPhase("closed")
-    }
-    return { props: {}, bubble: null }
-  }
   const open = () => {
     clearTimeout(opening.current)
     clearTimeout(leaving.current)
@@ -102,7 +87,8 @@ export function useTip<E extends HTMLElement = HTMLElement>(
     if (now || phase === "leaving" || warm()) open()
     else opening.current = window.setTimeout(open, OPEN_DELAY_MS)
   }
-  const hide = () => {
+  const hide = useCallback(() => {
+    pinned.current = false
     clearTimeout(opening.current)
     if (!shown.current) return
     shown.current = false
@@ -111,19 +97,78 @@ export function useTip<E extends HTMLElement = HTMLElement>(
     if (!motionAllowed()) return setPhase("closed")
     setPhase("leaving")
     leaving.current = window.setTimeout(() => setPhase("closed"), LEAVE_MS)
+  }, [])
+  // <Activity> runs this on hiding a page and again on showing it, keeping state and refs.
+  useEffect(() => {
+    setPhase("closed")
+    return () => {
+      clearTimeout(opening.current)
+      clearTimeout(leaving.current)
+      if (shown.current) tips.open--
+      shown.current = false
+      pinned.current = false
+    }
+  }, [])
+  // A pinned bubble goes on the next press anywhere else, or on Escape.
+  useEffect(() => {
+    if (!click || phase === "closed") return
+    const away = (event: PointerEvent) => {
+      if (!pinned.current) return
+      const node = anchor.current
+      if (node && event.target instanceof Node && node.contains(event.target)) return
+      hide()
+    }
+    const key = (event: KeyboardEvent) => {
+      if (event.key === "Escape") hide()
+    }
+    addEventListener("pointerdown", away, true)
+    addEventListener("keydown", key)
+    return () => {
+      removeEventListener("pointerdown", away, true)
+      removeEventListener("keydown", key)
+    }
+  }, [click, phase, hide])
+  if (content === undefined || content === null || content === false || content === "") {
+    // Content gone while open: no bubble, and it counts as closed.
+    if (phase !== "closed") {
+      clearTimeout(opening.current)
+      clearTimeout(leaving.current)
+      if (shown.current) tips.open--
+      shown.current = false
+      pinned.current = false
+      setPhase("closed")
+    }
+    return { props: {}, bubble: null }
   }
   const props = {
     ref: anchor,
     "data-tip": "",
     onPointerEnter: (event: React.PointerEvent) => {
       if (event.pointerType === "touch") return
-      setByPointer(true)
+      if (!pinned.current) setByPointer(true)
       track(event)
       show(false)
     },
     onPointerMove: track,
-    onPointerLeave: hide,
-    onPointerDown: hide,
+    onPointerLeave: () => {
+      if (!pinned.current) hide()
+    },
+    onPointerDown: () => {
+      if (!click) hide()
+    },
+    ...(click
+      ? {
+          onClick: () => {
+            if (pinned.current) {
+              hide()
+            } else {
+              pinned.current = true
+              setByPointer(false)
+              open()
+            }
+          },
+        }
+      : {}),
     onFocus: (event: React.FocusEvent) => {
       if (!event.target.matches(":focus-visible")) return
       setByPointer(false)

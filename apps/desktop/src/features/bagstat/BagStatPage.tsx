@@ -3,16 +3,15 @@
 // Fork addition for the bag statistics page; no upstream page is touched.
 
 import { Button } from "@heroui/react"
-import { Info } from "lucide-react"
 import { memo, type ReactNode, useCallback, useEffect, useMemo, useState } from "react"
 import { CheckboxField } from "@/components/CheckboxField"
 import { ConfirmDelete } from "@/components/ConfirmDelete"
 import { EmptyState } from "@/components/EmptyState"
 import { FilterChip } from "@/components/FilterChip"
 import { LabeledSelect, type SelectOption } from "@/components/LabeledSelect"
+import { NoteTip } from "@/components/NoteTip"
 import { Notice } from "@/components/Notice"
 import { SearchBox } from "@/components/SearchBox"
-import { Tip } from "@/components/Tip"
 import { type BagStatGrouping, UNSORTED } from "@/domain/bagstat"
 import { MATERIAL_TABS, type MaterialTab } from "@/domain/names"
 import { text } from "@/i18n"
@@ -315,11 +314,7 @@ export function BagStatPage() {
             isDisabled={busy}
             onChange={value => void chooseKeep(value)}
           />
-          {keepDays !== null && (
-            <Tip content={t.keepNote(keepDays)} className="flex flex-none cursor-help text-muted">
-              <Info role="img" aria-label={t.keepNote(keepDays)} className="size-4" />
-            </Tip>
-          )}
+          {keepDays !== null && <NoteTip note={t.keepNote(keepDays)} />}
           <Button
             variant="secondary"
             size="sm"
@@ -466,7 +461,7 @@ export function BagStatPage() {
                   }}
                   onChange={value => useAccountStore.setState({ bagstatFont: value })}
                 />
-                <span className="text-[12px] text-muted">{t.desktopNote}</span>
+                <NoteTip note={t.desktopNote} />
               </div>
             ) : undefined
           }
