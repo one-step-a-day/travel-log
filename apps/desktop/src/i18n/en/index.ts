@@ -662,10 +662,13 @@ export const en: Text = {
     selectNone: "None",
     pickedCount: (count: number) => `${count} picked`,
     exportConfirm: (count: number) => `Export (${count})`,
+    exporting: "Exporting…",
     exportDone: (count: number, name: string) =>
       `${count} time points exported to the Desktop: ${name}`,
     exportFailed: "Exporting the snapshots failed",
+    exportNotKept: "The chosen snapshots no longer keep their full data; pick them again",
     importTitle: "Import snapshot data",
+    scanning: "Searching…",
     scanFailed: "Checking for importable data failed",
     noImport:
       "No importable snapshot data was found on this device: put the exported file (旅行日志快照_*.json) on the Desktop, then press Import snapshots again",
@@ -673,6 +676,7 @@ export const en: Text = {
     bundleSummary: (total: number, fresh: number) => `${total} time points, ${fresh} importable`,
     alreadySaved: "Already saved",
     importConfirm: (count: number) => `Import (${count})`,
+    importing: "Importing…",
     importDone: (added: number, skipped: number) =>
       skipped > 0
         ? `${added} time points imported, ${skipped} already saved skipped`

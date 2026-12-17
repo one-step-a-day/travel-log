@@ -646,9 +646,12 @@ export const zh = {
     selectNone: "全不选",
     pickedCount: (count: number) => `已选 ${count} 个`,
     exportConfirm: (count: number) => `导出（${count} 个）`,
+    exporting: "正在导出…",
     exportDone: (count: number, name: string) => `已导出 ${count} 个时间点到桌面：${name}`,
     exportFailed: "导出快照失败",
+    exportNotKept: "所选快照已不再保留完整数据，请重新选择",
     importTitle: "导入快照数据",
+    scanning: "正在检索…",
     scanFailed: "检查可导入数据失败",
     noImport:
       "当前设备没有检测到可导入的快照数据：把导出的快照文件（旅行日志快照_*.json）放到桌面后再点「导入快照」",
@@ -656,6 +659,7 @@ export const zh = {
     bundleSummary: (total: number, fresh: number) => `共 ${total} 个时间点，其中 ${fresh} 个可导入`,
     alreadySaved: "已存在",
     importConfirm: (count: number) => `导入（${count} 个）`,
+    importing: "正在导入…",
     importDone: (added: number, skipped: number) =>
       skipped > 0
         ? `已导入 ${added} 个时间点，跳过 ${skipped} 个已存在的`

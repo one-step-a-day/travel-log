@@ -7,11 +7,11 @@
 //! with none is told apart before the user picks anything.
 
 use std::collections::HashSet;
+use std::fmt::Write as _;
 use std::path::{Path, PathBuf};
 
-use account::Export;
 use serde::{Deserialize, Serialize};
-use serde_json::Value;
+use serde_json::value::RawValue;
 use storage::Outcome;
 use tauri::{AppHandle, Manager, State};
 
@@ -22,19 +22,27 @@ const FORMAT: &str = "TRAVEL_LOG_SNAPSHOTS";
 const VERSION: u64 = 1;
 
 #[derive(Deserialize, Serialize)]
+#[serde(rename_all = "camelCase")]
 struct Bundle {
     format: String,
     version: u64,
-    #[serde(rename = "exportedAt")]
     exported_at: i64,
     snapshots: Vec<BundleEntry>,
 }
 
 #[derive(Deserialize, Serialize)]
+#[serde(rename_all = "camelCase")]
 struct BundleEntry {
-    #[serde(rename = "takenAt")]
     taken_at: i64,
-    export: Value,
+    /// Whose the export is and the hash its content makes, kept beside the
+    /// export so a scan knows each time point without parsing it; a bundle
+    /// missing them has the export read for both.
+    #[serde(default)]
+    uid: Option<u64>,
+    #[serde(default)]
+    content_hash: String,
+    /// The export's own JSON, carried as it was stored.
+    export: Box<RawValue>,
 }
 
 /// Where a bundle went, and how many time points it holds.
@@ -126,9 +134,47 @@ fn read_bundle(path: &Path) -> Option<Bundle> {
     (bundle.format == FORMAT && bundle.version == VERSION).then_some(bundle)
 }
 
-/// The export a bundle entry holds, checked as a Leyline export.
-fn entry_export(entry: &BundleEntry) -> Result<Export, SnapshotError> {
-    account::from_value(entry.export.clone()).map_err(SnapshotError::from)
+/// A content hash as 64 lowercase hex digits.
+fn hex(hash: &[u8]) -> String {
+    let mut out = String::with_capacity(hash.len() * 2);
+    for byte in hash {
+        let _ = write!(out, "{byte:02x}");
+    }
+    out
+}
+
+/// The 32 bytes a 64-digit hex string names; `None` for anything else.
+fn unhex(text: &str) -> Option<[u8; 32]> {
+    if text.len() != 64 || !text.is_ascii() {
+        return None;
+    }
+    let mut hash = [0u8; 32];
+    for (i, pair) in text.as_bytes().chunks_exact(2).enumerate() {
+        let high = (pair[0] as char).to_digit(16)?;
+        let low = (pair[1] as char).to_digit(16)?;
+        hash[i] = (high * 16 + low) as u8;
+    }
+    Some(hash)
+}
+
+/// What a scan needs of an entry: when it was read, whose it is and the hash
+/// its content makes, which tells whether this device already holds it.
+fn entry_meta(entry: &BundleEntry, exported_at: i64) -> Option<(i64, Option<u64>, [u8; 32])> {
+    let saved = unhex(&entry.content_hash);
+    if let (Some(hash), true) = (saved, entry.taken_at > 0) {
+        return Some((entry.taken_at, entry.uid, hash));
+    }
+    // Missing or garbled beside the export: read the export for what is lacking.
+    let export = account::parse(entry.export.get().as_bytes()).ok()?;
+    Some((
+        if entry.taken_at > 0 {
+            entry.taken_at
+        } else {
+            export.taken_at().unwrap_or(exported_at)
+        },
+        entry.uid.or_else(|| export.uid()),
+        saved.unwrap_or(export.content_hash),
+    ))
 }
 
 /// When snapshot `id` was read: from its row, or for a head row from its batch.
@@ -168,9 +214,17 @@ fn write_bundle(
         let Some(taken_at) = snapshot_taken_at(storage, id)? else {
             continue;
         };
-        let export: Value =
-            serde_json::from_str(&text).map_err(|err| SnapshotError::Storage(err.to_string()))?;
-        entries.push(BundleEntry { taken_at, export });
+        // Checked the way an import will read it, so the bundle never carries
+        // an export that would not come back.
+        let checked = account::parse(text.as_bytes())?;
+        let export =
+            RawValue::from_string(text).map_err(|err| SnapshotError::Storage(err.to_string()))?;
+        entries.push(BundleEntry {
+            taken_at,
+            uid: checked.uid(),
+            content_hash: hex(&checked.content_hash),
+            export,
+        });
     }
     if entries.is_empty() {
         return Err(SnapshotError::NotKept);
@@ -229,18 +283,14 @@ fn scan_bundles(
         };
         let mut points = Vec::new();
         for (index, entry) in bundle.snapshots.iter().enumerate() {
-            let Ok(export) = entry_export(entry) else {
+            let Some((taken_at, uid, hash)) = entry_meta(entry, bundle.exported_at) else {
                 continue;
             };
-            let existing = storage.with_db(|db| db.has_content(&export.content_hash))?;
+            let existing = storage.with_db(|db| db.has_content(&hash))?;
             points.push(BundlePoint {
                 index,
-                taken_at: if entry.taken_at > 0 {
-                    entry.taken_at
-                } else {
-                    export.taken_at().unwrap_or(bundle.exported_at)
-                },
-                uid: export.uid(),
+                taken_at,
+                uid,
                 existing,
             });
         }
@@ -280,21 +330,26 @@ fn import_bundle(
     chosen.sort_unstable();
     chosen.dedup();
     let now = now_ms();
-    let mut added = 0;
-    let mut skipped = 0;
+    // Every chosen time point is read and checked before any is saved: a
+    // garbled entry leaves the database as it was rather than half imported.
+    let mut parsed = Vec::with_capacity(chosen.len());
     for index in chosen {
         let entry = bundle.snapshots.get(index).ok_or_else(|| {
             SnapshotError::Invalid(format!("the bundle has no time point {index}"))
         })?;
-        let raw = serde_json::to_vec(&entry.export)
-            .map_err(|err| SnapshotError::Invalid(err.to_string()))?;
-        let export = account::from_value(entry.export.clone())?;
+        let raw = entry.export.get().as_bytes();
+        let export = account::parse(raw)?;
         let taken_at = if entry.taken_at > 0 {
             entry.taken_at
         } else {
             export.taken_at().unwrap_or(now)
         };
-        match storage.import_bundle_entry(&export, &raw, taken_at)? {
+        parsed.push((export, raw.to_vec(), taken_at));
+    }
+    let mut added = 0;
+    let mut skipped = 0;
+    for (export, raw, taken_at) in &parsed {
+        match storage.import_bundle_entry(export, raw, *taken_at)? {
             Outcome::Saved { .. } => added += 1,
             Outcome::Duplicate { .. } => skipped += 1,
             Outcome::NeedsConfirmation { .. } => {}
@@ -307,7 +362,7 @@ fn import_bundle(
 
 #[cfg(test)]
 mod tests {
-    use storage::Check;
+    use storage::{Check, Session};
 
     use super::*;
 
@@ -367,6 +422,12 @@ mod tests {
         let written = write_bundle(&source, &[two, one], &desktop, "snap_a.json").unwrap();
         assert_eq!(written.count, 2);
         assert!(Path::new(&written.path).is_file());
+        // Each time point carries its UID and content hash beside the export.
+        let body = std::fs::read_to_string(&written.path).unwrap();
+        assert!(body.contains("\"contentHash\":\""));
+        assert!(body.contains("\"uid\":111111111"));
+        assert!(body.contains("\"takenAt\":5000"));
+        assert!(!body.contains("contentHash\":\"\""));
 
         // Not a bundle, or not under the prefix: left out of the scan.
         std::fs::write(desktop.join("snap_other.json"), "{\"hello\": 1}").unwrap();
@@ -406,6 +467,102 @@ mod tests {
 
         let rescan = scan_bundles(&target, &desktop, "snap_").unwrap();
         assert!(rescan[0].snapshots.iter().all(|point| point.existing));
+
+        let _ = std::fs::remove_dir_all(&desktop);
+    }
+
+    #[test]
+    fn a_head_row_is_exported_as_its_rebuilt_export() {
+        let desktop = scratch("head");
+        let storage = Storage::in_memory();
+        let (first, second) = (leyline(1), leyline(2));
+        let (old, new) = (
+            account::parse(first.as_bytes()).unwrap(),
+            account::parse(second.as_bytes()).unwrap(),
+        );
+        let session = crate::snapshots::import_capture(&storage, &old, &first, Some(Session::New))
+            .and_then(|captured| captured.session)
+            .unwrap();
+        let changes = account::delta::diff(&old.value, &new.value);
+        // The batch's read time is its export's own timestamp, as auto sync writes them.
+        let batch = storage
+            .append_batch(session, 1_002, &new, &changes, None)
+            .unwrap()
+            .unwrap();
+
+        let written = write_bundle(&storage, &[-batch], &desktop, "snap_head.json").unwrap();
+        assert_eq!(written.count, 1);
+
+        let target = Storage::in_memory();
+        let found = scan_bundles(&target, &desktop, "snap_").unwrap();
+        assert_eq!(found.len(), 1);
+        assert_eq!(
+            found[0]
+                .snapshots
+                .iter()
+                .map(|point| (point.taken_at, point.uid, point.existing))
+                .collect::<Vec<_>>(),
+            vec![(1_002, Some(111_111_111), false)]
+        );
+        let done = import_bundle(&target, Path::new(&found[0].path), &[0]).unwrap();
+        assert_eq!((done.added, done.skipped), (1, 0));
+        // What came back is the head's state: both weapons.
+        let rows = target.with_db(|db| db.list()).unwrap();
+        assert_eq!(rows.len(), 1);
+        assert_eq!(rows[0].summary.weapons, 2);
+
+        let _ = std::fs::remove_dir_all(&desktop);
+    }
+
+    /// A bundle with no hash or UID beside its exports still scans and imports:
+    /// the exports are read for them, as an older or hand-made file would need.
+    #[test]
+    fn a_bundle_missing_the_saved_hashes_reads_its_exports() {
+        let desktop = scratch("plain");
+        let export = account::parse(leyline(1).as_bytes()).unwrap();
+        let body = serde_json::json!({
+            "format": FORMAT,
+            "version": VERSION,
+            "exportedAt": 4_000,
+            "snapshots": [{ "takenAt": 3_000, "export": export.value }],
+        });
+        std::fs::write(desktop.join("snap_plain.json"), body.to_string()).unwrap();
+
+        let target = Storage::in_memory();
+        let found = scan_bundles(&target, &desktop, "snap_").unwrap();
+        assert_eq!(found.len(), 1);
+        let point = &found[0].snapshots[0];
+        assert_eq!(
+            (point.taken_at, point.uid, point.existing),
+            (3_000, Some(111_111_111), false)
+        );
+        let done = import_bundle(&target, Path::new(&found[0].path), &[0]).unwrap();
+        assert_eq!((done.added, done.skipped), (1, 0));
+
+        // A garbled entry is passed over; one garbled export imports nothing.
+        let broken = serde_json::json!({
+            "format": FORMAT,
+            "version": VERSION,
+            "exportedAt": 4_000,
+            "snapshots": [
+                { "takenAt": 3_000, "export": { "format": "GOOD", "version": 3 } },
+                { "takenAt": 5_000, "export": export.value },
+            ],
+        });
+        std::fs::write(desktop.join("snap_broken.json"), broken.to_string()).unwrap();
+        let found = scan_bundles(&target, &desktop, "snap_").unwrap();
+        let broken = found
+            .iter()
+            .find(|item| item.name == "snap_broken.json")
+            .unwrap();
+        assert_eq!(broken.snapshots.len(), 1);
+        assert_eq!(broken.snapshots[0].index, 1);
+        let fresh = Storage::in_memory();
+        assert!(matches!(
+            import_bundle(&fresh, Path::new(&broken.path), &[0, 1]),
+            Err(SnapshotError::NotLeyline)
+        ));
+        assert!(fresh.with_db(|db| db.list()).unwrap().is_empty());
 
         let _ = std::fs::remove_dir_all(&desktop);
     }

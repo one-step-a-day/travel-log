@@ -4,7 +4,7 @@
 // to another device (a bundle file on the desktop) and back.
 
 import { AlertDialog, Button } from "@heroui/react"
-import { useMemo, useState } from "react"
+import { useMemo, useRef, useState } from "react"
 import { TickBox } from "@/components/CheckboxField"
 import { LabeledSelect } from "@/components/LabeledSelect"
 import { NoteTip } from "@/components/NoteTip"
@@ -47,6 +47,7 @@ export function SnapshotTransfer({ readable, startId, endId, onNotice }: Props) 
   const [exportOpen, setExportOpen] = useState(false)
   const [found, setFound] = useState<FoundBundle[] | null>(null)
   const [scanning, setScanning] = useState(false)
+  const scanningRef = useRef(false)
 
   const openExport = () => {
     onNotice(null)
@@ -56,7 +57,8 @@ export function SnapshotTransfer({ readable, startId, endId, onNotice }: Props) 
   // Import first asks what this device holds: a desktop with no exported
   // bundle is told so instead of opening an empty picker.
   const startImport = async () => {
-    if (scanning) return
+    if (scanningRef.current) return
+    scanningRef.current = true
     setScanning(true)
     try {
       const bundles = await scanSnapshotBundles(t.snapshotPrefix)
@@ -69,6 +71,7 @@ export function SnapshotTransfer({ readable, startId, endId, onNotice }: Props) 
     } catch (error) {
       onNotice({ tone: "err", detail: `${t.scanFailed} · ${toBackendError(error).message}` })
     } finally {
+      scanningRef.current = false
       setScanning(false)
     }
   }
@@ -84,7 +87,7 @@ export function SnapshotTransfer({ readable, startId, endId, onNotice }: Props) 
         isDisabled={scanning}
         onPress={() => void startImport()}
       >
-        {t.importSnapshots}
+        {scanning ? t.scanning : t.importSnapshots}
       </Button>
       <NoteTip note={t.importNote} />
       <ExportDialog
@@ -114,10 +117,12 @@ function ExportDialog({ open, onClose, readable, startId, endId, onNotice }: Exp
   const [ticked, setTicked] = useState<ReadonlySet<number>>(new Set())
   const [busy, setBusy] = useState(false)
   const [wasOpen, setWasOpen] = useState(false)
+  const busyRef = useRef(false)
   const rows = useMemo(() => spanOptions(readable), [readable])
   const groups = useMemo(() => dayGroups(rows), [rows])
   if (open !== wasOpen) {
     setWasOpen(open)
+    busyRef.current = false
     setBusy(false)
     if (open) setTicked(new Set(defaultExportIds(readable, startId, endId)))
   }
@@ -131,7 +136,8 @@ function ExportDialog({ open, onClose, readable, startId, endId, onNotice }: Exp
     })
   }
   const exportNow = async () => {
-    if (busy || chosen.length === 0) return
+    if (busyRef.current || chosen.length === 0) return
+    busyRef.current = true
     setBusy(true)
     try {
       const name = t.snapshotFile(bundleTag(chosen))
@@ -146,9 +152,14 @@ function ExportDialog({ open, onClose, readable, startId, endId, onNotice }: Exp
         path: written.path,
       })
     } catch (error) {
+      const { kind, message } = toBackendError(error)
       onClose()
-      onNotice({ tone: "err", detail: `${t.exportFailed} · ${toBackendError(error).message}` })
+      onNotice({
+        tone: "err",
+        detail: `${t.exportFailed} · ${kind === "notKept" ? t.exportNotKept : message}`,
+      })
     } finally {
+      busyRef.current = false
       setBusy(false)
     }
   }
@@ -183,7 +194,7 @@ function ExportDialog({ open, onClose, readable, startId, endId, onNotice }: Exp
                 isDisabled={busy || chosen.length === 0}
                 onPress={() => void exportNow()}
               >
-                {t.exportConfirm(chosen.length)}
+                {busy ? t.exporting : t.exportConfirm(chosen.length)}
               </Button>
             </AlertDialog.Footer>
           </AlertDialog.Dialog>
@@ -206,11 +217,13 @@ function ImportDialog({ found, onClose, onNotice }: ImportProps) {
   const [bundleIndex, setBundleIndex] = useState(0)
   const [ticked, setTicked] = useState<ReadonlySet<number>>(new Set())
   const [busy, setBusy] = useState(false)
+  const busyRef = useRef(false)
   // The last bundles stay rendered while the dialog fades out.
   if (found !== null && found !== shown) {
     setShown(found)
     setBundleIndex(0)
     setTicked(new Set(defaultImportIndices(found[0]?.snapshots ?? [])))
+    busyRef.current = false
     setBusy(false)
   }
   const bundles = shown ?? []
@@ -247,7 +260,8 @@ function ImportDialog({ found, onClose, onNotice }: ImportProps) {
     })
   }
   const importNow = async () => {
-    if (!bundle || busy || ticked.size === 0) return
+    if (!bundle || busyRef.current || ticked.size === 0) return
+    busyRef.current = true
     setBusy(true)
     try {
       const done = await importSnapshotBundle(
@@ -261,6 +275,7 @@ function ImportDialog({ found, onClose, onNotice }: ImportProps) {
       onClose()
       onNotice({ tone: "err", detail: `${t.importFailed} · ${toBackendError(error).message}` })
     } finally {
+      busyRef.current = false
       setBusy(false)
     }
   }
@@ -314,7 +329,7 @@ function ImportDialog({ found, onClose, onNotice }: ImportProps) {
                 isDisabled={busy || ticked.size === 0}
                 onPress={() => void importNow()}
               >
-                {t.importConfirm(ticked.size)}
+                {busy ? t.importing : t.importConfirm(ticked.size)}
               </Button>
             </AlertDialog.Footer>
           </AlertDialog.Dialog>
