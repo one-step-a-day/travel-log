@@ -5,25 +5,30 @@ import { GameIcon } from "@/components/GameIcon"
 import { Tip } from "@/components/Tip"
 import { type Card, goalName, isWeaponGoal } from "@/domain/plan"
 import { compareStages, TALENTS } from "@/domain/planner"
+import type { ResinEstimate } from "@/domain/resinEstimate"
 import { text } from "@/i18n"
 import { cn } from "@/lib/cn"
-import { cardStatus } from "./CardFooter"
+import { cardStatus, resinNote } from "./CardFooter"
 import { goalFace } from "./FaceGroup"
 import { stageLabel, stageTip } from "./GoalCard"
 import { type CardDrag, CardGrip, dimmed, EditGoal, goalTitleId } from "./GoalHeader"
 import { Wielder } from "./GoalPicker"
+import { ResinAmount } from "./ResinAmount"
 import { type Selection, SelectLayer, selectedLook } from "./Selecting"
 
 const t = text.planner
 
 type Props = {
   card: Card
+  resin?: ResinEstimate
   /** Outlined a moment, as the upgrade panel jumped to it. */
   flash?: boolean
   drag?: CardDrag
   selection?: Selection
   /** Takes the card's element, which slides as the list changes. */
   slideRef?: (el: HTMLElement | null) => void
+  /** Inside a panel: a box in its glass, without glass of its own. */
+  inset?: boolean
   onEdit: () => void
 }
 
@@ -33,11 +38,12 @@ type Props = {
  * part but its controls.
  */
 export function CompactCard(props: Props) {
-  const { card, flash, drag, selection, slideRef, onEdit } = props
+  const { card, resin, flash, drag, selection, slideRef, inset, onEdit } = props
   const { goal, from, caps, off, wielder } = card
   const name = goalName(goal)
   const face = goalFace(goal)
   const status = cardStatus(card, t.compactStatus)
+  const note = resinNote(resin)
   const to = isWeaponGoal(goal) ? goal.to : goal.to.stage
   const talents = isWeaponGoal(goal) ? undefined : goal.to.talents
   return (
@@ -46,11 +52,15 @@ export function CompactCard(props: Props) {
       ref={slideRef}
       data-goal={goal.id}
       data-flash={flash || undefined}
+      data-rise={inset || undefined}
       // Focused by the upgrade panel's jump, so the keyboard carries on from the card.
       tabIndex={-1}
       aria-labelledby={goalTitleId(goal.id)}
       className={cn(
-        "glass group relative rounded-[16px] border border-border bg-surface px-3 py-2 outline-none",
+        "group relative border border-border px-3 py-2 outline-none",
+        inset
+          ? "glass-inset rounded-[12px] bg-surface-secondary"
+          : "glass rounded-[16px] bg-surface",
         selectedLook(selection),
       )}
     >
@@ -88,7 +98,20 @@ export function CompactCard(props: Props) {
               />
             </Tip>
             {status && (
-              <span className={cn("truncate font-semibold", status.tone)}>{status.label}</span>
+              <Tip
+                content={
+                  resin &&
+                  note && (
+                    <>
+                      <ResinAmount amount={resin.resin} />
+                      {note.tip}
+                    </>
+                  )
+                }
+                className={cn("truncate font-semibold", status.tone)}
+              >
+                {status.label}
+              </Tip>
             )}
           </div>
           {talents && (

@@ -8,18 +8,36 @@
 
 import { collection as data } from "@/domain/gameData"
 import type { Account } from "./account"
+import { type AchievementInfo, achievementInfo, inSnapshot } from "./achievements"
 
 export const QUEST_KINDS = ["archon", "story", "world", "hangout"] as const
 export type QuestKind = (typeof QUEST_KINDS)[number]
+
+export type QuestNeeds = {
+  /** Characters to have, by GOOD key. */
+  characters?: string[]
+  /** True when any one of them will do. */
+  any?: boolean
+  /** The level they have to be. */
+  level?: number
+  /** "sevenDays" or "weekly" or "daily": how long it waits after the quest before it. */
+  wait?: string
+}
 
 export type QuestInfo = {
   kind: QuestKind
   act?: string
   title: string
+  /** Ids of the achievements that finishing its quests, or a step of them, gives. */
+  achievements?: number[]
   /** A city of the overview's cities; missing for hangouts and a few world quests. */
   city?: number
   /** Main quest ids that finish it; none for a hangout. */
   quests: number[]
+  /** Their names, in the same order, where there are several. */
+  parts?: string[]
+  /** What an account needs before it can be taken, where known. */
+  needs?: QuestNeeds
   /** A hangout's chapter id. */
   hangout?: number
   /** The series it belongs to with other entries of its kind, such as "Chapter I". */
@@ -34,6 +52,8 @@ export type QuestInfo = {
   missedAfter?: number
   /** True when that quest also removes it while under way. */
   missedActive?: boolean
+  /** The weapon, by GOOD key, whose owner is taken to have missed it, unless under way. */
+  missedWith?: string
 }
 
 const isKind = (kind: string): kind is QuestKind => QUEST_KINDS.some(k => k === kind)
@@ -44,6 +64,12 @@ export const QUESTS: QuestInfo[] = data.quests.flatMap(q =>
 
 export type QuestStatus = "done" | "progress" | "todo" | "missed"
 
+/** One of an entry's main quests. */
+export type QuestPart = { id: number; name: string; status: "done" | "progress" | "todo" }
+
+/** An achievement an entry gives; `done` missing when the snapshot has no achievements. */
+export type QuestAchievement = { info: AchievementInfo; done?: boolean }
+
 export type QuestRow = {
   info: QuestInfo
   /** Missing for a hangout when the snapshot has no hangouts. */
@@ -51,6 +77,12 @@ export type QuestRow = {
   /** Main quests finished of all, or a hangout's endings claimed of all; total 0 when unknown. */
   done: number
   total: number
+  /** Its main quests, where there are several. */
+  parts?: QuestPart[]
+  /** The achievements it gives, those of the snapshot's game version. */
+  achievements?: QuestAchievement[]
+  /** Whether the account has the characters it needs; missing when the snapshot has none. */
+  needsMet?: boolean
   /** Its choice's status: done when one of the quests is, under way when one is. */
   chosen?: QuestStatus
 }
@@ -77,6 +109,24 @@ export function questView(account: Account): QuestView | undefined {
   if (!finished) return undefined
   const active = account.collections?.activeQuests
   const endings = account.collections?.hangoutEndings
+  const given = (info: QuestInfo) => {
+    const state = account.achievements
+    const achievements = info.achievements?.flatMap((id): QuestAchievement[] => {
+      const known = achievementInfo(id)
+      if (!known || (state && !inSnapshot(state, id))) return []
+      return [{ info: known, ...(state ? { done: state.done.has(id) } : {}) }]
+    })
+    return achievements?.length ? { achievements } : {}
+  }
+  const levels = new Map(account.characters.map(c => [c.key, c.level]))
+  const weapons = new Set(account.weapons.map(w => w.key))
+  const met = ({ needs }: QuestInfo) => {
+    if (!needs?.characters || levels.size === 0) return {}
+    const ready = (key: string) => (levels.get(key) ?? 0) >= (needs.level ?? 1)
+    return {
+      needsMet: needs.any ? needs.characters.some(ready) : needs.characters.every(ready),
+    }
+  }
   const rows = QUESTS.map((info): QuestRow => {
     if (info.kind === "hangout") {
       if (!endings) return { info, done: 0, total: 0 }
@@ -87,12 +137,28 @@ export function questView(account: Account): QuestView | undefined {
     const done = info.quests.filter(id => finished.has(id)).length
     const total = info.quests.length
     const accepted = info.quests.some(id => active?.has(id))
-    const missed =
-      info.missedAfter !== undefined &&
-      finished.has(info.missedAfter) &&
-      (info.missedActive || !accepted)
+    const passed =
+      (info.missedAfter !== undefined && finished.has(info.missedAfter)) ||
+      (info.missedWith !== undefined && weapons.has(info.missedWith))
+    const missed = passed && (info.missedActive || !accepted)
     const open = missed ? "missed" : done > 0 || accepted ? "progress" : "todo"
-    return { info, status: done === total ? "done" : open, done, total }
+    const parts = info.parts?.map((name, i): QuestPart => {
+      const id = info.quests[i] ?? 0
+      return {
+        id,
+        name,
+        status: finished.has(id) ? "done" : active?.has(id) ? "progress" : "todo",
+      }
+    })
+    return {
+      info,
+      status: done === total ? "done" : open,
+      done,
+      total,
+      ...(parts ? { parts } : {}),
+      ...given(info),
+      ...met(info),
+    }
   })
   const choices = new Map<number, QuestRow[]>()
   for (const r of rows)
@@ -132,9 +198,20 @@ export type QuestFilters = {
 /** Whether the entry's summary is no spoiler: it is done or under way itself. */
 export const summaryKnown = (r: QuestRow) => r.status === "done" || r.status === "progress"
 
+const contains = (texts: (string | undefined)[], q: string) =>
+  texts.some(text => text?.toLowerCase().includes(q))
+
+/** Whether a search finds one of the entry's main quests by name, but not the entry by its own. */
+export function foundInParts({ info }: QuestRow, query: string) {
+  const q = query.trim().toLowerCase()
+  return (
+    q !== "" && contains(info.parts ?? [], q) && !contains([info.series, info.act, info.title], q)
+  )
+}
+
 /**
- * The rows the table shows for a kind, a city, a status and a search in the names, and in the
- * summary where it is no spoiler.
+ * The rows the table shows for a kind, a city, a status and a search in the names, those of the
+ * main quests included, and in the summary where it is no spoiler.
  */
 export function listedQuests(view: QuestView, { kind, city, status, query }: QuestFilters) {
   const q = query.trim().toLowerCase()
@@ -144,8 +221,15 @@ export function listedQuests(view: QuestView, { kind, city, status, query }: Que
       (city === "all" || String(r.info.city ?? "other") === city) &&
       (status === "all" || statusOf(r) === status) &&
       (q === "" ||
-        [r.info.series, r.info.act, r.info.title, summaryKnown(r) ? r.info.desc : undefined].some(
-          text => text?.toLowerCase().includes(q),
+        contains(
+          [
+            r.info.series,
+            r.info.act,
+            r.info.title,
+            ...(r.info.parts ?? []),
+            summaryKnown(r) ? r.info.desc : undefined,
+          ],
+          q,
         )),
   )
 }
@@ -164,7 +248,7 @@ export type QuestItem = {
   city?: number
   /** For a series, made of its entries' as one entry's is of its quests. */
   status?: QuestStatus
-  /** A series' entries done of all; an entry's quests or endings. */
+  /** A series' entries done of all but the missed; an entry's quests or endings. */
   done: number
   total: number
 }
@@ -220,14 +304,17 @@ export function questItems(view: QuestView, filters: QuestFilters): QuestItem[] 
       continue
     }
     const cities = new Set(all.map(m => m.info.city))
-    const done = all.filter(m => m.status === "done").length
-    const status = all.some(m => !m.status)
+    const counted = all.filter(m => m.status !== "missed")
+    const done = counted.filter(m => m.status === "done").length
+    const status = counted.some(m => !m.status)
       ? undefined
-      : done === all.length
-        ? "done"
-        : all.some(m => m.status !== "todo")
-          ? "progress"
-          : "todo"
+      : counted.length === 0
+        ? "missed"
+        : done === counted.length
+          ? "done"
+          : counted.some(m => m.status !== "todo")
+            ? "progress"
+            : "todo"
     items.set(key, {
       key,
       kind: r.info.kind,
@@ -236,7 +323,7 @@ export function questItems(view: QuestView, filters: QuestFilters): QuestItem[] 
       ...(cities.size === 1 ? { city: all[0]?.info.city } : {}),
       status,
       done,
-      total: all.length,
+      total: counted.length,
     })
   }
   return [...items.values()]

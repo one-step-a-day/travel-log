@@ -32,6 +32,51 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Item names that put a space before the middle dot (such as the Lucky Latte dish) now find their bundled icon instead of falling back to the plain cached one.
 - A single-weight font such as HYWenHei 85W is no longer synthetically bolded in reports.
 
+## [0.7.0] - 2026-12-17
+
+### Added
+
+- Account data can be exported as a GOOD file.
+- Wish records can be saved as a screenshot to share.
+- The About page links to the QQ channel (in Chinese).
+
+### Changed
+
+- Simpler page headers.
+- In the wish records, UP is now gold and Radiance pink and blue.
+- Completed goals in the planner have a section of their own.
+- Artifact scores on character cards are now on the weapon line.
+
+### Fixed
+
+- Fixed some quests that can't be accepted counting as not completed on the Quests page.
+- The Quests page no longer lists the weekly repeats of the Selenic Chronicles.
+- Fixed weekly boss discounts showing as 4.
+
+## [0.6.9] - 2026-12-17
+
+### Added
+
+- Entries on the Quests page open to show which quests are missing, with a video search, related achievements and more.
+- A new Fishing Exchange page under Collection.
+- The planner estimates the resin and days your goals still take.
+- With "Read the wish history" on, wishes show as soon as they are made, and can turn into official records by themselves.
+- Stygian Onslaught shows the enemies of this season and the next.
+
+### Changed
+
+- The Quests page groups more world quests by their series.
+- 5-stars on the wish cards are now only marked UP or Radiance.
+- The wish history link is kept until it expires.
+- Auto sync now links Teyvat.me Capture v1.18.13.
+
+### Fixed
+
+- Fixed "The Moon Adorning the Night" counting as not completed.
+- Fixed furnishing blueprints learned in game not showing at once.
+- Fixed the days left and the best record of Stygian Onslaught.
+- Fixed two weekly boss materials missing from custom characters.
+- Fixed Statues, waypoints and bosses in other players' worlds being recorded as yours after many co-op visits.
 ## [0.6.8] - 2026-12-16
 
 ### Added
@@ -693,7 +738,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - About page with help and feedback, acknowledgments and third-party
   licenses.
 
-[unreleased]: https://github.com/Capybara-sea/moongazer/compare/v0.6.8...HEAD
+[unreleased]: https://github.com/Capybara-sea/moongazer/compare/v0.7.0...HEAD
+[0.7.0]: https://github.com/Capybara-sea/moongazer/compare/v0.6.9...v0.7.0
+[0.6.9]: https://github.com/Capybara-sea/moongazer/compare/v0.6.8...v0.6.9
 [0.6.8]: https://github.com/Capybara-sea/moongazer/compare/v0.6.7...v0.6.8
 [0.6.7]: https://github.com/Capybara-sea/moongazer/compare/v0.6.6...v0.6.7
 [0.6.6]: https://github.com/Capybara-sea/moongazer/compare/v0.6.5...v0.6.6

@@ -16,6 +16,7 @@ import { useWishStore, wishArchiveTarget } from "./wishStore"
 vi.mock("@/lib/backend/wishes", async load => ({
   ...(await load<object>()),
   deleteWishArchive: vi.fn(),
+  getWaitingWishes: vi.fn(async () => ({})),
   getWishes: vi.fn(),
   getWishUids: vi.fn(),
 }))
@@ -78,6 +79,13 @@ describe("deleting the active local wish archive", () => {
     useWishStore.setState({ ugc: [] })
     expect(wishArchiveTarget(state(), A)).toBeNull()
     expect(deleteWishArchive).not.toHaveBeenCalled()
+  })
+
+  it("leaves wishes without a record out of the confirmed IDs", async () => {
+    vi.mocked(deleteWishArchive).mockResolvedValue("deleted")
+    useWishStore.setState({ records: [ordinary, { ...ordinary, id: "live:301:2:0", live: true }] })
+    expect(await state().deleteArchive(select())).toBe("deleted")
+    expect(deleteWishArchive).toHaveBeenCalledWith(A, [ordinary.id], [ugc.id])
   })
 
   it("refuses an account switch or even an equal-count reload after the prompt opened", async () => {

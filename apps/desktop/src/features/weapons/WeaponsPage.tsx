@@ -11,15 +11,16 @@ import { LabeledSelect } from "@/components/LabeledSelect"
 import { Notice } from "@/components/Notice"
 import { SearchBox } from "@/components/SearchBox"
 import { ShownCount } from "@/components/ShownCount"
+import { SnapshotLine } from "@/components/SnapshotLine"
 import { ViewToggle } from "@/components/ViewToggle"
 import { WEAPON_TYPE_ICONS, WEAPON_TYPES } from "@/domain/elements"
 import { useEmptyBody } from "@/features/overview/emptyBody"
 import { text } from "@/i18n"
-import { formatDateTime, formatNumber } from "@/lib/format"
+import { formatNumber } from "@/lib/format"
 import { useCurrentAccount } from "@/stores/accountStore"
 import { useSnapshotStore } from "@/stores/snapshotStore"
 import { useWeaponListStore, type WeaponView } from "@/stores/weaponListStore"
-import { visibleWeapons, WEAPON_SORTS, type WeaponRow, weaponCounts, weaponRows } from "./order"
+import { visibleWeapons, WEAPON_SORTS, type WeaponRow, weaponRows } from "./order"
 import { WeaponCards } from "./WeaponCards"
 import { WeaponTable } from "./WeaponTable"
 
@@ -45,9 +46,7 @@ export function WeaponsPage() {
     <div className="flex flex-col gap-4 p-6">
       <div className="flex flex-col">
         <h1 className="font-semibold text-[20px] leading-[1.3]">{t.title}</h1>
-        {rows && snapshot && (
-          <span className="text-[12px] text-muted tabular">{subtitle(rows, snapshot.takenAt)}</span>
-        )}
+        {rows && snapshot && <SnapshotLine snapshot={snapshot} parts={[subtitle(rows)]} />}
       </div>
       {loadError && !snapshots && (
         <Notice tone="err" title={text.overview.loadFailed} detail={loadError} />
@@ -64,12 +63,9 @@ export function WeaponsPage() {
   )
 }
 
-function subtitle(rows: readonly WeaponRow[], takenAt: number) {
-  const { total, five, four, equipped } = weaponCounts(rows)
-  return [
-    t.summary(formatNumber(total), formatNumber(five), formatNumber(four), formatNumber(equipped)),
-    text.characters.snapshotAt(formatDateTime(takenAt)),
-  ].join(" · ")
+function subtitle(rows: readonly WeaponRow[]) {
+  const equipped = rows.filter(row => row.weapon.location !== "").length
+  return t.summary(formatNumber(equipped), formatNumber(rows.length))
 }
 
 /** The toolbar and the table or the cards. */

@@ -13,6 +13,9 @@
 //! - `commission-cities.json` and `commission-rewards.json`: the city of every
 //!   daily commission and Katheryne's reward for them by Adventure Rank, from
 //!   the same data set, which upstream's crate has no tables for.
+//! - `formula-items.json`: the crafting formula each item that teaches one
+//!   does, by item id, from the same data set; upstream's crate has only the
+//!   formulas.
 //! - `item-names.json`: the Chinese (Simplified and Traditional), Japanese
 //!   and Korean names of characters and weapons by id, from the same data
 //!   set; upstream's crate has only the English ones.
@@ -125,6 +128,7 @@ pub fn run(root: &Path) -> Result<()> {
     for file in [
         "commission-cities.json",
         "commission-rewards.json",
+        "formula-items.json",
         "item-names.json",
     ] {
         fs::copy(tables.join(file), out.join(file))?;
@@ -147,7 +151,7 @@ pub fn run(root: &Path) -> Result<()> {
 ///
 /// A local path patch has no checkout to read the keys from, so the pinned tag
 /// stands in for the source string and the patched tree for the checkout.
-const CAPTURE_UPSTREAM_VENDOR: &str = "git+https://github.com/tawan475/teyvat.me-capture?tag=v1.18.11#0ec8112114f0a2a922eac228e82a100c04a1b947";
+const CAPTURE_UPSTREAM_VENDOR: &str = "git+https://github.com/tawan475/teyvat.me-capture?tag=v1.18.13#100e660baee8daf92af2cba993d131ea953299d5";
 
 fn upstream(root: &Path) -> Result<(String, PathBuf)> {
     let metadata = util::output(util::without_key(&mut util::cargo(root)).args([

@@ -7,7 +7,10 @@
 //! game's history (`capture::wishes`).
 
 use std::collections::HashMap;
+use std::path::Path;
 
+use base64::Engine as _;
+use base64::prelude::BASE64_STANDARD;
 use serde::Serialize;
 use serde_json::{Value, json};
 pub use storage::wish_read_at_key as read_at_key;
@@ -114,7 +117,7 @@ pub async fn delete_wish_archive(
     ordinary: Vec<String>,
     ugc: Vec<String>,
 ) -> Result<DeleteArchiveResult, SnapshotError> {
-    if uid == 0 || (ordinary.is_empty() && ugc.is_empty()) {
+    if uid == 0 {
         return Ok(DeleteArchiveResult::Changed);
     }
     let selection = ArchiveSelection {
@@ -144,8 +147,10 @@ fn stored_wishes(storage: &Storage, uid: u64) -> Result<Vec<Wish>, SnapshotError
 /// time, name]` with the id as text (it does not fit a JS number) and the
 /// name only of those without an item id; the page looks the rest up;
 /// Miliastra Wonderland's, oldest first, each `[id, op_gacha_type, item_id,
-/// time, rank, item_name]` (rank 0 when not known); and when the history
-/// was last read from the game (Unix ms).
+/// time, rank, item_name]` (rank 0 when not known); the wishes seen made that
+/// have no record yet, oldest first, each `[gacha_type, item_id, time, place,
+/// radiance]`; the ids of the records whose wish had Capturing Radiance; and
+/// when the history was last read from the game (Unix ms).
 #[tauri::command]
 pub async fn wish_records(storage: State<'_, Storage>, uid: u64) -> Result<String, SnapshotError> {
     let wishes = stored_wishes(&storage, uid)?;
@@ -171,7 +176,31 @@ pub async fn wish_records(storage: State<'_, Storage>, uid: u64) -> Result<Strin
             ])
         })
         .collect();
-    Ok(json!({ "records": rows, "ugc": ugc, "readAt": read_at }).to_string())
+    let (live, radiance) =
+        storage.with_db(|db| Ok((db.live_wishes(uid)?, db.radiance_wishes(uid)?)))?;
+    let live: Vec<Value> = live
+        .iter()
+        .map(|w| json!([w.gacha_type, w.item_id, w.time, w.place, w.radiance]))
+        .collect();
+    let radiance: Vec<String> = radiance.iter().map(u64::to_string).collect();
+    Ok(json!({
+        "records": rows,
+        "ugc": ugc,
+        "live": live,
+        "radiance": radiance,
+        "readAt": read_at
+    })
+    .to_string())
+}
+
+/// The accounts' wishes without an official record yet made from `since` on
+/// (Unix ms), each `[uid, how many, when the oldest was made]`.
+#[tauri::command]
+pub async fn waiting_wishes(
+    storage: State<'_, Storage>,
+    since: i64,
+) -> Result<Vec<(u64, usize, i64)>, SnapshotError> {
+    storage.with_db(|db| db.waiting_wishes(since))
 }
 
 /// Moves the account's wishes `ids` (as text) from the character event's
@@ -191,13 +220,14 @@ pub async fn refile_wishes(
     Ok(moved)
 }
 
-/// Reads the game's wish history with the key held, every page with `all`.
+/// Reads the account's wish history with its key, every page with `all`.
 #[tauri::command]
 pub async fn refresh_wishes(
     sync: State<'_, AutoSync>,
+    uid: u64,
     all: bool,
 ) -> Result<Refresh, SnapshotError> {
-    Ok(sync.refresh_wishes(all))
+    Ok(sync.refresh_wishes(uid, all))
 }
 
 /// Stops the read under way; its end comes as an event, as always.
@@ -214,10 +244,13 @@ pub async fn read_wish_link(sync: State<'_, AutoSync>, url: String) -> Result<bo
     Ok(sync.read_wish_link(url))
 }
 
-/// The wish history link of the key held, to copy; `None` without one.
+/// The account's wish history link, to copy; `None` without one.
 #[tauri::command]
-pub async fn wish_link(sync: State<'_, AutoSync>) -> Result<Option<String>, SnapshotError> {
-    Ok(sync.wish_link())
+pub async fn wish_link(
+    sync: State<'_, AutoSync>,
+    uid: u64,
+) -> Result<Option<String>, SnapshotError> {
+    Ok(sync.wish_link(uid))
 }
 
 #[tauri::command]
@@ -345,11 +378,55 @@ pub async fn export_wish_file(
     let version = app.package_info().version.to_string();
     let ugc = with_ranks(ugc, &ugc_ranks);
     let json = to_uigf(uid, &wishes, &ugc, &items, &lang, now_ms() / 1000, &version);
+    let Some(path) = save_as(&app, &file_name, ("UIGF", "json"), json.as_bytes())? else {
+        return Ok(None);
+    };
+    tracing::info!(
+        records = wishes.len(),
+        ugc = ugc.len(),
+        "wish file exported"
+    );
+    Ok(Some(Exported {
+        path,
+        count: wishes.len() + ugc.len(),
+    }))
+}
+
+/// Writes the share image, a PNG in base64, where the user picks; its path,
+/// `None` when they cancel.
+#[tauri::command]
+pub async fn save_share_image(
+    app: AppHandle,
+    png: String,
+    file_name: String,
+) -> Result<Option<String>, WishFileError> {
+    let bytes = image_bytes(&png)?;
+    let path = save_as(&app, &file_name, ("PNG", "png"), &bytes)?;
+    if path.is_some() {
+        tracing::info!(bytes = bytes.len(), "share image saved");
+    }
+    Ok(path)
+}
+
+fn image_bytes(png: &str) -> Result<Vec<u8>, WishFileError> {
+    BASE64_STANDARD
+        .decode(png)
+        .map_err(|err| WishFileError::Save(err.to_string()))
+}
+
+/// Asks where to save and writes the file there; its path, `None` when the
+/// user cancels. `kind` is the filter's name and extension.
+fn save_as(
+    app: &AppHandle,
+    file_name: &str,
+    kind: (&str, &str),
+    bytes: &[u8],
+) -> Result<Option<String>, WishFileError> {
     let mut dialog = app
         .dialog()
         .file()
-        .set_file_name(&file_name)
-        .add_filter("UIGF", &["json"]);
+        .set_file_name(file_name)
+        .add_filter(kind.0, &[kind.1]);
     if let Some(window) = app.get_webview_window("main") {
         dialog = dialog.set_parent(&window);
     }
@@ -359,16 +436,12 @@ pub async fn export_wish_file(
     let path = picked
         .into_path()
         .map_err(|err| WishFileError::Save(err.to_string()))?;
-    std::fs::write(&path, json).map_err(|err| WishFileError::Save(err.to_string()))?;
-    tracing::info!(
-        records = wishes.len(),
-        ugc = ugc.len(),
-        "wish file exported"
-    );
-    Ok(Some(Exported {
-        path: path.display().to_string(),
-        count: wishes.len() + ugc.len(),
-    }))
+    write_file(&path, bytes)?;
+    Ok(Some(path.display().to_string()))
+}
+
+fn write_file(path: &Path, bytes: &[u8]) -> Result<(), WishFileError> {
+    std::fs::write(path, bytes).map_err(|err| WishFileError::Save(err.to_string()))
 }
 
 /// Shows a file in its folder.
@@ -985,5 +1058,23 @@ mod tests {
         let value: Value = serde_json::from_str(&json).unwrap();
         assert_eq!(value["hk4e_ugc"][0]["list"][0]["rank_type"], "3");
         assert_eq!(value["hk4e_ugc"][0]["list"][1]["rank_type"], "");
+    }
+
+    #[test]
+    fn a_share_image_is_decoded_and_written_and_a_failure_is_a_save_error() {
+        assert_eq!(image_bytes("iVBORw==").unwrap(), b"\x89PNG");
+        assert!(matches!(
+            image_bytes("not base64"),
+            Err(WishFileError::Save(_))
+        ));
+
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("share.png");
+        write_file(&path, b"\x89PNG").unwrap();
+        assert_eq!(std::fs::read(&path).unwrap(), b"\x89PNG");
+        assert!(matches!(
+            write_file(&dir.path().join("missing").join("share.png"), b""),
+            Err(WishFileError::Save(_))
+        ));
     }
 }

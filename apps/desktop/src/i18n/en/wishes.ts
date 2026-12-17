@@ -14,17 +14,17 @@ const counted = (value: number, one: string, many = `${one}s`) =>
 export const wishes: Text["wishes"] = {
   nav: "Wishes",
   list: (items: readonly string[]) => items.join(", "),
-  subtitle: (name: string, count: number, from: string, to: string) =>
-    `${name} · ${counted(count, "record")} · ${from} to ${to}`,
+  count: (count: number) => counted(count, "record"),
   views: {
-    records: "Wish records",
-    summary: "Wish summary",
-    predict: "Wish forecast",
-    banners: "Past banners",
-    history: "Banner history",
+    records: "Records",
+    summary: "Summary",
+    predict: "Forecast",
+    banners: "Banners",
+    history: "Reruns",
   },
   /** The character page's card. */
   character: {
+    title: "Wish records",
     lastUp: (version: string, second: boolean) =>
       `Last featured: ${version}, ${second ? "second half" : "first half"}`,
     none: "The wish records do not hold this character.",
@@ -64,8 +64,33 @@ export const wishes: Text["wishes"] = {
   exportFile: "Export UIGF file…",
   exportLine: (name: string, count: number) =>
     `${name} · every banner · ${counted(count, "record")}`,
+  exportUpdate: "Update records first",
+  exportMissing: (count: number) =>
+    `${counted(count, "wish", "wishes")} without an official record left out`,
   aboutUigf: "About the UIGF format",
   exportName: (name: string, date: string) => `UIGF_${name}_${date}.json`,
+  share: {
+    button: "Share",
+    title: "Share screenshot",
+    preview: "Screenshot preview",
+    loading: "Preparing the image…",
+    none: "Select at least one banner",
+    pools: "Banners",
+    nickname: "Show nickname",
+    uid: "Show UID",
+    logo: "Show Travel Log logo",
+    recent: (count: number) => `Latest ${count} only`,
+    recentOf: (count: number, of: number) => `Latest ${n(count)} of ${n(of)}`,
+    theme: "Image color",
+    dark: "Dark",
+    light: "Light",
+    save: "Save image",
+    cancel: "Cancel",
+    fileName: (date: string) => `Wish_records_${date}.png`,
+    saved: "Screenshot saved",
+    failed: "Save failed",
+    notDrawn: "the image could not be made",
+  },
   itemTypes: { characters: "Character", weapons: "Weapon" },
   uigfLang: "en-us",
   read: {
@@ -83,12 +108,12 @@ export const wishes: Text["wishes"] = {
     noKey: "No wish history link",
     off: "Reading the wish history is off",
     noKeyDetail:
-      'With auto sync on, open "Wish → History" in the game once, or enter a link from another tool in the menu.',
+      'With auto sync on, open "Wish → History" in the game once with this account, or enter a link from another tool in the menu.',
     offDetail:
       'Turn on "Read the wish history" in Settings, or enter a link from another tool in the menu.',
     linkDialog: {
       title: "Enter a wish history link",
-      hint: "Paste a wish history link with an authkey (such as one another wish export tool gets). It stays in memory only and works for about 24 hours.",
+      hint: "Paste a wish history link with an authkey (such as one another wish export tool gets). It is kept in Windows Credential Manager and works for about 24 hours.",
       placeholder: "https://…authkey…",
       invalid: "No authkey or server found in the link. Check that it was copied whole.",
       cancel: "Cancel",
@@ -96,21 +121,37 @@ export const wishes: Text["wishes"] = {
     },
   },
   autoRead: {
-    on: "Reading on",
-    off: "Reading the wish history is off",
+    off: "Reading off",
+    turnOn: "Turn on",
+    never: "Not read yet",
     hint: 'While auto sync runs, open "Wish → History" in the game once, then click Update records to read',
     last: (when: string) => `Last read ${when}`,
-    settings: "Settings ›",
+    live: (count: number) => `${n(count)} live`,
+    liveHint:
+      'Wishes made while auto sync runs show at once. Open "Wish → History" in the game once and the official records replace them; until then they are not exported. Wishes made without auto sync are missing, so the pity counts are certain only after an update.',
     reading: "Reading the wish history",
     waiting: "Waiting to read the wish history",
     start: (seconds: number) => `Reading starts in ${n(seconds)} s`,
-    pending: "Reading…",
-    bannerAdded: (count: number) => `${n(count)} new`,
     slow: "The wish history service is slow to respond. Please wait.",
     retry: (seconds: number, retry: number, of: number) =>
       `The wish history service is busy or not responding. Retrying in ${n(seconds)} s (${n(retry)} of ${n(of)}).`,
     cancel: "Cancel",
     cancelLabel: "Cancel reading the wish history",
+    short: {
+      reading: (at: number, of: number) => `Reading ${n(at)}/${n(of)}`,
+      start: (seconds: number) => `Starts in ${n(seconds)} s`,
+      slow: "Slow response",
+      retry: (seconds: number) => `Retry in ${n(seconds)} s`,
+    },
+  },
+  stale: {
+    title: (count: number, days: number) =>
+      `${counted(count, "wish", "wishes")} without an official record, the oldest for ${counted(days, "day")}`,
+    detail:
+      'While auto sync runs, open "Wish → History" in the game once to update them. The game keeps only about 6 months of records.',
+    detailOff:
+      'Turn on "Read the wish history" in Settings, then open "Wish → History" in the game once while auto sync runs. The game keeps only about 6 months of records.',
+    nav: "wish records to update",
   },
   notice: {
     close: "Close",
@@ -288,6 +329,8 @@ export const wishes: Text["wishes"] = {
     guaranteed: "Guaranteed",
     lost: "Lost",
     radiance: "Radiance",
+    radianceShort: "Radiance",
+    up: "UP",
   },
   tagNotes: {
     won: "won the 50/50",
@@ -317,7 +360,7 @@ export const wishes: Text["wishes"] = {
       "Back in Travel Log, click Update records",
     ],
     autoNote:
-      "Reading uses the temporary key the game sends to reach the official wish history service online. The key stays in memory only, is never written to files or logs, and expires after about a day.",
+      "Reading uses the temporary key the game sends to reach the official wish history service online. The key is kept in Windows Credential Manager, is never written to logs, and expires after about a day.",
     importTitle: "Import a file",
     importBody:
       'UIGF v2 to v4 files are supported, such as those saved with "Save records…" in Teyvat.me Capture. They can add records older than the game still shows.',
@@ -327,8 +370,9 @@ export const wishes: Text["wishes"] = {
   autoReadSwitch: "Read the wish history",
   calc: {
     title: "Wish forecast",
-    sub: (when: string) => `From the bag as of ${when} · shared by the three event banners`,
-    noBag: "No bag data; currencies are counted as 0",
+    bag: (when: string, old: boolean) => `${old ? "Old bag" : "Bag"} of ${when}`,
+    shared: "Event banners",
+    noBag: "No bag data; currencies count as 0",
     total: "Event wishes available",
     unit: "wishes",
     parts: { have: "have", refund: "given back", extra: "extra" },
@@ -391,7 +435,7 @@ export const wishes: Text["wishes"] = {
       share >= 0.9995 ? "100%" : share < 0.001 ? "< 0.1%" : `${(share * 100).toFixed(1)}%`,
   },
   banners: {
-    subtitle: "Featured items of each banner and the wishes made during it",
+    subtitle: "Featured items and wishes of each banner",
     filters: {
       all: "All",
       character: "Character Event",
@@ -421,7 +465,7 @@ export const wishes: Text["wishes"] = {
     version: (version: string) => `Version ${version}`,
   },
   history: {
-    subtitle: "Featured versions of each character and weapon, and time since the last rerun",
+    subtitle: "Featured versions and time since rerun",
     kinds: { characters: "Characters", weapons: "Weapons" },
     kindLabel: "Kind",
     stars: { 5: "5-star", 4: "4-star" },
@@ -470,7 +514,7 @@ export const wishes: Text["wishes"] = {
     title: "Wishes",
     autoRead: "Read the wish history",
     autoReadHint:
-      "Needs auto sync. Open the wish history in the game, then click Update records on the wishes page to read it online.",
+      "Needs auto sync. Open the wish history in the game, then click Update records on the wishes page to read it online. Wishes made while auto sync runs show at once, and update when you next open the history.",
     files: "Import / export",
     filesNoAccount: "Sync or import an account first",
     filesHintOf: (name: string) => `Import UIGF v2 to v4 files; export ${name}'s wish history`,

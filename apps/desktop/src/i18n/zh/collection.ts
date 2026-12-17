@@ -19,8 +19,12 @@ export const collection = {
     `熟练度已满 ${n(mastered)} · 特色料理 ${specials}`,
   arcanaLine: (copies: number, spare: number) => `共持有 ${n(copies)} 张 · 可交换 ${n(spare)} 张`,
   codexLine: (held: string) => `背包持有种类 ${held}`,
+  fishingLine: (ready: number) => `可兑换 ${n(ready)} 件`,
   peek: "查看概要（可能剧透）",
   unpeek: "收起",
+  searchVideo: (title: string) => `在 B 站搜索「${title}」`,
+  searchKeyword: (title: string) => `原神 ${title}`,
+  searchFailed: "无法打开浏览器",
 }
 
 export const questPage = {
@@ -52,6 +56,20 @@ export const questPage = {
   choice: "互斥任务，完成其中一个即可",
   notChosen: "未选择",
   noMatch: "无符合条件的任务",
+  parts: (title: string) => `「${title}」包含的任务`,
+  achievements: (done: number, total: number) => `成就 ${n(done)} / ${n(total)}`,
+  achievementCount: (total: number) => `${n(total)} 个成就`,
+  openAchievements: "点击查看成就",
+  needsTag: (names: string[], any: boolean, level: number | undefined) =>
+    `需要${names.join(any ? "或" : "和")}${level ? ` ${level} 级` : ""}`,
+  needsTip: (names: string[], any: boolean, level: number | undefined, missing: boolean) =>
+    `前置：拥有${names.join(any ? "或" : "和")}${level ? `，且等级达到 ${level} 级` : ""}${missing ? "，尚未满足" : ""}`,
+  wait: { sevenDays: "按周解锁", weekly: "按周解锁", daily: "按日解锁" } as Record<string, string>,
+  waitTip: {
+    sevenDays: "完成上一个任务 7 天后可接取",
+    weekly: "完成上一个任务后，下一次每周刷新后可接取",
+    daily: "完成上一个任务后，次日可接取",
+  } as Record<string, string>,
   search: "搜索任务",
 }
 
@@ -141,11 +159,10 @@ export const furnishingPage = {
 export const furnishingCodexPage = {
   shown: (shown: string, total: string) => `显示 ${shown} / ${total}`,
   title: "摆设图鉴",
-  placedNote: "已摆放在洞天中的摆设无法读取，不计入背包数量",
   learned: "已学会图纸",
   learnedLine: "仅统计可以通过图纸制作的摆设",
   held: "背包持有",
-  heldLine: "不含已摆放在洞天中的摆设",
+  heldLine: "已摆放在洞天中的摆设无法读取，不计入背包数量",
   kinds: "种",
   noBlueprints: "此快照未读取到已学会的摆设图纸。",
   noBag: "此快照未读取到背包中的摆设数量。使用旅行日志的自动同步登录游戏后即可读取。",
@@ -174,6 +191,37 @@ export const furnishingCodexPage = {
   bagNotRead: "背包数量未读取到",
   maybePlaced: "背包中暂无，可能已摆放",
   noMatch: "无符合条件的摆设",
+}
+
+export const fishingPage = {
+  title: "钓鱼兑换",
+  done: "已兑换",
+  ready: "可兑换",
+  readyLine: "每件物品分别计算，未扣除其他物品所需的鱼",
+  items: "件",
+  notRead: "此快照未读取到钓鱼兑换。",
+  someNotRead: (count: number) =>
+    `此快照未读取到其中 ${n(count)} 件物品的兑换情况，不计入还需要的鱼。`,
+  fish: "还需要的鱼",
+  fishNote: "按全部未兑换的物品计算",
+  regions: "地区",
+  allRegions: "全部",
+  filters: { all: "全部", todo: "未兑换", ready: "可兑换", done: "已兑换" },
+  columns: {
+    item: "物品",
+    type: "类型",
+    region: "地区",
+    cost: "所需的鱼",
+    status: "状态",
+  },
+  search: "搜索物品或鱼",
+  shown: (shown: string, total: string) => `显示 ${shown} / ${total}`,
+  anyRegion: "任一地区",
+  progress: (done: number, total: number) => `已兑换 ${n(done)} / ${n(total)}`,
+  weapon: "武器",
+  status: { done: "已兑换", ready: "可兑换", short: "鱼不足", notRead: "未读取到" },
+  allDone: "所有物品均已兑换。",
+  noMatch: "无符合条件的物品",
 }
 
 export const spincrystalPage = {
@@ -294,9 +342,6 @@ export const achievementPage = {
     string
   >,
   version: (version: string) => `${version} 版本加入`,
-  searchVideo: (title: string) => `在 B 站搜索「${title}」`,
-  searchKeyword: (title: string) => `原神 ${title}`,
-  searchFailed: "无法打开浏览器",
   none: "无符合条件的成就",
   notRead: "此快照未读取到成就。",
 }

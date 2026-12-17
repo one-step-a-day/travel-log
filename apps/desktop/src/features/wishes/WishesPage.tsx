@@ -4,11 +4,11 @@
 import { useEffect, useMemo, useState } from "react"
 import { Notice } from "@/components/Notice"
 import { Segmented } from "@/components/Segmented"
+import { useSnapshotTime } from "@/components/SnapshotLine"
 import { TabFrame } from "@/components/TabFrame"
 import { summarizeAll } from "@/domain/wishes"
 import { text } from "@/i18n"
 import { cn } from "@/lib/cn"
-import { formatDate, formatDateTime } from "@/lib/format"
 import { navigate, useRoute } from "@/lib/route"
 import { useCurrentAccount } from "@/stores/accountStore"
 import { useWishStore } from "@/stores/wishStore"
@@ -16,7 +16,8 @@ import { BannersView } from "./BannersView"
 import { EmptyWishes } from "./EmptyWishes"
 import { HistoryView } from "./HistoryView"
 import { fateOf } from "./items"
-import { AutoReadLine, NoticeBar, RecordsView } from "./RecordsView"
+import { DOT, NoticeBar, ReadStatus, RecordsView } from "./RecordsView"
+import { StaleNotice } from "./StaleWishes"
 import { SummaryView } from "./SummaryView"
 import { WishCalc } from "./WishCalc"
 import { useWishAccount } from "./wishAccount"
@@ -56,20 +57,9 @@ export function WishesPage() {
   }, [uid])
   const ready = status === "ready" && storeUid === uid && uid !== null
   const pools = useMemo(() => summarizeAll(ready ? records : []), [ready, records])
-  const first = records[0]
-  const last = records.at(-1)
-  const subtitle =
-    ready && first && last && name
-      ? t.subtitle(name, records.length, formatDate(first.time), formatDate(last.time))
-      : name
-  const line =
-    view === "records" || view === "summary"
-      ? subtitle
-      : view === "predict"
-        ? snapshot && account
-          ? t.calc.sub(formatDateTime(snapshot.takenAt))
-          : t.calc.noBag
-        : t[view].subtitle
+  // Whose records they are, when the side menu's account does not say it.
+  const owner = uid !== current.snapshot?.uid && name
+  const bagTime = useSnapshotTime(snapshot)
   const hasRecords = ready && records.length > 0
   const hasUnknownRanks = ready && records.some(record => record.rank === 0)
 
@@ -86,14 +76,36 @@ export function WishesPage() {
       <header className="flex items-center gap-5">
         <div className="flex min-w-0 flex-1 flex-col">
           <h1 className="truncate font-semibold text-[20px] leading-[1.3]">{t.views[view]}</h1>
-          {subtitle && (
-            <div className="flex min-w-0 items-center gap-2.5 overflow-hidden whitespace-nowrap text-[12px] text-muted">
-              <span className="truncate tabular">{line}</span>
-              {view === "records" && snapshot && uid !== null && (
+          {uid !== null && (
+            // Its height is kept while the records load, so the title does not move.
+            <div className="flex h-[18px] min-w-0 items-center overflow-hidden whitespace-nowrap text-[12px] text-muted tabular">
+              {(view === "records" || view === "summary") && (
                 <>
-                  <span aria-hidden className="h-3 w-px flex-none bg-(--separator)" />
-                  <AutoReadLine uid={uid} />
+                  {owner && <span className="truncate">{owner}</span>}
+                  {owner && ready && DOT}
+                  {ready && <span className="flex-none">{t.count(records.length)}</span>}
+                  {view === "records" && ready && snapshot && <ReadStatus uid={uid} />}
                 </>
+              )}
+              {view === "predict" && (
+                <span className="truncate">
+                  {!account ? (
+                    t.calc.noBag
+                  ) : (
+                    <>
+                      {bagTime && (
+                        <span className={cn(bagTime.old && "text-(--warn)")}>
+                          {t.calc.bag(bagTime.at, bagTime.old)}
+                        </span>
+                      )}
+                      {bagTime && " · "}
+                      {t.calc.shared}
+                    </>
+                  )}
+                </span>
+              )}
+              {(view === "banners" || view === "history") && (
+                <span className="truncate">{t[view].subtitle}</span>
               )}
             </div>
           )}
@@ -111,6 +123,7 @@ export function WishesPage() {
       {status === "failed" && storeUid === uid && (
         <Notice tone="err" title={t.loadFailed} detail={error ?? ""} />
       )}
+      {ready && uid !== null && <StaleNotice uid={uid} />}
       <TabFrame
         value={view}
         order={VIEWS}

@@ -10,8 +10,7 @@ export const wishes = {
   nav: "祈愿",
   /** Names in a sentence, joined by the enumeration comma. */
   list: (items: readonly string[]) => items.join("、"),
-  subtitle: (name: string, count: number, from: string, to: string) =>
-    `${name} · ${n(count)} 条 · ${from} 至 ${to}`,
+  count: (count: number) => `${n(count)} 条`,
   views: {
     records: "祈愿记录",
     summary: "祈愿总结",
@@ -36,6 +35,7 @@ export const wishes = {
   },
   /** The character page's card. */
   character: {
+    title: "祈愿记录",
     lastUp: (version: string, second: boolean) => `最近 UP：${version} ${second ? "下半" : "上半"}`,
     none: "祈愿记录中暂无该角色。",
   },
@@ -60,8 +60,33 @@ export const wishes = {
   exportButton: "导出",
   exportFile: "导出 UIGF 文件…",
   exportLine: (name: string, count: number) => `${name} · 全部卡池 · ${n(count)} 条`,
+  exportUpdate: "更新记录后再导出",
+  exportMissing: (count: number) => `另有 ${n(count)} 抽尚无官方记录，不会导出`,
   aboutUigf: "关于 UIGF 格式",
   exportName: (name: string, date: string) => `UIGF_${name}_${date}.json`,
+  /** The picture of the pools' cards, to share. */
+  share: {
+    button: "分享",
+    title: "分享截图",
+    preview: "截图预览",
+    loading: "正在准备图片…",
+    none: "请至少选择一个卡池",
+    pools: "卡池",
+    nickname: "显示昵称",
+    uid: "显示 UID",
+    logo: "显示旅行日志 logo",
+    recent: (count: number) => `仅显示最近 ${count} 个`,
+    recentOf: (count: number, of: number) => `最近 ${n(count)} 个，共 ${n(of)} 个`,
+    theme: "图片颜色",
+    dark: "深色",
+    light: "浅色",
+    save: "保存图片",
+    cancel: "取消",
+    fileName: (date: string) => `祈愿记录_${date}.png`,
+    saved: "已保存分享截图",
+    failed: "保存失败",
+    notDrawn: "无法生成图片",
+  },
   /** UIGF's item types, which the file is written with. */
   itemTypes: { characters: "角色", weapons: "武器" },
   /** The language the UIGF file declares its names and types in. */
@@ -80,11 +105,11 @@ export const wishes = {
     noKey: "暂无抽卡链接",
     off: "读取祈愿记录未开启",
     noKeyDetail:
-      "开着自动同步时在游戏中打开一次「祈愿 → 历史记录」，或从下拉菜单输入从其他工具获得的链接。",
+      "开着自动同步时用当前账号在游戏中打开一次「祈愿 → 历史记录」，或从下拉菜单输入从其他工具获得的链接。",
     offDetail: "请在设置中开启“读取祈愿记录”，或从下拉菜单输入从其他工具获得的链接。",
     linkDialog: {
       title: "输入抽卡链接",
-      hint: "粘贴含 authkey 的抽卡链接（例如其他抽卡导出工具获取的链接）。链接只保存在内存中，约 24 小时内有效。",
+      hint: "粘贴含 authkey 的抽卡链接（例如其他抽卡导出工具获取的链接）。链接保存在 Windows 凭据管理器中，约 24 小时内有效。",
       placeholder: "https://…authkey…",
       invalid: "没有在链接中找到 authkey 或服务器，请检查是否复制完整。",
       cancel: "取消",
@@ -92,21 +117,39 @@ export const wishes = {
     },
   },
   autoRead: {
-    on: "读取已开启",
-    off: "读取祈愿记录未开启",
+    off: "读取未开启",
+    turnOn: "去开启",
+    never: "尚未读取",
     hint: "自动同步运行时，在游戏中打开一次「祈愿 → 历史记录」，之后点“更新记录”即可读取",
     last: (when: string) => `上次读取 ${when}`,
-    settings: "设置 ›",
+    live: (count: number) => `实时 ${n(count)} 抽`,
+    liveHint:
+      "自动同步运行时抽取的祈愿会立即显示。在游戏中打开一次「祈愿 → 历史记录」，即会自动替换为官方记录，在此之前不会导出。自动同步未运行时的祈愿不在其中，已垫抽数以更新后为准。",
     reading: "正在读取祈愿记录",
     waiting: "等待读取祈愿记录",
     start: (seconds: number) => `${n(seconds)} 秒后开始读取`,
-    pending: "读取中…",
-    bannerAdded: (count: number) => `新增 ${n(count)} 条`,
     slow: "官方接口响应较慢，请稍候",
     retry: (seconds: number, retry: number, of: number) =>
       `官方接口繁忙或未响应，${n(seconds)} 秒后重试（第 ${n(retry)}/${n(of)} 次）`,
     cancel: "取消",
     cancelLabel: "取消读取祈愿记录",
+    /** The page header's few words for the above; the whole sentence is in the tip. */
+    short: {
+      reading: (at: number, of: number) => `正在读取 ${n(at)}/${n(of)}`,
+      start: (seconds: number) => `${n(seconds)} 秒后开始`,
+      slow: "接口响应较慢",
+      retry: (seconds: number) => `${n(seconds)} 秒后重试`,
+    },
+  },
+  /** Wishes recorded live that have waited a week or more for their official records. */
+  stale: {
+    title: (count: number, days: number) =>
+      `有 ${n(count)} 抽尚未更新为官方记录，最早的已 ${n(days)} 天`,
+    detail:
+      "自动同步运行时，在游戏中打开一次「祈愿 → 历史记录」，即会自动更新。游戏只保留约 6 个月的记录，过期后无法补全。",
+    detailOff:
+      "请先在设置中开启“读取祈愿记录”，再于自动同步运行时在游戏中打开一次「祈愿 → 历史记录」。游戏只保留约 6 个月的记录，过期后无法补全。",
+    nav: "有祈愿记录待更新",
   },
   notice: {
     close: "关闭提示",
@@ -276,6 +319,8 @@ export const wishes = {
     guaranteed: "大保底",
     lost: "歪",
     radiance: "捕获明光",
+    radianceShort: "明光",
+    up: "UP",
   },
   tagNotes: {
     won: "小保底未歪",
@@ -304,7 +349,7 @@ export const wishes = {
       "回到旅行日志，点“更新记录”",
     ],
     autoNote:
-      "读取时用游戏发来的临时密钥联网访问官方的祈愿记录接口。密钥只保存在内存中，不写入文件和日志，约一天后失效。",
+      "读取时用游戏发来的临时密钥联网访问官方的祈愿记录接口。密钥保存在 Windows 凭据管理器中，不写入日志，约一天后失效。",
     importTitle: "导入文件",
     importBody:
       "支持 UIGF v2 至 v4 的文件，例如 Teyvat.me Capture 的“保存记录…”导出的文件。可以补上游戏中已查不到的早期记录。",
@@ -313,7 +358,8 @@ export const wishes = {
   autoReadSwitch: "读取祈愿记录",
   calc: {
     title: "祈愿预测",
-    sub: (when: string) => `按 ${when} 的背包 · 三个活动卡池共用`,
+    bag: (when: string, old: boolean) => `按 ${when} 的${old ? "旧" : ""}背包`,
+    shared: "活动卡池共用",
     noBag: "暂无背包数据，资源按 0 计算",
     total: "活动祈愿共可抽",
     unit: "抽",
@@ -447,7 +493,7 @@ export const wishes = {
     title: "祈愿",
     autoRead: "读取祈愿记录",
     autoReadHint:
-      "需开启自动同步。在游戏中打开祈愿历史记录，再到祈愿页点“更新记录”，即可联网读取。",
+      "需开启自动同步。在游戏中打开祈愿历史记录，再到祈愿页点“更新记录”，即可联网读取。自动同步运行时抽取的祈愿会立即显示，之后打开历史记录即自动更新。",
     files: "导入 / 导出",
     filesNoAccount: "需先同步或导入一个账号",
     filesHintOf: (name: string) => `导入 UIGF v2 至 v4 文件；导出 ${name} 的祈愿记录`,

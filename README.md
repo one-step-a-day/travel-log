@@ -53,7 +53,7 @@ cargo build --release --features custom-protocol --manifest-path apps/desktop/sr
 
 - 发布构建必须带 `--features custom-protocol`，否则得到的是开发模式 exe。
 - `apps/desktop/src/generated/`、`tools/datagen/.cache/`、`capture-pack/` 不入库：前者由 `cargo xtask gen-data` 从 GitHub 上锁定版本的公开游戏数据仓库生成（需要联网），`cargo xtask pack` 用于生成自动同步的抓包数据包。
-- 抓包依赖 `teyvat.me-capture` 由 Cargo 按 tag `v1.18.11` 从 GitHub 拉取（见根 `Cargo.toml`）。
+- 抓包依赖 `teyvat.me-capture` 由 Cargo 按 tag `v1.18.13` 从 GitHub 拉取（见根 `Cargo.toml`）。
 - 本地测试数据驱动的用例需要 `BAGSTAT_SNAPSHOTS`、`BAGSTAT_RULES` 两个 fixture 环境变量（仓库不含真实账号数据）。
 
 ## 致谢

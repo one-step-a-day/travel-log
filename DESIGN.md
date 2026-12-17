@@ -29,6 +29,9 @@ disagree, fix whichever is wrong in the same change. Coding rules are in [AGENTS
 - Use only theme variables for color (Tailwind: `bg-surface`, `text-muted`,
   `border-border`, `bg-(--accent-soft)` ...). Game colors (rarity, elements) are variables too,
   defined once in `index.css`.
+- The wish records' screenshot can be in the theme the app is not in: `sharePen.ts` reads its colors
+  from an unseen element with that theme's class. A variable that depends on the theme must
+  therefore also be set for a `.light` or `.dark` element inside the page, not only on `:root`.
 
 ## Color
 
@@ -95,6 +98,10 @@ Delete buttons use HeroUI's own solid danger red, not `--err`.
   2: `#4b6c67` → `#519072`, 1 and none: `#6a6d74` → `#868586`); 50% transparent in dark.
 - Rarity tags: 5-star gold (`--gold-fg` / `--gold-bg`), 4-star purple (`--purple-fg` /
   `--purple-bg`), 3-star accent (`--accent-soft` / `--accent-text`).
+- Wish marks: UP gold; Capturing Radiance the pale pink to blue of Acquaint Fate. On a picture's
+  corner both are solid (`--deck-gold`, `--fate-from` → `--fate-to` with `--fate-ink`); elsewhere
+  they are tags, Radiance's a wash (`--fate-bg-from` → `--fate-bg-to`) with `--fate-fg` and the
+  border `--fate-line`.
 - Elements: `--el-<element>` (text), `--el-<element>-bg`, `--el-<element>-line`, for pyro,
   hydro, anemo, electro, dendro, cryo and geo.
 - Currencies: `--c-mora`, `--c-primo`.
@@ -192,12 +199,16 @@ controls 36, centered. Switches are 44 x 24. Progress bars are 6 high.
 - The shell is a custom title bar (window buttons from tauri-plugin-decorum, which keep their
   system glyphs) and a sidebar; the page area scrolls beside them.
 - Sidebar items are 36 high, 32 in windows under 740 high and 28 under 650, so that the account
-  block and the launch button (size L, full width) below them still fit the smallest window.
+  block and the launch button (size L, full width) below them still fit the smallest window. An
+  8px `--warn` dot at an item's right end says its page has something to see to.
 - A page has an `h1` outside any card, then blocks. A block is one card (`Panel`) with its title
   inside, top left, through `CardHeader`: one line, title on the left, a gray note or buttons on
   the right, nothing on a line of its own under the title. A block made of many small tiles
   (regions, collections, achievement categories) is one card whose tiles are inset boxes
   (`glass-inset rounded-[12px] bg-surface-secondary`), not glass cards of their own.
+- The gray line under an account page's `h1` is `components/SnapshotLine.tsx`. It ends in the
+  snapshot's time, left out while auto sync reads the account and the newest is shown, and in
+  `--warn` for an older one. It keeps its height when empty.
 - Exceptions: the bag page's group titles sit outside the cards; the achievements page keeps its
   own layout.
 - Dialog footers align every button to the right, with no exception.
@@ -210,7 +221,7 @@ Use these instead of writing the look at the call site.
 | ---------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | A block                                                                | `components/Panel.tsx`; a whole-card click target uses `CARD_CLICK` (brighter on hover, border `--field-hover`, focus ring, no press scale)                                                                                                                                                                                                                   |
 | A block's title line                                                   | `components/CardHeader.tsx`                                                                                                                                                                                                                                                                                                                                   |
-| Small tags ("pity", source labels, tags on anecdotes and achievements) | `components/Tag.tsx` (`<Tag>` or `tagClass()`): tones default, accent, ok, warn, err, gold, purple; `outline`, `plain`, `small`                                                                                                                                                                                                                               |
+| Small tags ("pity", source labels, tags on anecdotes and achievements) | `components/Tag.tsx` (`<Tag>` or `tagClass()`): tones default, accent, ok, warn, err, gold, purple, fate (Radiance); `outline`, `plain`, `small`                                                                                                                                                                                                              |
 | A notice bar                                                           | `components/Notice.tsx`, `tone` info (default), ok, warn, err; read or save failures use err. Not HeroUI's `Alert`                                                                                                                                                                                                                                            |
 | Empty list                                                             | `components/EmptyState.tsx` (dashed box); inside a card, one gray line (`EmptyLine`) instead                                                                                                                                                                                                                                                                  |
 | Clear filters                                                          | `ClearFilters` in the empty state's `action`, only when a filter or search emptied the list                                                                                                                                                                                                                                                                   |
@@ -337,7 +348,8 @@ In JS, read these through `timingOf` in `lib/motion.ts` and call `el.animate` di
 - Width and height only in these places: the held switch knob, a button's changing text, the
   selected block's width, the menu highlight's height, the tab frame's height, a toast's height
   when its content changes, fold height, rolling number digits appearing, the sync panel
-  summary's height, and the launch button's when it appears or goes. Everything else leaves
+  summary's height, the launch button's when it appears or goes, and the height of the planner's
+  side panels as their lists change. Everything else leaves
   layout properties alone.
 - Positions of highlights and selected blocks are measured in JS and written as `translate`.
 - SVG details (stars, water glints, mist, logo parts) fade only through `fill-opacity` /
@@ -372,7 +384,9 @@ In JS, read these through `timingOf` in `lib/motion.ts` and call `el.animate` di
   component loses its look. HeroUI's internal class
   names, variables and data attributes may be used only in `heroui-overrides.css` (and the toast
   rules in `index.css`), listed in that file's header for checking on each HeroUI upgrade.
-- Height animations on flex children go through `lib/useHeightGlide.ts`.
+- Height animations on flex children go through `lib/useHeightGlide.ts`; a panel whose list grows and
+  shrinks uses `lib/useListGlide.ts` on top: it glides to its height, new items (`data-glide`) fade
+  up, ones gone fade out in place and the rest slide.
 - Content that arrives as a whole (a tab panel, an opened fold, a swapped block) marks itself
   `data-arriving` (TabFrame uses `data-entering`) so its `data-rise` rows don't rise again.
 - New glass inside a tab panel must carry the `glass` class, so TabFrame animates it on its own.

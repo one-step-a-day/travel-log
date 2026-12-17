@@ -7,6 +7,7 @@ import { useAnecdoteListStore } from "./anecdoteListStore"
 import { useArtifactListStore } from "./artifactListStore"
 import { useCharacterListStore } from "./characterListStore"
 import { useCookingListStore } from "./cookingListStore"
+import { useFishingListStore } from "./fishingListStore"
 import { useFurnishingCodexStore } from "./furnishingCodexStore"
 import { useMaterialListStore } from "./materialListStore"
 import { useQuestListStore } from "./questListStore"
@@ -131,6 +132,22 @@ describe("clearing a list's filters", () => {
       blueprint: "all",
       query: "",
       sort,
+    })
+  })
+
+  it("puts the fishing exchange's filter and search back", () => {
+    useFishingListStore.setState({
+      region: "any",
+      filter: "ready",
+      query: "x",
+      sort: { key: "name", desc: true },
+    })
+    useFishingListStore.getState().reset()
+    expect(useFishingListStore.getState()).toMatchObject({
+      region: null,
+      filter: "all",
+      query: "",
+      sort: { key: "name", desc: true },
     })
   })
 

@@ -30,7 +30,7 @@ fn main() {
 /// The upstream source the capture crates are pinned to; only a fallback for
 /// when Cargo.lock names no source (a local path patch), which the fork's own
 /// checkout never does now that it follows the upstream git dependency.
-const CAPTURE_UPSTREAM_VENDOR: &str = "git+https://github.com/tawan475/teyvat.me-capture?tag=v1.18.11#0ec8112114f0a2a922eac228e82a100c04a1b947";
+const CAPTURE_UPSTREAM_VENDOR: &str = "git+https://github.com/tawan475/teyvat.me-capture?tag=v1.18.13#100e660baee8daf92af2cba993d131ea953299d5";
 
 fn upstream_source() {
     let manifest_dir = std::env::var("CARGO_MANIFEST_DIR").expect("Cargo sets CARGO_MANIFEST_DIR");
@@ -65,6 +65,7 @@ fn capture_pack() {
         "game_data.gz",
         "commission-cities.json",
         "commission-rewards.json",
+        "formula-items.json",
         "item-names.json",
     ]
     .iter()

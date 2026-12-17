@@ -10,11 +10,14 @@ use std::path::PathBuf;
 use std::sync::{Mutex, MutexGuard};
 use std::time::{SystemTime, UNIX_EPOCH};
 
-use account::{Export, Keys, ParseError};
+use account::{Export, GoodFile, Keys, ParseError};
 use serde::Serialize;
 use storage::{Check, Db, Outcome, Session, Snapshot};
-use tauri::State;
+use tauri::{AppHandle, Manager, State};
+use tauri_plugin_dialog::DialogExt;
 use tokio::sync::{RwLock, RwLockReadGuard};
+
+use crate::capture::service::AutoSync;
 
 pub const DB_FILE: &str = "moongazer.db";
 
@@ -70,6 +73,9 @@ pub enum SnapshotError {
     UnsupportedVersion(u64),
     NotLeyline,
     Storage(String),
+    /// Only the snapshot's summary is kept.
+    NotKept,
+    Save(String),
     OpenFolder(String),
     OpenLink(String),
 }
@@ -227,11 +233,12 @@ pub async fn delete_snapshot(storage: State<'_, Storage>, id: i64) -> Result<(),
 }
 
 /// Deletes an account: all its snapshots with their sessions' batches, its
-/// wishes, and its planner, tasks and reminder settings. `uid` `None` is the
+/// wishes and wish key, and its planner, tasks and reminder settings. `uid` `None` is the
 /// snapshots of no account.
 #[tauri::command]
 pub async fn delete_account(
     storage: State<'_, Storage>,
+    sync: State<'_, AutoSync>,
     uid: Option<u64>,
 ) -> Result<(), SnapshotError> {
     let settings: Vec<String> = uid
@@ -249,6 +256,9 @@ pub async fn delete_account(
         .as_mut()
         .map_err(|err| SnapshotError::Storage(err.clone()))?;
     let snapshots = db.delete_account(uid, &settings).map_err(storage_error)?;
+    if let Some(uid) = uid {
+        sync.forget_wish_key(uid);
+    }
     tracing::info!(snapshots, "account deleted");
     Ok(())
 }
@@ -416,9 +426,13 @@ pub async fn snapshot_export(
     storage: State<'_, Storage>,
     id: i64,
 ) -> Result<Option<String>, SnapshotError> {
+    export_text(&storage, id)
+}
+
+fn export_text(storage: &Storage, id: i64) -> Result<Option<String>, SnapshotError> {
     if id < 0 {
         // Not logged: one comes every 15 s while playing.
-        return head_export(&storage, id);
+        return head_export(storage, id);
     }
     let text = {
         let raw = {
@@ -467,6 +481,59 @@ fn head_export(storage: &Storage, id: i64) -> Result<Option<String>, SnapshotErr
     })?;
     tracing::info!(batches, "export rebuilt");
     Ok(Some(text))
+}
+
+/// Where a GOOD file went, and how many of each it lists.
+#[derive(Debug, Serialize)]
+pub struct GoodExported {
+    path: String,
+    characters: usize,
+    weapons: usize,
+    artifacts: usize,
+}
+
+/// Writes a snapshot, head rows included, as a plain GOOD file where the user
+/// picks; `None` when they cancel.
+#[tauri::command]
+pub async fn export_good_file(
+    app: AppHandle,
+    storage: State<'_, Storage>,
+    id: i64,
+    file_name: String,
+) -> Result<Option<GoodExported>, SnapshotError> {
+    let file = good_file(&storage, id)?;
+    let mut dialog = app
+        .dialog()
+        .file()
+        .set_file_name(&file_name)
+        .add_filter("GOOD", &["json"]);
+    if let Some(window) = app.get_webview_window("main") {
+        dialog = dialog.set_parent(&window);
+    }
+    let Some(picked) = dialog.blocking_save_file() else {
+        return Ok(None);
+    };
+    let path = picked
+        .into_path()
+        .map_err(|err| SnapshotError::Save(err.to_string()))?;
+    std::fs::write(&path, &file.json).map_err(|err| SnapshotError::Save(err.to_string()))?;
+    tracing::info!(
+        characters = file.characters,
+        weapons = file.weapons,
+        artifacts = file.artifacts,
+        "GOOD file exported"
+    );
+    Ok(Some(GoodExported {
+        path: path.display().to_string(),
+        characters: file.characters,
+        weapons: file.weapons,
+        artifacts: file.artifacts,
+    }))
+}
+
+fn good_file(storage: &Storage, id: i64) -> Result<GoodFile, SnapshotError> {
+    let text = export_text(storage, id)?.ok_or(SnapshotError::NotKept)?;
+    account::good_file(&text, "Moongazer").map_err(|err| SnapshotError::Storage(err.to_string()))
 }
 
 /// An auto sync session's batches, oldest first: a JSON array of
@@ -531,6 +598,15 @@ const GROUP_CHAT: &str = "https://qm.qq.com/q/knbjLmXja0";
 #[tauri::command]
 pub fn open_group_chat() -> Result<(), SnapshotError> {
     tauri_plugin_opener::open_url(GROUP_CHAT, None::<&str>)
+        .map_err(|err| SnapshotError::OpenLink(err.to_string()))
+}
+
+/// The QQ channel's share link; fixed here like the homepage.
+const CHANNEL: &str = "https://pd.qq.com/s/0ed4duqwl5";
+
+#[tauri::command]
+pub fn open_channel() -> Result<(), SnapshotError> {
+    tauri_plugin_opener::open_url(CHANNEL, None::<&str>)
         .map_err(|err| SnapshotError::OpenLink(err.to_string()))
 }
 
@@ -668,6 +744,55 @@ mod tests {
             );
             assert_eq!(storage.with_db(|db| db.wish_count(1)).unwrap(), 2);
         });
+    }
+
+    /// A synthetic export with `weapons` weapons.
+    fn leyline(weapons: usize) -> String {
+        let weapon = serde_json::json!({
+            "key": "FakeBlade", "level": 1, "ascension": 0, "refinement": 1,
+            "location": "", "lock": false, "gi_guid": "101"
+        });
+        serde_json::json!({
+            "format": "GOOD", "version": 3, "source": "Moongazer", "leyline": 1,
+            "timestamp": 1_000 + weapons,
+            "weapons": vec![weapon; weapons],
+            "gi_player": {"uid": 111_111_111}
+        })
+        .to_string()
+    }
+
+    #[test]
+    fn a_good_file_is_made_from_kept_rebuilt_and_live_snapshots() {
+        let storage = Storage {
+            dir: PathBuf::new(),
+            db: Mutex::new(Ok(Db::open_in_memory().unwrap())),
+            live: Mutex::new(None),
+            wish_imports: RwLock::default(),
+        };
+        let (first, second) = (leyline(1), leyline(2));
+        let parse = |text: &str| account::parse(text.as_bytes()).unwrap();
+        let (old, new) = (parse(&first), parse(&second));
+        let session = import_capture(&storage, &old, &first, Some(Session::New))
+            .and_then(|captured| captured.session)
+            .unwrap();
+        let changes = account::delta::diff(&old.value, &new.value);
+        let batch = storage
+            .append_batch(session, 1_002, &new, &changes, None)
+            .unwrap()
+            .unwrap();
+        let weapons = |id| {
+            let file = good_file(&storage, id).unwrap();
+            assert!(!file.json.contains("gi_"));
+            file.weapons
+        };
+        assert_eq!(weapons(session), 1);
+        assert_eq!(weapons(-batch), 2);
+        storage.set_live(batch + 1, leyline(3));
+        assert_eq!(weapons(-batch - 1), 3);
+        assert!(matches!(
+            good_file(&storage, session + 1),
+            Err(SnapshotError::NotKept)
+        ));
     }
 
     #[test]

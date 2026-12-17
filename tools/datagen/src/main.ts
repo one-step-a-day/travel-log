@@ -6,8 +6,8 @@
 // game data the overview page needs; builds.json, constellation talent boosts, artifact main stat
 // values, what character stats are computed from, and what artifacts are scored by;
 // collection.json, the achievements, anecdotes, furnishing sets, spincrystals, recipes, Lunar
-// Arcana and quests; planner.json, what raising
-// characters and weapons costs; activities.json, the names and types of the game's events; and
+// Arcana, quests and what fish are exchanged for; planner.json, what raising characters and weapons
+// costs; activities.json, the names and types of the game's events; and
 // wishes.json, the event wish banners and wish item ids; from the commits pinned in sources.json.
 // Those with text are written in English too, under en/, with the same entries.
 // `--update` first moves the pins to the latest commits.
@@ -32,6 +32,7 @@ import { buildCollection } from "./collection.ts"
 import { buildCooking } from "./cooking.ts"
 import { latestCommit } from "./download.ts"
 import { buildDrops } from "./drops.ts"
+import { buildFishing } from "./fishing.ts"
 import { buildFurnishings } from "./furnishing.ts"
 import {
   cities,
@@ -116,8 +117,7 @@ const OVERVIEW_MINIMUM: Record<keyof Overview, number> = {
   profileFrames: 10,
   theater: 20,
   theaterCasts: 20,
-  stygian: 5,
-  stygianBegins: 5,
+  stygian: 14,
   abyss: 100,
   abyssBlessings: 100,
   areas: 60,
@@ -180,8 +180,11 @@ const builds = {
   markRules: await buildMarkRules(sources.miaoPlugin, zhItems.ids.characters),
 }
 const planner = await buildPlanner(zh, zhItems.ids, materialKeys)
-/** What raising characters and weapons spends, whose drops the planner names. */
-const spent = new Set(planner.costs.flat().flatMap(cost => Object.keys(cost)))
+/** What raising characters, custom ones too, and weapons spends, whose drops the planner names. */
+const spent = new Set([
+  ...planner.costs.flat().flatMap(cost => Object.keys(cost)),
+  ...planner.families.weekly.flat(),
+])
 // By the Chinese names the hand-written lists use.
 const wishIds = (names: string[]) => idsByName(zhItems.tables, zhItems.ids, names)
 const standard = wishIds(standardFiveStars)
@@ -206,7 +209,8 @@ const localized = async (
     ...(await buildFurnishings(pin, g, ids.characters, materialKeys)),
     ...(await buildCooking(g, ids.characters, materialKeys)),
     ...(await buildArcana(g)),
-    ...(await buildQuests(g)),
+    ...(await buildQuests(g, new Set(keys.values()), new Set(Object.keys(tables.weapons)))),
+    ...(await buildFishing(g, ids.weapons, materialKeys)),
   }
   for (const [key, entry] of Object.entries(await manualCharacters(g, profiles, travelerNames))) {
     if (key in tables.characters) throw new Error(`manual character ${key} is also in the game's`)

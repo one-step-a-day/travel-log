@@ -14,6 +14,7 @@ import {
   arcanaPage,
   collection,
   cookingPage,
+  fishingPage,
   furnishingCodexPage,
   furnishingPage,
   questPage,
@@ -148,6 +149,17 @@ export const zh = {
     imported: "文件导入",
     importFile: "导入文件",
     importing: (done: number, total: number) => `正在导入 ${done}/${total}…`,
+    export: {
+      more: "更多操作",
+      good: "导出 GOOD 文件",
+      hint: "导出当前快照，可导入 Genshin Optimizer 等工具",
+      noSnapshot: "暂无快照，无法导出",
+      notKept: "此快照仅保留摘要，无法导出",
+      exported: (characters: number, weapons: number, artifacts: number) =>
+        `已导出 ${characters} 个角色、${weapons} 把武器、${artifacts} 件圣遗物`,
+      failed: "导出失败",
+      reveal: "打开所在文件夹",
+    },
     emptyTitle: "暂无快照",
     emptyBody: (syncOn: boolean) =>
       syncOn
@@ -212,6 +224,9 @@ export const zh = {
     notRead: "未读取到",
     live: "实时",
     lastSync: (at: string) => `最后同步 ${at}`,
+    /** Under a page's title. */
+    at: (when: string) => `快照 ${when}`,
+    older: (when: string) => `正在查看旧快照 ${when}`,
     newerTitle: "账号有新的状态",
     newerBody: "当前正在查看旧状态。",
   },
@@ -319,6 +334,13 @@ export const zh = {
     hoursLeft: (n: number) => `剩余 ${n} 小时`,
     ended: "本期已结束",
     unknownEnd: "结束时间未知",
+    closed: "未开放",
+    opensInDays: (n: number) => `${n} 天后开放`,
+    opensInHours: (n: number) => `${n} 小时后开放`,
+    opensAt: (date: string) => `${date} 开放`,
+    nextSeason: (name: string) => `下一期 ${name}`,
+    openFrom: "开放时间",
+    period: (from: string, to: string) => `${from} 至 ${to}`,
     stars: (stars: number, max: number) => `${stars} / ${max} 星`,
     theaterAct: (n: number) => `第 ${n} 幕`,
     stygianNote: (done: number, total: number) =>
@@ -373,6 +395,7 @@ export const zh = {
   achievementPage,
   arcanaPage,
   anecdotePage,
+  fishingPage,
   furnishingCodexPage,
   furnishingPage,
   spincrystalPage,
@@ -462,10 +485,7 @@ export const zh = {
   },
   characters: {
     title: "角色",
-    summary: (total: string, five: string, four: string) =>
-      `共 ${total} 个 · 5★ ${five} · 4★ ${four}`,
-    snapshotAt: (when: string) => `快照 ${when}`,
-    openHint: "点击卡片查看详情",
+    summary: (total: string) => `共 ${total} 个`,
     byElement: "按元素筛选",
     byRarity: "按星级筛选",
     rarity: (stars: number) => `${stars}★`,
@@ -492,8 +512,7 @@ export const zh = {
   },
   weapons: {
     title: "武器",
-    summary: (total: string, five: string, four: string, equipped: string) =>
-      `共 ${total} 把 · 5★ ${five} · 4★ ${four} · 已装备 ${equipped}`,
+    summary: (equipped: string, total: string) => `已装备 ${equipped} / ${total}`,
     byType: "按类型筛选",
     all: "全部",
     onlyFree: "仅显示未装备",
@@ -521,8 +540,7 @@ export const zh = {
   },
   artifacts: {
     title: "圣遗物",
-    summary: (total: string, maxed: string, equipped: string) =>
-      `共 ${total} 件 · +20 的 ${maxed} 件 · 已装备 ${equipped}`,
+    summary: (equipped: string, total: string) => `已装备 ${equipped} / ${total}`,
     bySlot: "按部位筛选",
     all: "全部",
     set: "套装",
@@ -1304,7 +1322,17 @@ export const zh = {
     showGroupQr: "显示交流群二维码",
     groupQrAlt: "QQ 群 90376195 的二维码",
     groupQrHint: "QQ 群 90376195，用手机 QQ 扫一扫加入。",
-    closeGroupQr: "关闭",
+    closeQr: "关闭",
+    channel: "QQ 频道",
+    channelName: "频道“望月”，频道号",
+    channelNumber: "pd68494360",
+    channelRest: "，可查看公告和更新进度，反馈问题和建议。",
+    copyChannelNumber: "复制频道号",
+    channelNumberCopied: "已复制频道号",
+    openChannel: "进入频道",
+    showChannelQr: "显示频道二维码",
+    channelQrAlt: "QQ 频道“望月”的二维码",
+    channelQrHint: "频道“望月”，频道号 pd68494360，用手机 QQ 扫一扫加入。",
     credits: "致谢与许可",
     thirdParty: "第三方许可",
     where: "位置",

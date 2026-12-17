@@ -2,7 +2,7 @@
 // Copyright (c) 2026 Capybara_sea
 
 import { describe, expect, it } from "vitest"
-import type { Account, Tasks } from "@/domain/account"
+import { type Account, parseAccount, type Tasks } from "@/domain/account"
 import type { ActivityGroup } from "@/domain/activities"
 import { gameDayOf, nextDailyReset } from "@/domain/gameTime"
 import { abyssPeriodAt, realmRate, STYGIAN_SEASONS, theaterEnd } from "@/domain/overviewData"
@@ -10,7 +10,14 @@ import { DEFAULT_REMINDERS, type ReminderSettings, withReminder } from "@/domain
 import { EMPTY_TASKS, type TasksDoc } from "@/domain/tasks"
 import { text } from "@/i18n"
 import { formatMonthDay, formatTime } from "@/lib/format"
-import { CATCH_UP, dueReminders, nextCheck, type Reminder, reminders } from "./reminders"
+import {
+  CATCH_UP,
+  dueReminders,
+  nextCheck,
+  type Reminder,
+  reminders,
+  wishReminders,
+} from "./reminders"
 
 /** A moment given in China time (UTC+8). */
 const cst = (month: number, day: number, hour: number, minute = 0) =>
@@ -168,6 +175,16 @@ describe("reminders", () => {
     expect(nextWeek.message).toMatchObject({ at: cst(11, 22, 4), title: t.bossesLeft(3) })
   })
 
+  it("has no weekly boss discounts to remind of after four claims, till the next week", () => {
+    const { tasks = {} } = parseAccount({
+      ...{ format: "GOOD", version: 3, leyline: 1 },
+      gi_tasks: { weeklyBosses: { left: 1, used: 3, limit: 4 } },
+    })
+    expect(kinds(tasks)).toEqual([])
+    const nextWeek = one(tasks, { now: cst(11, 17, 10) })
+    expect(nextWeek.message.title).toBe(t.bossesLeft(3))
+  })
+
   it("reminds when the last expedition is done, if turned on", () => {
     const expeditions = [{ doneAt: takenAt + HOUR }, { doneAt: takenAt + 3 * HOUR }]
     expect(kinds({ expeditions })).toEqual([])
@@ -289,6 +306,23 @@ describe("reminders", () => {
       until: last.end,
     })
   })
+
+  it("reminds of Stygian Onslaught before its real end, and not while it is closed", () => {
+    const end = cst(12, 15, 4) - 1000
+    const parts = { endgame: { stygian: [] } }
+    expect(one({}, { parts, now: cst(12, 14, 12) })).toEqual({
+      message: expect.objectContaining({ at: end - 2 * DAY, title: t.stygianEnding }),
+      until: end,
+    })
+    expect(list({}, { parts, now: cst(12, 15, 4) })).toEqual([])
+    expect(list({}, { parts, now: cst(12, 17, 12) })).toEqual([])
+    // The season that opens next ends on 26 January.
+    const nextEnd = cst(12 + 1, 26, 4) - 1000
+    expect(one({}, { parts, now: cst(12, 23, 10) })).toEqual({
+      message: expect.objectContaining({ at: nextEnd - 2 * DAY, title: t.stygianEnding }),
+      until: nextEnd,
+    })
+  })
 })
 
 describe("to-do reminders", () => {
@@ -377,5 +411,30 @@ describe("dueReminders and nextCheck", () => {
     expect(nextCheck([], takenAt)).toBe(takenAt + HOUR)
     const late = cst(11, 16, 3, 30)
     expect(nextCheck([], late)).toBe(cst(11, 16, 4))
+  })
+})
+
+describe("wishes waiting for their official records", () => {
+  const DAY = 86_400_000
+  const oldest = Date.UTC(2026, 5, 1)
+  const due = (days: number) =>
+    dueReminders(wishReminders({ count: 12, oldest }, 3), oldest + days * DAY).map(m => [
+      m.kind,
+      m.page,
+      m.account,
+    ])
+
+  it("are told of after a week, again after five months, and not once the game has lost them", () => {
+    expect(due(6)).toEqual([])
+    expect(due(7)).toEqual([["warn", "wishes", 3]])
+    expect(due(150)).toEqual([["danger", "wishes", 3]])
+    expect(due(180)).toEqual([])
+  })
+
+  it("are told of once for the same oldest wish, however many there are", () => {
+    const ids = (count: number, from: number) =>
+      wishReminders({ count, oldest: from }, 3).map(r => r.message.id)
+    expect(ids(1, oldest)).toEqual(ids(90, oldest))
+    expect(ids(1, oldest)).not.toEqual(ids(1, oldest + 1))
   })
 })

@@ -317,6 +317,27 @@ export async function getSnapshotExport(id: number): Promise<unknown> {
   }
 }
 
+/**
+ * Saves a snapshot as a plain GOOD file where the user picks: where, and how
+ * many of each it lists; null when they cancel. Fails with `notKept` once
+ * only the snapshot's summary is kept.
+ */
+export async function exportGoodFile(id: number, fileName: string) {
+  const value = await call("export_good_file", { id, fileName })
+  if (value === null) return null
+  if (
+    isRecord(value) &&
+    typeof value.path === "string" &&
+    isNumber(value.characters) &&
+    isNumber(value.weapons) &&
+    isNumber(value.artifacts)
+  ) {
+    const { path, characters, weapons, artifacts } = value
+    return { path, characters, weapons, artifacts }
+  }
+  throw protocolError("GOOD export")
+}
+
 /** Clears a snapshot's review mark. */
 export async function keepSnapshot(id: number) {
   await call("keep_snapshot", { id })
@@ -380,6 +401,11 @@ export async function openHomepage() {
 /** The QQ group's invite page; its address is fixed on the Rust side. */
 export async function openGroupChat() {
   await call("open_group_chat")
+}
+
+/** The QQ channel's page; its address is fixed on the Rust side. */
+export async function openChannel() {
+  await call("open_channel")
 }
 
 /** A video search for `keyword`, Bilibili's or in English YouTube's; fixed on the Rust side. */

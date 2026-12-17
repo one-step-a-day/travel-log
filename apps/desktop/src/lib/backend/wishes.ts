@@ -5,12 +5,14 @@
 
 import { listen, type UnlistenFn } from "@tauri-apps/api/event"
 import type { UgcRecord } from "@/domain/ugcWishes"
-import type { WishRecord } from "@/domain/wishes"
+import type { WaitingWishes, WishRecord } from "@/domain/wishes"
 import { call, isNullableNumber, isNumber, isRecord, protocolError } from "@/lib/backend/shared"
 
-/** The records as stored; the store gives each its rank. */
+type StoredWish = Omit<WishRecord, "rank">
+/** The records as stored, oldest first; the store gives each its rank. */
 export type StoredWishes = {
-  records: Omit<WishRecord, "rank">[]
+  /** The official records, and the wishes seen as they were made that have none yet. */
+  records: StoredWish[]
   /** Miliastra Wonderland's; the store gives the unranked their rank. */
   ugc: UgcRecord[]
   readAt: number | null
@@ -41,12 +43,18 @@ export type WishProgress = {
   banners: { banner: number; added: number; page: number; done: boolean }[]
   /** Of the first banner not done; null while it goes as usual. */
   wait: WishWait | null
+  /** The app reads on its own, for wishes without a record yet. */
+  unasked?: boolean
 }
 export type WishReadEnd = {
   uid: number
   added: [number, number][]
   error: "expired" | "busy" | "failed" | "otherAccount" | "stopped" | null
+  /** As in `WishProgress`. */
+  unasked?: boolean
 }
+
+const RADIANCE = { radiance: true } as const
 
 export function parseStoredWishes(text: unknown): StoredWishes {
   if (typeof text !== "string") throw protocolError("wish records")
@@ -59,7 +67,8 @@ export function parseStoredWishes(text: unknown): StoredWishes {
   if (!isRecord(value) || !Array.isArray(value.records) || !isNullableNumber(value.readAt)) {
     throw protocolError("wish records")
   }
-  const records = value.records.map(row => {
+  const radiance = new Set(Array.isArray(value.radiance) ? value.radiance : [])
+  const records = value.records.map((row): StoredWish => {
     if (!Array.isArray(row)) throw protocolError("wish record")
     const [id, gachaType, itemId, time, name] = row
     if (
@@ -71,7 +80,22 @@ export function parseStoredWishes(text: unknown): StoredWishes {
     ) {
       throw protocolError("wish record")
     }
-    return { id, gachaType, itemId, time, name }
+    return { id, gachaType, itemId, time, name, ...(radiance.has(id) && RADIANCE) }
+  })
+  const live = (Array.isArray(value.live) ? value.live : []).map((row): StoredWish => {
+    if (!Array.isArray(row)) throw protocolError("live wish")
+    const [gachaType, itemId, time, place, radiant] = row
+    if (
+      !isNumber(gachaType) ||
+      !isNumber(itemId) ||
+      !isNumber(time) ||
+      !isNumber(place) ||
+      typeof radiant !== "boolean"
+    ) {
+      throw protocolError("live wish")
+    }
+    const id = `live:${gachaType}:${time}:${place}`
+    return { id, gachaType, itemId, time, name: "", live: true, ...(radiant && RADIANCE) }
   })
   const ugc = (Array.isArray(value.ugc) ? value.ugc : []).map(row => {
     if (!Array.isArray(row)) throw protocolError("wish record")
@@ -88,7 +112,9 @@ export function parseStoredWishes(text: unknown): StoredWishes {
     }
     return { id, op, itemId, time, rank, name }
   })
-  return { records, ugc, readAt: value.readAt }
+  // Both are sorted already; the sort is stable, so a ten-wish keeps its order.
+  const all = live.length > 0 ? [...records, ...live].sort((a, b) => a.time - b.time) : records
+  return { records: all, ugc, readAt: value.readAt }
 }
 
 function parseFileAccounts(value: unknown): FileAccount[] {
@@ -143,7 +169,8 @@ export function parseProgress(value: unknown): WishProgress | null {
       ? [{ banner: item.banner, added: item.added, page: item.page, done: item.done }]
       : [],
   )
-  return { uid: value.uid, banners, wait: parseWait(value.wait) }
+  const wait = parseWait(value.wait)
+  return { uid: value.uid, banners, wait, unasked: value.unasked === true }
 }
 
 function parseWait(value: unknown): WishWait | null {
@@ -171,11 +198,24 @@ export function parseReadEnd(value: unknown): WishReadEnd | null {
     Array.isArray(pair) && isNumber(pair[0]) && isNumber(pair[1]) ? [[pair[0], pair[1]]] : [],
   )
   const error = READ_ERRORS.find(kind => kind === value.error) ?? null
-  return { uid: value.uid, added, error }
+  return { uid: value.uid, added, error, unasked: value.unasked === true }
 }
 
 export async function getWishes(uid: number) {
   return parseStoredWishes(await call("wish_records", { uid }))
+}
+
+/** Each account's wishes made from `since` on that have no official record yet, by UID. */
+export async function getWaitingWishes(since: number): Promise<Record<number, WaitingWishes>> {
+  const value = await call("waiting_wishes", { since })
+  if (!Array.isArray(value)) throw protocolError("waiting wishes")
+  return Object.fromEntries(
+    value.map(row => {
+      if (!Array.isArray(row) || !row.every(isNumber)) throw protocolError("waiting wishes")
+      const [uid, count, oldest] = row
+      return [uid, { count, oldest }]
+    }),
+  )
 }
 
 export async function getWishUids(): Promise<number[]> {
@@ -243,6 +283,13 @@ export async function exportWishFile(
   throw protocolError("wish export")
 }
 
+/** Writes a PNG, in base64, where the user picks: its path, null when they cancel. */
+export async function saveShareImage(png: string, fileName: string): Promise<string | null> {
+  const value = await call("save_share_image", { png, fileName })
+  if (value === null || typeof value === "string") return value
+  throw protocolError("share image")
+}
+
 export async function revealFile(path: string) {
   await call("reveal_file", { path })
 }
@@ -250,9 +297,9 @@ export async function revealFile(path: string) {
 /** What asking for the wish history to be read again came to. */
 export type WishRefresh = "reading" | "noKey" | "off"
 
-/** Reads the wish history with the key held; every page with `all`. */
-export async function refreshWishes(all: boolean): Promise<WishRefresh> {
-  const value = await call("refresh_wishes", { all })
+/** Reads the account's wish history with its key; every page with `all`. */
+export async function refreshWishes(uid: number, all: boolean): Promise<WishRefresh> {
+  const value = await call("refresh_wishes", { uid, all })
   if (value === "reading" || value === "noKey" || value === "off") return value
   throw protocolError("wish refresh")
 }
@@ -269,9 +316,9 @@ export async function readWishLink(url: string): Promise<boolean> {
   throw protocolError("wish link")
 }
 
-/** The wish history link of the key held, to copy; null without one. */
-export async function wishLink(): Promise<string | null> {
-  const value = await call("wish_link")
+/** The account's wish history link, to copy; null without one. */
+export async function wishLink(uid: number): Promise<string | null> {
+  const value = await call("wish_link", { uid })
   if (value === null || typeof value === "string") return value
   throw protocolError("wish link")
 }
@@ -291,5 +338,12 @@ export function onWishRead(handler: (end: WishReadEnd) => void): Promise<Unliste
   return listen<unknown>("wishes-read", event => {
     const end = parseReadEnd(event.payload)
     if (end) handler(end)
+  })
+}
+
+/** Wishes of the account `uid` were seen made just now, and stored. */
+export function onWishLive(handler: (uid: number) => void): Promise<UnlistenFn> {
+  return listen<unknown>("wishes-live", event => {
+    if (isNumber(event.payload)) handler(event.payload)
   })
 }

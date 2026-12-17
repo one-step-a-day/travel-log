@@ -26,8 +26,12 @@ export const collection: Text["collection"] = {
     `Proficiency complete: ${n(mastered)} · Special dishes: ${specials}`,
   arcanaLine: (copies: number, spare: number) => `${n(copies)} held · ${n(spare)} tradable`,
   codexLine: (held: string) => `Types in inventory: ${held}`,
+  fishingLine: (ready: number) => `${counted(ready, "item")} available to exchange`,
   peek: "Show summary (spoilers)",
   unpeek: "Hide",
+  searchVideo: (title: string) => `Search YouTube for ${quoted(title)}`,
+  searchKeyword: (title: string) => `Genshin Impact ${title}`,
+  searchFailed: "Could not open the browser",
 }
 
 export const questPage: Text["questPage"] = {
@@ -66,6 +70,24 @@ export const questPage: Text["questPage"] = {
   choice: "Mutually exclusive: completing any one counts",
   notChosen: "Not chosen",
   noMatch: "No matching quests",
+  parts: (title: string) => `Quests in ${quoted(title)}`,
+  achievements: (done: number, total: number) => `Achievements ${n(done)} / ${n(total)}`,
+  achievementCount: (total: number) => counted(total, "achievement"),
+  openAchievements: "Click to see them",
+  needsTag: (names: string[], any: boolean, level: number | undefined) =>
+    `Requires ${names.join(any ? " or " : " and ")}${level ? ` Lv. ${level}` : ""}`,
+  needsTip: (names: string[], any: boolean, level: number | undefined, missing: boolean) =>
+    `Prerequisite: own ${names.join(any ? " or " : " and ")}${level ? ` at Lv. ${level} or higher` : ""}${missing ? ", not met" : ""}`,
+  wait: {
+    sevenDays: "Unlocks weekly",
+    weekly: "Unlocks weekly",
+    daily: "Unlocks daily",
+  } as Record<string, string>,
+  waitTip: {
+    sevenDays: "Available 7 days after the previous quest",
+    weekly: "Available from the weekly reset after the previous quest",
+    daily: "Available the day after the previous quest",
+  } as Record<string, string>,
   search: "Search quests",
 }
 
@@ -165,11 +187,10 @@ export const furnishingPage: Text["furnishingPage"] = {
 export const furnishingCodexPage: Text["furnishingCodexPage"] = {
   shown: (shown: string, total: string) => `Showing ${shown} / ${total}`,
   title: "Furnishing Archive",
-  placedNote: "Furnishings placed in the realm cannot be read and are not in the inventory counts",
   learned: "Blueprints learned",
   learnedLine: "Counts only the furnishings crafted from a blueprint",
   held: "In inventory",
-  heldLine: "Furnishings placed in the realm are not included",
+  heldLine: "Furnishings placed in the realm cannot be read and are not in the inventory counts",
   kinds: "types",
   noBlueprints: "Learned furnishing blueprints were not read in this snapshot.",
   noBag:
@@ -203,6 +224,37 @@ export const furnishingCodexPage: Text["furnishingCodexPage"] = {
   bagNotRead: "Inventory count not read",
   maybePlaced: "None in inventory, may be placed",
   noMatch: "No matching furnishings",
+}
+
+export const fishingPage: Text["fishingPage"] = {
+  title: "Fishing Exchange",
+  done: "Exchanged",
+  ready: "Available",
+  readyLine: "Each item is counted alone, without setting aside the fish others need",
+  items: "items",
+  notRead: "Fishing exchanges were not read in this snapshot.",
+  someNotRead: (count: number) =>
+    `Whether ${counted(count, "item")} ${count === 1 ? "was" : "were"} exchanged was not read in this snapshot; the fish still needed leave ${count === 1 ? "it" : "them"} out.`,
+  fish: "Fish still needed",
+  fishNote: "For all items not exchanged",
+  regions: "Regions",
+  allRegions: "All",
+  filters: { all: "All", todo: "Not exchanged", ready: "Available", done: "Exchanged" },
+  columns: {
+    item: "Item",
+    type: "Type",
+    region: "Region",
+    cost: "Fish needed",
+    status: "Status",
+  },
+  search: "Search items or fish",
+  shown: (shown: string, total: string) => `Showing ${shown} / ${total}`,
+  anyRegion: "Any region",
+  progress: (done: number, total: number) => `Exchanged ${n(done)} / ${n(total)}`,
+  weapon: "Weapon",
+  status: { done: "Exchanged", ready: "Available", short: "Not enough", notRead: "Not read" },
+  allDone: "All items are exchanged.",
+  noMatch: "No matching items",
 }
 
 export const spincrystalPage: Text["spincrystalPage"] = {
@@ -332,9 +384,6 @@ export const achievementPage: Text["achievementPage"] = {
     commission: "Commission",
   } as Record<string, string>,
   version: (version: string) => `Added in Version ${version}`,
-  searchVideo: (title: string) => `Search YouTube for ${quoted(title)}`,
-  searchKeyword: (title: string) => `Genshin Impact ${title}`,
-  searchFailed: "Could not open the browser",
   none: "No matching achievements",
   notRead: "Achievements were not read in this snapshot.",
 }

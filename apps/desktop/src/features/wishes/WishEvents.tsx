@@ -4,7 +4,7 @@
 import { toast } from "@heroui/react"
 import { useEffect } from "react"
 import { text } from "@/i18n"
-import { onWishProgress, onWishRead, type WishReadEnd } from "@/lib/backend/wishes"
+import { onWishLive, onWishProgress, onWishRead, type WishReadEnd } from "@/lib/backend/wishes"
 import { useWishStore } from "@/stores/wishStore"
 import { ReadingDetail } from "./ReadProgress"
 import { readLines } from "./readNotice"
@@ -14,11 +14,13 @@ type ToastOptions = NonNullable<Parameters<typeof toast>[1]>
 /**
  * Takes the wish history reads' events, wherever the user is: a bottom-right
  * toast spins while a read is under way, with its Cancel, and then says how it
- * ended. Also reads the auto read setting. Renders nothing.
+ * ended. Also shows the wishes seen as they are made, and reads the auto read
+ * setting. Renders nothing.
  */
 export function WishEvents() {
   useEffect(() => {
     void useWishStore.getState().loadAutoRead()
+    void useWishStore.getState().refreshWaiting()
     // One toast at a time: a read takes over the last one's.
     let shown: string | null = null
     let reading = false
@@ -29,6 +31,8 @@ export function WishEvents() {
     const listening = [
       onWishProgress(progress => {
         useWishStore.getState().onProgress(progress)
+        // The page's header shows it; nobody asked to be told.
+        if (progress.unasked) return
         if (!reading) closed = false
         reading = true
         // Closed by the user: only the read's end shows again.
@@ -46,6 +50,7 @@ export function WishEvents() {
       }),
       onWishRead(end => {
         useWishStore.getState().onRead(end)
+        if (end.unasked && !end.added.some(([, count]) => count > 0)) return
         const [title = "", detail] = readLines(end)
         show(title, {
           description: detail,
@@ -56,6 +61,7 @@ export function WishEvents() {
         })
         reading = false
       }),
+      onWishLive(uid => useWishStore.getState().onLive(uid)),
     ]
     return () => {
       for (const unlisten of listening) void unlisten.then(stop => stop())
