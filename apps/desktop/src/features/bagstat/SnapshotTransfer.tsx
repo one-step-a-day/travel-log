@@ -85,6 +85,7 @@ export function SnapshotTransfer({ readable, startId, endId, onNotice }: Props) 
       >
         {t.importSnapshots}
       </Button>
+      <span className="text-[12px] text-muted">{t.importNote}</span>
       <ExportDialog
         open={exportOpen}
         onClose={() => setExportOpen(false)}

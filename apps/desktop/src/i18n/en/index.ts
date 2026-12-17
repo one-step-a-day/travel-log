@@ -653,6 +653,8 @@ export const en: Text = {
     /** Moving snapshot time points to another device and back, as one file on the desktop. */
     exportSnapshots: "Export snapshots",
     importSnapshots: "Import snapshots",
+    /** The note beside the import button: what it checks before opening its dialog. */
+    importNote: "Import first checks the Desktop for exported snapshot files",
     exportTitle: "Export snapshot data",
     exportHint: (count: number) =>
       `Pick the time points to export (${count} in all; only snapshots whose full data is still kept are listed).`,
