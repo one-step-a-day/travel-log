@@ -560,8 +560,9 @@ export const REPORT_CARD_STYLE = `
 /* ③-1 变化之最：把「现有 N」压到数字下方单独一行，避免窄卡里被拆成两行 */.star .sv{display:flex;flex-direction:column;align-items:flex-start;gap:1px}
 .star .sv small{display:block;margin-left:0;white-space:nowrap;font-size:11px;
                 line-height:1.35;color:#8A7E68;letter-spacing:.02em}
-/* ③-2 变化之最 TOP5（时间跨度 ≥ 7 天）：收获最多、消耗最多各列前五 */
-.tops{display:flex;gap:12px;align-items:stretch}
+/* ③-2 变化之最：收获最多在上、消耗最多在下，上下排列（2026-12-18 用户要求），不再左右并排 */
+.stars{flex-direction:column}
+.tops{display:flex;flex-direction:column;gap:12px;align-items:stretch}
 .top{flex:1;min-width:0;padding:9px 11px 9px;border-radius:12px;
      background:linear-gradient(180deg,#FFFFFF 0%,#FBF6EA 100%);
      border:1px solid #E9DDC4;box-shadow:0 2px 6px rgba(122,101,68,.08)}

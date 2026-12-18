@@ -18,6 +18,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- In the travel log's top-changes panel the gains and the spends now stack top to bottom (both the single cards and the two TOP5 lists) instead of sitting side by side.
 - The travel log page, workbook and section images now draw the currency block first, so it is the first section seen when the report opens.
 - Travel log file names no longer carry the old broad-tabs suffix; they end with the generating account's UID instead (left out when the snapshot has none). The page, workbook, section folder and preview images all share the same name tag.
 - 3232 item icons and 18 anniversary header illustrations are bundled into the app; the header rotates on every export and is cropped around its focal point.
