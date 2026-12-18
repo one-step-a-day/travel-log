@@ -101,6 +101,22 @@ describe("the report's blocks", () => {
     expect(html).not.toContain("Unchanged")
   })
 
+  it("opens on the currency block, ahead of the other tabs", () => {
+    const withDevelop = [...rows, row("HeroWit", "develop", "charDevelop", 1, 2)]
+    const doc = buildReport({
+      rows: withDevelop,
+      start,
+      end,
+      growth: "",
+      font: "system",
+      hero: 1,
+    }).html
+    const order = [...doc.matchAll(/<span class="ctitle">([^<]*)<\/span>/g)].map(m => m[1])
+    expect(order[0]).toBe(tabs.currency)
+    expect(order).toContain(tabs.develop)
+    expect(order.indexOf(tabs.currency)).toBeLessThan(order.indexOf(tabs.develop))
+  })
+
   it("opens each block on its biggest gain, nations included", () => {
     for (const block of blocks()) {
       // A specialty block is drawn nation by nation, so its own order is the
@@ -610,6 +626,20 @@ describe("the report's workbook", () => {
     expect(main).toContain(`<t xml:space="preserve">  · ${regions.mondstadt}</t>`)
     // Mora is the biggest movement and comes first in its block.
     expect(main.indexOf("「Mora」")).toBeLessThan(main.indexOf("「SweetFlower」"))
+  })
+
+  it("puts the currency block first in the main sheet, ahead of the other tabs", () => {
+    const withDevelop = [...named, row("HeroWit", "develop", "charDevelop", 1, 2)]
+    const book = buildBook({
+      rows: withDevelop,
+      start: { id: 21, takenAt: start.takenAt },
+      end: { id: 22, takenAt: end.takenAt, uid: 211954943 },
+    })
+    const main = book.entries["xl/worksheets/sheet1.xml"] ?? ""
+    const titles = [...main.matchAll(/▎([^（]*)（/g)].map(m => m[1])
+    expect(titles[0]).toBe(tabs.currency)
+    expect(titles).toContain(tabs.develop)
+    expect(titles.indexOf(tabs.currency)).toBeLessThan(titles.indexOf(tabs.develop))
   })
 
   it("paints a gain green and a loss red, and leaves the rest plain", () => {

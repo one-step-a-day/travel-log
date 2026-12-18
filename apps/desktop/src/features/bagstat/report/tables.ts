@@ -7,7 +7,7 @@
  */
 
 import type { BagStatSection, UNSORTED } from "@/domain/bagstat"
-import type { MaterialTab } from "@/domain/names"
+import { MATERIAL_TABS, type MaterialTab } from "@/domain/names"
 
 /** The characters whose art stands in for a block; the keys name the bundled files. */
 export type ArtKey =
@@ -42,6 +42,16 @@ export const TAB_BLOCKS: Record<MaterialTab, Block> = {
   item: { secbg: "item", art: "lumine", ...GOLD },
   other: { secbg: null, art: null, ...GOLD },
 }
+
+/**
+ * The order the report's blocks are drawn in: the currencies first, since
+ * they are what most readers look for as soon as the page opens, then the
+ * page's tabs as it lists them.
+ */
+export const REPORT_TABS: readonly MaterialTab[] = [
+  "currency",
+  ...MATERIAL_TABS.filter(tab => tab !== "currency"),
+]
 
 /**
  * How many of an item one can hold, by our own section. The report's caps

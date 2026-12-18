@@ -18,6 +18,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- The travel log page, workbook and section images now draw the currency block first, so it is the first section seen when the report opens.
 - Travel log file names no longer carry the old broad-tabs suffix; they end with the generating account's UID instead (left out when the snapshot has none). The page, workbook, section folder and preview images all share the same name tag.
 - 3232 item icons and 18 anniversary header illustrations are bundled into the app; the header rotates on every export and is cropped around its focal point.
 - Renamed the app to Travel Log and disabled auto update; removed the "active days" line, the original author wording and the source line above the report.

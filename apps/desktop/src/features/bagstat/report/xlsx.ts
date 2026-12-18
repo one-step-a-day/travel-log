@@ -8,10 +8,10 @@
  */
 
 import { UNSORTED } from "@/domain/bagstat"
-import { MATERIAL_TABS } from "@/domain/names"
 import type { BagStatRow } from "@/features/bagstat/compare"
 import { text } from "@/i18n"
 import { day, grouped, nameTag, span, stamp } from "./format"
+import { REPORT_TABS } from "./tables"
 
 export type BookInput = {
   /** Every row in scope, changed or not. */
@@ -80,7 +80,7 @@ function mainSheet(rows: readonly BagStatRow[]): SheetRow[] {
   const t = text.bagstat.report
   const ordered = [...rows].sort(byKey)
   const out: SheetRow[] = [line([null, t.bookName, t.bookNow, t.bookBefore, t.bookDelta], 1)]
-  for (const tab of MATERIAL_TABS) {
+  for (const tab of REPORT_TABS) {
     const all = ordered.filter(row => row.tab === tab)
     const changed = all.filter(row => row.delta !== 0)
     if (changed.length === 0) continue

@@ -10,13 +10,13 @@
 
 import { REGION_ORDER } from "@/domain/bagstat"
 import { names } from "@/domain/gameData"
-import { MATERIAL_TABS, type MaterialTab } from "@/domain/names"
+import type { MaterialTab } from "@/domain/names"
 import type { BagStatRow } from "@/features/bagstat/compare"
 import { text } from "@/i18n"
 import { day, grouped, nameTag, signed, span, stamp } from "./format"
 import { REPORT_SCRIPT } from "./script"
 import { REPORT_CARD_STYLE, REPORT_STYLE } from "./style"
-import { type Block, CAP, TAB_BLOCKS } from "./tables"
+import { type Block, CAP, REPORT_TABS, TAB_BLOCKS } from "./tables"
 
 export type ReportInput = {
   /** Every row of the span; the report lists the ones that changed. */
@@ -200,7 +200,7 @@ export function buildReport({ rows, start, end, growth, font, hero }: ReportInpu
   const endDate = new Date(end.takenAt)
   const date = day(endDate)
 
-  const sections = MATERIAL_TABS.flatMap(tab => {
+  const sections = REPORT_TABS.flatMap(tab => {
     const items = changed.filter(row => row.tab === tab)
     return items.length > 0 ? [section(tab, items)] : []
   })
