@@ -6,7 +6,9 @@
  * far an account has cooked each, and which special dishes its archive has.
  */
 
+import { gameClient } from "@/domain/gameClient"
 import { collection as data } from "@/domain/gameData"
+import { fitsPicks } from "@/lib/picks"
 import type { Account } from "./account"
 import { lookup } from "./names"
 
@@ -47,17 +49,6 @@ export type RecipeInfo = {
 
 /** The China servers or the global ones. */
 export type Server = "cn" | "global"
-
-/**
- * The servers a UID plays on: China for 1, 2, 3 and 5 as its first digit, global for the rest,
- * and for ten digits starting 18.
- */
-export function serverOf(uid: number | undefined): Server | undefined {
-  if (uid === undefined || uid <= 0) return undefined
-  const digits = String(uid)
-  if (digits.length >= 10) return digits.startsWith("18") ? "global" : "cn"
-  return "1235".includes(digits[0] ?? "") ? "cn" : "global"
-}
 
 /** As the generated file has it, its kinds and types still plain strings. */
 type RawSource = {
@@ -140,7 +131,7 @@ export function cookingView(
   if (!levels) return undefined
   const codex = account.collections?.codex
   const owned = new Set(account.characters.map(c => c.key))
-  const server = serverOf(account.player?.uid)
+  const server = gameClient(account.player?.uid ?? null)
   const all = RECIPES.map((info): RecipeRow => {
     const level = levels.get(info.id)
     const special = info.special
@@ -181,25 +172,24 @@ export function specialStatus(row: RecipeRow): SpecialStatus | undefined {
   return row.specialHad ? "had" : row.specialOwned ? "notHad" : "notOwned"
 }
 
-/** The table's column filters: the dish's stars (0 for any), and its special dish's status. */
-export type RecipeColumns = { rarity: number; special: "all" | "any" | SpecialStatus }
+/** What the special dish column's filter picks: "any" for every recipe with one. */
+export type SpecialFilter = "any" | Exclude<SpecialStatus, "notRead">
 
-/**
- * The recipes the list shows for a type (null for every type), a status, a search in the
- * dish's name or its special dish's, and the column filters.
- */
+/** The table's column filters, each empty for all. */
+export type RecipeFilters = {
+  type: readonly RecipeType[]
+  status: readonly RecipeStatus[]
+  /** The dish's stars. */
+  rarity: readonly number[]
+  special: readonly SpecialFilter[]
+}
+
+/** The recipes the column filters and a search in the dish's name or its special dish's keep. */
 export function listedRecipes(
   view: CookingView,
-  type: RecipeType | null,
-  filter: "all" | RecipeStatus,
+  { type, status, rarity, special }: RecipeFilters,
   query = "",
-  columns: RecipeColumns = { rarity: 0, special: "all" },
 ): RecipeRow[] {
-  const special = (row: RecipeRow) => {
-    if (columns.special === "all") return true
-    const status = specialStatus(row)
-    return columns.special === "any" ? status !== undefined : status === columns.special
-  }
   const q = query.trim().toLowerCase()
   const named = (info: RecipeInfo) =>
     info.name.toLowerCase().includes(q) ||
@@ -207,10 +197,12 @@ export function listedRecipes(
       lookup("materials", info.special.dish).name.toLowerCase().includes(q))
   return view.rows.filter(
     r =>
-      (type === null || r.info.type === type) &&
-      (filter === "all" || r.status === filter) &&
-      (q === "" || named(r.info)) &&
-      (columns.rarity === 0 || r.info.rarity === columns.rarity) &&
-      special(r),
+      fitsPicks(type, v => v === r.info.type) &&
+      fitsPicks(status, v => v === r.status) &&
+      fitsPicks(rarity, v => v === r.info.rarity) &&
+      fitsPicks(special, v =>
+        v === "any" ? r.info.special !== undefined : v === specialStatus(r),
+      ) &&
+      (q === "" || named(r.info)),
   )
 }

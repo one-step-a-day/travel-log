@@ -103,7 +103,8 @@ Delete buttons use HeroUI's own solid danger red, not `--err`.
   they are tags, Radiance's a wash (`--fate-bg-from` → `--fate-bg-to`) with `--fate-fg` and the
   border `--fate-line`.
 - Elements: `--el-<element>` (text), `--el-<element>-bg`, `--el-<element>-line`, for pyro,
-  hydro, anemo, electro, dendro, cryo and geo.
+  hydro, anemo, electro, dendro, cryo and geo. Their icons use `--el-<element>-glyph`, `-glow`
+  and `-edge`.
 - Currencies: `--c-mora`, `--c-primo`.
 
 ### Background glows
@@ -226,7 +227,7 @@ Use these instead of writing the look at the call site.
 | Empty list                                                             | `components/EmptyState.tsx` (dashed box); inside a card, one gray line (`EmptyLine`) instead                                                                                                                                                                                                                                                                  |
 | Clear filters                                                          | `ClearFilters` in the empty state's `action`, only when a filter or search emptied the list                                                                                                                                                                                                                                                                   |
 | Result count                                                           | `components/ShownCount.tsx` at the right end of the toolbar: "Showing N / total"                                                                                                                                                                                                                                                                              |
-| Search                                                                 | `components/SearchBox.tsx`: width 180 (only dialogs may stretch it), clear button and Esc built in; case-insensitive, current UI language only; placeholder "Search" + the object                                                                                                                                                                             |
+| Search                                                                 | `components/SearchBox.tsx`: width 180 (only dialogs may stretch it; the Characters toolbar narrows it to 128 in Chinese to fit one row at 1280), clear button and Esc built in; case-insensitive, current UI language only; placeholder "Search" + the object                                                                                                 |
 | Other text inputs                                                      | the `mg-field` class (`controls.css`): border, hover and focus ring; errors through `aria-invalid="true"` (`data-invalid` on a frame around the input), with the message in 12 px `--err`                                                                                                                                                                     |
 | Filter chips                                                           | `components/FilterChip.tsx`: surface fill and border, blue fill (`--default`) on hover, solid accent with white semibold text when selected. A group is single-choice with an "All" chip; the character list's rarity chips are the exception, toggles that clear when pressed again. A chip's number is collection progress x / y only, never a result count |
 | Segments and tabs                                                      | `components/Segmented.tsx`; tab content in `components/TabFrame.tsx` (`mode="tab"`, `idBase`)                                                                                                                                                                                                                                                                 |
@@ -239,6 +240,11 @@ Use these instead of writing the look at the call site.
 | Tables (list views)                                                    | Header 12 px gray, `--separator` lines, `--surface-secondary` row hover; cell padding follows the list's density                                                                                                                                                                                                                                              |
 | Delete confirmation                                                    | `components/ConfirmDelete.tsx`. A delete button that cannot act says why in its accessible name too, not only in its tip                                                                                                                                                                                                                                      |
 | Progress                                                               | `components/Bar.tsx`                                                                                                                                                                                                                                                                                                                                          |
+
+Column headers (`components/ColumnHeader.tsx`): pressing the name sorts; the funnel beside it opens
+a menu of ticks that stays open while picking. "All" comes first, is ticked while nothing else is,
+and clears the ticks; ticking every option is the same as "All". The funnel is accent and filled
+while anything is ticked.
 
 Empty states have three wordings: nothing read ("... were not read in this snapshot.", always the dashed box, optionally with a hint line under it), filtered to
 nothing ("No matching ..."), and all done ("All ... are ...", only when the one active condition
@@ -262,6 +268,9 @@ errors and toasts with buttons stay until closed.
 
 - Lucide (`lucide-react`) only; no emoji. Ask before adding any other icon set.
 - Game icons are downloaded and cached at run time, never taken from an icon library.
+- Element icons are always `components/ElementIcon.tsx`: the game's white glyph in the element's
+  color, on a round glow, with a thin dark edge whose color differs per theme. Until the glyph
+  loads, and when it can't, the element's first character shows instead.
 - An icon inside a round badge differs from the badge's size by an even number of pixels, so it
   sits on whole pixels.
 

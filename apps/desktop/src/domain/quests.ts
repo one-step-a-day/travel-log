@@ -7,6 +7,7 @@
  */
 
 import { collection as data } from "@/domain/gameData"
+import { fitsPicks } from "@/lib/picks"
 import type { Account } from "./account"
 import { type AchievementInfo, achievementInfo, inSnapshot } from "./achievements"
 
@@ -83,6 +84,8 @@ export type QuestRow = {
   achievements?: QuestAchievement[]
   /** Whether the account has the characters it needs; missing when the snapshot has none. */
   needsMet?: boolean
+  /** True when the account has not got the characters it needs, whatever their level. */
+  lacks?: boolean
   /** Its choice's status: done when one of the quests is, under way when one is. */
   chosen?: QuestStatus
 }
@@ -123,8 +126,11 @@ export function questView(account: Account): QuestView | undefined {
   const met = ({ needs }: QuestInfo) => {
     if (!needs?.characters || levels.size === 0) return {}
     const ready = (key: string) => (levels.get(key) ?? 0) >= (needs.level ?? 1)
+    const has = (key: string) => levels.has(key)
+    const owned = needs.any ? needs.characters.some(has) : needs.characters.every(has)
     return {
       needsMet: needs.any ? needs.characters.some(ready) : needs.characters.every(ready),
+      ...(owned ? {} : { lacks: true }),
     }
   }
   const rows = QUESTS.map((info): QuestRow => {
@@ -187,13 +193,24 @@ export function questView(account: Account): QuestView | undefined {
   return { rows, kinds, endings: account.collections?.hangouts }
 }
 
+export type QuestCity = number | "other"
 export type QuestFilters = {
   kind: "all" | QuestKind
-  /** A city id, "other" for none, or "all". */
-  city: string
-  status: "all" | QuestStatus
+  /** City ids, "other" for none; empty for all. */
+  city: readonly QuestCity[]
+  /** Empty for all. */
+  status: readonly QuestStatus[]
   query: string
+  /** Leaves out a choice's quests not taken once one of them is done. */
+  onlyChosen: boolean
+  /** Leaves out what is not done and needs characters the account has not got. */
+  onlyOwned: boolean
+  /** Shows every summary, so the search looks in all of them. */
+  peekAll: boolean
 }
+
+/** Whether a choice's quest is done by another of its quests instead. */
+export const notChosen = (r: QuestRow) => r.chosen === "done" && r.status !== "done"
 
 /** Whether the entry's summary is no spoiler: it is done or under way itself. */
 export const summaryKnown = (r: QuestRow) => r.status === "done" || r.status === "progress"
@@ -210,16 +227,20 @@ export function foundInParts({ info }: QuestRow, query: string) {
 }
 
 /**
- * The rows the table shows for a kind, a city, a status and a search in the names, those of the
- * main quests included, and in the summary where it is no spoiler.
+ * The rows the table shows for a kind, the cities, the statuses, the ticks and a search in the
+ * names, those of the main quests included, and in the summary where it is no spoiler or every
+ * summary shows.
  */
-export function listedQuests(view: QuestView, { kind, city, status, query }: QuestFilters) {
+export function listedQuests(view: QuestView, filters: QuestFilters) {
+  const { kind, city, status, query, onlyChosen, onlyOwned, peekAll } = filters
   const q = query.trim().toLowerCase()
   return view.rows.filter(
     r =>
       (kind === "all" || r.info.kind === kind) &&
-      (city === "all" || String(r.info.city ?? "other") === city) &&
-      (status === "all" || statusOf(r) === status) &&
+      !(onlyChosen && notChosen(r)) &&
+      !(onlyOwned && r.lacks && r.status !== "done") &&
+      fitsPicks(city, c => c === (r.info.city ?? "other")) &&
+      fitsPicks(status, s => s === statusOf(r)) &&
       (q === "" ||
         contains(
           [
@@ -227,7 +248,7 @@ export function listedQuests(view: QuestView, { kind, city, status, query }: Que
             r.info.act,
             r.info.title,
             ...(r.info.parts ?? []),
-            summaryKnown(r) ? r.info.desc : undefined,
+            peekAll || summaryKnown(r) ? r.info.desc : undefined,
           ],
           q,
         )),

@@ -40,7 +40,9 @@ use windows_sys::Win32::System::WindowsProgramming::{
 use windows_sys::Win32::UI::Shell::{
     SEE_MASK_NOASYNC, SEE_MASK_NOCLOSEPROCESS, SHELLEXECUTEINFOW, ShellExecuteExW,
 };
-use windows_sys::Win32::UI::WindowsAndMessaging::{SHOW_WINDOW_CMD, SW_HIDE, SW_SHOWNORMAL};
+use windows_sys::Win32::UI::WindowsAndMessaging::{
+    AllowSetForegroundWindow, GetForegroundWindow, SHOW_WINDOW_CMD, SW_HIDE, SW_SHOWNORMAL,
+};
 
 use super::wide;
 
@@ -116,7 +118,8 @@ pub fn pipe_client_pid(pipe: &OwnedHandle) -> io::Result<u32> {
     Ok(pid)
 }
 
-pub struct Elevated {
+/// A process this app started.
+pub struct Started {
     pub process: OwnedHandle,
     pub pid: u32,
 }
@@ -134,18 +137,32 @@ pub fn run_elevated(
     exe: &Path,
     parameters: &str,
     owner: Option<isize>,
-) -> Result<Elevated, ElevateError> {
+) -> Result<Started, ElevateError> {
     execute(exe, parameters, owner, SW_HIDE, "runas", None)
 }
 
 /// Runs an installer elevated, with its window shown.
-pub fn run_installer(exe: &Path, owner: Option<isize>) -> Result<Elevated, ElevateError> {
+pub fn run_installer(exe: &Path, owner: Option<isize>) -> Result<Started, ElevateError> {
     execute(exe, "", owner, SW_SHOWNORMAL, "runas", None)
 }
 
 /// Let the game's own manifest decide whether Windows needs to show UAC.
 pub fn open_game(exe: &Path, owner: Option<isize>) -> Result<u32, ElevateError> {
     execute(exe, "", owner, SW_SHOWNORMAL, "open", exe.parent()).map(|game| game.pid)
+}
+
+/// Lets process `pid` bring its window to the front, which this app may do as
+/// long as its own is there.
+pub fn allow_foreground(pid: u32) {
+    // SAFETY: a plain argument; failing only leaves the window behind.
+    unsafe { AllowSetForegroundWindow(pid) };
+}
+
+/// Whether `window` is the one the user is in. Windows puts an elevation
+/// prompt in front only for a program that is.
+pub fn in_front(window: isize) -> bool {
+    // SAFETY: takes no arguments.
+    unsafe { GetForegroundWindow() as isize == window }
 }
 
 pub fn is_game_binary(exe: &Path) -> bool {
@@ -163,7 +180,7 @@ fn execute(
     show: SHOW_WINDOW_CMD,
     verb: &str,
     directory: Option<&Path>,
-) -> Result<Elevated, ElevateError> {
+) -> Result<Started, ElevateError> {
     let verb = wide(verb);
     let dir = directory.map(|p| {
         p.as_os_str()
@@ -205,7 +222,7 @@ fn execute(
     let process = unsafe { OwnedHandle::from_raw_handle(info.hProcess) };
     // SAFETY: the handle is a process handle owned above.
     let pid = unsafe { GetProcessId(process.as_raw_handle()) };
-    Ok(Elevated { process, pid })
+    Ok(Started { process, pid })
 }
 
 /// The process's exit code once it has exited, waiting up to `wait`.

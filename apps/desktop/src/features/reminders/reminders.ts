@@ -20,9 +20,11 @@ import {
   nextDailyReset,
   nextWeeklyReset,
   serverMonthDay,
+  serverZone,
+  type Zone,
 } from "@/domain/gameTime"
 import { lookup } from "@/domain/names"
-import { abyssPeriodAt, STYGIAN_SEASONS, theaterEnd } from "@/domain/overviewData"
+import { abyssPeriodAt, stygianSeasons, theaterEnd } from "@/domain/overviewData"
 import { type LeadSetting, leadMs, type ReminderSettings } from "@/domain/reminderSettings"
 import { isPending, onTodo, rowCountdown, rowName, type TasksDoc, taskRows } from "@/domain/tasks"
 import { HISTORY_KEPT, WAITING_LAST_CALL, WAITING_STALE, type WaitingWishes } from "@/domain/wishes"
@@ -71,6 +73,7 @@ export type ReminderInput = {
  */
 export function reminders(input: ReminderInput): Reminder[] {
   const { account, takenAt, token, settings: s, now } = input
+  const zone = serverZone(account.player?.uid)
   const t = text.reminders.messages
   const tasks = account.tasks
   const out: Reminder[] = []
@@ -127,12 +130,12 @@ export function reminders(input: ReminderInput): Reminder[] {
 
   const commissions = tasks?.commissions
   if (s.commissions.on && commissions && commissions.total > 0) {
-    const end = nextDailyReset(now)
-    const { finished, total, claimed } = currentCommissions(commissions, takenAt, now)
+    const end = nextDailyReset(now, zone)
+    const { finished, total, claimed } = currentCommissions(commissions, takenAt, now, zone)
     if (!claimed) {
       remind(
         `commissions:${end}`,
-        before(s.commissions, lastDailyReset(now), end),
+        before(s.commissions, lastDailyReset(now, zone), end),
         end,
         finished >= total ? t.commissionsUnclaimed : t.commissionsLeft,
         t.commissionsBody(finished, total, formatTime(end)),
@@ -142,12 +145,12 @@ export function reminders(input: ReminderInput): Reminder[] {
 
   const bosses = tasks?.weeklyBosses
   if (s.bosses.on && bosses) {
-    const end = nextWeeklyReset(now)
-    const { left } = currentBosses(bosses, takenAt, now)
+    const end = nextWeeklyReset(now, zone)
+    const { left } = currentBosses(bosses, takenAt, now, zone)
     if (left > 0) {
       remind(
         `bosses:${end}`,
-        before(s.bosses, lastWeeklyReset(now), end),
+        before(s.bosses, lastWeeklyReset(now, zone), end),
         end,
         t.bossesLeft(left),
         t.bossesBody(when(end)),
@@ -196,7 +199,7 @@ export function reminders(input: ReminderInput): Reminder[] {
 
   const days = tasks?.welkin?.days ?? 0
   if (s.welkin.on && days > 0) {
-    const { endsAt } = currentWelkin(days, takenAt, takenAt)
+    const { endsAt } = currentWelkin(days, takenAt, takenAt, zone)
     const at = before(s.welkin, takenAt, endsAt)
     remind(
       `welkin:${endsAt}`,
@@ -204,8 +207,8 @@ export function reminders(input: ReminderInput): Reminder[] {
       endsAt,
       t.welkinEnding,
       t.welkinEndingBody(
-        currentWelkin(days, takenAt, Math.max(at, now)).days,
-        serverMonthDay(endsAt),
+        currentWelkin(days, takenAt, Math.max(at, now), zone).days,
+        serverMonthDay(endsAt, zone),
       ),
     )
   }
@@ -214,8 +217,9 @@ export function reminders(input: ReminderInput): Reminder[] {
   const abyss = tasks?.abyss
   if (s.abyss.on && abyss) {
     // The export ends a period a second before the table starts the next, so the table's
-    // period is taken where it has one: the same period keeps one id.
-    const period = abyssPeriodAt(now) ?? (abyss.end > now ? abyss : undefined)
+    // period is taken where it has one: the same period keeps one id. The table's times are
+    // moved to the account's server, whose period starts with the export's.
+    const period = abyssPeriodAt(now, zone) ?? (abyss.end > now ? abyss : undefined)
     const current = period?.start === abyss.start
     if (period && !(current && allStars(abyss.stars, abyss.maxStars))) {
       remind(
@@ -233,12 +237,12 @@ export function reminders(input: ReminderInput): Reminder[] {
   const theater = account.endgame?.theater
   if (s.theater.on && theater) {
     let season = theater.season
-    let end = theaterEnd(season)
+    let end = theaterEnd(season, zone)
     while (end !== undefined && end <= now) {
       season += 1
-      end = theaterEnd(season)
+      end = theaterEnd(season, zone)
     }
-    const start = theaterEnd(season - 1)
+    const start = theaterEnd(season - 1, zone)
     const record = season === theater.season ? theater : undefined
     const done = record !== undefined && allStars(record.stars, record.maxStars)
     if (end !== undefined && start !== undefined && !done) {
@@ -258,7 +262,12 @@ export function reminders(input: ReminderInput): Reminder[] {
 
   const stygian = account.endgame?.stygian
   if (s.stygian.on && stygian) {
-    const { end, begin, cleared } = currentStygian(stygian, STYGIAN_SEASONS, now, account.events)
+    const { end, begin, cleared } = currentStygian(
+      stygian,
+      stygianSeasons(zone),
+      now,
+      account.events,
+    )
     if (begin !== undefined && end !== undefined && !cleared) {
       remind(
         `stygian:${end}`,
@@ -287,7 +296,7 @@ export function reminders(input: ReminderInput): Reminder[] {
       const name = rowName(row)
       remind(
         `task:${row.id}:${end}`,
-        before(setting, gameDayStart(Number(row.periodKey)), end),
+        before(setting, gameDayStart(Number(row.periodKey), zone), end),
         end,
         row.kind === "standing"
           ? t.standingEnding(name)
@@ -340,9 +349,9 @@ export function dueReminders(list: readonly Reminder[], now: number) {
  * daily reset, where periods start over; at the latest an hour on, as timers
  * can fire late after the computer sleeps.
  */
-export function nextCheck(list: readonly Reminder[], now: number) {
+export function nextCheck(list: readonly Reminder[], now: number, zone: Zone) {
   const later = list.map(r => r.message.at).filter(at => at > now)
-  return Math.min(now + 3_600_000, nextDailyReset(now), ...later)
+  return Math.min(now + 3_600_000, nextDailyReset(now, zone), ...later)
 }
 
 function when(ms: number) {

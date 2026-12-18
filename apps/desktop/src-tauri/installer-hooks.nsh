@@ -37,29 +37,45 @@ LangString ^Name 2052 "旅行日志"
       ${EndIf}
       ; 2052: Simplified Chinese, the installer's other language is English.
       ${If} $LANGUAGE = 2052
-        MessageBox MB_OK|MB_ICONSTOP "旅行日志的同步助手还在运行，不能继续。$\n$\n请先在旅行日志里停止自动同步，或者右键托盘图标选“退出旅行日志”，然后再运行一次。" /SD IDOK
+        MessageBox MB_OK|MB_ICONSTOP "旅行日志的同步助手正在运行，无法继续。$\n$\n请先在旅行日志中停止自动同步，或右键单击托盘图标并选择“退出旅行日志”，然后重试。" /SD IDOK
       ${Else}
-        MessageBox MB_OK|MB_ICONSTOP "Travel Log's sync helper is still running, so setup cannot go on.$\n$\nStop auto sync in Travel Log first, or right-click its tray icon and choose 退出旅行日志 (Quit Travel Log), then run this again." /SD IDOK
+        MessageBox MB_OK|MB_ICONSTOP "Travel Log's sync helper is still running, so this cannot continue.$\n$\nStop auto sync in Travel Log first, or right-click its tray icon and choose 退出旅行日志 (Quit Travel Log), then try again." /SD IDOK
       ${EndIf}
       Abort
     ${EndIf}
   !undef MoongazerId
 !macroend
 
-!macro NSIS_HOOK_PREINSTALL
-  !insertmacro MOONGAZER_CHECK_SYNC
+; The template's next step asks Restart Manager who uses the exe and stops
+; with its failedToKillApp message when it cannot end one of them. That list
+; includes any process that only has the file open, such as an elevated
+; antivirus scanning it. A running exe cannot be deleted, so delete it first:
+; if that works, nothing runs it and the check finds no one; if not, the
+; check runs as before. The exe is written again (install) or removed anyway
+; (uninstall) right after the check.
+!macro MOONGAZER_DELETE_EXE
+  Delete "$INSTDIR\${MAINBINARYNAME}.exe"
+  ClearErrors
 !macroend
 
-; A sync helper allowed to start without the elevation prompt left a copy of
-; the exe in Program Files and a scheduled task (src/capture/grant.rs). Only
+!macro NSIS_HOOK_PREINSTALL
+  !insertmacro MOONGAZER_CHECK_SYNC
+  !insertmacro MOONGAZER_DELETE_EXE
+!macroend
+
+; A sync helper or a game launch allowed to start without the elevation prompt
+; left a copy of the exe in Program Files and tasks (src/capture/grant.rs). Only
 ; an elevated process can remove them, so a real uninstall (not an update)
 ; asks once; a no leaves them, and the app's settings can still remove them.
 !macro NSIS_HOOK_PREUNINSTALL
   !insertmacro MOONGAZER_CHECK_SYNC
   ${If} $UpdateMode <> 1
-  ${AndIf} ${FileExists} "$PROGRAMFILES64\Moongazer\${BUNDLEID}\*.*"
-    ExecShellWait "runas" "$INSTDIR\${MAINBINARYNAME}.exe" "--unauthorize ${BUNDLEID}" SW_HIDE
+    ${If} ${FileExists} "$PROGRAMFILES64\Moongazer\${BUNDLEID}\*.*"
+    ${OrIf} ${FileExists} "$PROGRAMFILES64\Moongazer Launch\${BUNDLEID}\*.*"
+      ExecShellWait "runas" "$INSTDIR\${MAINBINARYNAME}.exe" "--unauthorize ${BUNDLEID}" SW_HIDE
+    ${EndIf}
   ${EndIf}
+  !insertmacro MOONGAZER_DELETE_EXE
 !macroend
 
 ; Register the callback per user, not as an administrator. The fixed argument

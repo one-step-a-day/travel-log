@@ -739,18 +739,32 @@ impl Db {
     }
 
     /// Deletes an account: every snapshot of `uid` (of no account when
-    /// `None`), the batches of their sessions, its wishes, and the settings
-    /// `settings` names. How many snapshots went.
-    pub fn delete_account(&mut self, uid: Option<u64>, settings: &[String]) -> Result<usize> {
+    /// `None`), and `snapshots`, those without a UID the list shows under it;
+    /// the batches of their sessions, the wishes and challenge records of
+    /// `uid`, and the settings `settings` names. How many snapshots went.
+    pub fn delete_account(
+        &mut self,
+        uid: Option<u64>,
+        snapshots: &[i64],
+        settings: &[String],
+    ) -> Result<usize> {
         let tx = self.conn.transaction()?;
         tx.execute(
             "DELETE FROM batches WHERE session IN (SELECT id FROM snapshots WHERE uid IS ?1)",
             params![uid],
         )?;
-        let gone = tx.execute("DELETE FROM snapshots WHERE uid IS ?1", params![uid])?;
+        let mut gone = tx.execute("DELETE FROM snapshots WHERE uid IS ?1", params![uid])?;
+        for id in snapshots {
+            tx.execute("DELETE FROM batches WHERE session = ?1", [id])?;
+            gone += tx.execute("DELETE FROM snapshots WHERE id = ?1", [id])?;
+        }
         tx.execute("DELETE FROM wishes WHERE uid IS ?1", params![uid])?;
         tx.execute("DELETE FROM ugc_wishes WHERE uid IS ?1", params![uid])?;
         tx.execute("DELETE FROM live_wishes WHERE uid IS ?1", params![uid])?;
+        tx.execute(
+            "DELETE FROM challenge_seasons WHERE uid IS ?1",
+            params![uid],
+        )?;
         for key in settings {
             tx.execute("DELETE FROM settings WHERE key = ?1", [key])?;
         }

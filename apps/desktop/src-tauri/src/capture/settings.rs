@@ -9,8 +9,8 @@ use std::path::PathBuf;
 use serde::{Deserialize, Serialize};
 use tauri::{AppHandle, Manager, State};
 
-use super::grant::{self, Grant};
-use super::service::{AutoSync, Phase};
+use super::grant::{self, Grant, Job};
+use super::service::{AutoSync, Phase, needs_elevation};
 use crate::snapshots::{SnapshotError, Storage};
 use crate::win::ElevateError;
 
@@ -41,6 +41,8 @@ pub struct SyncSettings {
     grant: bool,
     capture_method: Method,
     npcap_installed: bool,
+    /// Npcap captures only with administrator rights on this PC.
+    npcap_admin_only: bool,
 }
 
 /// How to capture. `Auto` starts on pktmon and moves on its own when a PC
@@ -75,12 +77,18 @@ fn grant_on(storage: &Storage) -> bool {
     storage.setting(GRANT).as_deref() != Some("false")
 }
 
-/// The grant starts should use, when it is on and this user can have one.
+/// The grant starts should use, when it is on and this user can have one. Not
+/// one whose copy other programs could replace, even when it was set up before.
 pub fn grant(app: &AppHandle) -> Option<Grant> {
     if !grant_on(&app.state::<Storage>()) {
         return None;
     }
-    Grant::for_user(&app.config().identifier)
+    let grant = Grant::for_user(&app.config().identifier, Job::Sync)?;
+    if !grant.protected() {
+        tracing::warn!("other programs can replace the folder for the copy; sync keeps asking");
+        return None;
+    }
+    Some(grant)
 }
 
 pub fn set_grant_failed(app: &AppHandle, failed: bool) {
@@ -141,6 +149,7 @@ pub fn sync_settings(storage: State<'_, Storage>) -> SyncSettings {
         grant: grant_on(&storage),
         capture_method: read_method(&storage),
         npcap_installed: super::backend::npcap_installed(),
+        npcap_admin_only: super::backend::npcap_admin_only(),
     }
 }
 
@@ -158,6 +167,8 @@ pub struct GrantInfo {
 #[derive(Debug, PartialEq, Eq, Serialize)]
 #[serde(tag = "kind", rename_all = "camelCase")]
 pub enum GrantFailure {
+    /// Other programs can replace Program Files, or that cannot be told.
+    Unprotected,
     /// This folder for the copy holds files that are not the grant's.
     Folder { path: String },
     /// The last start could not set the grant up.
@@ -168,7 +179,11 @@ fn grant_failure(
     state: Option<grant::State>,
     failed: bool,
     foreign: Option<PathBuf>,
+    protected: bool,
 ) -> Option<GrantFailure> {
+    if !protected {
+        return Some(GrantFailure::Unprotected);
+    }
     if state == Some(grant::State::Ready) && !failed {
         return None;
     }
@@ -182,14 +197,14 @@ fn grant_failure(
 
 #[tauri::command]
 pub async fn sync_grant(app: AppHandle) -> GrantInfo {
-    let read = move || match Grant::for_user(&app.config().identifier) {
+    let read = move || match Grant::for_user(&app.config().identifier, Job::Sync) {
         Some(grant) => {
             let state = grant.state().ok();
             let foreign = grant.foreign_folder().ok().flatten();
             GrantInfo {
                 available: true,
                 state,
-                failure: grant_failure(state, flag(&app, GRANT_FAILED), foreign),
+                failure: grant_failure(state, flag(&app, GRANT_FAILED), foreign, grant.protected()),
             }
         }
         None => GrantInfo {
@@ -222,11 +237,16 @@ pub enum GrantError {
 #[tauri::command]
 pub async fn set_sync_grant(app: AppHandle, on: bool) -> Result<(), GrantError> {
     let storage = app.state::<Storage>();
-    if !on && let Some(grant) = Grant::for_user(&app.config().identifier) {
+    if !on && let Some(grant) = Grant::for_user(&app.config().identifier, Job::Sync) {
         let granted = grant.exe().is_ok_and(|exe| exe.exists());
         let sync = app.state::<AutoSync>();
         // Also while a start waits on its prompt: it could authorize again right after.
-        if granted && sync.status().phase != Phase::Off {
+        let in_use = match sync.status().phase {
+            Phase::Off => false,
+            Phase::Starting => true,
+            _ => needs_elevation(capture_method(&app), super::backend::npcap_admin_only),
+        };
+        if granted && in_use {
             return Err(GrantError::SyncOn);
         }
         if granted {
@@ -288,6 +308,7 @@ mod tests {
         let named = Some(GrantFailure::Folder {
             path: "Moongazer".to_owned(),
         });
+        let grant_failure = |state, failed, foreign| grant_failure(state, failed, foreign, true);
         assert_eq!(grant_failure(Some(State::Ready), false, folder()), None);
         // The copy is there, the task is not.
         assert_eq!(
@@ -302,13 +323,27 @@ mod tests {
     }
 
     #[test]
+    fn a_grant_others_could_replace_is_not_used_however_it_stands() {
+        for state in [State::Missing, State::Outdated, State::Ready] {
+            assert_eq!(
+                grant_failure(Some(state), false, None, false),
+                Some(GrantFailure::Unprotected)
+            );
+        }
+    }
+
+    #[test]
     fn grant_failures_serialize_as_the_page_reads_them() {
         let folder = GrantFailure::Folder {
             path: "Moongazer".to_owned(),
         };
         assert_eq!(
-            serde_json::to_value([folder, GrantFailure::Other]).unwrap(),
-            json!([{ "kind": "folder", "path": "Moongazer" }, { "kind": "other" }])
+            serde_json::to_value([folder, GrantFailure::Other, GrantFailure::Unprotected]).unwrap(),
+            json!([
+                { "kind": "folder", "path": "Moongazer" },
+                { "kind": "other" },
+                { "kind": "unprotected" }
+            ])
         );
     }
 }

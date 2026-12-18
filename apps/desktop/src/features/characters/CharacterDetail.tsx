@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Capybara_sea
 
-import { Notice } from "@/components/Notice"
+import { useMemo } from "react"
+import { Notice, type NoticeTone } from "@/components/Notice"
 import { Segmented } from "@/components/Segmented"
 import { TabFrame } from "@/components/TabFrame"
 import type { Account } from "@/domain/account"
@@ -19,10 +20,12 @@ import { ArtifactsSummary } from "./ArtifactsSummary"
 import { ArtifactsView } from "./ArtifactsView"
 import { ChangesCard } from "./ChangesCard"
 import { CharacterRail } from "./CharacterRail"
+import { cardInfos } from "./cardInfo"
 import { characterChanges } from "./changes"
 import { DetailHeader } from "./DetailHeader"
 import { comparedAccount, detailOrder, neighbors } from "./detail"
 import { InfoCard } from "./InfoCard"
+import { shownSet } from "./order"
 import { PlanButton } from "./PlanButton"
 import { StatsCard } from "./StatsCard"
 import { ConstellationCard, TalentsCard } from "./TalentCards"
@@ -45,15 +48,15 @@ export function CharacterDetail({ characterKey }: { characterKey: string }) {
   const compared = comparedAccount(usePreviousAccount())
 
   const character = account?.characters.find(c => c.key === characterKey)
-  let notice: { title: string; detail?: string } | undefined
+  let notice: { title: string; detail?: string; tone?: NoticeTone } | undefined
   if (loadError && !snapshots) {
-    notice = { title: text.overview.loadFailed, detail: loadError }
+    notice = { title: text.overview.loadFailed, detail: loadError, tone: "err" }
   } else if (snapshots?.length === 0) {
     notice = { title: text.overview.emptyTitle, detail: emptyBody }
   } else if (snapshot && (!snapshot.hasRaw || entry?.status === "summaryOnly")) {
     notice = { title: text.snapshot.summaryOnly }
   } else if (entry?.status === "failed") {
-    notice = { title: text.snapshot.loadFailed, detail: entry.message }
+    notice = { title: text.snapshot.loadFailed, detail: entry.message, tone: "err" }
   } else if (account && !character) {
     notice = { title: text.characterDetail.notFound(characterKey) }
   }
@@ -70,7 +73,7 @@ export function CharacterDetail({ characterKey }: { characterKey: string }) {
       ) : (
         <>
           <DetailHeader />
-          {notice && <Notice title={notice.title} detail={notice.detail} />}
+          {notice && <Notice title={notice.title} detail={notice.detail} tone={notice.tone} />}
         </>
       )}
     </div>
@@ -91,10 +94,13 @@ function Detail({ account, uid, character, previous }: Props) {
   const view = useCharacterListStore(s => s.detailView)
   const element = useCharacterListStore(s => s.element)
   const rarity = useCharacterListStore(s => s.rarity)
+  const picked = useCharacterListStore(s => s.set)
   const query = useCharacterListStore(s => s.query)
   const sort = useCharacterListStore(s => s.sort)
   const { key } = character
-  const order = detailOrder(account.characters, { element, rarity, query, sort }, key)
+  const infos = useMemo(() => cardInfos(account), [account])
+  const set = shownSet(infos, picked)
+  const order = detailOrder(account.characters, { element, rarity, set, query, sort }, infos, key)
   const wielder = wielderKey(key)
   const weapon = account.weapons.find(w => w.location === wielder)
   const artifacts = account.artifacts.filter(a => a.location === wielder)

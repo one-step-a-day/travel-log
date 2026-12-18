@@ -11,7 +11,7 @@ import { iconTone } from "@/components/RarityChip"
 import { Tag } from "@/components/Tag"
 import { Tip } from "@/components/Tip"
 import type { Account } from "@/domain/account"
-import { serverDate, serverDay } from "@/domain/gameTime"
+import { serverDate, serverDay, serverZone, type Zone } from "@/domain/gameTime"
 import { lookup } from "@/domain/names"
 import {
   arGate,
@@ -55,6 +55,7 @@ export function NoticesCard({ uid, now, account }: CardProps) {
   const fetchedAt = useNoticeStore(s => s.fetchedAt)
   const failed = useNoticeStore(s => s.failed)
   const shown = shownNotices(notices, now)
+  const zone = serverZone(uid)
   return (
     <Panel aria-label={t.title} className="min-w-0 gap-2">
       <CardHeader title={t.title}>
@@ -67,9 +68,9 @@ export function NoticesCard({ uid, now, account }: CardProps) {
       {shown.length === 0 ? (
         <EmptyLine>{fetchedAt === null ? (failed ? t.failed : t.reading) : t.none}</EmptyLine>
       ) : account ? (
-        <BoardTimeline notices={shown} now={now} account={account} uid={uid} />
+        <BoardTimeline notices={shown} now={now} zone={zone} account={account} uid={uid} />
       ) : (
-        <Timeline notices={shown} now={now} board={null} />
+        <Timeline notices={shown} now={now} zone={zone} board={null} />
       )}
     </Panel>
   )
@@ -77,23 +78,29 @@ export function NoticesCard({ uid, now, account }: CardProps) {
 
 const x = (ms: number, from: number) => ((ms - from) / DAY) * DAY_WIDTH
 
-type BoardProps = { notices: ShownNotice[]; now: number; account: Account; uid: number | null }
+type BoardProps = {
+  notices: ShownNotice[]
+  now: number
+  zone: Zone
+  account: Account
+  uid: number | null
+}
 
 function BoardTimeline({ account, uid, ...rest }: BoardProps) {
   const board = useTaskBoard(account, uid, rest.now)
   return <Timeline {...rest} board={board} />
 }
 
-type TimelineProps = { notices: ShownNotice[]; now: number; board: TaskBoard | null }
+type TimelineProps = { notices: ShownNotice[]; now: number; zone: Zone; board: TaskBoard | null }
 
 /** The to-do rows of an event's notice. */
 const rowsOf = (board: TaskBoard | null, id: number | null) =>
   board?.rows.filter(r => r.kind === "event" && r.notice?.id === id) ?? []
 
-function Timeline({ notices, now, board }: TimelineProps) {
+function Timeline({ notices, now, zone, board }: TimelineProps) {
   const [opened, setOpened] = useState<number | null>(null)
   const scroller = useRef<HTMLDivElement>(null)
-  const { from, days } = timelineDays(notices, now)
+  const { from, days } = timelineDays(notices, now, zone)
   const rows = timelineRows(notices)
   const nowX = x(now, from)
   // Opens with a few days before now in view.
@@ -112,8 +119,8 @@ function Timeline({ notices, now, board }: TimelineProps) {
       >
         <div className="relative" style={{ width: days * DAY_WIDTH, height }}>
           {Array.from({ length: days }, (_, i) => {
-            const date = serverDate(from + i * DAY)
-            const weekday = (new Date(from + i * DAY + 8 * 3_600_000).getUTCDay() + 6) % 7
+            const date = serverDate(from + i * DAY, zone)
+            const { weekday } = date
             return (
               <div
                 key={date.day + date.month * 100}
@@ -131,7 +138,8 @@ function Timeline({ notices, now, board }: TimelineProps) {
                 <span
                   className={cn(
                     "tabular absolute inset-x-0 top-[36px] text-center text-[12px]",
-                    serverDay(from + i * DAY) === serverDay(now) && "font-semibold text-accent",
+                    serverDay(from + i * DAY, zone) === serverDay(now, zone) &&
+                      "font-semibold text-accent",
                   )}
                 >
                   {date.day}
@@ -143,7 +151,7 @@ function Timeline({ notices, now, board }: TimelineProps) {
               </div>
             )
           })}
-          {months(from, days).map(m => (
+          {months(from, days, zone).map(m => (
             <div
               key={m.first}
               className="absolute top-0 h-[18px] border-(--separator) border-l pr-2"
@@ -166,7 +174,7 @@ function Timeline({ notices, now, board }: TimelineProps) {
                 width={x(notice.end, from) - x(notice.start, from)}
                 top={AXIS_HEIGHT + r * (BAR_HEIGHT + ROW_GAP)}
                 rows={rowsOf(board, notice.id)}
-                onOpen={() => dragged() || setOpened(notice.id)}
+                onOpen={click => (click && dragged()) || setOpened(notice.id)}
               />
             )),
           )}
@@ -216,6 +224,15 @@ function useDragToScroll(scroller: React.RefObject<HTMLDivElement | null>) {
     onPointerMove: (e: PointerEvent) => {
       const start = from.current
       if (!start || !scroller.current) return
+      // No button held: it was released where the timeline did not hear it, such as outside it
+      // before the drag was captured. The drag ends here.
+      if (e.buttons === 0) {
+        from.current = null
+        if (scroller.current.hasPointerCapture(e.pointerId)) {
+          scroller.current.releasePointerCapture(e.pointerId)
+        }
+        return
+      }
       if (!moved.current && Math.abs(e.clientX - start.x) > DRAG) {
         moved.current = true
         // Captured only once it is a drag, so a click still reaches the bar.
@@ -233,10 +250,10 @@ function useDragToScroll(scroller: React.RefObject<HTMLDivElement | null>) {
 }
 
 /** The months the days fall in: each one's first day, by index, and how many of its days are shown. */
-function months(from: number, days: number) {
+function months(from: number, days: number, zone: Zone) {
   const out: { month: number; first: number; count: number }[] = []
   for (let i = 0; i < days; i++) {
-    const { month } = serverDate(from + i * DAY)
+    const { month } = serverDate(from + i * DAY, zone)
     const last = out.at(-1)
     if (last?.month === month) last.count++
     else out.push({ month, first: i, count: 1 })
@@ -254,7 +271,8 @@ type BarProps = {
   top: number
   /** The event's rows on the to-do. */
   rows: readonly TaskRow[]
-  onOpen: () => void
+  /** `click` for the mouse, whose press may have been a drag; false for the keyboard. */
+  onOpen: (click: boolean) => void
 }
 
 /**
@@ -293,11 +311,11 @@ function TimelineBar({ notice, prev, next, now, left, width, top, rows, onOpen }
         tabIndex={0}
         aria-label={notice.label}
         content={tip}
-        onClick={onOpen}
+        onClick={() => onOpen(true)}
         onKeyDown={e => {
           if (e.key === "Enter" || e.key === " ") {
             e.preventDefault()
-            onOpen()
+            onOpen(false)
           }
         }}
         className={cn(

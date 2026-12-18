@@ -210,6 +210,7 @@ export const en: Text = {
       artifacts: "Artifacts",
     },
   },
+  equip: { label: "Equipped", all: "All", equipped: "Equipped", free: "Unequipped" },
   views: {
     label: "View",
     cards: "Cards",
@@ -220,6 +221,7 @@ export const en: Text = {
     clearSearch: "Clear search",
     clear: "Clear filters",
     column: (name: string) => `Filter: ${name}`,
+    picked: (name: string, count: number) => `Filter: ${name} (${count} selected)`,
   },
   pager: {
     label: "Pages",
@@ -235,7 +237,7 @@ export const en: Text = {
   },
   names: {
     traveler: "Traveler",
-    unknown: (key: string) => `Data outdated (${key})`,
+    unknown: (key: string) => `Not in Travel Log yet (${key})`,
   },
   snapshot: {
     label: "Snapshot",
@@ -283,6 +285,8 @@ export const en: Text = {
     deleteBody: (name: string, uid: string, snapshots: number) =>
       `All ${snapshots.toLocaleString("en-US")} ${plural(snapshots, "snapshot", "snapshots")} of "${name}" (UID ${uid}), its sync timeline (with the game messages behind its changes), its wish records, and its planner, to-do and reminder settings will be deleted. This cannot be undone.`,
     deleteFailed: "Failed to delete",
+    deleteReading:
+      "Wish records are being read or imported. Wait for that to finish, then try again.",
   },
   tiles: {
     label: "Totals",
@@ -407,7 +411,7 @@ export const en: Text = {
     sealsDetail: (left: number, claimed: number, primogems: number) =>
       left > 0
         ? `Record ${left} more to claim Primogems ×${primogems} · Claimed ${claimed} ${plural(claimed, "time", "times")}`
-        : `Primogems ×${primogems} claimable; no new anecdotes until claimed · Claimed ${claimed} ${plural(claimed, "time", "times")}`,
+        : `Primogems ×${primogems} claimable; new anecdotes appear once claimed · Claimed ${claimed} ${plural(claimed, "time", "times")}`,
     claimable: "Claimable",
     lastWish: "Last wish",
     lastWishNote: "As of the snapshot",
@@ -502,6 +506,14 @@ export const en: Text = {
       goblet: "Goblet of Eonothem",
       circlet: "Circlet of Logos",
     },
+    /** For the artifact page's slot filter. */
+    slotsShort: {
+      flower: "Flower",
+      plume: "Plume",
+      sands: "Sands",
+      goblet: "Goblet",
+      circlet: "Circlet",
+    },
     stats,
     rarity: (stars: number) => `${stars}★`,
   },
@@ -513,8 +525,15 @@ export const en: Text = {
     rarity: (stars: number) => `${stars}★`,
     all: "All",
     search: "Search characters",
+    set: "Set",
+    allSets: "All",
     sort: "Sort",
-    sorts: { level: "Level", rarity: "Rarity", constellation: "Constellation" },
+    sorts: {
+      level: "Level",
+      rarity: "Rarity",
+      constellation: "Constellation",
+      mark: "Artifact score",
+    },
     shown: (shown: string, total: string) => `Showing ${shown} / ${total}`,
     none: "No matching characters",
     empty: "This snapshot has no character data.",
@@ -538,9 +557,11 @@ export const en: Text = {
     summary: (equipped: string, total: string) => `${equipped} / ${total} equipped`,
     byType: "Filter by type",
     all: "All",
-    onlyFree: "Unequipped only",
+    onlyUnleveled: "Below max level",
     sort: "Sort",
     sorts: { rarity: "Rarity", level: "Level", refinement: "Refinement" },
+    direction: "Sort order",
+    directions: { desc: "Highest first", asc: "Lowest first" },
     search: "Search weapons",
     shown: (shown: string, total: string) => `Showing ${shown} / ${total}`,
     list: "Weapon list",
@@ -568,7 +589,8 @@ export const en: Text = {
     all: "All",
     set: "Set",
     allSets: "All",
-    onlyFree: "Unequipped only",
+    sort: "Sort",
+    sorts: { level: "Level", substats: "Substats" },
     shown: (shown: string, total: string) => `Showing ${shown} / ${total}`,
     list: "Artifact list",
     level: (n: number) => `+${n}`,
@@ -975,7 +997,7 @@ export const en: Text = {
     saved: "Saved",
     duplicate: (when: string) => `Already saved (snapshot of ${when})`,
     skipped: "Skipped",
-    unknownTitle: "Data outdated",
+    unknownTitle: "Items not in Travel Log yet",
     unknownHint:
       "Travel Log's built-in game data does not have these entries yet, so they are shown by their keys for now. Their names will show after Travel Log is updated.",
     kinds: {
@@ -1003,7 +1025,7 @@ export const en: Text = {
       weapons: (before: number, after: number) => `Weapons: ${before} → ${after}`,
       artifacts: (before: number, after: number) => `Artifacts: ${before} → ${after}`,
     },
-    hint: "This can happen when reading goes wrong. Check the numbers of weapons and artifacts in your in-game inventory, and save only if they match.",
+    hint: "This can happen after a reading error. Check the numbers of weapons and artifacts in your in-game inventory, and save only if they match.",
     save: "Save anyway",
     skip: "Skip this file",
     newTitle: "Add a new account?",
@@ -1015,7 +1037,7 @@ export const en: Text = {
     badge: "To review",
     body: (when: string) =>
       `Auto sync saved this snapshot at ${when}. Compared with the previous snapshot:`,
-    hint: "This can happen when reading goes wrong. Keep it if the numbers of weapons and artifacts match your in-game inventory; otherwise delete it.",
+    hint: "This can happen after a reading error. Keep it if the numbers of weapons and artifacts match your in-game inventory; otherwise delete it.",
     noReason: "There is no longer a clear decrease from the previous snapshot; you can keep it.",
     keep: "Keep",
     delete: "Delete",
@@ -1045,7 +1067,7 @@ export const en: Text = {
     },
     askAutoStart: {
       title: "Turn on sync whenever Travel Log opens?",
-      body: "You will not need to turn it on each time. Unless allowed, Windows asks for administrator permission every time Travel Log opens.",
+      body: "You will not need to turn it on each time. Unless allowed, Windows may ask for administrator permission when Travel Log opens.",
       later: "You can change this in Settings later.",
       no: "Not now",
       yes: "Turn on",
@@ -1054,7 +1076,7 @@ export const en: Text = {
       phase
         ? `${name}. Auto sync: ${phase}. Switch accounts or view auto sync`
         : `${name}. Switch accounts`,
-    loadFailed: "Failed to read",
+    loadFailed: "Failed to read status",
     card: {
       off: ["Auto sync is off", "Click to turn on"],
       declined: ["No administrator permission", "Click to turn on again"],
@@ -1067,7 +1089,7 @@ export const en: Text = {
       retrying: ["Cannot read network data", "Retrying"],
       waitingLogin: ["Game started", "Waiting to enter Teyvat"],
       relogin: ["This login was not read", "Return to the title screen and enter again"],
-      outdated: ["This login has not been read yet", "Click here to see why"],
+      outdated: ["Login data has not been read yet", "Click to see why"],
       look: "Click to view",
       entered: "Entered Teyvat",
       reading: "Reading account data",
@@ -1106,7 +1128,7 @@ export const en: Text = {
         "You were already in the game when auto sync started, so this login was not read. Return to the title screen and enter again.",
       keyLost: "This login was not read. Return to the title screen and enter again.",
       packOutdated:
-        "This login has not been read yet. If you have only been on the title screen for a long time and have not entered Teyvat, sync starts once you do, and you can ignore this. If you have entered Teyvat and still see this, Travel Log may not support this game version yet. Please update Travel Log.",
+        "Login data has not been read yet. If you are still on the title screen, sync starts once you enter Teyvat. If you have already entered, Travel Log may not support this game version yet. Please update Travel Log.",
       dataOutdated: (list: string) =>
         list
           ? `The game has been updated and Travel Log cannot recognize some new content yet, so snapshots lack it (${list}). Please update Travel Log.`
@@ -1115,7 +1137,7 @@ export const en: Text = {
         "The sync helper switched to another way of reading, so this login was not read. Return to the title screen and enter again.",
       updateFailed: "The update failed to install and auto sync stopped. You can turn it on again.",
       npcapMissing:
-        "The reading method is Npcap, but Npcap is not installed. Install it in Settings, or pick another method.",
+        "The reading method is Npcap, but it is not installed. Install it in Settings, or choose another method.",
     },
     leftOut: {
       characters: (n: number) => `${n} ${plural(n, "character", "characters")}`,
@@ -1173,7 +1195,7 @@ export const en: Text = {
     openLog: "View log",
     settings: "Sync settings",
     startNote:
-      "Unless allowed before, Windows will ask for administrator permission; after one yes it no longer asks (this can be changed in Settings). Only the separate process Travel Log starts for syncing (the sync helper) needs it; it only receives network data and does not parse it.",
+      "Windows may ask for administrator permission once; this can be changed in Settings. Only the separate sync helper uses it, to receive network data; it does not parse the data.",
     failed: "Action failed",
   },
   launcher: {
@@ -1205,6 +1227,35 @@ export const en: Text = {
       "Starward protocol not detected. Check that Starward is installed and set up.",
     starwardFailed:
       "The game started, but Starward could not be reached. This session may not be recorded.",
+    grant: "Ask for administrator permission only once",
+    grantHint:
+      "Asks once when turned on, then again only after Travel Log updates or the game moves.",
+    grantStates: {
+      missing: "Not allowed yet; confirm the next time you launch the game from Travel Log.",
+      outdated:
+        "Travel Log was updated; confirm once more the next time you launch the game from it.",
+      moved:
+        "The game's path changed; confirm once more the next time you launch it from Travel Log.",
+      ready: "Allowed.",
+    },
+    grantNoGame: "Choose a valid game file first.",
+    grantDeclined: "Administrator permission was not granted, so this stays off.",
+    grantFailed: "Setup failed, so this stays off",
+    grantUnprotected:
+      "Cannot be set up, so Windows still asks at each launch. This needs a copy of Travel Log in the Program Files folder, which other programs may be able to change.",
+    grantUnprotectedLeft:
+      "Turned off by Travel Log, so Windows still asks at each launch: other programs may be able to change the Program Files folder. The earlier setup has not been deleted and other programs can still use it; turn this off to delete it.",
+    grantAsked: "The last launch still asked",
+    grantAskedNext: ". If this happens again, turn this off and on again.",
+    grantReasons: {
+      folder: (folder: string) =>
+        `the folder "${folder}" holds other files; move them out, then try again`,
+      unprotected:
+        "other programs may be able to change the Program Files folder, so the copy this needs cannot be kept there",
+      authorize: "the copy or the scheduled tasks could not be created",
+      task: "the scheduled task did not start the game",
+      refused: "the game file did not pass the check of its path and digital signature",
+    },
     pick: "Choose file",
     change: "Change",
     clear: "Clear",
@@ -1232,17 +1283,23 @@ export const en: Text = {
     title: "Settings",
     sync: "Auto sync",
     autoStart: "Turn on when Travel Log opens",
-    autoStartHint: "Starts syncing when Travel Log opens, with nothing to click.",
-    grant: "Do not ask for administrator permission again",
+    autoStartHint: "Starts syncing when Travel Log opens.",
+    grant: "Ask for administrator permission only once",
     grantHint:
-      "Asks once, then again only after Travel Log updates. Once allowed, other programs on this PC can also start Travel Log's sync helper.",
+      "Asks again after Travel Log updates. Once allowed, other programs on this PC can also start the sync helper.",
     grantStates: {
       missing: "Not allowed yet; confirm the next time sync turns on.",
       outdated: "Travel Log was updated; confirm once more the next time sync turns on.",
       ready: "Allowed.",
     },
+    grantUnneeded:
+      "Npcap does not need administrator permission, so Windows does not ask when sync turns on.",
     grantFolder: (folder: string) =>
       `Cannot be set up, so Windows still asks each time sync turns on. The folder "${folder}" holds other files; move them out, then turn sync on again.`,
+    grantUnprotected:
+      "Cannot be set up, so Windows still asks each time sync turns on. This needs a copy of Travel Log in the Program Files folder, which other programs may be able to change.",
+    grantUnprotectedLeft:
+      "Turned off by Travel Log, so Windows still asks each time sync turns on: other programs may be able to change the Program Files folder. The earlier setup has not been deleted and other programs can still use it; turn this off to delete it.",
     grantNotSetUp:
       "Setup failed, so Windows still asks each time sync turns on. Travel Log will try again the next time.",
     grantUnavailable:
@@ -1257,7 +1314,7 @@ export const en: Text = {
       pktmon: "Uses only Windows' own pktmon, without switching.",
       compatible: "For PCs where pktmon misses data.",
       npcap:
-        "Installed separately. For PCs that dial the broadband connection (PPPoE) or use an accelerator or VPN.",
+        "Installed separately. For PCs that dial the broadband connection (PPPoE) or use an accelerator or VPN. Usually needs no administrator permission.",
     },
     captureMethodNote: " After switching, enter the game again.",
     npcap: "Npcap",
@@ -1268,6 +1325,7 @@ export const en: Text = {
     npcapInstall: "Download and install",
     npcapManual: "If the download is slow or fails, get it from npcap.com yourself.",
     npcapOpenPage: "Open npcap.com",
+    npcapOpenFailed: "Could not open the browser",
     npcapSteps: {
       downloading: "Downloading the installer from npcap.com…",
       installing: "Finish the installation in the installer that opened.",
@@ -1297,7 +1355,8 @@ export const en: Text = {
     updateRoutes: { auto: "Automatic", github: "GitHub", cnb: "China mirror" },
     data: "Data",
     dataDir: "Data location",
-    dataDirHint:
+    dataDirHint: "Snapshots, logs, icons and settings are stored here.",
+    dataDirFixedHint:
       "Snapshots, logs, icons and settings are stored here. Fixed in the portable version.",
     openDir: "Open folder",
     openFailed: "Failed to open folder",
@@ -1502,7 +1561,7 @@ export const en: Text = {
     syncInterrupted: "Auto sync connection lost",
     syncRelogin: "Log in to the game again",
     syncOutdated: "Travel Log needs an update",
-    syncNoLogin: "This login has not been read yet",
+    syncNoLogin: "Login data has not been read yet",
     syncReview: "A snapshot needs review",
     syncReviewBody: (when: string) =>
       `The snapshot auto sync saved at ${when} has fewer items than the previous one. Keep or delete it on Overview.`,

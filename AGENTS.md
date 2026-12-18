@@ -66,11 +66,21 @@ pnpm --filter @moongazer/desktop tauri dev      # run the app
 3. Ask before adding a dependency (Cargo or npm), installing a global tool, updating the Rust
    toolchain or installing the Tauri CLI.
 4. The capture code is always compiled in; there is no Cargo feature for it.
-5. Capturing needs administrator rights, and only one part of the program has them: the main
-   exe started again, elevated, with a dedicated argument. That mode branches off on the first
-   line of `main`, before logging, Tauri or the database start; it captures frames and sends
-   them through a pipe, and it never decodes, shows UI, or reads keys or the capture pack. The UI
-   and decoding never run elevated.
+5. Only one program ever runs as administrator: the main exe started again, elevated, with a
+   dedicated argument. That mode branches off on the first line of `main`, before logging, Tauri
+   or the database start, and it never decodes, shows UI, or reads keys or the capture pack. It
+   does these jobs and no others:
+   - capture frames and send them through a pipe (through Npcap this usually runs without
+     administrator rights);
+   - allow itself to start without a prompt, or take that back: a locked copy in Program Files
+     and its scheduled tasks;
+   - start the game, when the user turned that on: only an exe whose path was fixed when they
+     allowed it, kept where only administrators can write, and only after checking its
+     signature, which keeps out a wrong file, not a program that can change the game's DLLs or
+     this user's trusted certificates. It takes no path or other argument from a process that is
+     not elevated.
+
+   The UI and decoding never run elevated.
 6. Nothing in any text says the app is "safe", "secure", "won't get banned" or "undetectable".
 7. **Don't over-engineer.** Write only what the current task needs. Ask first before adding
    forward compatibility, extra hardening beyond these rules, generic abstractions, options or
@@ -155,7 +165,7 @@ editing a table.
   `readStored` / `writeStored` in `lib/storage.ts`; when a key's meaning changes, use a new
   key.
 - Game names come only from the name tables, through the shared lookup; a missing name shows
-  "data not updated (key)".
+  "Not in Moongazer yet (key)".
 - Icons: Lucide only, no emoji. Game icons (elements, weapon types, items) are downloaded and
   cached at run time, never from an icon library.
 
@@ -165,7 +175,11 @@ Two kinds of time, kept apart:
 
 - **Server time**: the game's rules and dates (daily, weekly and monthly resets, the game day,
   Abyss and Theater seasons, event and version dates). Only `domain/gameTime.ts` computes these;
-  the server time zone and reset hour are written only there.
+  the servers' time zones and reset hour are written only there. Each server resets at 04:00 on
+  its own clock, all year: America UTC-5, Europe UTC+1, the rest UTC+8. Reset, game-day and
+  server-date functions take the account's server (`serverZone(uid)`). The game data's times
+  are on China's clock (`CHINA`); Abyss, Theater and Stygian Onslaught times come at the same
+  clock time on every server, so they are moved to the account's server (`onServer`).
 - **Local time**: moments (clock times, "N minutes ago", snapshot times, reminders) and dates the
   player recorded. Formatted only through `lib/format.ts`, in the computer's time zone.
 - Deadlines and comparisons use millisecond timestamps. Don't call `Date#getDate`,

@@ -96,6 +96,8 @@ export type SyncSettings = {
   grant: boolean
   captureMethod: CaptureMethod
   npcapInstalled: boolean
+  /** Npcap captures only with administrator rights on this PC. */
+  npcapAdminOnly: boolean
 }
 
 function parseProblem(value: unknown): CaptureProblem | null {
@@ -193,7 +195,8 @@ export function parseSyncSettings(value: unknown): SyncSettings {
     typeof value.wishAutoRead === "boolean" &&
     typeof value.grant === "boolean" &&
     isOneOf(CAPTURE_METHODS, value.captureMethod) &&
-    typeof value.npcapInstalled === "boolean"
+    typeof value.npcapInstalled === "boolean" &&
+    typeof value.npcapAdminOnly === "boolean"
   ) {
     return {
       autoStart: value.autoStart,
@@ -201,6 +204,7 @@ export function parseSyncSettings(value: unknown): SyncSettings {
       grant: value.grant,
       captureMethod: value.captureMethod,
       npcapInstalled: value.npcapInstalled,
+      npcapAdminOnly: value.npcapAdminOnly,
     }
   }
   throw protocolError("sync settings")
@@ -210,7 +214,7 @@ const GRANT_STATES = ["missing", "outdated", "ready"] as const
 /** The sync helper's task and its copy: none, from another build, or in use. */
 export type GrantState = (typeof GRANT_STATES)[number]
 /** Why starts keep asking: other files in the copy's folder, or the last try failed. */
-export type GrantFailure = { kind: "folder"; path: string } | { kind: "other" }
+export type GrantFailure = { kind: "folder"; path: string } | { kind: "other" | "unprotected" }
 /** `available` is false when this Windows user cannot have the task. */
 export type SyncGrant = {
   available: boolean
@@ -220,7 +224,9 @@ export type SyncGrant = {
 
 function parseGrantFailure(value: unknown): GrantFailure | null {
   if (value === null) return null
-  if (isRecord(value) && value.kind === "other") return { kind: "other" }
+  if (isRecord(value) && (value.kind === "other" || value.kind === "unprotected")) {
+    return { kind: value.kind }
+  }
   if (isRecord(value) && value.kind === "folder" && typeof value.path === "string") {
     return { kind: "folder", path: value.path }
   }

@@ -29,8 +29,9 @@ use teyvatme_protocol::KeyState;
 use super::carry::{self, Carry};
 use super::causes::Cause;
 use super::decoder::{Account, Decoder, Exported};
+use super::grant::State;
 use super::ipc::{Command, Report};
-use super::link::{Link, LinkError};
+use super::link::{Link, LinkError, Start};
 use super::now_ms;
 use super::pack::Pack;
 use super::settings::{self, Method};
@@ -56,6 +57,11 @@ pub(crate) const GAME_PROCESSES: [&str; 2] = [CHINESE_CLIENT, "GenshinImpact.exe
 const CHINESE_CLIENT: &str = "YuanShen.exe";
 
 const TICK: Duration = Duration::from_secs(1);
+/// How long a start with the app holds its elevation prompt back for the main
+/// window to come to the front, and how often it looks. Asked for behind
+/// another window, the prompt only flashes in the taskbar.
+const FRONT_WAIT: Duration = Duration::from_secs(10);
+const FRONT_CHECK: Duration = Duration::from_millis(100);
 const GAME_SCAN: Duration = Duration::from_secs(2);
 const RETRY_BASE: Duration = Duration::from_secs(3);
 const RETRY_MAX: Duration = Duration::from_secs(30);
@@ -189,6 +195,9 @@ pub struct Status {
     pub problem: Option<Problem>,
 }
 
+/// Where the sync thread answers a command that waits for it.
+type Reply<T> = tokio::sync::oneshot::Sender<T>;
+
 enum Event {
     Start,
     Stop,
@@ -202,16 +211,23 @@ enum Event {
     WishAutoRead(bool),
     /// The user asked for an account's wish history to be read, every page
     /// with `true`.
-    WishRefresh(u64, bool, Sender<Refresh>),
+    WishRefresh(u64, bool, Reply<Refresh>),
     /// The user gave a wish history link to read with; answers whether it had
     /// a key.
-    WishLink(String, Sender<bool>),
+    WishLink(String, Reply<bool>),
     /// The user asked for the read under way to stop.
     WishCancel,
     /// The link of an account's key, to copy.
-    WishCopyLink(u64, Sender<Option<String>>),
-    /// An account was deleted.
-    WishForget(u64),
+    WishCopyLink(u64, Reply<Option<String>>),
+    /// An account to delete: its UID, the snapshots without one the list
+    /// shows under it, and its settings. Serialized with wish reads, as
+    /// DeleteWishArchive is.
+    DeleteAccount(
+        Option<u64>,
+        Vec<i64>,
+        Vec<String>,
+        Reply<Result<bool, snapshots::SnapshotError>>,
+    ),
     /// Serialized with scheduled reads, including links whose UID isn't known yet.
     DeleteWishArchive(
         ArchiveSelection,
@@ -287,8 +303,9 @@ pub struct AutoSync {
 impl AutoSync {
     /// `owner` is the main window, which the elevation prompt belongs to.
     /// Taken on the main thread: the supervisor asking for it later could
-    /// wait on a main thread that is waiting for the supervisor.
-    pub fn spawn(app: &AppHandle, owner: Option<isize>) -> Self {
+    /// wait on a main thread that is waiting for the supervisor. `shown`: the
+    /// window is, rather than the app starting into the tray.
+    pub fn spawn(app: &AppHandle, owner: Option<isize>, shown: bool) -> Self {
         let (events, rx) = mpsc::channel();
         let status = Arc::new(Mutex::new(Status::default()));
         let batches = Arc::new(Mutex::new(Vec::new()));
@@ -302,7 +319,7 @@ impl AutoSync {
         );
         std::thread::Builder::new()
             .name("moongazer-sync".to_owned())
-            .spawn(move || supervisor.run())
+            .spawn(move || supervisor.run(shown))
             .expect("a thread can be started");
         Self {
             events,
@@ -342,8 +359,9 @@ impl AutoSync {
         self.send(Event::WishAutoRead(on));
     }
 
-    pub fn refresh_wishes(&self, uid: u64, all: bool) -> Refresh {
+    pub async fn refresh_wishes(&self, uid: u64, all: bool) -> Refresh {
         self.ask(|reply| Event::WishRefresh(uid, all, reply))
+            .await
             .unwrap_or(Refresh::NoKey)
     }
 
@@ -351,8 +369,9 @@ impl AutoSync {
         self.send(Event::WishCancel);
     }
 
-    pub fn read_wish_link(&self, url: String) -> bool {
+    pub async fn read_wish_link(&self, url: String) -> bool {
         self.ask(|reply| Event::WishLink(url, reply))
+            .await
             .unwrap_or(false)
     }
 
@@ -369,19 +388,35 @@ impl AutoSync {
         answer.await.map_err(|_| stopped())?
     }
 
-    pub fn wish_link(&self, uid: u64) -> Option<String> {
-        self.ask(|reply| Event::WishCopyLink(uid, reply)).flatten()
+    pub async fn wish_link(&self, uid: u64) -> Option<String> {
+        self.ask(|reply| Event::WishCopyLink(uid, reply))
+            .await
+            .flatten()
     }
 
-    pub fn forget_wish_key(&self, uid: u64) {
-        self.send(Event::WishForget(uid));
+    /// Deletes an account on the sync thread, where wish reads start; false
+    /// while one is under way or due.
+    pub async fn delete_account(
+        &self,
+        uid: Option<u64>,
+        snapshots: Vec<i64>,
+        settings: Vec<String>,
+    ) -> Result<bool, snapshots::SnapshotError> {
+        let (reply, answer) = tokio::sync::oneshot::channel();
+        let stopped = || snapshots::SnapshotError::Storage("wish reader unavailable".into());
+        self.events
+            .send(Event::DeleteAccount(uid, snapshots, settings, reply))
+            .map_err(|_| stopped())?;
+        answer.await.map_err(|_| stopped())?
     }
 
-    /// Asks the sync thread, which answers at once.
-    fn ask<T>(&self, event: impl FnOnce(Sender<T>) -> Event) -> Option<T> {
-        let (reply, answer) = mpsc::channel();
+    /// Asks the sync thread. Its answer is waited for however long the
+    /// thread is busy (an elevation prompt, say): one given up on would still
+    /// be acted on later.
+    async fn ask<T>(&self, event: impl FnOnce(Reply<T>) -> Event) -> Option<T> {
+        let (reply, answer) = tokio::sync::oneshot::channel();
         self.events.send(event(reply)).ok()?;
-        answer.recv_timeout(Duration::from_secs(2)).ok()
+        answer.await.ok()
     }
 
     pub fn set_method(&self, method: Method) {
@@ -474,6 +509,8 @@ fn login_is_of(game: Game, login_at: Option<u64>, chinese: Option<bool>) -> bool
 struct Run {
     id: u64,
     link: Link,
+    /// The capture mode runs as administrator.
+    elevated: bool,
     decoder: Option<Sender<Input>>,
     clocks: Arc<Clocks>,
     last_frame: Arc<AtomicU64>,
@@ -511,6 +548,8 @@ struct Supervisor {
     /// The id the next run gets.
     next_run: u64,
     starting: bool,
+    /// A start with the app waits for the window to be in front, until then.
+    front_by: Option<Instant>,
     interrupted: bool,
     /// The game's server when an interrupted sync ended, still shown.
     lost_server: Option<Server>,
@@ -570,6 +609,7 @@ impl Supervisor {
             run: None,
             next_run: 0,
             starting: false,
+            front_by: None,
             interrupted: false,
             lost_server: None,
             game: None,
@@ -584,15 +624,27 @@ impl Supervisor {
         }
     }
 
-    fn run(&mut self) {
+    fn run(&mut self, shown: bool) {
         if settings::auto_start(&self.app) {
-            self.start();
+            if shown && self.start_asks() {
+                self.front_by = Some(Instant::now() + FRONT_WAIT);
+            } else {
+                self.start();
+            }
         }
         loop {
-            match self.rx.recv_timeout(TICK) {
+            let wait = self.front_by.map_or(TICK, |_| FRONT_CHECK);
+            match self.rx.recv_timeout(wait) {
                 Ok(event) => self.handle(event),
                 Err(RecvTimeoutError::Timeout) => {}
                 Err(RecvTimeoutError::Disconnected) => return,
+            }
+            if let Some(by) = self.front_by {
+                let in_front = in_front(self.owner);
+                if in_front || Instant::now() >= by {
+                    tracing::info!(in_front, "starting sync with the app");
+                    self.start();
+                }
             }
             self.tick();
             self.publish();
@@ -623,6 +675,26 @@ impl Supervisor {
                 let _ = reply.send(self.wishes.read_link(&url));
             }
             Event::WishCancel => self.wishes.cancel(),
+            Event::DeleteAccount(uid, snapshots, settings, reply) => {
+                let result = if self.wishes.has_pending_read() {
+                    Ok(false)
+                } else {
+                    let storage = self.app.state::<snapshots::Storage>();
+                    storage
+                        .delete_account(uid, &snapshots, &settings)
+                        .map(|gone| match gone {
+                            Some(snapshots) => {
+                                tracing::info!(snapshots, "account deleted");
+                                if let Some(uid) = uid {
+                                    self.wishes.forget(uid);
+                                }
+                                true
+                            }
+                            None => false,
+                        })
+                };
+                let _ = reply.send(result);
+            }
             Event::DeleteWishArchive(selection, reply) => {
                 if !reply.is_closed() {
                     let result = if self.wishes.has_pending_read() {
@@ -643,13 +715,16 @@ impl Supervisor {
             Event::WishCopyLink(uid, reply) => {
                 let _ = reply.send(self.wishes.link(uid));
             }
-            Event::WishForget(uid) => self.wishes.forget(uid),
             Event::Method(method) => {
                 if self.method != method {
                     tracing::info!(?method, "capture method picked");
                     self.method = method;
-                    if self.run.is_some() {
-                        self.forget_login();
+                    match &self.run {
+                        Some(run) if run.elevated != self.needs_elevation() => {
+                            self.replace_helper();
+                        }
+                        Some(_) => self.forget_login(),
+                        None => {}
                     }
                 }
             }
@@ -682,7 +757,16 @@ impl Supervisor {
         self.run.as_ref().is_some_and(|current| current.id == run)
     }
 
+    /// Whether a start now raises the elevation prompt.
+    fn start_asks(&self) -> bool {
+        self.needs_elevation()
+            && !settings::grant(&self.app)
+                .is_some_and(|grant| grant.state().is_ok_and(|state| state == State::Ready))
+    }
+
     fn start(&mut self) {
+        // Whoever starts, the one that waited is done.
+        self.front_by = None;
         if self.run.is_some() {
             return;
         }
@@ -730,8 +814,14 @@ impl Supervisor {
                 }
             }
         };
-        let grant = settings::grant(&self.app);
-        let mut link = match Link::open(self.owner, grant.as_ref(), deliver) {
+        let elevated = self.needs_elevation();
+        let grant = settings::grant(&self.app).filter(|_| elevated);
+        let way = if elevated {
+            Start::Elevated(grant.as_ref())
+        } else {
+            Start::Plain
+        };
+        let mut link = match Link::open(self.owner, way, deliver) {
             Ok(link) => link,
             Err(err) => {
                 self.starting = false;
@@ -749,12 +839,15 @@ impl Supervisor {
             }
         };
         self.starting = false;
-        // A failure to authorize is only reported after this.
-        settings::set_grant_failed(&self.app, false);
+        if elevated {
+            // A failure to authorize is only reported after this.
+            settings::set_grant_failed(&self.app, false);
+        }
         let started = link.send(&self.start_command());
         self.run = Some(Run {
             id,
             link,
+            elevated,
             decoder: Some(decoder),
             clocks,
             last_frame,
@@ -810,6 +903,7 @@ impl Supervisor {
     /// Stops sync on request: saves what changed since the last snapshot,
     /// then lets the capture mode go. True when it exited.
     fn stop(&mut self) -> bool {
+        self.front_by = None;
         if self.run.is_none() {
             self.interrupted = false;
             self.status.problem = None;
@@ -923,8 +1017,11 @@ impl Supervisor {
         match output {
             Output::Key(report) => {
                 // The connection time counts from this login's session key.
+                // Without it the next login is not settled yet, whatever the
+                // last one was; a batch says the last one goes on after all.
                 if report.state != KeyState::Session {
                     self.status.login_at = None;
+                    self.status.settled = false;
                 } else if self.status.login_at.is_none() {
                     self.status.login_at = Some(now_ms());
                 }
@@ -951,7 +1048,11 @@ impl Supervisor {
                 self.on_settled(exported);
             }
             Output::Ended(exported) => self.store(exported, true),
-            Output::Batch(exported) => self.on_batch(exported),
+            // The decoding thread batches only a settled login's changes.
+            Output::Batch(exported) => {
+                self.status.settled = true;
+                self.on_batch(exported);
+            }
             Output::ExportFailed => tracing::error!("an export failed"),
             Output::Wish(events, uid) => self.wishes.forward(events, uid),
             Output::LiveWishes(wishes, uid) => self.wishes.made(&self.app, &wishes, uid),
@@ -1055,7 +1156,31 @@ impl Supervisor {
         }
     }
 
+    fn needs_elevation(&self) -> bool {
+        needs_elevation(self.method, super::backend::npcap_admin_only)
+    }
+
+    /// Starts another capture mode in place of the running one, whose rights
+    /// are not what the method just picked takes. This can ask for elevation,
+    /// so only the user's own pick leads here.
+    fn replace_helper(&mut self) {
+        self.stop();
+        self.start();
+        if self.run.is_some() {
+            self.status.problem = Some(Problem::SwitchedToCompatible);
+        }
+    }
+
+    /// Has the running capture mode capture anew. One without the rights that
+    /// takes by now (Npcap installed again, for administrators only) ends
+    /// sync instead: a retry never raises an elevation prompt, the user's
+    /// next start does.
     fn restart_capture(&mut self) {
+        if self.run.as_ref().is_some_and(|run| !run.elevated) && self.needs_elevation() {
+            self.stop();
+            self.status.problem = Some(Problem::Declined);
+            return;
+        }
         let command = self.start_command();
         if let Some(run) = &mut self.run {
             run.capture = Capture::Starting;
@@ -1208,6 +1333,12 @@ impl Supervisor {
     /// With `only_if_changed`, nothing is saved when nothing changed since
     /// the last snapshot.
     fn store(&mut self, mut exported: Exported, only_if_changed: bool) {
+        // Another account's login, taken before its NewLogin got here, is
+        // not part of the session under way.
+        let shown = self.status.account.as_ref().and_then(|account| account.uid);
+        if self.chain.is_some() && exported.account.uid.is_some_and(|uid| Some(uid) != shown) {
+            self.end_chain();
+        }
         let mut causes = std::mem::take(&mut exported.causes);
         let json = self.take(exported);
         let none = Carry::new();
@@ -1374,15 +1505,11 @@ impl Supervisor {
         if self.raw_starved(now) {
             self.switch_to_etw();
         }
-        let command = self.start_command();
         let Some(run) = &mut self.run else {
             return;
         };
         match run.capture {
-            Capture::Failed { retry_at } if now >= retry_at => {
-                run.capture = Capture::Starting;
-                let _ = run.link.send(&command);
-            }
+            Capture::Failed { retry_at } if now >= retry_at => self.restart_capture(),
             Capture::Running => {
                 let last_frame = run.last_frame.load(Ordering::Relaxed);
                 let fresh = last_frame >= run.frames_from_ms;
@@ -1402,8 +1529,7 @@ impl Supervisor {
                         "no frames for a minute while the game runs; restarting capture"
                     );
                     run.silence_restarted = true;
-                    run.capture = Capture::Starting;
-                    let _ = run.link.send(&command);
+                    self.restart_capture();
                 }
             }
             Capture::Failed { .. } | Capture::Starting => {}
@@ -1551,9 +1677,13 @@ impl Supervisor {
         // Back at the title screen the session key is still held, but nothing
         // comes under it: the player is not in Teyvat (seen in the real test).
         status.entered &= reading;
+        // Counted from the restart, not from the last frame before it.
         let silent_again = run.silence_restarted
-            && now_ms().saturating_sub(run.last_frame.load(Ordering::Relaxed))
-                > 2 * SILENCE_LIMIT.as_millis() as u64;
+            && now_ms().saturating_sub(
+                run.last_frame
+                    .load(Ordering::Relaxed)
+                    .max(run.frames_from_ms),
+            ) > 2 * SILENCE_LIMIT.as_millis() as u64;
 
         // What keeps a game from being read, worked out from the timings.
         if self.game.is_some() && !readable {
@@ -1615,6 +1745,24 @@ impl Supervisor {
         }
         status
     }
+}
+
+/// Whether the main window is the one the user is in.
+#[cfg(windows)]
+fn in_front(window: Option<isize>) -> bool {
+    window.is_none_or(crate::win::capture::in_front)
+}
+
+/// polkit's prompt does not depend on it.
+#[cfg(target_os = "linux")]
+fn in_front(_window: Option<isize>) -> bool {
+    true
+}
+
+/// Whether capturing with `method` takes administrator rights: all but Npcap
+/// do, and Npcap when it was installed so.
+pub fn needs_elevation(method: Method, npcap_admin_only: impl FnOnce() -> bool) -> bool {
+    method != Method::Npcap || npcap_admin_only()
 }
 
 /// Whether a login with its key at `login_at` was lost to pktmon's missed
@@ -1694,6 +1842,15 @@ mod tests {
         assert!(!login_is_of(game, Some(500), Some(true)));
         assert!(!login_is_of(game, None, Some(true)));
         assert!(!login_is_of(game, Some(2_000), None));
+    }
+
+    #[test]
+    fn only_npcap_open_to_everyone_captures_without_administrator_rights() {
+        assert!(!needs_elevation(Method::Npcap, || false));
+        assert!(needs_elevation(Method::Npcap, || true));
+        for method in [Method::Auto, Method::Pktmon, Method::Compatible] {
+            assert!(needs_elevation(method, || panic!("not asked")));
+        }
     }
 
     #[test]

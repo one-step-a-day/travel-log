@@ -3,6 +3,7 @@
 
 import { ChevronRight, Split } from "lucide-react"
 import { useId, useMemo } from "react"
+import { useShallow } from "zustand/react/shallow"
 import { ColumnHeader } from "@/components/ColumnHeader"
 import { ClearFilters, EmptyLine, EmptyState } from "@/components/EmptyState"
 import { FilterChip } from "@/components/FilterChip"
@@ -14,6 +15,8 @@ import { CITIES } from "@/domain/overviewData"
 import {
   listedQuests,
   QUEST_KINDS,
+  type QuestCity,
+  type QuestFilters,
   type QuestItem,
   type QuestStatus,
   type QuestView,
@@ -28,6 +31,7 @@ import { useAccountStore, useCurrentAccount } from "@/stores/accountStore"
 import { type QuestSortKey, useQuestListStore } from "@/stores/questListStore"
 import { AccountNotices, BackLink, ChipCount, PageHead } from "./parts"
 import { Cells, ChapterIcon, GRID, KindTag, QuestLine } from "./QuestLine"
+import { QuestSettings } from "./QuestSettings"
 
 const t = text.questPage
 /** The statuses to filter and sort by; a missed quest only shows under all, and sorts last. */
@@ -39,6 +43,21 @@ const SORT_VALUES: SortValues<QuestItem, QuestSortKey> = {
   status: i => (i.status && i.status !== "missed" ? STATUSES.indexOf(i.status) : undefined),
 }
 
+/** The filters the table and the shown count share. */
+function useQuestFilters(): QuestFilters {
+  return useQuestListStore(
+    useShallow(({ kind, city, status, query, onlyChosen, onlyOwned, peekAll }) => ({
+      kind,
+      city,
+      status,
+      query,
+      onlyChosen,
+      onlyOwned,
+      peekAll,
+    })),
+  )
+}
+
 /** The Archon Quests, story quests, world quests and hangouts, and which the account has done. */
 export function QuestsPage() {
   const { account } = useCurrentAccount()
@@ -48,6 +67,7 @@ export function QuestsPage() {
       <BackLink />
       <PageHead
         title={t.title}
+        extra={view && <QuestSettings />}
         line={
           view && [
             t.summary(view.rows.length),
@@ -64,10 +84,8 @@ export function QuestsPage() {
 }
 
 function Toolbar({ view }: { view: QuestView }) {
-  const kind = useQuestListStore(s => s.kind)
-  const city = useQuestListStore(s => s.city)
-  const status = useQuestListStore(s => s.status)
-  const query = useQuestListStore(s => s.query)
+  const filters = useQuestFilters()
+  const { kind, query } = filters
   const { setKind, setQuery } = useQuestListStore.getState()
   return (
     <div className="flex flex-wrap items-center justify-between gap-3">
@@ -88,7 +106,7 @@ function Toolbar({ view }: { view: QuestView }) {
       <div className="flex flex-wrap items-center gap-3">
         <SearchBox value={query} label={t.search} onChange={setQuery} />
         <ShownCount
-          shown={listedQuests(view, { kind, city, status, query }).length}
+          shown={listedQuests(view, filters).length}
           total={view.rows.length}
           format={t.shown}
         />
@@ -98,15 +116,13 @@ function Toolbar({ view }: { view: QuestView }) {
 }
 
 function Table({ view }: { view: QuestView }) {
-  const kind = useQuestListStore(s => s.kind)
-  const city = useQuestListStore(s => s.city)
-  const status = useQuestListStore(s => s.status)
-  const query = useQuestListStore(s => s.query)
+  const filters = useQuestFilters()
+  const { kind, city, status, query } = filters
   const sort = useQuestListStore(s => s.sort)
   const open = useQuestListStore(s => s.open)
   const items = useMemo(
-    () => sortRows(questItems(view, { kind, city, status, query }), sort, SORT_VALUES),
-    [view, kind, city, status, query, sort],
+    () => sortRows(questItems(view, filters), sort, SORT_VALUES),
+    [view, filters, sort],
   )
   const token = useAccountStore(s => s.shownAccount)
   const chosen = useAccountStore(s => s.shownSelected)
@@ -117,18 +133,16 @@ function Table({ view }: { view: QuestView }) {
     city,
     status,
     query,
+    filters.onlyChosen,
+    filters.onlyOwned,
+    filters.peekAll,
     sort,
   ])
   const store = useQuestListStore.getState()
   const sortBy = (key: QuestSortKey) => ({ key, sort, onSort: store.setSort })
-  const cities = [
-    { value: "all", label: t.all },
-    ...CITIES.map(c => ({ value: String(c.id), label: c.name })),
+  const cities: { value: QuestCity; label: string }[] = [
+    ...CITIES.map(c => ({ value: c.id, label: c.name })),
     { value: "other", label: t.other },
-  ]
-  const statuses = [
-    { value: "all", label: t.all },
-    ...STATUSES.map(value => ({ value, label: t.status[value] ?? value })),
   ]
   const searching = query.trim() !== ""
   return (
@@ -145,7 +159,7 @@ function Table({ view }: { view: QuestView }) {
           label={t.columns.city}
           className="px-0"
           sortBy={sortBy("city")}
-          filterBy={{ value: city, options: cities, onPick: store.setCity }}
+          filterBy={{ picks: city, all: t.all, options: cities, onPick: store.setCity }}
         />
         <ColumnHeader
           asDiv
@@ -161,9 +175,10 @@ function Table({ view }: { view: QuestView }) {
           className="px-0"
           sortBy={sortBy("status")}
           filterBy={{
-            value: status,
-            options: statuses,
-            onPick: value => store.setStatus(STATUSES.find(s => s === value) ?? "all"),
+            picks: status,
+            all: t.all,
+            options: STATUSES.map(value => ({ value, label: t.status[value] ?? value })),
+            onPick: store.setStatus,
           }}
         />
       </div>

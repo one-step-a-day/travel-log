@@ -1,10 +1,17 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Capybara_sea
 
-import { LayoutGrid, type LucideIcon, Table } from "lucide-react"
+import {
+  ArrowDownWideNarrow,
+  ArrowUpNarrowWide,
+  LayoutGrid,
+  type LucideIcon,
+  Table,
+} from "lucide-react"
 import { useMemo } from "react"
 import { CheckboxField } from "@/components/CheckboxField"
 import { ClearFilters, EmptyState } from "@/components/EmptyState"
+import { EquipSelect } from "@/components/EquipSelect"
 import { FilterChip } from "@/components/FilterChip"
 import { GlyphIcon } from "@/components/GlyphIcon"
 import { LabeledSelect } from "@/components/LabeledSelect"
@@ -31,8 +38,13 @@ const VIEWS: readonly { value: WeaponView; label: string; icon: LucideIcon }[] =
   { value: "table", label: text.views.table, icon: Table },
 ]
 
+const DIRECTIONS: readonly { value: "desc" | "asc"; label: string; icon: LucideIcon }[] = [
+  { value: "desc", label: t.directions.desc, icon: ArrowDownWideNarrow },
+  { value: "asc", label: t.directions.asc, icon: ArrowUpNarrowWide },
+]
+
 /**
- * The weapons: header, type filter, the unequipped toggle, sort and view,
+ * The weapons: header, type filter, the equipped select and level toggle, sort and view,
  * then the table or the cards. Blocks are direct children of the page's root
  * so they rise in one after another.
  */
@@ -71,22 +83,30 @@ function subtitle(rows: readonly WeaponRow[]) {
 /** The toolbar and the table or the cards. */
 function Weapons({ rows }: { rows: readonly WeaponRow[] }) {
   const type = useWeaponListStore(s => s.type)
-  const onlyFree = useWeaponListStore(s => s.onlyFree)
+  const equip = useWeaponListStore(s => s.equip)
+  const onlyUnleveled = useWeaponListStore(s => s.onlyUnleveled)
   const query = useWeaponListStore(s => s.query)
   const sort = useWeaponListStore(s => s.sort)
+  const desc = useWeaponListStore(s => s.desc)
   const view = useWeaponListStore(s => s.view)
   const shown = useMemo(
-    () => visibleWeapons(rows, { type, onlyFree, query, sort }),
-    [rows, type, onlyFree, query, sort],
+    () => visibleWeapons(rows, { type, equip, onlyUnleveled, query, sort, desc }),
+    [rows, type, equip, onlyUnleveled, query, sort, desc],
   )
-  const { setOnlyFree, setQuery, setSort, setView, reset } = useWeaponListStore.getState()
+  const { setEquip, setOnlyUnleveled, setQuery, setSort, setDesc, setView, reset } =
+    useWeaponListStore.getState()
   return (
     <>
       <div className="flex flex-wrap items-center justify-between gap-3">
         <TypeFilter />
         <div className="flex flex-wrap items-center gap-3">
           <SearchBox value={query} label={t.search} onChange={setQuery} />
-          <CheckboxField checked={onlyFree} label={t.onlyFree} onChange={setOnlyFree} />
+          <EquipSelect value={equip} onChange={setEquip} />
+          <CheckboxField
+            checked={onlyUnleveled}
+            label={t.onlyUnleveled}
+            onChange={setOnlyUnleveled}
+          />
           <LabeledSelect
             label={t.sort}
             value={sort}
@@ -95,6 +115,12 @@ function Weapons({ rows }: { rows: readonly WeaponRow[] }) {
               const picked = WEAPON_SORTS.find(option => option === value)
               if (picked) setSort(picked)
             }}
+          />
+          <ViewToggle
+            label={t.direction}
+            value={desc ? "desc" : "asc"}
+            options={DIRECTIONS}
+            onChange={value => setDesc(value === "desc")}
           />
           <ViewToggle label={text.views.label} value={view} options={VIEWS} onChange={setView} />
           <ShownCount shown={shown.length} total={rows.length} format={t.shown} />
@@ -106,7 +132,7 @@ function Weapons({ rows }: { rows: readonly WeaponRow[] }) {
         ) : (
           <WeaponTable rows={shown} />
         )
-      ) : onlyFree && type === null && query.trim() === "" ? (
+      ) : equip === "free" && !onlyUnleveled && type === null && query.trim() === "" ? (
         <EmptyState>{t.allEquipped}</EmptyState>
       ) : (
         <EmptyState action={<ClearFilters onPress={reset} />}>{t.none}</EmptyState>

@@ -33,6 +33,40 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Item names that put a space before the middle dot (such as the Lucky Latte dish) now find their bundled icon instead of falling back to the plain cached one.
 - A single-weight font such as HYWenHei 85W is no longer synthetically bolded in reports.
 
+## [0.7.1] - 2026-12-18
+
+### Added
+
+- The Characters page can sort by artifact score.
+- The Characters page can filter by artifact set.
+- Launching the game from Moongazer can ask for administrator permission only once. Off by default; turn it on under Settings › Game launch.
+- The Quests page can show only the chosen quest of a choice and only quests whose characters you have, and can show all summaries at once. Sandrone's tea parties are grouped together.
+- More filter and sort options on the Weapons and Artifacts pages.
+
+### Changed
+
+- Column filters can take several options at once.
+- Auto sync no longer needs administrator permission when it reads through Npcap.
+- When other programs can change the Program Files folder (for example after it was moved to another drive), turning sync on asks each time again, and Settings says why.
+- Reworded some interface text to be more formal.
+
+### Fixed
+
+- Fixed automatic updates installing Moongazer on drive C when the portable version's `portable` file was missing. If yours is missing, update by hand this time: download the zip and replace only `Moongazer.exe`.
+- Fixed some wish archives that could not be deleted.
+- Fixed the Cryo icon not showing on some networks, and redrew the element icons.
+- Fixed the administrator prompt sometimes opening behind other windows when sync turns on with Moongazer.
+- Fixed auto sync not saying Moongazer needs an update when its data is older than the game.
+- Fixed data that seemed lost after a move to another drive was interrupted.
+- Fixed auto sync sometimes saving a half-read snapshot, saving one under the previous account when switching accounts, and reporting a lost connection too early.
+- Fixed some plans, to-dos and wishes of a deleted account coming back, and past challenge records not being deleted with it.
+- Fixed the wish forecast counting the same character twice when added twice.
+- Fixed the second of two lost 50/50s in a row being tagged as guaranteed when records have a gap.
+- Fixed a failed restart to update needing a new download and not responding to clicks.
+- Fixed icons of a new game version not being downloaded again until the next Moongazer version.
+- Fixed the scroll position after switching characters and sub-pages, and some other small interface issues.
+- Fixed daily, weekly and monthly resets, and Spiral Abyss, Imaginarium Theater and Stygian Onslaught times, of America and Europe accounts following the China servers' time.
+- Fixed installing or updating stopping again and again because Moongazer could not be closed, while another program such as an antivirus was reading its file.
 ## [0.7.0] - 2026-12-17
 
 ### Added
@@ -739,7 +773,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - About page with help and feedback, acknowledgments and third-party
   licenses.
 
-[unreleased]: https://github.com/Capybara-sea/moongazer/compare/v0.7.0...HEAD
+[unreleased]: https://github.com/Capybara-sea/moongazer/compare/v0.7.1...HEAD
+[0.7.1]: https://github.com/Capybara-sea/moongazer/compare/v0.7.0...v0.7.1
 [0.7.0]: https://github.com/Capybara-sea/moongazer/compare/v0.6.9...v0.7.0
 [0.6.9]: https://github.com/Capybara-sea/moongazer/compare/v0.6.8...v0.6.9
 [0.6.8]: https://github.com/Capybara-sea/moongazer/compare/v0.6.7...v0.6.8

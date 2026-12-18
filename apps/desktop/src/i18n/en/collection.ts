@@ -89,6 +89,15 @@ export const questPage: Text["questPage"] = {
     daily: "Available the day after the previous quest",
   } as Record<string, string>,
   search: "Search quests",
+  settings: "Settings",
+  settingsLabel: "Quest list settings",
+  settingsLine: "Quests not listed still count toward the totals.",
+  onlyChosen: "Only the chosen quest of a choice",
+  onlyChosenHint: "Once one is done, the others are not listed",
+  onlyOwned: "Only quests whose characters you have",
+  onlyOwnedHint: "Unfinished quests needing a character you lack are not listed",
+  peekAll: "Show all summaries",
+  peekAllHint: "Unfinished quests show their summaries too, which may spoil them",
 }
 
 export const furnishingPage: Text["furnishingPage"] = {
@@ -267,13 +276,10 @@ export const spincrystalPage: Text["spincrystalPage"] = {
   bagLine: "Can be played once placed in the Serenitea Pot",
   notPlacedRead: "Not read",
   realmNote:
-    "This snapshot has no list of Spincrystals placed in the Serenitea Pot (the game does not send it while none are placed), so only the inventory is counted.",
+    "This snapshot has no list of Spincrystals placed in the Serenitea Pot (there is no data while none are placed), so only the inventory is counted.",
   areas: "Regions",
   allAreas: "All",
-  filters: { all: "All", placed: "Owned", bag: "In inventory", none: "Not owned" } as Record<
-    string,
-    string
-  >,
+  filters: { all: "All", placed: "Owned", bag: "In inventory", none: "Not owned" },
   columns: { label: "No.", song: "Song title", hint: "Location", status: "Status" },
   status: { placed: "Owned", bag: "In inventory", none: "Not owned" } as Record<string, string>,
   noMatch: "No matching Spincrystals",
@@ -304,7 +310,7 @@ export const cookingPage: Text["cookingPage"] = {
   },
   shownMenu: "Show",
   shownHidden: (count: number) => `Show · ${n(count)} hidden`,
-  shownLine: "When off, such recipes not yet learned are neither listed nor counted.",
+  shownLine: "When on, such recipes are listed and counted even if not learned.",
   shownEnded: "Recipes past their deadline",
   shownEndedHint: "Events, collabs and the like that have ended",
   shownOtherServer: "Recipes of other servers",
@@ -411,7 +417,7 @@ export const anecdotePage: Text["anecdotePage"] = {
   onlyHidden: "Hidden only",
   search: "Search anecdotes",
   full: (seals: number, primogems: number) =>
-    `${seals} Anecdote Stamps collected. Claim the reward (${primogems} Primogems) in the game first; no new anecdotes appear until then.`,
+    `${seals} Anecdote Stamps collected. Claim the reward (${primogems} Primogems) in the game; new anecdotes appear only after that.`,
   stats: "Statistics",
   done: "Completed",
   doneLine: (waiting: number, unmet: number) =>
@@ -493,7 +499,7 @@ export const anecdotePage: Text["anecdotePage"] = {
   allCharacters: (left: number) =>
     left > 0 ? `All characters · ${n(left)} left` : "All characters",
   gridNote: (others: number, all: number) =>
-    `${counted(others, "more character")} done (clear "Incomplete only" to show all ${n(all)})`,
+    `${counted(others, "more character")} done (turn off "Incomplete only" to show all ${n(all)})`,
   gridAll: (all: number) => `${counted(all, "character")}, newest first`,
   allDone: "All completed",
   areaList: (names: string[]) => names.join(", "),
