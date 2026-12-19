@@ -699,6 +699,10 @@ function exploreLines(
   const nowOfferings = record(record(end?.gi_exploration)?.offerings) ?? {}
   for (const [key, value] of Object.entries(nowOfferings)) {
     if (!Object.hasOwn(wasOfferings, key) || wasOfferings[key] === value) continue
+    // An offering's level never falls: a lower reading is a capture slip, not a change.
+    const before = num(wasOfferings[key])
+    const after = num(value)
+    if (before !== undefined && after !== undefined && after < before) continue
     const name = OFFERINGS[key] ?? key
     // Ahead of each line stands the offering's own emblem; one the emblems do
     // not cover keeps its text alone.
@@ -722,6 +726,11 @@ function reputationLines(start: Json | undefined, end: Json | undefined): string
   const lines: string[] = []
   for (const [key, value] of Object.entries(now)) {
     if (!Object.hasOwn(was, key) || was[key] === value) continue
+    // A reputation level never falls either: capture sometimes misreads another
+    // message as a city's reputation, and such a lower reading is no change.
+    const before = num(was[key])
+    const after = num(value)
+    if (before !== undefined && after !== undefined && after < before) continue
     const city = CITIES[key]?.name ?? key
     // Ahead of each line stands that city's own emblem; a city the emblems do not
     // cover (the reputation table holds the classic five) keeps its text alone.

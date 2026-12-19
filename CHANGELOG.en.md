@@ -28,7 +28,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Renamed the travel log's "Today's Stars" panel to "Top changes" (the span is picked by hand now), and the empty-change notice now reads "No growth or activity changes in this span".
 - The travel log's output picker now ticks only the report page by default; the workbook, section images and full-page images stay unticked until asked for.
 - On spans of seven days or more the travel log's "Top changes" panel lists the top five gains and the top five spends (currencies excluded); shorter spans keep one of each.
-- In the growth block each changed reputation line now starts with that region's own emblem (the classic five cities the reputation data covers) instead of the old generic reputation icon.
+- In the growth block each changed reputation line now starts with that region's own emblem (the classic five cities the reputation data covers) instead of the old generic reputation icon; reputation and offering levels only rise, so a lower reading (capture occasionally misreads another message as a city's reputation) is no longer shown as a change.
 - The growth block's Quests row now uses the in-game quest icon; its heading shows the adventure handbook icon and the top-changes heading shows the backpack icon, in place of the diamonds.
 - In the growth block, a row with several changes (characters, friendship, weapons, exploration and so on) now lays each change out as its own light tag that wraps as a whole instead of joining them into one run-on line with semicolons; a row with a single change stays plain text. A row with more than six changes shows the first six and folds the rest behind a "show the remaining N" button that expands and folds them in place.
 

@@ -435,6 +435,25 @@ describe("the report's growth block", () => {
     )
   })
 
+  it("ignores a reputation or offering reading that fell, which the game never does", () => {
+    const withRep = (reputation: Record<string, number>) => ({
+      ...after,
+      gi_exploration: { ...after.gi_exploration, reputation },
+    })
+    // Capture can misread another message as city reputation; a level that
+    // dropped is such a slip, while a real rise beside it still shows.
+    const block = eventsBlock(withRep({ "1": 8, "4": 9 }), withRep({ "1": 1, "4": 10 }))
+    expect(block).toContain(t.events.reputationLine(regions.sumeru, "9", "10"))
+    expect(block).not.toContain(t.events.reputationLine(regions.mondstadt, "8", "1"))
+    const withOfferings = (levels: Record<string, number>) => ({
+      ...after,
+      gi_exploration: { ...after.gi_exploration, offerings: levels },
+    })
+    const offers = eventsBlock(withOfferings({ "8": 10 }), withOfferings({ "8": 2 }), {})
+    expect(offers).not.toContain(`<span class="ev-k">${t.events.explore}</span>`)
+    expect(offers).not.toContain(overview.offerings["8"])
+  })
+
   it("tags a row's changes only when there are several, and keeps a lone one plain", () => {
     const first = cityAreas[0]
     const other = Object.entries(overview.areas).find(([, area]) => area.city === 8)
