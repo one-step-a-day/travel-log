@@ -96,9 +96,11 @@ fn system_font_families() -> windows::core::Result<Vec<String>> {
     let mut names = Vec::new();
     // SAFETY: the collection stays alive through the loop.
     for index in 0..unsafe { collection.GetFontFamilyCount() } {
+        // SAFETY: `index` is below the count the collection just reported.
         let Ok(family) = (unsafe { collection.GetFontFamily(index) }) else {
             continue;
         };
+        // SAFETY: the family belongs to the collection, which stays alive through the loop.
         let Ok(list) = (unsafe { family.GetFamilyNames() }) else {
             continue;
         };

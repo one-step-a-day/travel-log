@@ -188,7 +188,7 @@ fn unhex(text: &str) -> Option<[u8; 32]> {
         return None;
     }
     let mut hash = [0u8; 32];
-    for (i, pair) in text.as_bytes().chunks_exact(2).enumerate() {
+    for (i, pair) in text.as_bytes().as_chunks::<2>().0.iter().enumerate() {
         let high = (pair[0] as char).to_digit(16)?;
         let low = (pair[1] as char).to_digit(16)?;
         hash[i] = (high * 16 + low) as u8;
