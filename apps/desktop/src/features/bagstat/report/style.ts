@@ -567,7 +567,11 @@ export const REPORT_CARD_STYLE = `
      background:linear-gradient(180deg,#FFFFFF 0%,#FBF6EA 100%);
      border:1px solid #E9DDC4;box-shadow:0 2px 6px rgba(122,101,68,.08)}
 .top-h{display:flex;align-items:center;justify-content:space-between;gap:6px;margin-bottom:8px}
-.top-h .sk{font-size:12px;letter-spacing:.14em;color:#A2957C}
+/* 小标题与增减数值都做成胶囊：收获绿色、消耗红色 */
+.top-h .sk{display:inline-flex;align-items:center;font-size:12px;letter-spacing:.14em;color:#A2957C;
+           padding:1px 10px 2px;border-radius:999px;line-height:1.5}
+.top.up .top-h .sk{background:rgba(44,115,80,.10);color:#2C7350;box-shadow:inset 0 0 0 1px rgba(44,115,80,.24)}
+.top.dn .top-h .sk{background:rgba(155,58,45,.09);color:#9B3A2D;box-shadow:inset 0 0 0 1px rgba(155,58,45,.24)}
 .top-h em{font-style:normal;font-size:10px;font-weight:800;letter-spacing:.06em;color:#B49566;
           padding:1px 7px 2px;border-radius:999px;background:rgba(201,174,121,.16);line-height:1.3}
 .top ol{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:7px}
@@ -579,9 +583,9 @@ export const REPORT_CARD_STYLE = `
 .top .tn{flex:1;min-width:0;font-size:13px;font-weight:700;color:#333B48;line-height:1.3;
          overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .top .tv{flex:none;font-size:14.5px;font-weight:800;letter-spacing:.2px;white-space:nowrap;
-         font-variant-numeric:tabular-nums}
-.top.up .tv{color:#2C7350}
-.top.dn .tv{color:#9B3A2D}
+         font-variant-numeric:tabular-nums;padding:1px 9px 2px;border-radius:999px;line-height:1.4}
+.top.up .tv{color:#2C7350;background:rgba(44,115,80,.09);box-shadow:inset 0 0 0 1px rgba(44,115,80,.22)}
+.top.dn .tv{color:#9B3A2D;background:rgba(155,58,45,.08);box-shadow:inset 0 0 0 1px rgba(155,58,45,.22)}
 .top-none{font-size:12px;color:#A2957C;padding:6px 0 4px}
 /* ④ 养成与活动块 */
 /* ★ 2026-12-11：原 .pgrid4b 四格存量（已持有角色/满好感度/圣遗物满级/成就总数）
