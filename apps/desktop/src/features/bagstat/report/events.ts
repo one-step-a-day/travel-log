@@ -46,7 +46,6 @@ type CharacterInfo = {
   name: string
   icon?: string
   talents?: { auto?: TalentInfo; skill?: TalentInfo; burst?: TalentInfo }
-  passives?: readonly TalentInfo[]
   constellations?: readonly TalentInfo[]
 }
 
@@ -199,8 +198,8 @@ const iconName = (value: string) => value.replaceAll("|", " ")
 
 /**
  * The expandable panel behind the character line: each changed character
- * with its avatar, combat skills, passives and constellations; a
- * constellation not yet unlocked stays dimmed.
+ * with its avatar, combat skills and constellations; passives are left out
+ * as they never change, and a constellation not yet unlocked stays dimmed.
  */
 function characterDetail(start: Json | undefined, end: Json | undefined): string | undefined {
   const e = text.bagstat.report.events
@@ -223,17 +222,13 @@ function characterDetail(start: Json | undefined, end: Json | undefined): string
       icon(e.skill, talents?.skill),
       icon(e.burst, talents?.burst),
     ]
-    const passives = (info?.passives ?? []).map(passive => icon(e.passiveTag, passive))
     const constellations = (info?.constellations ?? []).map((constellation, index) =>
       icon(e.constellationTag, constellation, index >= character.constellation),
     )
     const avatar = info?.icon
       ? `<span class="ch-ava">{{ICON:${iconName(character.name)}|${info.icon}}}</span>`
       : ""
-    const icons =
-      group(e.skillTag, skills) +
-      group(e.passiveTag, passives) +
-      group(e.constellationTag, constellations)
+    const icons = group(e.skillTag, skills) + group(e.constellationTag, constellations)
     return (
       `<div class="ch">${avatar}<div class="ch-meta">` +
       `<div class="ch-name">${escaped(character.name)}</div>` +

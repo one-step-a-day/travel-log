@@ -556,15 +556,16 @@ describe("the report's growth block", () => {
     // The character, weapon, artifact and achievement rows carry a button here.
     expect(block.match(/class="ev-more"/g)).toHaveLength(4)
     expect(block).toContain(`${t.events.detailMore}</button></span></div><div class="ev-d" hidden>`)
-    // The character panel: the avatar, the change, and the skill, passive and
-    // constellation icons; constellations still locked stay dimmed.
+    // The character panel: the avatar, the change, and the skill and
+    // constellation icons; passives never change and stay out, and
+    // constellations still locked stay dimmed.
     expect(block).toContain(`<div class="ev-d-h">${t.events.characterDetail(1)}</div>`)
     expect(block).toContain("{{ICON:爱诺|UI_AvatarIcon_Aino}}")
     expect(block).toContain('<div class="ch-sub">Lv.89→90</div>')
     expect(block).toContain("{{ICON:普攻·敲打修理法|Skill_A_04}}")
     expect(block).toContain("{{ICON:战技·妙思捕手|Skill_S_Aino_01}}")
     expect(block).toContain("{{ICON:爆发·精密水冷仪|Skill_E_Aino_01}}")
-    expect(block).toContain("{{ICON:天赋·模块式高效运作|UI_Talent_S_Aino_05}}")
+    expect(block).not.toContain("UI_Talent_S_Aino_05")
     expect(block).toContain(
       '<span class="ch-i off">{{ICON:命座·灰与力场的平衡理论|UI_Talent_S_Aino_03}}</span>',
     )

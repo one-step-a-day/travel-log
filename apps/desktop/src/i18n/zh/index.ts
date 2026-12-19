@@ -874,7 +874,6 @@ export const zh = {
         characterDetail: (count: number) => `角色变化 · ${count} 位`,
         weaponDetail: (count: number) => `武器变化 · ${count} 把`,
         skillTag: "技能",
-        passiveTag: "天赋",
         constellationTag: "命座",
       },
     },
