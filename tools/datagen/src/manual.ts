@@ -23,17 +23,19 @@ export const unobtainableAchievements = new Set([84517])
 
 // For the overview page. Written by hand: the game's city table has its names only in obfuscated
 // fields, and the game's text has no names at all for offerings 1-9 or the theater's difficulties.
-// Offerings are listed only under a city they are known to belong to: 9-24 by their scene point's
-// area. 16 is in the Firmament, not a city; 19 has no point.
+// Offerings are listed only under a nation they belong to: 9-18 by their scene point's area, and
+// 16's point is in the Firmament's 空之神殿, which the overview folds into Mondstadt; 19 sits in
+// Snezhnaya's Shadow Realm and has no scene point. 16 and 19 carry their own names, from the
+// game's text of OfferingOpenStateConfigData.
 export const cities: Record<string, City> = {
-  1: { name: "蒙德", offerings: [1] },
+  1: { name: "蒙德", offerings: [1, 16] },
   2: { name: "璃月", offerings: [3, 8] },
   3: { name: "稻妻", offerings: [2, 4] },
   4: { name: "须弥", offerings: [5, 6] },
   5: { name: "枫丹", offerings: [7] },
   6: { name: "纳塔", offerings: [9] },
   7: { name: "挪德卡莱", offerings: [10, 11, 12, 13, 14, 15, 17, 18] },
-  8: { name: "至冬", offerings: [20, 21, 22, 23, 24] },
+  8: { name: "至冬", offerings: [19, 20, 21, 22, 23, 24] },
 }
 export const offerings: Record<string, string> = {
   1: "忍冬之树",
@@ -51,8 +53,10 @@ export const offerings: Record<string, string> = {
   13: "聚所·魔女的花园",
   14: "聚所·西风戍垒",
   15: "聚所·望崖营壁",
+  16: "摹忆中枢",
   17: "努尔寂石阵列",
   18: "幕形态黑体物质笼实验室",
+  19: "影域解析装置",
   20: "聚所·汐歌洞窟",
   21: "聚所·巡猎者木屋",
   22: "聚所·科洛列夫茨基剧院",
@@ -889,8 +893,10 @@ export const translations: Record<string, string> = {
   聚所·魔女的花园: "Meeting Point: The Witch's Garden",
   聚所·西风戍垒: "Meeting Point: Favonius Keep",
   聚所·望崖营壁: "Meeting Point: Cliffwatch Camp",
+  摹忆中枢: "Memory Core",
   努尔寂石阵列: "Nuur Stone Circle",
   幕形态黑体物质笼实验室: "Curtain-Form Blackbody Containment Lab",
+  影域解析装置: "Shadow Realm Analyzer",
   聚所·汐歌洞窟: "Meeting Point: Tidesong Cavern",
   聚所·巡猎者木屋: "Meeting Point: Huntsman's Cabin",
   聚所·科洛列夫茨基剧院: "Meeting Point: The Korolevskiy Theater",

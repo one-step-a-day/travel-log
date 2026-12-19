@@ -59,6 +59,7 @@ const ACHIEVEMENTS = new Map<string, AchievementRow>(
   collection.achievements.map(entry => [String(entry.id), entry]),
 )
 const CITIES: Record<string, { name: string }> = overview.cities
+const OFFERINGS: Record<string, string> = overview.offerings
 const AREAS: Record<string, { city: number; total: number }> = overview.areas
 /** The game's own name for each area, by area id; what the report shows them by. */
 const AREA_NAMES: Record<string, string> = overview.areaNames
@@ -67,6 +68,40 @@ const THEATER: Record<string, number> = overview.theater
 
 /** The number of the first Stygian season, for one the game's own table lacks. */
 const STYGIAN_FIRST_SEASON = 5_269_000
+
+/**
+ * The emblem ahead of each offering's line in 探索, by the offering id the
+ * export gives: the offering system's own glyph under report-assets/offering.
+ * Nod-Krai's meeting points and its two other offerings share one emblem, and
+ * Snezhnaya's meeting points another; the rest stand alone (3, the Lumenstone,
+ * wears its gadget's icon).
+ */
+const OFFERING_EMBLEMS: Record<string, string> = {
+  "1": "frostbearing",
+  "2": "sakura",
+  "3": "lumen",
+  "4": "michiae",
+  "5": "vanasara",
+  "6": "amrita",
+  "7": "lucine",
+  "8": "silong",
+  "9": "tona",
+  "10": "gathering",
+  "11": "gathering",
+  "12": "gathering",
+  "13": "gathering",
+  "14": "gathering",
+  "15": "gathering",
+  "16": "mnemo",
+  "17": "gathering",
+  "18": "gathering",
+  "19": "shadowrealm",
+  "20": "gathering_snezhnaya",
+  "21": "gathering_snezhnaya",
+  "22": "gathering_snezhnaya",
+  "23": "gathering_snezhnaya",
+  "24": "gathering_snezhnaya",
+}
 
 const shown = (value: number | undefined) => (value === undefined ? "" : String(value))
 
@@ -589,6 +624,27 @@ function exploreLines(
     if (before === undefined || before === null || value === null) continue
     if (Math.abs(value - before) < 1e-9) continue
     lines.push(e.exploreLine(name, percent(before), percent(value)))
+  }
+  // The offerings are explored through their regions, so their level-ups
+  // belong to 探索 too, after the areas' shares.
+  lines.push(...offeringLines(start, end))
+  return lines
+}
+
+/** The offerings (供奉) whose level moved, each behind its own emblem, in id order. */
+function offeringLines(start: Json | undefined, end: Json | undefined): string[] {
+  const e = text.bagstat.report.events
+  const was = record(record(start?.gi_exploration)?.offerings) ?? {}
+  const now = record(record(end?.gi_exploration)?.offerings) ?? {}
+  const lines: string[] = []
+  for (const [key, value] of Object.entries(now)) {
+    if (!Object.hasOwn(was, key) || was[key] === value) continue
+    const name = OFFERINGS[key] ?? key
+    // Ahead of each line stands the offering's own emblem; one the emblems do
+    // not cover keeps its text alone.
+    const emblem = OFFERING_EMBLEMS[key]
+    const icon = emblem === undefined ? "" : `{{EVOFF:${emblem}|${name}}}`
+    lines.push(icon + e.offeringLine(name, shown(num(was[key])), shown(num(value))))
   }
   return lines
 }

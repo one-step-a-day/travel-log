@@ -293,13 +293,22 @@ function casts(seasons: Raw[], characters: Map<string, number>): Record<string, 
   )
 }
 
+/**
+ * City ids of the game's table that the overview does not show on their own. The Firmament's
+ * Temple of Space (city 105) is explored together with Mondstadt's Windrest Peak, so its area
+ * joins Mondstadt.
+ */
+const MERGED_CITIES: Record<number, number> = { 105: 1 }
+
 function areas(totals: Raw[], cities: Raw[]): Record<string, Area> {
   const owners = new Map<unknown, number[]>()
   for (const row of cities) {
     // The dump leaves out fields at their default value, such as an empty list.
     const ids = row.areaIdVec ?? []
     if (!Array.isArray(ids)) throw new Error(`areaIdVec is not an array on city ${row.cityId}`)
-    for (const area of ids) owners.set(area, [...(owners.get(area) ?? []), num(row, "cityId")])
+    const id = num(row, "cityId")
+    const city = MERGED_CITIES[id] ?? id
+    for (const area of ids) owners.set(area, [...(owners.get(area) ?? []), city])
   }
   const table: Record<string, Area> = {}
   for (const row of totals) {

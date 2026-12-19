@@ -884,6 +884,7 @@ export const en: Text = {
         stygianFirst: "本期首次",
         exploreLine: (name: string, from: string, to: string) => `${name} ${from}→${to}`,
         reputationLine: (city: string, from: string, to: string) => `${city} ${from}→${to} 级`,
+        offeringLine: (name: string, from: string, to: string) => `${name} ${from}→${to} 级`,
         achievements: (from: number, to: number) => `${from}→${to}（+${to - from}）`,
         quest: "任务",
         questKinds: {

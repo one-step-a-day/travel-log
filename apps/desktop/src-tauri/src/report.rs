@@ -260,6 +260,8 @@ fn fill(
         "SIGIL" => picture("csub-ico", asset(&format!("sigil/{key}")), alt, alt),
         // The emblem ahead of a 声望 line's city: the city's sigil in row size.
         "EVSIG" => picture("ev-sig", asset(&format!("sigil/{key}")), alt, alt),
+        // The emblem ahead of a 探索 line's offering: the offering's own glyph in row size.
+        "EVOFF" => picture("ev-sig", asset(&format!("offering/{key}")), alt, alt),
         // The 冒险之证 emblem before the 养成与活动 heading, in place of the diamond.
         "ADV" => picture("dh-ico", asset("ev/冒险之证"), "", ""),
         // The backpack emblem before the 变化之最 heading.
@@ -437,6 +439,20 @@ mod tests {
             "chef/Kaeya",
             "chef-fallback/Aloy",
             "sigil/mondstadt",
+            // The emblems of the offerings an 探索 line can show and that have one.
+            "offering/silong",
+            "offering/mnemo",
+            "offering/shadowrealm",
+            "offering/frostbearing",
+            "offering/sakura",
+            "offering/lumen",
+            "offering/michiae",
+            "offering/vanasara",
+            "offering/amrita",
+            "offering/lucine",
+            "offering/tona",
+            "offering/gathering",
+            "offering/gathering_snezhnaya",
             // The categories of the 养成与活动 rows, by the label they wear.
             "ev/角色",
             "ev/成就",
@@ -458,6 +474,7 @@ mod tests {
             "<span class=\"cico\">{{ICON:__no_such_item__|UI_ItemIcon_000000}}</span>",
             "<div class=\"ev-r\">{{EVI:__no_such_kind__}}<span class=\"ev-k\">角色</span></div>",
             "<div class=\"ev-v\">{{EVSIG:mondstadt|蒙德}}{{EVSIG:__no_such_region__|无}}</div>",
+            "<div class=\"ev-v\">{{EVOFF:silong|祀珑典仪}}{{EVOFF:__no_such_offering__|无}}</div>",
             "<div class=\"dh\"><b class=\"ev-h\">{{ADV}}养成与活动</b></div>",
             "<div class=\"dh\"><b class=\"ev-h\">{{BAG}}变化之最</b></div>",
         );
@@ -485,6 +502,9 @@ mod tests {
             text.contains("<div class=\"ev-v\"><img class=\"ev-sig\" src=\"data:image/png;base64,")
         );
         assert!(text.contains("alt=\"蒙德\" title=\"蒙德\"></div>"));
+        // An offering line's emblem becomes a picture in its place; one without an emblem leaves nothing.
+        assert!(text.contains("alt=\"祀珑典仪\" title=\"祀珑典仪\"></div>"));
+        assert!(!text.contains("alt=\"无\" title=\"无\"></div>"));
         // The growth heading carries the adventure handbook icon.
         assert!(
             text.contains("<b class=\"ev-h\"><img class=\"dh-ico\" src=\"data:image/png;base64,")

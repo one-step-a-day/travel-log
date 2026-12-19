@@ -480,6 +480,52 @@ describe("the report's growth block", () => {
     expect(exploreRow(eventsBlock(before, after, {}))).toContain(regions.mondstadt)
   })
 
+  it("puts each offering whose level moved on the 探索 row behind its own emblem", () => {
+    const offerings: Record<string, string> = overview.offerings
+    const withOfferings = (levels: Record<string, number>) => ({
+      ...after,
+      gi_exploration: { ...after.gi_exploration, offerings: levels },
+    })
+    const [areaId] = cityAreas[0] ?? []
+    if (areaId === undefined) throw new Error("the bundled overview has no Mondstadt area")
+    const block = eventsBlock(
+      withOfferings({ "1": 12, "8": 9, "16": 6, "19": 5, "20": 4 }),
+      withOfferings({ "1": 12, "8": 10, "16": 7, "19": 6, "20": 5 }),
+      { [areaId]: "坠星山谷" },
+    )
+    const row =
+      block.match(
+        new RegExp(
+          `<span class="ev-k">${t.events.explore}</span><span class="ev-v">(.*?)</span></div>`,
+        ),
+      )?.[1] ?? ""
+    const line = (emblem: string, id: string, from: string, to: string) =>
+      `{{EVOFF:${emblem}|${offerings[id]}}}${t.events.offeringLine(offerings[id] ?? "", from, to)}`
+    expect(row).toContain(line("silong", "8", "9", "10"))
+    expect(row).toContain(line("mnemo", "16", "6", "7"))
+    expect(row).toContain(line("shadowrealm", "19", "5", "6"))
+    // Snezhnaya's meeting points share one emblem.
+    expect(row).toContain(line("gathering_snezhnaya", "20", "4", "5"))
+    // An offering that did not move stays off the row, and emblems come after the areas.
+    expect(row).not.toContain(offerings["1"])
+    expect(row.indexOf("坠星山谷")).toBeLessThan(row.indexOf("{{EVOFF:silong"))
+  })
+
+  it("names an offering the emblems do not cover, with no emblem before it", () => {
+    const withOfferings = (levels: Record<string, number>) => ({
+      ...after,
+      gi_exploration: { ...after.gi_exploration, offerings: levels },
+    })
+    const block = eventsBlock(withOfferings({ "99": 1 }), withOfferings({ "99": 2 }), {})
+    const row =
+      block.match(
+        new RegExp(
+          `<span class="ev-k">${t.events.explore}</span><span class="ev-v">(.*?)</span></div>`,
+        ),
+      )?.[1] ?? ""
+    expect(row).toBe(t.events.offeringLine("99", "1", "2"))
+  })
+
   it("lists the quests finished since the start, by kind, and how far the others got", () => {
     const archon = QUESTS.find(q => q.kind === "archon" && q.quests.length > 1)
     const story = QUESTS.find(q => q.kind === "story" && q.quests.length > 1)
