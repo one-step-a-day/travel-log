@@ -667,13 +667,13 @@ function exploreLines(
   return lines
 }
 
-/** One nation's changed offerings: a big capsule led by the nation's own sigil. */
+/** One nation's changed offerings: a big capsule with the nation's own sigil beside it. */
 function offeringGroup(city: string, lines: string[]): string {
   const region = REGION_ORDER[Number(city) - 1]
   const name = CITIES[city]?.name ?? city
   const sigil = region === undefined ? "" : `{{EVSIG:${region}|${name}}}`
   const tags = lines.map(line => `<span class="ev-t">${escaped(line)}</span>`).join("")
-  return `<span class="ev-og">${sigil}${tags}</span>`
+  return `<span class="ev-og">${sigil}<span class="ev-ogc">${tags}</span></span>`
 }
 
 /**

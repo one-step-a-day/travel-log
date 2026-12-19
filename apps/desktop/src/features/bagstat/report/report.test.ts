@@ -558,9 +558,9 @@ describe("the report's growth block", () => {
     const line = (emblem: string, id: string, from: string, to: string) =>
       `{{EVOFF:${emblem}|${offerings[id]}}}${t.events.offeringLine(offerings[id] ?? "", from, to)}`
     const group = (region: string, city: string, ...lines: string[]) =>
-      `<span class="ev-og">{{EVSIG:${region}|${city}}}` +
+      `<span class="ev-og">{{EVSIG:${region}|${city}}}<span class="ev-ogc">` +
       lines.map(text => `<span class="ev-t">${text}</span>`).join("") +
-      `</span>`
+      `</span></span>`
     // Each nation's changed offerings gather in one big capsule behind its sigil;
     // Snezhnaya's two offerings share that capsule, each behind its own emblem.
     expect(row).toContain(group("mondstadt", regions.mondstadt, line("mnemo", "16", "6", "7")))
