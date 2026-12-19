@@ -421,14 +421,41 @@ describe("the report's growth block", () => {
       withRep({ "1": 9, "4": 10, "9": 2 }),
     )
     const row =
-      block.match(/<span class="ev-k">声望<\/span><span class="ev-v">([^<]*)<\/span>/)?.[1] ?? ""
+      block.match(
+        /<span class="ev-k">声望<\/span><span class="ev-v ev-tags">(.*?)<\/span><\/div>/,
+      )?.[1] ?? ""
     expect(row).toBe(
       [
         `{{EVSIG:mondstadt|${regions.mondstadt}}}${t.events.reputationLine(regions.mondstadt, "8", "9")}`,
         `{{EVSIG:sumeru|${regions.sumeru}}}${t.events.reputationLine(regions.sumeru, "9", "10")}`,
         t.events.reputationLine("9", "1", "2"),
-      ].join("；"),
+      ]
+        .map(line => `<span class="ev-t">${line}</span>`)
+        .join(""),
     )
+  })
+
+  it("tags a row's changes only when there are several, and keeps a lone one plain", () => {
+    const [first, second] = cityAreas.map(([id]) => id)
+    if (first === undefined || second === undefined) {
+      throw new Error("the bundled overview has too few Mondstadt areas")
+    }
+    const names = { [first]: "坠星山谷", [second]: "风啸山坡" }
+    const block = eventsBlock(before, after, names)
+    const explore =
+      block.match(
+        new RegExp(
+          `<span class="ev-k">${t.events.explore}</span><span class="ev-v ev-tags">(.*?)</span></div>`,
+        ),
+      )?.[1] ?? ""
+    const tags = [...explore.matchAll(/<span class="ev-t">([^<]*)<\/span>/g)].map(m => m[1] ?? "")
+    expect(tags).toHaveLength(2)
+    expect(tags.every(tag => tag.endsWith("→100%"))).toBe(true)
+    // A row with one change stays plain text: no tag around it and no tag row.
+    expect(block).toContain(
+      `<span class="ev-k">${t.events.achievement}</span><span class="ev-v">${t.events.achievements(3, 5)}<button`,
+    )
+    expect(block).not.toContain('<span class="ev-t">3→5')
   })
 
   it("names the kinds that did not change on one muted line", () => {
@@ -496,16 +523,16 @@ describe("the report's growth block", () => {
     const row =
       block.match(
         new RegExp(
-          `<span class="ev-k">${t.events.explore}</span><span class="ev-v">(.*?)</span></div>`,
+          `<span class="ev-k">${t.events.explore}</span><span class="ev-v ev-tags">(.*?)</span></div>`,
         ),
       )?.[1] ?? ""
-    const line = (emblem: string, id: string, from: string, to: string) =>
-      `{{EVOFF:${emblem}|${offerings[id]}}}${t.events.offeringLine(offerings[id] ?? "", from, to)}`
-    expect(row).toContain(line("silong", "8", "9", "10"))
-    expect(row).toContain(line("mnemo", "16", "6", "7"))
-    expect(row).toContain(line("shadowrealm", "19", "5", "6"))
+    const tag = (emblem: string, id: string, from: string, to: string) =>
+      `<span class="ev-t">{{EVOFF:${emblem}|${offerings[id]}}}${t.events.offeringLine(offerings[id] ?? "", from, to)}</span>`
+    expect(row).toContain(tag("silong", "8", "9", "10"))
+    expect(row).toContain(tag("mnemo", "16", "6", "7"))
+    expect(row).toContain(tag("shadowrealm", "19", "5", "6"))
     // Snezhnaya's meeting points share one emblem.
-    expect(row).toContain(line("gathering_snezhnaya", "20", "4", "5"))
+    expect(row).toContain(tag("gathering_snezhnaya", "20", "4", "5"))
     // An offering that did not move stays off the row, and emblems come after the areas.
     expect(row).not.toContain(offerings["1"])
     expect(row.indexOf("坠星山谷")).toBeLessThan(row.indexOf("{{EVOFF:silong"))
@@ -550,9 +577,13 @@ describe("the report's growth block", () => {
     const questStart = quests([...archon.quests.slice(0, -1)], 1)
     const questEnd = quests([...archon.quests, story.quests[0] as number], 5)
     const row = (block: string, label: string) =>
-      block.match(
-        new RegExp(`<span class="ev-k">${label}</span><span class="ev-v">([^<]*)`),
-      )?.[1] ?? ""
+      (
+        block.match(
+          new RegExp(
+            `<span class="ev-k">${label}</span><span class="ev-v(?: ev-tags)?">(.*?)</span></div>`,
+          ),
+        )?.[1] ?? ""
+      ).replace(/<button class="ev-more".*<\/button>$/, "")
 
     const block = eventsBlock({ ...before, ...questStart }, { ...after, ...questEnd })
     expect(row(block, t.events.quest)).toBe(
@@ -563,7 +594,9 @@ describe("the report's growth block", () => {
           t.events.questProgress(story.title, "1", String(story.quests.length)),
         ),
         t.events.questLine(t.events.questKinds.hangout, `${hangout.act} ${hangout.title}`),
-      ].join("；"),
+      ]
+        .map(line => `<span class="ev-t">${line}</span>`)
+        .join(""),
     )
     // The value carries a 查看详情 button, and the panel behind it lists every changed quest.
     expect(block).toContain(`${t.events.detailMore}</button></span></div><div class="ev-d" hidden>`)

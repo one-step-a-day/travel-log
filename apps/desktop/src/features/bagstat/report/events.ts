@@ -872,11 +872,16 @@ export function eventsBlock(
     `${e.detailMore}</button>`
   const rows: string[] = []
   for (const kind of hit) {
+    // One change reads as a sentence; several become separate tags that wrap
+    // as whole units, so a long row stays scanable.
+    const body =
+      kind.lines.length > 1
+        ? `<span class="ev-v ev-tags">${kind.lines
+            .map(line => `<span class="ev-t">${escaped(line)}</span>`)
+            .join("")}${kind.detail ? moreButton : ""}</span>`
+        : `<span class="ev-v">${escaped(kind.lines[0] ?? "")}${kind.detail ? moreButton : ""}</span>`
     rows.push(
-      `<div class="ev-r">{{EVI:${kind.label}}}` +
-        `<span class="ev-k">${kind.label}</span><span class="ev-v">${kind.lines
-          .map(escaped)
-          .join("；")}${kind.detail ? moreButton : ""}</span></div>`,
+      `<div class="ev-r">{{EVI:${kind.label}}}<span class="ev-k">${kind.label}</span>${body}</div>`,
     )
     if (kind.detail) rows.push(kind.detail)
   }

@@ -674,6 +674,11 @@ export const REPORT_CARD_STYLE = `
 .ch-i.off img{opacity:.3;filter:grayscale(.7)}
 .ev-k{flex:0 0 46px;font-size:10.5px;letter-spacing:.06em;color:#8A7A5E;white-space:nowrap}
 .ev-v{flex:1;min-width:0;word-break:break-word}
+/* 内容多的行：一条变化一枚浅底标签，整枚换行排开，不再用「；」挤成一段 */
+.ev-v.ev-tags{display:flex;flex-wrap:wrap;align-items:center;gap:4px 5px}
+.ev-t{display:inline-block;max-width:100%;padding:1px 8px 2px;border-radius:7px;background:#F4EDDD;
+      box-shadow:inset 0 0 0 1px rgba(201,174,121,.30);line-height:1.5}
+.ev-v.ev-tags .ev-more{margin-left:2px}
 /* 无变化的那类：整行压暗，值写成「无」，让人一眼扫过就知道今天没动 */
 .ev-r.off .ev-k,.ev-r.off .ev-v{color:#B9AE99;font-weight:400}
 .ev-r.off .ev-v{font-style:normal}
