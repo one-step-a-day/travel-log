@@ -696,6 +696,9 @@ export const REPORT_CARD_STYLE = `
               background:#FDFAF3;box-shadow:inset 0 0 0 1px rgba(201,174,121,.36)}
 /* 大胶囊里的供奉徽记缩小一号，区域胶囊与供奉胶囊高度一致 */
 .ev-ogc .ev-sig{width:12px;height:12px;flex:none;opacity:.85;margin:0;vertical-align:0}
+/* 含国家大胶囊的行改按顶部对齐：大徽记的底边会把基线拽下去，类别名就飘走了 */
+.ev-r:has(.ev-og){align-items:flex-start}
+.ev-r:has(.ev-og) .ev-k{padding-top:3px}
 /* 超过 6 项的行先露前 6 枚标签，其余收在「展开其余」按钮后 */
 .ev-tags.ev-cut .ev-x{display:none}
 .ev-fold{display:inline-flex;align-items:center;gap:3px;padding:1px 8px 2px;border-radius:7px;
