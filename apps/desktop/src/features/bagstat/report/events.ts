@@ -286,25 +286,46 @@ function weaponChange(before: Weapon | undefined, now: Weapon): string {
   return parts.join(" · ")
 }
 
-type WeaponChange = { key: string; name: string; summary: string }
+type WeaponChange = { key: string; name: string; summary: string; count: number }
 
-/** The weapons of note (four stars and up) that moved, in the export's order. */
+/**
+ * The weapons of note (four stars and up) that moved, in the export's order;
+ * copies of one weapon that changed the same way merge into one entry with
+ * their count.
+ */
 function changedWeapons(start: Json | undefined, end: Json | undefined): WeaponChange[] {
   const before = new Map(weapons(start).map(weapon => [weapon.guid, weapon]))
   const out: WeaponChange[] = []
+  const seen = new Map<string, WeaponChange>()
   for (const now of weapons(end)) {
     const entry = WEAPONS[now.key]
     if ((entry?.rarity ?? 0) <= 3) continue
     const was = before.get(now.guid)
     if (!weaponChanged(was, now)) continue
     const summary = weaponChange(was, now)
-    if (summary) out.push({ key: now.key, name: entry?.name ?? now.key, summary })
+    if (!summary) continue
+    const id = `${now.key}\u0000${summary}`
+    const found = seen.get(id)
+    if (found) {
+      found.count += 1
+    } else {
+      const change: WeaponChange = {
+        key: now.key,
+        name: entry?.name ?? now.key,
+        summary,
+        count: 1,
+      }
+      seen.set(id, change)
+      out.push(change)
+    }
   }
   return out
 }
 
 function weaponLines(start: Json | undefined, end: Json | undefined): string[] {
-  return changedWeapons(start, end).map(weapon => `${weapon.name} ${weapon.summary}`)
+  return changedWeapons(start, end).map(
+    weapon => `${weapon.name} ${weapon.summary}${weapon.count > 1 ? ` ×${weapon.count}` : ""}`,
+  )
 }
 
 /** The expandable panel behind the weapon line: each changed weapon with its icon. */
@@ -312,17 +333,19 @@ function weaponDetail(start: Json | undefined, end: Json | undefined): string | 
   const e = text.bagstat.report.events
   const changed = changedWeapons(start, end)
   if (changed.length === 0) return undefined
+  const total = changed.reduce((sum, weapon) => sum + weapon.count, 0)
   const cards = changed.map(weapon => {
     const iconKey = WEAPONS[weapon.key]?.icon ?? ""
+    const count = weapon.count > 1 ? `<em>×${weapon.count}</em>` : ""
     return (
       `<div class="ad">` +
       (iconKey ? `<span class="ad-ico">{{ICON:${iconName(weapon.name)}|${iconKey}}}</span>` : "") +
-      `<div class="ad-meta"><div class="ad-name">${escaped(weapon.name)}</div>` +
+      `<div class="ad-meta"><div class="ad-name">${escaped(weapon.name)}${count}</div>` +
       `<div class="ad-main">${escaped(weapon.summary)}</div></div></div>`
     )
   })
   return (
-    `<div class="ev-d" hidden><div class="ev-d-h">${escaped(e.weaponDetail(changed.length))}</div>` +
+    `<div class="ev-d" hidden><div class="ev-d-h">${escaped(e.weaponDetail(total))}</div>` +
     `<div class="ad-list">${cards.join("")}</div></div>`
   )
 }

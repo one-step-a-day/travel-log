@@ -590,6 +590,27 @@ describe("the report's growth block", () => {
     expect(eventsBlock(before, before)).not.toContain('class="ev-d"')
   })
 
+  it("merges repeated weapons changed alike and marks their count", () => {
+    const weapon = after.weapons[0]
+    if (!weapon) throw new Error("the fixture has no weapon")
+    const thrice = {
+      ...after,
+      weapons: [weapon, { ...weapon, gi_guid: "w2" }, { ...weapon, gi_guid: "w3" }],
+    }
+    const block = eventsBlock(before, thrice)
+    const row =
+      block.match(
+        new RegExp(`<span class="ev-k">${t.events.weapon}</span><span class="ev-v">([^<]*)`),
+      )?.[1] ?? ""
+    expect(row).toBe("超越之匙 新获得 · Lv.1 ×3")
+    expect(block).toContain(`<div class="ev-d-h">${t.events.weaponDetail(3)}</div>`)
+    expect(block).toContain('<div class="ad-name">超越之匙<em>×3</em></div>')
+    expect(block.match(/<div class="ad-name">超越之匙/g)).toHaveLength(1)
+    // A single one carries no count.
+    expect(eventsBlock(before, after)).not.toContain("<em>×1</em>")
+    expect(eventsBlock(before, after)).not.toContain("新获得 · Lv.1 ×1")
+  })
+
   it("names new achievements from the table in the detail panel", () => {
     const [one, two] = collection.achievements
     if (!one || !two) throw new Error("the achievement table is short")
