@@ -551,11 +551,30 @@ describe("the report's growth block", () => {
     )
   })
 
-  it("opens the details of new artifacts and achievements behind a 查看详情 button", () => {
+  it("opens the details of characters, weapons, artifacts and achievements behind a 查看详情 button", () => {
     const block = eventsBlock(before, after)
-    // Only the artifact and achievement rows carry a button in this pair.
-    expect(block.match(/class="ev-more"/g)).toHaveLength(2)
+    // The character, weapon, artifact and achievement rows carry a button here.
+    expect(block.match(/class="ev-more"/g)).toHaveLength(4)
     expect(block).toContain(`${t.events.detailMore}</button></span></div><div class="ev-d" hidden>`)
+    // The character panel: the avatar, the change, and the skill, passive and
+    // constellation icons; constellations still locked stay dimmed.
+    expect(block).toContain(`<div class="ev-d-h">${t.events.characterDetail(1)}</div>`)
+    expect(block).toContain("{{ICON:爱诺|UI_AvatarIcon_Aino}}")
+    expect(block).toContain('<div class="ch-sub">Lv.89→90</div>')
+    expect(block).toContain("{{ICON:普攻·敲打修理法|Skill_A_04}}")
+    expect(block).toContain("{{ICON:战技·妙思捕手|Skill_S_Aino_01}}")
+    expect(block).toContain("{{ICON:爆发·精密水冷仪|Skill_E_Aino_01}}")
+    expect(block).toContain("{{ICON:天赋·模块式高效运作|UI_Talent_S_Aino_05}}")
+    expect(block).toContain(
+      '<span class="ch-i off">{{ICON:命座·灰与力场的平衡理论|UI_Talent_S_Aino_03}}</span>',
+    )
+    expect(block).toContain(`<span class="ch-tag">${t.events.skillTag}</span>`)
+    // The weapon panel: its icon and what changed.
+    expect(block).toContain(`<div class="ev-d-h">${t.events.weaponDetail(1)}</div>`)
+    expect(block).toContain("{{ICON:超越之匙|UI_EquipIcon_Claymore_CrystallineSword}}")
+    expect(block).toContain(
+      '<div class="ad-name">超越之匙</div><div class="ad-main">新获得 · Lv.1</div>',
+    )
     // The artifact panel: icon placeholder, set and slot, main stat and substats.
     expect(block).toContain(`<div class="ev-d-h">${t.events.artifactDetail(1)}</div>`)
     expect(block).toContain("{{ICON:冒险家·生之花|UI_RelicIcon_10010_4}}")
@@ -566,7 +585,7 @@ describe("the report's growth block", () => {
     expect(block).toContain(`<div class="ev-d-h">${t.events.achievementDetail(2)}</div>`)
     expect(block).toContain('<div class="ac"><b>#4</b></div>')
     expect(block).toContain('<div class="ac"><b>#5</b></div>')
-    // A pair without artifact or achievement changes carries no detail panel.
+    // A pair without any of these changes carries no detail panel.
     expect(eventsBlock(before, before)).not.toContain('class="ev-d"')
   })
 

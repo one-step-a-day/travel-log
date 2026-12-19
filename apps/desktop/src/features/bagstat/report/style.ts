@@ -652,6 +652,23 @@ export const REPORT_CARD_STYLE = `
 .qd-k{flex:none;font-size:10px;font-weight:700;letter-spacing:.04em;color:#8A6E3C;background:rgba(201,174,121,.2);border-radius:6px;padding:0 6px 1px;line-height:1.6}
 .qd b{font-size:11.5px;font-weight:700;color:#3D3324}
 .qd-d{flex-basis:100%;font-size:10.5px;color:#8B7B64;line-height:1.5;padding-left:2px}
+/* ⑥ 角色与武器的查看详情：角色头像 + 技能 / 天赋 / 命座小图标；武器沿用圣遗物 .ad 卡片 */
+.ch-list{display:flex;flex-direction:column;gap:5px}
+.ch{display:flex;gap:8px;padding:6px 8px 7px 6px;border-radius:10px;background:#FFFDF8;border:1px solid rgba(201,174,121,.26)}
+.ch-ava{width:42px;height:42px;flex:0 0 42px;border-radius:50%;overflow:hidden;background:#EFE6D2;box-shadow:0 0 0 1px #DFD0B0,0 2px 5px rgba(122,102,70,.18)}
+.ch-ava img{width:100%;height:100%;object-fit:cover;display:block}
+.ch-ava:empty{display:none}
+.ch-meta{flex:1;min-width:0}
+.ch-name{font-size:12px;font-weight:700;color:#3D3324;line-height:1.35}
+.ch-sub{font-size:10.5px;color:#7A6E5C;line-height:1.45;margin-top:1px}
+.ch-icons{display:flex;flex-wrap:wrap;align-items:center;gap:4px 10px;margin-top:4px}
+.ch-grp{display:inline-flex;align-items:center;gap:3px}
+.ch-tag{font-size:9.5px;font-weight:600;color:#A2957C;letter-spacing:.06em;margin-right:1px;white-space:nowrap}
+/* 技能与天赋图标是白色字形贴在透明底上，垫一块深色圆角底才看得清（游戏里也是深底） */
+.ch-i{width:26px;height:26px;flex:0 0 26px;border-radius:7px;overflow:hidden;background:linear-gradient(180deg,#4C4742,#37322D);box-shadow:0 0 0 1px rgba(201,174,121,.55),0 1px 3px rgba(122,102,70,.2)}
+.ch-i img{width:100%;height:100%;object-fit:cover;display:block}
+.ch-i:empty{display:none}
+.ch-i.off img{opacity:.3;filter:grayscale(.7)}
 .ev-k{flex:0 0 46px;font-size:10.5px;letter-spacing:.06em;color:#8A7A5E;white-space:nowrap}
 .ev-v{flex:1;min-width:0;word-break:break-word}
 /* 无变化的那类：整行压暗，值写成「无」，让人一眼扫过就知道今天没动 */

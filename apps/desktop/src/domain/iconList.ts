@@ -7,15 +7,15 @@ import { ELEMENT_ICONS, WEAPON_TYPE_ICONS } from "@/domain/elements"
 import { collection, names } from "@/domain/gameData"
 import { SLOT_ICONS } from "@/domain/good"
 
-const ICON = /^UI_[A-Za-z0-9_]+$/
+const ICON = /^(?:UI_|Skill_)[A-Za-z0-9_]+$/
 const RELIC = /^UI_RelicIcon_(\d+)_\d$/
 
 /**
  * Every icon a page may show for any account, to download ahead of time: the
- * game data's icons, each artifact set's five pieces, the element, weapon
- * type and artifact piece glyphs, the Lunar Arcana's back and
- * background and the question mark. Name cards and profile frames are left out, since only the
- * account's own show.
+ * game data's icons (characters' and weapons' skill glyphs included), each
+ * artifact set's five pieces, the element, weapon type and artifact piece
+ * glyphs, the Lunar Arcana's back and background and the question mark. Name
+ * cards and profile frames are left out, since only the account's own show.
  */
 export function allIcons(): string[] {
   const found = new Set<string>([

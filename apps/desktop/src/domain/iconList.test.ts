@@ -38,7 +38,15 @@ describe("allIcons", () => {
     expect([...icons].some(icon => icon.startsWith("UI_Beyd_"))).toBe(false)
   })
 
+  it("has each character's skill glyphs beside the UI icons", () => {
+    const talents = Object.values(names.characters).flatMap(character =>
+      "talents" in character ? Object.values(character.talents).map(talent => talent.icon) : [],
+    )
+    expect(talents.length).toBeGreaterThan(100)
+    for (const icon of talents) expect(icons).toContain(icon)
+  })
+
   it("has only icon names", () => {
-    for (const icon of icons) expect(icon).toMatch(/^UI_[A-Za-z0-9_]+$/)
+    for (const icon of icons) expect(icon).toMatch(/^(?:UI_|Skill_)[A-Za-z0-9_]+$/)
   })
 })

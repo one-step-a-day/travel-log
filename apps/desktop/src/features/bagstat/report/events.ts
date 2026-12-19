@@ -41,11 +41,19 @@ type Artifact = {
 }
 type Kind = { label: string; lines: string[]; detail?: string }
 type AchievementRow = { title?: string; desc?: string }
+type TalentInfo = { name?: string; icon?: string }
+type CharacterInfo = {
+  name: string
+  icon?: string
+  talents?: { auto?: TalentInfo; skill?: TalentInfo; burst?: TalentInfo }
+  passives?: readonly TalentInfo[]
+  constellations?: readonly TalentInfo[]
+}
 
 // The generated tables are typed by the keys they hold; the exports name
 // their items by key, which is only known at run time.
-const CHARACTERS: Record<string, { name: string }> = names.characters
-const WEAPONS: Record<string, { name: string; rarity: number }> = names.weapons
+const CHARACTERS: Record<string, CharacterInfo> = names.characters
+const WEAPONS: Record<string, { name: string; rarity: number; icon?: string }> = names.weapons
 const ARTIFACT_SETS: Record<string, { name: string }> = names.artifactSets
 const ACHIEVEMENTS = new Map<string, AchievementRow>(
   collection.achievements.map(entry => [String(entry.id), entry]),
@@ -133,8 +141,8 @@ function freshMaxArtifacts(start: Json | undefined, end: Json | undefined): Arti
     })
 }
 
-/** One character's line: what it gained, or nothing when it did not change. */
-function characterLine(name: string, before: Character | undefined, now: Character): string {
+/** What one character gained; empty when nothing changed. */
+function characterChange(before: Character | undefined, now: Character): string {
   const e = text.bagstat.report.events
   const talents = [
     ["auto", e.auto],
@@ -149,7 +157,7 @@ function characterLine(name: string, before: Character | undefined, now: Charact
       const [auto, skill, burst] = levels
       parts.push(e.talentsNew(shown(auto), shown(skill), shown(burst)))
     }
-    return `${name} ${parts.join(" · ")}`
+    return parts.join(" · ")
   }
   const parts: string[] = []
   if (before.level !== now.level) parts.push(e.level(shown(before.level), shown(now.level)))
@@ -160,17 +168,84 @@ function characterLine(name: string, before: Character | undefined, now: Charact
     .filter(([field]) => before.talent[field] !== now.talent[field])
     .map(([field, label]) => e.talent(label, shown(before.talent[field]), shown(now.talent[field])))
   if (moved.length > 0) parts.push(moved.join(" · "))
-  return parts.length > 0 ? `${name} ${parts.join(" · ")}` : ""
+  return parts.join(" · ")
+}
+
+type CharacterChange = { key: string; name: string; summary: string; constellation: number }
+
+/** The characters that moved, each with what moved, in the export's order. */
+function changedCharacters(start: Json | undefined, end: Json | undefined): CharacterChange[] {
+  const before = new Map(characters(start).map(character => [character.key, character]))
+  const out: CharacterChange[] = []
+  for (const now of characters(end)) {
+    const summary = characterChange(before.get(now.key), now)
+    if (!summary) continue
+    out.push({
+      key: now.key,
+      name: CHARACTERS[now.key]?.name ?? now.key,
+      summary,
+      constellation: now.constellation ?? 0,
+    })
+  }
+  return out
 }
 
 function characterLines(start: Json | undefined, end: Json | undefined): string[] {
-  const before = new Map(characters(start).map(character => [character.key, character]))
-  const lines: string[] = []
-  for (const now of characters(end)) {
-    const line = characterLine(CHARACTERS[now.key]?.name ?? now.key, before.get(now.key), now)
-    if (line) lines.push(line)
+  return changedCharacters(start, end).map(character => `${character.name} ${character.summary}`)
+}
+
+/** A placeholder name without the bar that separates it from the icon key. */
+const iconName = (value: string) => value.replaceAll("|", " ")
+
+/**
+ * The expandable panel behind the character line: each changed character
+ * with its avatar, combat skills, passives and constellations; a
+ * constellation not yet unlocked stays dimmed.
+ */
+function characterDetail(start: Json | undefined, end: Json | undefined): string | undefined {
+  const e = text.bagstat.report.events
+  const changed = changedCharacters(start, end)
+  if (changed.length === 0) return undefined
+  const icon = (prefix: string, item: TalentInfo | undefined, dim = false) => {
+    if (!item?.icon) return ""
+    const label = iconName(item.name ? `${prefix}·${item.name}` : prefix)
+    return `<span class="ch-i${dim ? " off" : ""}">{{ICON:${label}|${item.icon}}}</span>`
   }
-  return lines
+  const group = (tag: string, icons: string[]) =>
+    icons.some(Boolean)
+      ? `<span class="ch-grp"><span class="ch-tag">${escaped(tag)}</span>${icons.join("")}</span>`
+      : ""
+  const cards = changed.map(character => {
+    const info = CHARACTERS[character.key]
+    const talents = info?.talents
+    const skills = [
+      icon(e.auto, talents?.auto),
+      icon(e.skill, talents?.skill),
+      icon(e.burst, talents?.burst),
+    ]
+    const passives = (info?.passives ?? []).map(passive => icon(e.passiveTag, passive))
+    const constellations = (info?.constellations ?? []).map((constellation, index) =>
+      icon(e.constellationTag, constellation, index >= character.constellation),
+    )
+    const avatar = info?.icon
+      ? `<span class="ch-ava">{{ICON:${iconName(character.name)}|${info.icon}}}</span>`
+      : ""
+    const icons =
+      group(e.skillTag, skills) +
+      group(e.passiveTag, passives) +
+      group(e.constellationTag, constellations)
+    return (
+      `<div class="ch">${avatar}<div class="ch-meta">` +
+      `<div class="ch-name">${escaped(character.name)}</div>` +
+      `<div class="ch-sub">${escaped(character.summary)}</div>` +
+      (icons ? `<div class="ch-icons">${icons}</div>` : "") +
+      `</div></div>`
+    )
+  })
+  return (
+    `<div class="ev-d" hidden><div class="ev-d-h">${escaped(e.characterDetail(changed.length))}</div>` +
+    `<div class="ch-list">${cards.join("")}</div></div>`
+  )
 }
 
 /** Friendship that reached ten, and friendship that rose without reaching it. */
@@ -196,8 +271,8 @@ function weaponChanged(before: Weapon | undefined, now: Weapon): boolean {
   return !before || before.level !== now.level || before.refinement !== now.refinement
 }
 
-/** One weapon's line; a weapon of three stars or fewer is feed and stays out. */
-function weaponLine(name: string, before: Weapon | undefined, now: Weapon): string {
+/** What one weapon gained; empty when nothing changed. */
+function weaponChange(before: Weapon | undefined, now: Weapon): string {
   const e = text.bagstat.report.events
   if (!before) {
     const parts = [e.new]
@@ -206,28 +281,55 @@ function weaponLine(name: string, before: Weapon | undefined, now: Weapon): stri
     else if (level === 1) parts.push(e.levelNow("1"))
     const refinement = now.refinement ?? 0
     if (refinement > 1) parts.push(e.refinement(shown(refinement)))
-    return `${name} ${parts.join(" · ")}`
+    return parts.join(" · ")
   }
   const parts: string[] = []
   if (before.level !== now.level) parts.push(e.level(shown(before.level), shown(now.level)))
   if (before.refinement !== now.refinement) {
     parts.push(e.refinementChange(shown(before.refinement), shown(now.refinement)))
   }
-  return parts.length > 0 ? `${name} ${parts.join(" · ")}` : ""
+  return parts.join(" · ")
 }
 
-function weaponLines(start: Json | undefined, end: Json | undefined): string[] {
+type WeaponChange = { key: string; name: string; summary: string }
+
+/** The weapons of note (four stars and up) that moved, in the export's order. */
+function changedWeapons(start: Json | undefined, end: Json | undefined): WeaponChange[] {
   const before = new Map(weapons(start).map(weapon => [weapon.guid, weapon]))
-  const lines: string[] = []
+  const out: WeaponChange[] = []
   for (const now of weapons(end)) {
     const entry = WEAPONS[now.key]
     if ((entry?.rarity ?? 0) <= 3) continue
     const was = before.get(now.guid)
     if (!weaponChanged(was, now)) continue
-    const line = weaponLine(entry?.name ?? now.key, was, now)
-    if (line) lines.push(line)
+    const summary = weaponChange(was, now)
+    if (summary) out.push({ key: now.key, name: entry?.name ?? now.key, summary })
   }
-  return lines
+  return out
+}
+
+function weaponLines(start: Json | undefined, end: Json | undefined): string[] {
+  return changedWeapons(start, end).map(weapon => `${weapon.name} ${weapon.summary}`)
+}
+
+/** The expandable panel behind the weapon line: each changed weapon with its icon. */
+function weaponDetail(start: Json | undefined, end: Json | undefined): string | undefined {
+  const e = text.bagstat.report.events
+  const changed = changedWeapons(start, end)
+  if (changed.length === 0) return undefined
+  const cards = changed.map(weapon => {
+    const iconKey = WEAPONS[weapon.key]?.icon ?? ""
+    return (
+      `<div class="ad">` +
+      (iconKey ? `<span class="ad-ico">{{ICON:${iconName(weapon.name)}|${iconKey}}}</span>` : "") +
+      `<div class="ad-meta"><div class="ad-name">${escaped(weapon.name)}</div>` +
+      `<div class="ad-main">${escaped(weapon.summary)}</div></div></div>`
+    )
+  })
+  return (
+    `<div class="ev-d" hidden><div class="ev-d-h">${escaped(e.weaponDetail(changed.length))}</div>` +
+    `<div class="ad-list">${cards.join("")}</div></div>`
+  )
 }
 
 /** Pieces that reached level twenty since the start, by the sets they belong to. */
@@ -654,9 +756,13 @@ export function eventsBlock(
   const end = record(endRaw)
   const quests = questChanges(start, end)
   const kinds: Kind[] = [
-    { label: e.character, lines: characterLines(start, end) },
+    {
+      label: e.character,
+      lines: characterLines(start, end),
+      detail: characterDetail(start, end),
+    },
     { label: e.friendship, lines: friendshipLines(start, end) },
-    { label: e.weapon, lines: weaponLines(start, end) },
+    { label: e.weapon, lines: weaponLines(start, end), detail: weaponDetail(start, end) },
     {
       label: e.artifact,
       lines: artifactLines(start, end),
