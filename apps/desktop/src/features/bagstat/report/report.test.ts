@@ -458,6 +458,39 @@ describe("the report's growth block", () => {
     expect(block).not.toContain('<span class="ev-t">3→5')
   })
 
+  it("folds a row's tags past the sixth behind one button", () => {
+    const withOfferings = (levels: Record<string, number>) => ({
+      ...after,
+      gi_exploration: { ...after.gi_exploration, offerings: levels },
+    })
+    const ids = ["2", "4", "5", "6", "7", "8", "9"]
+    const levels = (step: number) => Object.fromEntries(ids.map(id => [id, step]))
+    const block = eventsBlock(withOfferings(levels(1)), withOfferings(levels(2)), {})
+    const row =
+      block.match(
+        new RegExp(
+          `<span class="ev-k">${t.events.explore}</span><span class="ev-v ev-tags ev-cut">(.*?)</span></div>`,
+        ),
+      )?.[1] ?? ""
+    // Seven changes: the first six show, the seventh waits behind the button.
+    const hidden = [...row.matchAll(/<span class="ev-t( ev-x)?">/g)].map(m => m[1] !== undefined)
+    expect(hidden).toHaveLength(7)
+    expect(hidden.filter(x => !x)).toHaveLength(6)
+    expect(hidden[6]).toBe(true)
+    expect(row).toContain(
+      `<button class="ev-fold" type="button" aria-expanded="false" data-more="${t.events.foldMore(1)}" data-less="${t.events.foldLess}"`,
+    )
+    expect(row).toContain("classList.toggle('ev-cut')")
+    expect(row).toContain(`>${t.events.foldMore(1)}</button>`)
+    // Six changes are all shown, with no fold button and nothing cut.
+    const six = Object.fromEntries(ids.slice(0, 6).map(id => [id, 1]))
+    const sixAfter = Object.fromEntries(ids.slice(0, 6).map(id => [id, 2]))
+    const whole = eventsBlock(withOfferings(six), withOfferings(sixAfter), {})
+    expect(whole).toContain('<span class="ev-v ev-tags">')
+    expect(whole).not.toContain('class="ev-fold"')
+    expect(whole).not.toContain("ev-cut")
+  })
+
   it("names the kinds that did not change on one muted line", () => {
     const block = eventsBlock(before, before)
     expect(block).toContain(t.events.nothing)

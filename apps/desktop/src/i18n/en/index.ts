@@ -897,6 +897,8 @@ export const en: Text = {
         questProgress: (name: string, done: string, total: string) => `${name}（${done}/${total}）`,
         detailMore: "查看详情",
         detailClose: "收起详情",
+        foldMore: (count: number) => `展开其余 ${count} 项`,
+        foldLess: "收起",
         artifactDetail: (count: number) => `新满级圣遗物 · ${count} 件`,
         achievementDetail: (count: number) => `新达成成就 · ${count} 项`,
         questDetail: (count: number) => `新完成任务 · ${count} 项`,

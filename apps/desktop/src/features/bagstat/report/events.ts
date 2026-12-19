@@ -821,6 +821,9 @@ function questDetail(changes: QuestChange[] | undefined): string | undefined {
 const escaped = (value: string) =>
   value.replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;")
 
+/** How many tags of one row show before the rest fold behind one button. */
+const FOLD_AFTER = 6
+
 /**
  * The block's markup: a line per kind that changed, then one muted line for
  * the kinds that did not, or a single line when nothing did. `areaNames` are
@@ -872,13 +875,24 @@ export function eventsBlock(
     `${e.detailMore}</button>`
   const rows: string[] = []
   for (const kind of hit) {
+    const folded = kind.lines.length > FOLD_AFTER
+    const foldButton =
+      `<button class="ev-fold" type="button" aria-expanded="false"` +
+      ` data-more="${e.foldMore(kind.lines.length - FOLD_AFTER)}" data-less="${e.foldLess}"` +
+      ` onclick="var r=this.closest('.ev-v');var c=r.classList.toggle('ev-cut');` +
+      `this.textContent=c?this.dataset.more:this.dataset.less;this.setAttribute('aria-expanded',c?'false':'true')">` +
+      `${e.foldMore(kind.lines.length - FOLD_AFTER)}</button>`
     // One change reads as a sentence; several become separate tags that wrap
-    // as whole units, so a long row stays scanable.
+    // as whole units, and past the fold the rest wait behind one button, so a
+    // long row stays scanable.
     const body =
       kind.lines.length > 1
-        ? `<span class="ev-v ev-tags">${kind.lines
-            .map(line => `<span class="ev-t">${escaped(line)}</span>`)
-            .join("")}${kind.detail ? moreButton : ""}</span>`
+        ? `<span class="ev-v ev-tags${folded ? " ev-cut" : ""}">${kind.lines
+            .map(
+              (line, i) =>
+                `<span class="ev-t${i >= FOLD_AFTER ? " ev-x" : ""}">${escaped(line)}</span>`,
+            )
+            .join("")}${folded ? foldButton : ""}${kind.detail ? moreButton : ""}</span>`
         : `<span class="ev-v">${escaped(kind.lines[0] ?? "")}${kind.detail ? moreButton : ""}</span>`
     rows.push(
       `<div class="ev-r">{{EVI:${kind.label}}}<span class="ev-k">${kind.label}</span>${body}</div>`,
