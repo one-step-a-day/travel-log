@@ -660,6 +660,9 @@ export const REPORT_CARD_STYLE = `
 .ch-ava:empty{display:none}
 .ch-meta{flex:1;min-width:0}
 .ch-name{font-size:12px;font-weight:700;color:#3D3324;line-height:1.35}
+/* 星级：五星金色、四星紫色（武器与角色详情共用） */
+.rar{margin-left:5px;font-size:10px;font-weight:700;letter-spacing:.5px;color:#C79A3B;white-space:nowrap}
+.rar.r4{color:#9A6FC0}
 .ch-sub{font-size:10.5px;color:#7A6E5C;line-height:1.45;margin-top:1px}
 .ch-icons{display:flex;flex-wrap:wrap;align-items:center;gap:4px 10px;margin-top:4px}
 .ch-grp{display:inline-flex;align-items:center;gap:3px}

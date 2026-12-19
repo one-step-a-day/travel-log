@@ -44,6 +44,7 @@ type AchievementRow = { title?: string; desc?: string }
 type TalentInfo = { name?: string; icon?: string }
 type CharacterInfo = {
   name: string
+  rarity?: number
   icon?: string
   talents?: { auto?: TalentInfo; skill?: TalentInfo; burst?: TalentInfo }
   constellations?: readonly TalentInfo[]
@@ -196,6 +197,12 @@ function characterLines(start: Json | undefined, end: Json | undefined): string[
 /** A placeholder name without the bar that separates it from the icon key. */
 const iconName = (value: string) => value.replaceAll("|", " ")
 
+/** A rarity drawn as its stars, gold for five and purple for four. */
+function rarityStars(rarity: number | undefined): string {
+  if (rarity === undefined || rarity <= 0) return ""
+  return `<span class="rar r${rarity}">${"★".repeat(Math.min(rarity, 6))}</span>`
+}
+
 /**
  * The expandable panel behind the character line: each changed character
  * with its avatar, combat skills and constellations; passives are left out
@@ -231,7 +238,7 @@ function characterDetail(start: Json | undefined, end: Json | undefined): string
     const icons = group(e.skillTag, skills) + group(e.constellationTag, constellations)
     return (
       `<div class="ch">${avatar}<div class="ch-meta">` +
-      `<div class="ch-name">${escaped(character.name)}</div>` +
+      `<div class="ch-name">${escaped(character.name)}${rarityStars(info?.rarity)}</div>` +
       `<div class="ch-sub">${escaped(character.summary)}</div>` +
       (icons ? `<div class="ch-icons">${icons}</div>` : "") +
       `</div></div>`
@@ -340,7 +347,8 @@ function weaponDetail(start: Json | undefined, end: Json | undefined): string | 
     return (
       `<div class="ad">` +
       (iconKey ? `<span class="ad-ico">{{ICON:${iconName(weapon.name)}|${iconKey}}}</span>` : "") +
-      `<div class="ad-meta"><div class="ad-name">${escaped(weapon.name)}${count}</div>` +
+      `<div class="ad-meta"><div class="ad-name">${escaped(weapon.name)}` +
+      `${rarityStars(WEAPONS[weapon.key]?.rarity)}${count}</div>` +
       `<div class="ad-main">${escaped(weapon.summary)}</div></div></div>`
     )
   })

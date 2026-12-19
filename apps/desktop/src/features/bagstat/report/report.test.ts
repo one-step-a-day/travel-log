@@ -561,6 +561,7 @@ describe("the report's growth block", () => {
     // constellations still locked stay dimmed.
     expect(block).toContain(`<div class="ev-d-h">${t.events.characterDetail(1)}</div>`)
     expect(block).toContain("{{ICON:爱诺|UI_AvatarIcon_Aino}}")
+    expect(block).toContain('<div class="ch-name">爱诺<span class="rar r4">★★★★</span></div>')
     expect(block).toContain('<div class="ch-sub">Lv.89→90</div>')
     expect(block).toContain("{{ICON:普攻·敲打修理法|Skill_A_04}}")
     expect(block).toContain("{{ICON:战技·妙思捕手|Skill_S_Aino_01}}")
@@ -574,7 +575,8 @@ describe("the report's growth block", () => {
     expect(block).toContain(`<div class="ev-d-h">${t.events.weaponDetail(1)}</div>`)
     expect(block).toContain("{{ICON:超越之匙|UI_EquipIcon_Claymore_CrystallineSword}}")
     expect(block).toContain(
-      '<div class="ad-name">超越之匙</div><div class="ad-main">新获得 · Lv.1</div>',
+      '<div class="ad-name">超越之匙<span class="rar r5">★★★★★</span></div>' +
+        '<div class="ad-main">新获得 · Lv.1</div>',
     )
     // The artifact panel: icon placeholder, set and slot, main stat and substats.
     expect(block).toContain(`<div class="ev-d-h">${t.events.artifactDetail(1)}</div>`)
@@ -604,7 +606,9 @@ describe("the report's growth block", () => {
       )?.[1] ?? ""
     expect(row).toBe("超越之匙 新获得 · Lv.1 ×3")
     expect(block).toContain(`<div class="ev-d-h">${t.events.weaponDetail(3)}</div>`)
-    expect(block).toContain('<div class="ad-name">超越之匙<em>×3</em></div>')
+    expect(block).toContain(
+      '<div class="ad-name">超越之匙<span class="rar r5">★★★★★</span><em>×3</em></div>',
+    )
     expect(block.match(/<div class="ad-name">超越之匙/g)).toHaveLength(1)
     // A single one carries no count.
     expect(eventsBlock(before, after)).not.toContain("<em>×1</em>")

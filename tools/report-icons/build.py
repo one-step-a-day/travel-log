@@ -1,6 +1,7 @@
-"""Packs the report's item icons: the icon library's 材料 and 料理 folders
+"""Packs the report's icons: the icon library's 材料, 料理 and 武器 folders
 become WebP files under apps/desktop/src-tauri/report-icons, one per item name,
-small enough to sit in the exe.
+small enough to sit in the exe. Weapons keep the library's rarity background
+plates, which the growth block's weapon detail cards show.
 
 Usage: python tools/report-icons/build.py <icon library folder>
 """
@@ -9,8 +10,9 @@ import os
 import sys
 from PIL import Image
 
-# What the report can list: bag materials and dishes. Weapons are not in the bag.
-FOLDERS = ("材料", "料理")
+# What the report can list: bag materials and dishes, and the weapons of the
+# growth block's detail cards (with their rarity plates, as the library draws them).
+FOLDERS = ("材料", "料理", "武器")
 # The report draws an item icon about 31 px wide, and its section images at
 # three times that, so 128 px leaves room to spare.
 SIZE = 128
