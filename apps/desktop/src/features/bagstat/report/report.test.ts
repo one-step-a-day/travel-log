@@ -6,7 +6,7 @@
 
 import { describe, expect, it } from "vitest"
 import type { BagStatSection } from "@/domain/bagstat"
-import { collection, overview } from "@/domain/gameData"
+import { collection, names, overview } from "@/domain/gameData"
 import type { MaterialTab } from "@/domain/names"
 import { STYGIAN_SEASONS } from "@/domain/overviewData"
 import { QUESTS } from "@/domain/quests"
@@ -436,21 +436,37 @@ describe("the report's growth block", () => {
   })
 
   it("tags a row's changes only when there are several, and keeps a lone one plain", () => {
-    const [first, second] = cityAreas.map(([id]) => id)
-    if (first === undefined || second === undefined) {
-      throw new Error("the bundled overview has too few Mondstadt areas")
+    const first = cityAreas[0]
+    const other = Object.entries(overview.areas).find(([, area]) => area.city === 8)
+    if (!first || !other) throw new Error("the bundled overview is short of areas")
+    const was = {
+      ...before,
+      gi_exploration: {
+        ...before.gi_exploration,
+        explore: { ...explore(10), [other[0]]: Math.max(0, other[1].total - 10) },
+      },
     }
-    const names = { [first]: "坠星山谷", [second]: "风啸山坡" }
-    const block = eventsBlock(before, after, names)
-    const explore =
+    const now = {
+      ...after,
+      gi_exploration: {
+        ...after.gi_exploration,
+        explore: { ...explore(0), [other[0]]: other[1].total },
+      },
+    }
+    const block = eventsBlock(was, now, { [first[0]]: "坠星山谷", [other[0]]: "新基捷城" })
+    // Two nations' areas: one capsule each, two tags in the row.
+    const row =
       block.match(
         new RegExp(
           `<span class="ev-k">${t.events.explore}</span><span class="ev-v ev-tags">(.*?)</span></div>`,
         ),
       )?.[1] ?? ""
-    const tags = [...explore.matchAll(/<span class="ev-t">([^<]*)<\/span>/g)].map(m => m[1] ?? "")
+    expect(row.match(/<span class="ev-og">/g)).toHaveLength(2)
+    const tags = [...row.matchAll(/<span class="ev-t">([^<]*)<\/span>/g)].map(m => m[1] ?? "")
     expect(tags).toHaveLength(2)
     expect(tags.every(tag => tag.endsWith("→100%"))).toBe(true)
+    expect(row).toContain(`{{EVSIG:mondstadt|${regions.mondstadt}}}`)
+    expect(row).toContain(`{{EVSIG:snezhnaya|${regions.snezhnaya}}}`)
     // A row with one change stays plain text: no tag around it and no tag row.
     expect(block).toContain(
       `<span class="ev-k">${t.events.achievement}</span><span class="ev-v">${t.events.achievements(3, 5)}<button`,
@@ -459,17 +475,26 @@ describe("the report's growth block", () => {
   })
 
   it("folds a row's tags past the sixth behind one button", () => {
-    const ids = cityAreas.map(([id]) => id)
-    if (ids.length < 7) throw new Error("the bundled overview has too few Mondstadt areas")
-    const names = (count: number) =>
-      Object.fromEntries(ids.slice(0, count).map((id, i) => [id, `区域${i + 1}`]))
-    const block = eventsBlock(before, after, names(7))
-    const row =
+    const keys = Object.keys(names.characters).slice(0, 7)
+    if (keys.length < 7) throw new Error("the bundled table has too few characters")
+    const fresh = (count: number) => ({
+      ...after,
+      characters: keys.slice(0, count).map(key => ({
+        key,
+        level: 40,
+        constellation: 0,
+        talent: { auto: 1, skill: 1, burst: 1 },
+      })),
+    })
+    const rowOf = (block: string) =>
       block.match(
         new RegExp(
-          `<span class="ev-k">${t.events.explore}</span><span class="ev-v ev-tags ev-cut">(.*?)</span></div>`,
+          `<span class="ev-k">${t.events.character}</span><span class="ev-v ev-tags( ev-cut)?">(.*?)</span></div>`,
         ),
-      )?.[1] ?? ""
+      ) ?? []
+    const cut = rowOf(eventsBlock({ ...before, characters: [] }, fresh(7)))
+    expect(cut[1]).toBe(" ev-cut")
+    const row = cut[2] ?? ""
     // Seven changes: the first six show, the seventh waits behind the button.
     const hidden = [...row.matchAll(/<span class="ev-t( ev-x)?">/g)].map(m => m[1] !== undefined)
     expect(hidden).toHaveLength(7)
@@ -481,8 +506,8 @@ describe("the report's growth block", () => {
     expect(row).toContain("classList.toggle('ev-cut')")
     expect(row).toContain(`>${t.events.foldMore(1)}</button>`)
     // Six changes are all shown, with no fold button and nothing cut.
-    const whole = eventsBlock(before, after, names(6))
-    expect(whole).toContain('<span class="ev-v ev-tags">')
+    const whole = eventsBlock({ ...before, characters: [] }, fresh(6))
+    expect(rowOf(whole)[1]).toBeUndefined()
     expect(whole).not.toContain('class="ev-fold"')
     expect(whole).not.toContain("ev-cut")
   })
@@ -523,29 +548,34 @@ describe("the report's growth block", () => {
   it("reports exploration by area once the game's own names are at hand", () => {
     const [areaId] = cityAreas[0] ?? []
     if (areaId === undefined) throw new Error("the bundled overview has no Mondstadt area")
-    const exploreRow = (block: string) =>
-      block.match(
-        new RegExp(
-          `<span class="ev-k">${t.events.explore}</span><span class="ev-v">([^<]*)</span>`,
-        ),
-      )?.[1] ?? ""
-    const byArea = exploreRow(eventsBlock(before, after, { [areaId]: "坠星山谷" }))
-    expect(byArea).toContain("坠星山谷")
-    expect(byArea).not.toContain(regions.mondstadt)
+    const tags = (block: string) => {
+      const row =
+        block.match(new RegExp(`<span class="ev-k">${t.events.explore}</span>.*?</div>`))?.[0] ?? ""
+      return [...row.matchAll(/<span class="ev-t">([^<]*)<\/span>/g)].map(m => m[1] ?? "")
+    }
+    const byArea = tags(eventsBlock(before, after, { [areaId]: "坠星山谷" }))
+    expect(byArea).toHaveLength(1)
+    expect(byArea[0]).toMatch(/^坠星山谷 .*→100%$/)
     // Without the names it is the cities again.
-    expect(exploreRow(eventsBlock(before, after, {}))).toContain(regions.mondstadt)
+    const byCity = tags(eventsBlock(before, after, {}))
+    expect(byCity).toHaveLength(1)
+    expect(byCity[0]).toMatch(new RegExp(`^${regions.mondstadt} .*→100%$`))
   })
 
   it("puts each offering whose level moved on the 探索 row behind its own emblem", () => {
     const offerings: Record<string, string> = overview.offerings
-    const withOfferings = (levels: Record<string, number>) => ({
+    const withOfferings = (levels: Record<string, number>, from = false) => ({
       ...after,
-      gi_exploration: { ...after.gi_exploration, offerings: levels },
+      gi_exploration: {
+        ...after.gi_exploration,
+        explore: from ? explore(10) : after.gi_exploration.explore,
+        offerings: levels,
+      },
     })
     const [areaId] = cityAreas[0] ?? []
     if (areaId === undefined) throw new Error("the bundled overview has no Mondstadt area")
     const block = eventsBlock(
-      withOfferings({ "1": 12, "8": 9, "16": 6, "19": 5, "20": 4 }),
+      withOfferings({ "1": 12, "8": 9, "16": 6, "19": 5, "20": 4 }, true),
       withOfferings({ "1": 12, "8": 10, "16": 7, "19": 6, "20": 5 }),
       { [areaId]: "坠星山谷" },
     )
@@ -561,9 +591,13 @@ describe("the report's growth block", () => {
       `<span class="ev-og">{{EVSIG:${region}|${city}}}<span class="ev-ogc">` +
       lines.map(text => `<span class="ev-t">${text}</span>`).join("") +
       `</span></span>`
-    // Each nation's changed offerings gather in one big capsule behind its sigil;
-    // Snezhnaya's two offerings share that capsule, each behind its own emblem.
-    expect(row).toContain(group("mondstadt", regions.mondstadt, line("mnemo", "16", "6", "7")))
+    // Each nation's changed areas and offerings gather in one big capsule behind
+    // its sigil, the areas first; Snezhnaya's two offerings share its capsule.
+    const area = row.match(/<span class="ev-t">(坠星山谷 [^<]*)<\/span>/)?.[1] ?? ""
+    expect(area).toMatch(/→100%$/)
+    expect(row).toContain(
+      group("mondstadt", regions.mondstadt, area, line("mnemo", "16", "6", "7")),
+    )
     expect(row).toContain(group("liyue", regions.liyue, line("silong", "8", "9", "10")))
     expect(row).toContain(
       group(
@@ -574,11 +608,11 @@ describe("the report's growth block", () => {
       ),
     )
     // An offering that did not move stays off the row; nations come in city
-    // order after the areas' shares, their offerings in id order.
+    // order, their areas before their offerings, offerings in id order.
     expect(row).not.toContain(offerings["1"])
-    expect(row.indexOf("坠星山谷")).toBeLessThan(row.indexOf("{{EVSIG:mondstadt"))
     expect(row.indexOf("{{EVSIG:mondstadt")).toBeLessThan(row.indexOf("{{EVSIG:liyue"))
     expect(row.indexOf("{{EVSIG:liyue")).toBeLessThan(row.indexOf("{{EVSIG:snezhnaya"))
+    expect(row.indexOf("坠星山谷")).toBeLessThan(row.indexOf("{{EVOFF:mnemo"))
     expect(row.indexOf("{{EVOFF:shadowrealm")).toBeLessThan(
       row.indexOf("{{EVOFF:gathering_snezhnaya"),
     )

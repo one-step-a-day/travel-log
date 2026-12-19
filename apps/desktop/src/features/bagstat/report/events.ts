@@ -599,21 +599,22 @@ function explorePoints(raw: Json | undefined): Map<number, number> {
 }
 
 /**
- * How far each area is explored: its points, capped at what the area holds,
- * over what it holds. Only the areas the game's own names cover, so it is
- * empty without those names, which leaves the report on the cities.
+ * How far each named area is explored: its points, capped at what the area
+ * holds, over what it holds, with the nation it belongs to. Only the areas
+ * the game's own names cover, so it is empty without those names, which
+ * leaves the report on the cities.
  */
 function areaExploration(
   raw: Json | undefined,
   areaNames: Readonly<Record<string, string>>,
-): Map<string, number> {
+): Map<string, { city: number; value: number }> {
   const points = explorePoints(raw)
-  const out = new Map<string, number>()
+  const out = new Map<string, { city: number; value: number }>()
   for (const [id, area] of Object.entries(AREAS)) {
     const p = points.get(Number(id))
     const name = areaNames[id]
     if (p === undefined || area.total <= 0 || name === undefined) continue
-    out.set(name, Math.min(p, area.total) / area.total)
+    out.set(name, { city: area.city, value: Math.min(p, area.total) / area.total })
   }
   return out
 }
@@ -640,35 +641,8 @@ function cityExploration(raw: Json | undefined): Map<string, number | null> {
 
 const percent = (value: number) => (value >= 0.9999 ? "100%" : `${(value * 100).toFixed(1)}%`)
 
-function exploreLines(
-  start: Json | undefined,
-  end: Json | undefined,
-  areaNames: Readonly<Record<string, string>>,
-): string[] {
-  const e = text.bagstat.report.events
-  // The areas when both ends name them, the cities when either does not:
-  // coarser, but never a silent "nothing changed".
-  let was: Map<string, number | null> = areaExploration(start, areaNames)
-  let now: Map<string, number | null> = areaExploration(end, areaNames)
-  if (was.size === 0 || now.size === 0) {
-    was = cityExploration(start)
-    now = cityExploration(end)
-  }
-  const lines: string[] = []
-  for (const [name, value] of now) {
-    const before = was.get(name)
-    if (before === undefined || before === null || value === null) continue
-    if (Math.abs(value - before) < 1e-9) continue
-    lines.push(e.exploreLine(name, percent(before), percent(value)))
-  }
-  // The offerings are explored through their regions, so their level-ups
-  // belong to 探索 too, after the areas' shares.
-  lines.push(...offeringLines(start, end))
-  return lines
-}
-
-/** One nation's changed offerings: a big capsule with the nation's own sigil beside it. */
-function offeringGroup(city: string, lines: string[]): string {
+/** One nation's changed exploration: a big capsule with the nation's own sigil beside it. */
+function explorationGroup(city: string, lines: string[]): string {
   const region = REGION_ORDER[Number(city) - 1]
   const name = CITIES[city]?.name ?? city
   const sigil = region === undefined ? "" : `{{EVSIG:${region}|${name}}}`
@@ -677,35 +651,67 @@ function offeringGroup(city: string, lines: string[]): string {
 }
 
 /**
- * The offerings (供奉) whose level moved, each behind its own emblem: those
- * of one nation gather in a big capsule behind that nation's sigil, nation by
- * nation in city order (offerings in id order); an offering of no known
- * nation stays a line of its own.
+ * The 探索 row: the areas whose share moved and the offerings (供奉) whose
+ * level did, each offering behind its own emblem. They are gathered nation by
+ * nation into big capsules beside each nation's sigil (nations in city order;
+ * within one, the areas first, then the offerings, each in its own order); a
+ * line of no known nation stays a tag of its own.
  */
-function offeringLines(start: Json | undefined, end: Json | undefined): string[] {
+function exploreLines(
+  start: Json | undefined,
+  end: Json | undefined,
+  areaNames: Readonly<Record<string, string>>,
+): string[] {
   const e = text.bagstat.report.events
-  const was = record(record(start?.gi_exploration)?.offerings) ?? {}
-  const now = record(record(end?.gi_exploration)?.offerings) ?? {}
   const nations = new Map<string, string[]>()
   const loose: string[] = []
-  for (const [key, value] of Object.entries(now)) {
-    if (!Object.hasOwn(was, key) || was[key] === value) continue
+  const add = (city: string | undefined, line: string) => {
+    if (city === undefined || CITIES[city] === undefined) {
+      loose.push(line)
+      return
+    }
+    nations.set(city, [...(nations.get(city) ?? []), line])
+  }
+  // The areas when both ends name them, the cities when either does not:
+  // coarser, but never a silent "nothing changed".
+  const wasArea = areaExploration(start, areaNames)
+  const nowArea = areaExploration(end, areaNames)
+  if (wasArea.size > 0 && nowArea.size > 0) {
+    for (const [name, now] of nowArea) {
+      const before = wasArea.get(name)
+      if (before === undefined || Math.abs(now.value - before.value) < 1e-9) continue
+      add(String(now.city), e.exploreLine(name, percent(before.value), percent(now.value)))
+    }
+  } else {
+    const wasCity = cityExploration(start)
+    const nowCity = cityExploration(end)
+    for (const [id, city] of Object.entries(CITIES)) {
+      const before = wasCity.get(city.name)
+      const now = nowCity.get(city.name)
+      if (before === undefined || before === null || now === undefined || now === null) continue
+      if (Math.abs(now - before) < 1e-9) continue
+      add(id, e.exploreLine(city.name, percent(before), percent(now)))
+    }
+  }
+  // The offerings are explored through their regions, so their level-ups
+  // belong to 探索 too, after the areas' shares of their nation.
+  const wasOfferings = record(record(start?.gi_exploration)?.offerings) ?? {}
+  const nowOfferings = record(record(end?.gi_exploration)?.offerings) ?? {}
+  for (const [key, value] of Object.entries(nowOfferings)) {
+    if (!Object.hasOwn(wasOfferings, key) || wasOfferings[key] === value) continue
     const name = OFFERINGS[key] ?? key
     // Ahead of each line stands the offering's own emblem; one the emblems do
     // not cover keeps its text alone.
     const emblem = OFFERING_EMBLEMS[key]
     const icon = emblem === undefined ? "" : `{{EVOFF:${emblem}|${name}}}`
-    const line = icon + e.offeringLine(name, shown(num(was[key])), shown(num(value)))
-    const city = OFFERING_CITY[key]
-    if (city === undefined) {
-      loose.push(line)
-      continue
-    }
-    nations.set(city, [...(nations.get(city) ?? []), line])
+    add(
+      OFFERING_CITY[key],
+      icon + e.offeringLine(name, shown(num(wasOfferings[key])), shown(num(value))),
+    )
   }
   const groups = [...nations]
     .sort(([x], [y]) => Number(x) - Number(y))
-    .map(([city, lines]) => offeringGroup(city, lines))
+    .map(([city, lines]) => explorationGroup(city, lines))
   return [...groups, ...loose]
 }
 
