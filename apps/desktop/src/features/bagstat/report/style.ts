@@ -642,7 +642,13 @@ export const REPORT_CARD_STYLE = `
 /* 圣遗物详情卡片右上角的强化词条数：整件圣遗物一共命中的词条数（含初始词条） */
 .ad-rolls{margin-left:auto;padding-left:8px;font-size:10.5px;font-weight:600;color:#8A6E3C;letter-spacing:.02em;white-space:nowrap}
 .ad-main{font-size:11px;font-weight:700;color:#5C5245;margin-top:1px}
-.ad-sub{font-size:10.5px;color:#7A6E5C;margin-top:1px}
+.ad-sub{display:flex;flex-wrap:wrap;align-items:center;gap:3px 5px;font-size:10.5px;line-height:1.5;color:#7A6E5C;margin-top:2px}
+/* 被强化命中的副词条：整条包成胶囊，右侧圆点里是命中次数；没命中的保持纯文字 */
+.ad-hit{display:inline-flex;align-items:center;gap:4px;padding:0 4px 0 7px;border-radius:999px;
+        background:#F4EDDD;box-shadow:inset 0 0 0 1px rgba(201,174,121,.42);color:#5C4A2E;font-weight:600;white-space:nowrap}
+.ad-hit b{display:inline-block;min-width:14px;height:14px;padding:0 4px;border-radius:999px;background:#C7A45E;color:#FFFDF8;
+          font-size:9px;font-weight:700;line-height:14px;text-align:center}
+.ad-subt{white-space:nowrap}
 .ac-grid{display:grid;grid-template-columns:1fr 1fr;gap:5px 14px}
 .ac{padding:1px 0;min-width:0}
 .ac b{display:block;font-size:11.5px;color:#3D3324;line-height:1.45}

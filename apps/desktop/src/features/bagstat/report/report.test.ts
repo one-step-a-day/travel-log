@@ -704,7 +704,7 @@ describe("the report's growth block", () => {
     expect(eventsBlock(before, before)).not.toContain('class="ev-d"')
   })
 
-  it("shows an artifact's roll count, and how many rolls each substat took", () => {
+  it("capsules the substats an artifact's upgrades hit, each with its hit count", () => {
     const rolled = {
       gi_guid: "rolled",
       level: 20,
@@ -718,7 +718,8 @@ describe("the report's growth block", () => {
         { key: "def_", value: 12.4 },
         { key: "eleMas", value: 61 },
       ],
-      // Nine rolls: attack three, crit rate one, defense two, mastery three.
+      // Four starting substats and five upgrades: attack twice, crit rate
+      // never, defense once, mastery twice.
       gi_rolls: "031324320321323402",
       totalRolls: 9,
     }
@@ -728,14 +729,44 @@ describe("the report's growth block", () => {
       '<div class="ad-name">冒险家<em>理之冠</em><span class="ad-rolls">词条 9 次</span></div>',
     )
     expect(block).toContain('<div class="ad-main">暴击伤害 62.2%</div>')
+    const hit = (text: string, count: number) =>
+      `<span class="ad-hit" title="${t.events.artifactHit(count)}">${text}<b>${count}</b></span>`
     expect(block).toContain(
-      '<div class="ad-sub">攻击力 +15.2% ×3 · 暴击率 +3.5% · 防御力 +12.4% ×2 · 元素精通 +61 ×3</div>',
+      '<div class="ad-sub">' +
+        hit("攻击力 +15.2%", 2) +
+        '<span class="ad-subt">暴击率 +3.5%</span>' +
+        hit("防御力 +12.4%", 1) +
+        hit("元素精通 +61", 2) +
+        "</div>",
+    )
+    // The new substat a three-substat piece gains at level 4 is no hit: its
+    // only roll is the one that brought it in.
+    const gained = {
+      ...rolled,
+      gi_guid: "gained",
+      substats: [
+        { key: "def_", value: 17.5 },
+        { key: "eleMas", value: 40 },
+        { key: "critRate_", value: 7 },
+        { key: "atk_", value: 5.8 },
+      ],
+      gi_rolls: "0414223401011124",
+      totalRolls: 8,
+    }
+    const three = eventsBlock(before, withArtifacts([gained]))
+    expect(three).toContain(
+      '<div class="ad-sub">' +
+        hit("防御力 +17.5%", 2) +
+        hit("元素精通 +40", 1) +
+        hit("暴击率 +7.0%", 1) +
+        '<span class="ad-subt">攻击力 +5.8%</span>' +
+        "</div>",
     )
     // The record's count stands in when the export sent no total.
     expect(eventsBlock(before, withArtifacts([{ ...rolled, totalRolls: undefined }]))).toContain(
       '<span class="ad-rolls">词条 9 次</span>',
     )
-    // Without the record only the total shows, and a substat takes no mark.
+    // Without the record only the total shows, and the substats stay plain.
     const totalOnly = eventsBlock(before, withArtifacts([{ ...rolled, gi_rolls: undefined }]))
     expect(totalOnly).toContain('<span class="ad-rolls">词条 9 次</span>')
     expect(totalOnly).toContain(

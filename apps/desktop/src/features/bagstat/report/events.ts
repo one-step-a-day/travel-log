@@ -448,9 +448,8 @@ function artifactDetail(start: Json | undefined, end: Json | undefined): string 
       artifact.slot === undefined ? "" : (artifactIcon(artifact.setKey, artifact.slot) ?? "")
     const main =
       artifact.main === "" ? "" : mainStatText(artifact.rarity, artifact.main, artifact.level)
-    // Each substat's hit count from the export's roll record (the starting
-    // ones included), and the piece's total: the export's own count, or the
-    // record's sum where it sent none.
+    // The piece's total rolls: the export's own count, or the record's sum
+    // where it sent none.
     const history = rollHistory({
       rolls: artifact.rolls,
       substats: artifact.subs,
@@ -458,13 +457,22 @@ function artifactDetail(start: Json | undefined, end: Json | undefined): string 
       rarity: artifact.rarity,
     })
     const totalRolls = artifact.totalRolls ?? history?.reduce((sum, list) => sum + list.length, 0)
-    const subs = artifact.subs
-      .map((sub, i) => {
-        const hits = history?.[i]?.length ?? 0
-        const mark = hits > 1 ? ` ${e.rollMark(hits)}` : ""
-        return `${statName(sub.key)} +${formatStat(sub.key, sub.value)}${mark}`
-      })
-      .join(" · ")
+    const subText = (sub: { key: string; value: number }) =>
+      `${statName(sub.key)} +${formatStat(sub.key, sub.value)}`
+    // A substat's hits are the upgrade rolls after the one that brought it in
+    // (a starting substat, or the new one a piece gains at level 4): each hit
+    // substat stands in a capsule with its hit count, the rest stay plain.
+    const subs = history
+      ? artifact.subs
+          .map((sub, i) => {
+            const hits = Math.max(0, (history[i]?.length ?? 0) - 1)
+            const text = escaped(subText(sub))
+            return hits > 0
+              ? `<span class="ad-hit" title="${escaped(e.artifactHit(hits))}">${text}<b>${hits}</b></span>`
+              : `<span class="ad-subt">${text}</span>`
+          })
+          .join("")
+      : escaped(artifact.subs.map(subText).join(" · "))
     const rollsTag =
       totalRolls === undefined
         ? ""
@@ -473,7 +481,7 @@ function artifactDetail(start: Json | undefined, end: Json | undefined): string 
       `<div class="ad"><span class="ad-ico">{{ICON:${artifactIconName(setName, slotName)}|${iconKey}}}</span>` +
       `<div class="ad-meta"><div class="ad-name">${escaped(setName)}${slotName ? `<em>${escaped(slotName)}</em>` : ""}${rollsTag}</div>` +
       (main ? `<div class="ad-main">${escaped(main)}</div>` : "") +
-      (subs ? `<div class="ad-sub">${escaped(subs)}</div>` : "") +
+      (subs ? `<div class="ad-sub">${subs}</div>` : "") +
       `</div></div>`
     )
   })
