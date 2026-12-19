@@ -79,7 +79,6 @@ fn capture_pack() {
 /// keyed by its path without the extension (`hero/hdr_a17`, `char/aether`).
 fn report_assets() {
     let dir = Path::new("report-assets");
-    println!("cargo:rerun-if-changed={}", dir.display());
     let out = std::env::var("OUT_DIR").expect("Cargo sets OUT_DIR");
     let mut files = Vec::new();
     collect_assets(dir, dir, &mut files);
@@ -97,6 +96,9 @@ fn report_assets() {
 }
 
 fn collect_assets(root: &Path, dir: &Path, files: &mut Vec<(String, std::path::PathBuf)>) {
+    // Every folder is watched, not only the tree's root: adding a file to a
+    // subfolder leaves the root's own timestamp alone.
+    println!("cargo:rerun-if-changed={}", dir.display());
     let entries = std::fs::read_dir(dir).expect("report-assets is readable");
     for entry in entries.flatten() {
         let path = entry.path();

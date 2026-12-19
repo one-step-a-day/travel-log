@@ -77,7 +77,7 @@ export type Tables = {
   materialTypes: MaterialType[]
   /** The bag statistics page's sections, by display name, kept by hand in `manual.ts`. */
   bagStatSections: Record<string, string>
-  /** Dishes that are one character's speciality, by display name, kept by hand in `manual.ts`. */
+  /** Dishes that are one character's speciality, by display name: the hand-kept ones in `manual.ts`, completed from the recipes' own special dishes. */
   chefDishes: Record<string, string>
   /** Every Chinese text the bag statistics rules match, kept by hand in `manual.ts`. */
   bagStatRules: Record<string, unknown>

@@ -32,6 +32,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- Chef dishes now cover every character's speciality, built from the game's recipes (127 dishes, including Escoffier's four event dishes) instead of 38 hand-kept names; every character's dish carries their sticker (120 characters; Aloy, Anastasya and Danica have no official stickers and use their avatars).
 - Item names that put a space before the middle dot (such as the Lucky Latte dish) now find their bundled icon instead of falling back to the plain cached one.
 - A single-weight font such as HYWenHei 85W is no longer synthetically bolded in reports.
 

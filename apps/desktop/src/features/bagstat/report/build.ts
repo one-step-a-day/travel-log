@@ -49,15 +49,12 @@ function fontStack(font: string): string {
   return picked === "" ? DEVICE_FONTS : `"${picked}",${DEVICE_FONTS}`
 }
 
-/** Chefs whose name the fork's table spells differently from the sticker files. */
-const CHEF_KEYS: Record<string, string> = { 瓦蕾莎: "Varesa" }
-
 let keysByName: Map<string, string> | undefined
 
 /** The character key a chef's name stands for; it names the chef's bundled sticker. */
 function chefKey(name: string): string | undefined {
   keysByName ??= new Map(Object.entries(names.characters).map(([key, entry]) => [entry.name, key]))
-  return keysByName.get(name) ?? CHEF_KEYS[name]
+  return keysByName.get(name)
 }
 
 const escaped = (value: string) =>

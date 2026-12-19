@@ -3,6 +3,7 @@
 
 import { readFileSync } from "node:fs"
 import { describe, expect, it } from "vitest"
+import { collection, names } from "@/domain/gameData"
 import {
   BAGSTAT_SECTIONS,
   type BagStatRules,
@@ -11,6 +12,7 @@ import {
   sectionRank,
   UNSORTED,
 } from "./bagstat"
+import { CHEF_DISHES } from "./names"
 
 /** The texts the rules match; the data generator keeps them, since this file may hold none. */
 const rulesPath = process.env.BAGSTAT_RULES
@@ -272,5 +274,23 @@ describe("the sections and their order", () => {
 
   it("lists the sections once each", () => {
     expect(new Set(BAGSTAT_SECTIONS).size).toBe(BAGSTAT_SECTIONS.length)
+  })
+})
+
+describe("the chef dish table", () => {
+  it("maps every speciality dish the recipes list to its character", () => {
+    const materials = names.materials as Record<string, { name: string }>
+    const characters = names.characters as Record<string, { name: string }>
+    const specials = collection.recipes.flatMap(recipe =>
+      "special" in recipe && recipe.special ? [recipe.special] : [],
+    )
+    expect(specials.length).toBeGreaterThan(100)
+    for (const special of specials) {
+      const dish = materials[special.dish]?.name
+      const chef = characters[special.character]?.name
+      expect(dish, special.dish).toBeDefined()
+      expect(chef, special.character).toBeDefined()
+      expect(CHEF_DISHES[dish ?? ""], dish).toBe(chef)
+    }
   })
 })

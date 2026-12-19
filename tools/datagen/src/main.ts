@@ -212,6 +212,18 @@ const localized = async (
     ...(await buildQuests(g, new Set(keys.values()), new Set(Object.keys(tables.weapons)))),
     ...(await buildFishing(g, ids.weapons, materialKeys)),
   }
+  // Every character's speciality dish comes from the recipes: each recipe names the dish made
+  // from it and the character whose speciality that dish is. Keyed by the Chinese display names
+  // in every language, as the table has always been; the hand-kept list keeps only what the
+  // recipes leave out, so its entries yield to these.
+  const recipeChefs: Record<string, string> = {}
+  for (const recipe of collection.recipes) {
+    const special = recipe.special
+    const dish = special && zhItems.tables.materials[special.dish]
+    const chef = special && zhItems.tables.characters[special.character]
+    if (dish && chef) recipeChefs[dish.name] = chef.name
+  }
+  tables.chefDishes = { ...tables.chefDishes, ...recipeChefs }
   for (const [key, entry] of Object.entries(await manualCharacters(g, profiles, travelerNames))) {
     if (key in tables.characters) throw new Error(`manual character ${key} is also in the game's`)
     tables.characters[key] = entry

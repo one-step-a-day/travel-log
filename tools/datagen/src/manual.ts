@@ -137,47 +137,15 @@ export const materialTabs: Record<string, string[]> = {
 // icon library's own taxonomy (832 entries, one section each). They are not kept here:
 // the library is the source of truth, and its `材料分类清单.csv` is the file to edit.
 
-// Dishes that are one character's speciality, by display name, kept by hand: the game's data
-// does not say who a dish belongs to. The bag statistics page files these under chef dishes.
+// Dishes that are one character's speciality and that no recipe lists. The recipes name every
+// other speciality dish and its character (cooking.ts, read in main.ts); this list keeps only
+// what falls outside them — Escoffier's event dishes. The bag statistics page files these under
+// chef dishes too.
 export const chefDishes: Record<string, string> = {
-  "「一梦治愈」": "梦见月瑞希",
-  "「情感支持」": "伊法",
-  "「暗渊之获」": "丝柯克",
-  "「欢夜畅谈」": "塔利雅",
-  "「猎获」": "克洛琳德",
-  "「茶会多重奏」": "桑多涅",
-  "「课后作业」": "雅珂达",
-  "「选你喜欢的！」": "娜维娅",
-  "「镂金的宝箱」": "尼可",
   一捧绿野: "爱可菲",
-  伍玖叁式营养餐: "砂糖",
-  午后闲茶: "琳妮特",
-  厚云朵松饼: "诺艾尔",
-  头晕回避术·改: "早柚",
-  婆娑一舞: "妮露",
-  山珍凉卤面: "重云",
-  悉心一作: "卡维",
-  摩拉急速来: "多莉",
-  林间低语: "菈乌玛",
-  果香串烤: "凯亚",
-  歇止一刻: "恰斯卡",
-  炉火的往迹: "阿蕾奇诺",
-  爪爪土豆饼: "雷泽",
   白浪拂沙: "爱可菲",
-  皎月渺渺: "哥伦比娅",
-  盛世太平: "甘雨",
-  秘烤肋排: "莱欧斯利",
-  "苹果焖肉(初试版）": "杜林",
-  茶会序曲·拉花咖啡: "桑多涅",
-  茶会序曲·花草香茶: "桑多涅",
-  "菇菇山脉(单人份)": "瓦蕾莎",
-  解闷泡泡糖: "洛恩",
-  转转特调: "布伦妮",
-  轻策家常菜: "瑶瑶",
-  "选你喜欢的!": "娜维娅",
   鎏金殿堂: "爱可菲",
   雾凇秋分: "爱可菲",
-  香馥繁味: "艾梅莉埃",
 }
 
 // The bag statistics page's rules that must match the game's own Chinese text: a region's type text,

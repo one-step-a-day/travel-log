@@ -433,6 +433,9 @@ mod tests {
             "secbg/food-raw",
             "char/aether",
             "chef/Sandrone",
+            "chef/Xiangling",
+            "chef/Kaeya",
+            "chef-fallback/Aloy",
             "sigil/mondstadt",
             // The categories of the 养成与活动 rows, by the label they wear.
             "ev/角色",
@@ -451,7 +454,7 @@ mod tests {
             "url(\"{{PAPER}}\"){{HERO:17}}--secbg:{{SECBG:develop}}--secbg:{{SECBG:none}}",
             "{{ART:aether|空}}{{SIGIL:mondstadt|蒙德}}",
             "<div class=\"card{{CHEFCLASS:Sandrone}}\">{{CHEF:Sandrone|桑多涅|桑多涅 的特色料理}}</div>",
-            "<div class=\"card{{CHEFCLASS:Xiangling}}\">{{CHEF:Xiangling|香菱|香菱 的特色料理}}</div>",
+            "<div class=\"card{{CHEFCLASS:__no_such_chef__}}\">{{CHEF:__no_such_chef__|无|无 的特色料理}}</div>",
             "<span class=\"cico\">{{ICON:__no_such_item__|UI_ItemIcon_000000}}</span>",
             "<div class=\"ev-r\">{{EVI:__no_such_kind__}}<span class=\"ev-k\">角色</span></div>",
             "<div class=\"ev-v\">{{EVSIG:mondstadt|蒙德}}{{EVSIG:__no_such_region__|无}}</div>",
@@ -489,7 +492,7 @@ mod tests {
         assert!(text.contains("alt=\"\" title=\"\">变化之最</b></div>"));
         assert!(text.contains("alt=\"\" title=\"\">养成与活动</b></div>"));
         assert!(!text.contains("{{"));
-        assert!(!text.contains("Xiangling"));
+        assert!(!text.contains("__no_such_chef__"));
     }
 
     /// The workbook is the parts the page sent, zipped as they are.
