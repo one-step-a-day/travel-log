@@ -15,6 +15,7 @@ import type { SlotKey } from "@/domain/good"
 import { type Json, list, num, record, str } from "@/domain/json"
 import { STYGIAN_SEASONS } from "@/domain/overviewData"
 import { QUEST_KINDS, QUESTS, type QuestInfo, type QuestKind } from "@/domain/quests"
+import { rollHistory } from "@/domain/rolls"
 import { text } from "@/i18n"
 import { monthDay } from "./format"
 
@@ -38,6 +39,9 @@ type Artifact = {
   slot: SlotKey | undefined
   main: string
   subs: { key: string; value: number }[]
+  /** The export's record of each substat roll and the piece's roll count, when it has them. */
+  rolls: string | undefined
+  totalRolls: number | undefined
 }
 type Kind = { label: string; lines: string[]; detail?: string }
 type AchievementRow = { title?: string; desc?: string }
@@ -160,6 +164,8 @@ function artifacts(raw: Json | undefined): Artifact[] {
           const value = num(fields?.value)
           return key !== undefined && value !== undefined ? [{ key, value }] : []
         }),
+        rolls: str(entry.gi_rolls),
+        totalRolls: num(entry.totalRolls),
       },
     ]
   })
@@ -442,12 +448,30 @@ function artifactDetail(start: Json | undefined, end: Json | undefined): string 
       artifact.slot === undefined ? "" : (artifactIcon(artifact.setKey, artifact.slot) ?? "")
     const main =
       artifact.main === "" ? "" : mainStatText(artifact.rarity, artifact.main, artifact.level)
+    // Each substat's hit count from the export's roll record (the starting
+    // ones included), and the piece's total: the export's own count, or the
+    // record's sum where it sent none.
+    const history = rollHistory({
+      rolls: artifact.rolls,
+      substats: artifact.subs,
+      level: artifact.level,
+      rarity: artifact.rarity,
+    })
+    const totalRolls = artifact.totalRolls ?? history?.reduce((sum, list) => sum + list.length, 0)
     const subs = artifact.subs
-      .map(sub => `${statName(sub.key)} +${formatStat(sub.key, sub.value)}`)
+      .map((sub, i) => {
+        const hits = history?.[i]?.length ?? 0
+        const mark = hits > 1 ? ` ${e.rollMark(hits)}` : ""
+        return `${statName(sub.key)} +${formatStat(sub.key, sub.value)}${mark}`
+      })
       .join(" · ")
+    const rollsTag =
+      totalRolls === undefined
+        ? ""
+        : `<span class="ad-rolls">${escaped(e.artifactRolls(totalRolls))}</span>`
     return (
       `<div class="ad"><span class="ad-ico">{{ICON:${artifactIconName(setName, slotName)}|${iconKey}}}</span>` +
-      `<div class="ad-meta"><div class="ad-name">${escaped(setName)}${slotName ? `<em>${escaped(slotName)}</em>` : ""}</div>` +
+      `<div class="ad-meta"><div class="ad-name">${escaped(setName)}${slotName ? `<em>${escaped(slotName)}</em>` : ""}${rollsTag}</div>` +
       (main ? `<div class="ad-main">${escaped(main)}</div>` : "") +
       (subs ? `<div class="ad-sub">${escaped(subs)}</div>` : "") +
       `</div></div>`

@@ -637,8 +637,10 @@ export const REPORT_CARD_STYLE = `
 .ad-ico img{width:100%;height:100%;object-fit:cover;display:block}
 .ad-ico:empty{display:none}
 .ad-meta{flex:1;min-width:0}
-.ad-name{font-size:12px;font-weight:700;color:#3D3324;line-height:1.35}
+.ad-name{display:flex;align-items:baseline;font-size:12px;font-weight:700;color:#3D3324;line-height:1.35}
 .ad-name em{font-style:normal;font-weight:600;font-size:10.5px;color:#8B7B64;margin-left:6px}
+/* 圣遗物详情卡片右上角的强化词条数：整件圣遗物一共命中的词条数（含初始词条） */
+.ad-rolls{margin-left:auto;padding-left:8px;font-size:10.5px;font-weight:600;color:#8A6E3C;letter-spacing:.02em;white-space:nowrap}
 .ad-main{font-size:11px;font-weight:700;color:#5C5245;margin-top:1px}
 .ad-sub{font-size:10.5px;color:#7A6E5C;margin-top:1px}
 .ac-grid{display:grid;grid-template-columns:1fr 1fr;gap:5px 14px}

@@ -704,6 +704,52 @@ describe("the report's growth block", () => {
     expect(eventsBlock(before, before)).not.toContain('class="ev-d"')
   })
 
+  it("shows an artifact's roll count, and how many rolls each substat took", () => {
+    const rolled = {
+      gi_guid: "rolled",
+      level: 20,
+      setKey: "Adventurer",
+      rarity: 5,
+      slotKey: "circlet",
+      mainStatKey: "critDMG_",
+      substats: [
+        { key: "atk_", value: 15.2 },
+        { key: "critRate_", value: 3.5 },
+        { key: "def_", value: 12.4 },
+        { key: "eleMas", value: 61 },
+      ],
+      // Nine rolls: attack three, crit rate one, defense two, mastery three.
+      gi_rolls: "031324320321323402",
+      totalRolls: 9,
+    }
+    const withArtifacts = (artifacts: unknown[]) => ({ ...after, artifacts })
+    const block = eventsBlock(before, withArtifacts([rolled]))
+    expect(block).toContain(
+      '<div class="ad-name">冒险家<em>理之冠</em><span class="ad-rolls">词条 9 次</span></div>',
+    )
+    expect(block).toContain('<div class="ad-main">暴击伤害 62.2%</div>')
+    expect(block).toContain(
+      '<div class="ad-sub">攻击力 +15.2% ×3 · 暴击率 +3.5% · 防御力 +12.4% ×2 · 元素精通 +61 ×3</div>',
+    )
+    // The record's count stands in when the export sent no total.
+    expect(eventsBlock(before, withArtifacts([{ ...rolled, totalRolls: undefined }]))).toContain(
+      '<span class="ad-rolls">词条 9 次</span>',
+    )
+    // Without the record only the total shows, and a substat takes no mark.
+    const totalOnly = eventsBlock(before, withArtifacts([{ ...rolled, gi_rolls: undefined }]))
+    expect(totalOnly).toContain('<span class="ad-rolls">词条 9 次</span>')
+    expect(totalOnly).toContain(
+      '<div class="ad-sub">攻击力 +15.2% · 暴击率 +3.5% · 防御力 +12.4% · 元素精通 +61</div>',
+    )
+    // An export with neither shows no roll count at all.
+    expect(
+      eventsBlock(
+        before,
+        withArtifacts([{ ...rolled, gi_rolls: undefined, totalRolls: undefined }]),
+      ),
+    ).not.toContain("ad-rolls")
+  })
+
   it("merges repeated weapons changed alike and marks their count", () => {
     const weapon = after.weapons[0]
     if (!weapon) throw new Error("the fixture has no weapon")
