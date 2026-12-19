@@ -62,8 +62,12 @@ const ARTIFACT_SETS: Record<string, { name: string }> = names.artifactSets
 const ACHIEVEMENTS = new Map<string, AchievementRow>(
   collection.achievements.map(entry => [String(entry.id), entry]),
 )
-const CITIES: Record<string, { name: string }> = overview.cities
+const CITIES: Record<string, { name: string; offerings: number[] }> = overview.cities
 const OFFERINGS: Record<string, string> = overview.offerings
+/** The nation (city id) each offering belongs to: the city whose tile lists it. */
+const OFFERING_CITY: Record<string, string> = Object.fromEntries(
+  Object.entries(CITIES).flatMap(([id, city]) => city.offerings.map(o => [String(o), id])),
+)
 const AREAS: Record<string, { city: number; total: number }> = overview.areas
 /** The game's own name for each area, by area id; what the report shows them by. */
 const AREA_NAMES: Record<string, string> = overview.areaNames
@@ -663,12 +667,27 @@ function exploreLines(
   return lines
 }
 
-/** The offerings (供奉) whose level moved, each behind its own emblem, in id order. */
+/** One nation's changed offerings: a big capsule led by the nation's own sigil. */
+function offeringGroup(city: string, lines: string[]): string {
+  const region = REGION_ORDER[Number(city) - 1]
+  const name = CITIES[city]?.name ?? city
+  const sigil = region === undefined ? "" : `{{EVSIG:${region}|${name}}}`
+  const tags = lines.map(line => `<span class="ev-t">${escaped(line)}</span>`).join("")
+  return `<span class="ev-og">${sigil}${tags}</span>`
+}
+
+/**
+ * The offerings (供奉) whose level moved, each behind its own emblem: those
+ * of one nation gather in a big capsule behind that nation's sigil, nation by
+ * nation in city order (offerings in id order); an offering of no known
+ * nation stays a line of its own.
+ */
 function offeringLines(start: Json | undefined, end: Json | undefined): string[] {
   const e = text.bagstat.report.events
   const was = record(record(start?.gi_exploration)?.offerings) ?? {}
   const now = record(record(end?.gi_exploration)?.offerings) ?? {}
-  const lines: string[] = []
+  const nations = new Map<string, string[]>()
+  const loose: string[] = []
   for (const [key, value] of Object.entries(now)) {
     if (!Object.hasOwn(was, key) || was[key] === value) continue
     const name = OFFERINGS[key] ?? key
@@ -676,9 +695,18 @@ function offeringLines(start: Json | undefined, end: Json | undefined): string[]
     // not cover keeps its text alone.
     const emblem = OFFERING_EMBLEMS[key]
     const icon = emblem === undefined ? "" : `{{EVOFF:${emblem}|${name}}}`
-    lines.push(icon + e.offeringLine(name, shown(num(was[key])), shown(num(value))))
+    const line = icon + e.offeringLine(name, shown(num(was[key])), shown(num(value)))
+    const city = OFFERING_CITY[key]
+    if (city === undefined) {
+      loose.push(line)
+      continue
+    }
+    nations.set(city, [...(nations.get(city) ?? []), line])
   }
-  return lines
+  const groups = [...nations]
+    .sort(([x], [y]) => Number(x) - Number(y))
+    .map(([city, lines]) => offeringGroup(city, lines))
+  return [...groups, ...loose]
 }
 
 function reputationLines(start: Json | undefined, end: Json | undefined): string[] {
@@ -916,16 +944,23 @@ export function eventsBlock(
       `${e.foldMore(kind.lines.length - FOLD_AFTER)}</button>`
     // One change reads as a sentence; several become separate tags that wrap
     // as whole units, and past the fold the rest wait behind one button, so a
-    // long row stays scanable.
+    // long row stays scanable. A line that starts as markup (an offering
+    // group) is already a capsule of its own and is kept as it is.
+    const tagged = (line: string, i: number) => {
+      const cut = i >= FOLD_AFTER ? " ev-x" : ""
+      return line.startsWith("<")
+        ? cut
+          ? `<span class="ev-x">${line}</span>`
+          : line
+        : `<span class="ev-t${cut}">${escaped(line)}</span>`
+    }
+    const first = kind.lines[0] ?? ""
     const body =
       kind.lines.length > 1
         ? `<span class="ev-v ev-tags${folded ? " ev-cut" : ""}">${kind.lines
-            .map(
-              (line, i) =>
-                `<span class="ev-t${i >= FOLD_AFTER ? " ev-x" : ""}">${escaped(line)}</span>`,
-            )
+            .map(tagged)
             .join("")}${folded ? foldButton : ""}${kind.detail ? moreButton : ""}</span>`
-        : `<span class="ev-v">${escaped(kind.lines[0] ?? "")}${kind.detail ? moreButton : ""}</span>`
+        : `<span class="ev-v">${first.startsWith("<") ? first : escaped(first)}${kind.detail ? moreButton : ""}</span>`
     rows.push(
       `<div class="ev-r">{{EVI:${kind.label}}}<span class="ev-k">${kind.label}</span>${body}</div>`,
     )

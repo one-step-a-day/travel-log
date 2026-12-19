@@ -687,8 +687,13 @@ export const REPORT_CARD_STYLE = `
 .ev-t{display:inline-block;max-width:100%;padding:1px 8px 2px;border-radius:7px;background:#F4EDDD;
       box-shadow:inset 0 0 0 1px rgba(201,174,121,.30);line-height:1.5}
 .ev-v.ev-tags .ev-more{margin-left:2px}
+/* 同一国家的供奉变化：外层再套一枚大胶囊，开头挂该国的国家徽记，里面是各自的供奉标签 */
+.ev-og{display:inline-flex;flex-wrap:wrap;align-items:center;gap:4px;padding:2px 5px 2px 6px;border-radius:12px;
+       background:#F2E8D3;box-shadow:inset 0 0 0 1px rgba(201,174,121,.50)}
+.ev-og .ev-sig{width:17px;height:17px;opacity:.92;margin:0 1px 0 0}
+.ev-og .ev-t{background:#FDFAF3;box-shadow:inset 0 0 0 1px rgba(201,174,121,.36);padding:0 8px 1px}
 /* 超过 6 项的行先露前 6 枚标签，其余收在「展开其余」按钮后 */
-.ev-tags.ev-cut .ev-t.ev-x{display:none}
+.ev-tags.ev-cut .ev-x{display:none}
 .ev-fold{display:inline-flex;align-items:center;gap:3px;padding:1px 8px 2px;border-radius:7px;
          border:1px dashed rgba(178,158,120,.78);background:transparent;color:#8A6E3C;
          font-family:inherit;font-size:10.5px;font-weight:700;letter-spacing:.04em;line-height:1.5;cursor:pointer}

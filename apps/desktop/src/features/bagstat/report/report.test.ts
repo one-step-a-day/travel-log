@@ -459,13 +459,11 @@ describe("the report's growth block", () => {
   })
 
   it("folds a row's tags past the sixth behind one button", () => {
-    const withOfferings = (levels: Record<string, number>) => ({
-      ...after,
-      gi_exploration: { ...after.gi_exploration, offerings: levels },
-    })
-    const ids = ["2", "4", "5", "6", "7", "8", "9"]
-    const levels = (step: number) => Object.fromEntries(ids.map(id => [id, step]))
-    const block = eventsBlock(withOfferings(levels(1)), withOfferings(levels(2)), {})
+    const ids = cityAreas.map(([id]) => id)
+    if (ids.length < 7) throw new Error("the bundled overview has too few Mondstadt areas")
+    const names = (count: number) =>
+      Object.fromEntries(ids.slice(0, count).map((id, i) => [id, `区域${i + 1}`]))
+    const block = eventsBlock(before, after, names(7))
     const row =
       block.match(
         new RegExp(
@@ -483,9 +481,7 @@ describe("the report's growth block", () => {
     expect(row).toContain("classList.toggle('ev-cut')")
     expect(row).toContain(`>${t.events.foldMore(1)}</button>`)
     // Six changes are all shown, with no fold button and nothing cut.
-    const six = Object.fromEntries(ids.slice(0, 6).map(id => [id, 1]))
-    const sixAfter = Object.fromEntries(ids.slice(0, 6).map(id => [id, 2]))
-    const whole = eventsBlock(withOfferings(six), withOfferings(sixAfter), {})
+    const whole = eventsBlock(before, after, names(6))
     expect(whole).toContain('<span class="ev-v ev-tags">')
     expect(whole).not.toContain('class="ev-fold"')
     expect(whole).not.toContain("ev-cut")
@@ -559,16 +555,40 @@ describe("the report's growth block", () => {
           `<span class="ev-k">${t.events.explore}</span><span class="ev-v ev-tags">(.*?)</span></div>`,
         ),
       )?.[1] ?? ""
-    const tag = (emblem: string, id: string, from: string, to: string) =>
-      `<span class="ev-t">{{EVOFF:${emblem}|${offerings[id]}}}${t.events.offeringLine(offerings[id] ?? "", from, to)}</span>`
-    expect(row).toContain(tag("silong", "8", "9", "10"))
-    expect(row).toContain(tag("mnemo", "16", "6", "7"))
-    expect(row).toContain(tag("shadowrealm", "19", "5", "6"))
-    // Snezhnaya's meeting points share one emblem.
-    expect(row).toContain(tag("gathering_snezhnaya", "20", "4", "5"))
-    // An offering that did not move stays off the row, and emblems come after the areas.
+    const line = (emblem: string, id: string, from: string, to: string) =>
+      `{{EVOFF:${emblem}|${offerings[id]}}}${t.events.offeringLine(offerings[id] ?? "", from, to)}`
+    const group = (region: string, city: string, ...lines: string[]) =>
+      `<span class="ev-og">{{EVSIG:${region}|${city}}}` +
+      lines.map(text => `<span class="ev-t">${text}</span>`).join("") +
+      `</span>`
+    // Each nation's changed offerings gather in one big capsule behind its sigil;
+    // Snezhnaya's two offerings share that capsule, each behind its own emblem.
+    expect(row).toContain(group("mondstadt", regions.mondstadt, line("mnemo", "16", "6", "7")))
+    expect(row).toContain(group("liyue", regions.liyue, line("silong", "8", "9", "10")))
+    expect(row).toContain(
+      group(
+        "snezhnaya",
+        regions.snezhnaya,
+        line("shadowrealm", "19", "5", "6"),
+        line("gathering_snezhnaya", "20", "4", "5"),
+      ),
+    )
+    // An offering that did not move stays off the row; nations come in city
+    // order after the areas' shares, their offerings in id order.
     expect(row).not.toContain(offerings["1"])
-    expect(row.indexOf("坠星山谷")).toBeLessThan(row.indexOf("{{EVOFF:silong"))
+    expect(row.indexOf("坠星山谷")).toBeLessThan(row.indexOf("{{EVSIG:mondstadt"))
+    expect(row.indexOf("{{EVSIG:mondstadt")).toBeLessThan(row.indexOf("{{EVSIG:liyue"))
+    expect(row.indexOf("{{EVSIG:liyue")).toBeLessThan(row.indexOf("{{EVSIG:snezhnaya"))
+    expect(row.indexOf("{{EVOFF:shadowrealm")).toBeLessThan(
+      row.indexOf("{{EVOFF:gathering_snezhnaya"),
+    )
+    // A lone nation's change comes as just that capsule, with no tag row around it.
+    const lone = eventsBlock(withOfferings({ "19": 5 }), withOfferings({ "19": 6 }), {})
+    expect(lone).toContain(
+      `<span class="ev-k">${t.events.explore}</span><span class="ev-v">` +
+        group("snezhnaya", regions.snezhnaya, line("shadowrealm", "19", "5", "6")) +
+        `</span></div>`,
+    )
   })
 
   it("names an offering the emblems do not cover, with no emblem before it", () => {
@@ -584,6 +604,8 @@ describe("the report's growth block", () => {
         ),
       )?.[1] ?? ""
     expect(row).toBe(t.events.offeringLine("99", "1", "2"))
+    // An offering of no known nation joins no nation's capsule.
+    expect(block).not.toContain("ev-og")
   })
 
   it("lists the quests finished since the start, by kind, and how far the others got", () => {
