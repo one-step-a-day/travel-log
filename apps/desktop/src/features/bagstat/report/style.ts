@@ -563,22 +563,22 @@ export const REPORT_CARD_STYLE = `
 /* ③-2 变化之最：收获最多在上、消耗最多在下，上下排列（2026-12-18 用户要求），不再左右并排 */
 .stars{flex-direction:column}
 .tops{display:flex;flex-direction:column;gap:12px;align-items:stretch}
-.top{flex:1;min-width:0;padding:9px 11px 9px;border-radius:12px;
+.top{flex:1;min-width:0;padding:11px 13px 12px;border-radius:12px;
      background:linear-gradient(180deg,#FFFFFF 0%,#FBF6EA 100%);
      border:1px solid #E9DDC4;box-shadow:0 2px 6px rgba(122,101,68,.08)}
-.top-h{display:flex;align-items:center;justify-content:space-between;gap:6px;margin-bottom:6px}
-.top-h .sk{font-size:10.5px;letter-spacing:.14em;color:#A2957C}
-.top-h em{font-style:normal;font-size:9.5px;font-weight:800;letter-spacing:.06em;color:#B49566;
-          padding:1px 6px 2px;border-radius:999px;background:rgba(201,174,121,.16);line-height:1.3}
-.top ol{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:5px}
-.top li{display:flex;align-items:center;gap:6px;min-width:0;padding-top:5px;border-top:1px solid rgba(201,174,121,.18)}
+.top-h{display:flex;align-items:center;justify-content:space-between;gap:6px;margin-bottom:8px}
+.top-h .sk{font-size:12px;letter-spacing:.14em;color:#A2957C}
+.top-h em{font-style:normal;font-size:10px;font-weight:800;letter-spacing:.06em;color:#B49566;
+          padding:1px 7px 2px;border-radius:999px;background:rgba(201,174,121,.16);line-height:1.3}
+.top ol{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:7px}
+.top li{display:flex;align-items:center;gap:9px;min-width:0;padding-top:7px;border-top:1px solid rgba(201,174,121,.18)}
 .top li:first-child{border-top:0;padding-top:0}
-.top .ti{flex:0 0 24px;width:24px;height:24px;border-radius:6px;overflow:hidden;
-         box-shadow:0 0 0 1px #DFD0B0,0 0 0 2px #FFFDF7,0 2px 4px rgba(122,102,70,.18)}
+.top .ti{flex:0 0 32px;width:32px;height:32px;border-radius:8px;overflow:hidden;
+         box-shadow:0 0 0 1px #DFD0B0,0 0 0 2px #FFFDF7,0 2px 5px rgba(122,102,70,.18)}
 .top .ti img{width:100%;height:100%;object-fit:cover;display:block}
-.top .tn{flex:1;min-width:0;font-size:11.5px;font-weight:700;color:#333B48;line-height:1.3;
+.top .tn{flex:1;min-width:0;font-size:13px;font-weight:700;color:#333B48;line-height:1.3;
          overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.top .tv{flex:none;font-size:12.5px;font-weight:800;letter-spacing:.2px;white-space:nowrap;
+.top .tv{flex:none;font-size:14.5px;font-weight:800;letter-spacing:.2px;white-space:nowrap;
          font-variant-numeric:tabular-nums}
 .top.up .tv{color:#2C7350}
 .top.dn .tv{color:#9B3A2D}
