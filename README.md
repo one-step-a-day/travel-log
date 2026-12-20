@@ -22,9 +22,11 @@ Windows 10/11（64 位）· 免费 · 简体中文 / English 界面 · 非官方
 
 ## 功能
 
-<img src="assets/screenshots/travel-log/zh/features.webp" alt="旅行日志新增：一键生成旅行日志、快照也能带走、多账号各自成册、每一段旅程一页看全、新满级圣遗物、探索与供奉">
+<img src="assets/screenshots/travel-log/zh/feature-log.webp" alt="从一份快照，到一本旅行日志：登录游戏时自动读取数据，保存每一份快照；起点 / 终点带星期与「当日首次」；默认只看有变化，还能搜索物品；七大类标签，一点就筛选；默认只勾「旅行日志」；点「生成你的旅行日志!」，产物自动到桌面">
 
-<img src="assets/screenshots/travel-log/zh/features-upstream.webp" alt="上游已有功能：自动同步（登录游戏时自动读取数据，保存每一份快照）、总览、角色与背包、收集、祈愿与规划、界面与隐私">
+<img src="assets/screenshots/travel-log/zh/feature-outputs.webp" alt="一次生成，三种用法：点「生成你的旅行日志!」，网页版旅行日志 .html、xlsx 表格 4 个工作表、分类段图七大类 3 倍长图 + 整页预览，三件套收进桌面">
+
+<img src="assets/screenshots/travel-log/zh/feature-transfer.webp" alt="快照，也能带走：新增「导出快照」「导入快照」，勾选要带走的时间点；桌面、下载、文档三个文件夹都会自动找；换台电脑导入，同样能生成旅行日志">
 
 <img src="assets/screenshots/travel-log/zh/feature-report.webp" alt="每一段旅程，一页看全：变化之最收获最多与消耗最多 TOP5、点开「查看详情」、折叠与展开">
 
@@ -32,7 +34,7 @@ Windows 10/11（64 位）· 免费 · 简体中文 / English 界面 · 非官方
 
 <img src="assets/screenshots/travel-log/zh/feature-explore.webp" alt="探索 · 供奉 · 声望：供奉升级带专属徽记图标、区域探索与供奉归入同一国家胶囊、声望只记真实变化">
 
-<img src="assets/screenshots/travel-log/zh/feature-outputs.webp" alt="一次生成，三种用法：点「生成你的旅行日志!」，网页版旅行日志 .html、xlsx 表格 4 个工作表、分类段图七大类 3 倍长图 + 整页预览，三件套收进桌面">
+<img src="assets/screenshots/travel-log/zh/features-upstream.webp" alt="上游已有功能：自动同步（登录游戏时自动读取数据，保存每一份快照）、总览、角色与背包、收集、祈愿与规划、界面与隐私">
 
 <details>
 <summary>功能详细说明</summary>

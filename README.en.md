@@ -22,9 +22,11 @@ An independent fork of [Moongazer](https://github.com/Capybara-sea/moongazer) ·
 
 ## Features
 
-<img src="assets/screenshots/travel-log/en/features.webp" alt="What this fork adds: one-click travel log, snapshots on the go, one log per account, every span on one page, newly maxed artifacts, exploration &amp; offerings">
+<img src="assets/screenshots/travel-log/en/feature-log.webp" alt="From a snapshot to a travel log: data is read when you log in to the game and every snapshot is saved; start / end show the weekday and “first of the day”; only changes shown by default, with item search; seven category tabs filter in one click; only Travel Log is ticked by default; click Generate my Travel Log! and the outputs land on your Desktop">
 
-<img src="assets/screenshots/travel-log/en/features-upstream.webp" alt="Already built into Moongazer: auto sync (reads data when you log in to the game, saves every snapshot), overview, characters &amp; bag, collection, wishes &amp; planner, UI &amp; privacy">
+<img src="assets/screenshots/travel-log/en/feature-outputs.webp" alt="One run, three outputs: click Generate my Travel Log! and the web page .html, workbook .xlsx with 4 sheets and section images (7 categories of 3x long images + full-page preview) land on your Desktop">
+
+<img src="assets/screenshots/travel-log/en/feature-transfer.webp" alt="Snapshots on the go: new Export and Import snapshots; tick the time points to take; Desktop, Downloads and Documents are all searched automatically; import on another PC and generate the travel log just the same">
 
 <img src="assets/screenshots/travel-log/en/feature-report.webp" alt="Every span, on one page: top five gains and spends, View details, fold &amp; expand">
 
@@ -32,7 +34,7 @@ An independent fork of [Moongazer](https://github.com/Capybara-sea/moongazer) ·
 
 <img src="assets/screenshots/travel-log/en/feature-explore.webp" alt="Exploration · offerings · reputation: offering upgrades carry their own emblem icon, areas and offerings sit in one nation capsule, reputation only records real changes">
 
-<img src="assets/screenshots/travel-log/en/feature-outputs.webp" alt="One run, three outputs: click Generate my Travel Log! and the web page .html, workbook .xlsx with 4 sheets and section images (7 categories of 3x long images + full-page preview) land on your Desktop">
+<img src="assets/screenshots/travel-log/en/features-upstream.webp" alt="Already built into Moongazer: auto sync (reads data when you log in to the game, saves every snapshot), overview, characters &amp; bag, collection, wishes &amp; planner, UI &amp; privacy">
 
 <details>
 <summary>Feature details</summary>
