@@ -18,21 +18,21 @@ An independent fork of [Moongazer](https://github.com/Capybara-sea/moongazer) ·
 
 ## How it works
 
-<img src="assets/screenshots/travel-log/en/steps.webp" alt="Three steps: choose the start and end snapshots; click Generate my Travel Log!; view and share the report.">
+<img src="assets/screenshots/travel-log/en/steps.webp" alt="Three steps: pick start and end snapshots; click Generate my Travel Log! and the web page, workbook and section images land on your Desktop; the whole span on one page.">
 
 ## Features
 
-<img src="assets/screenshots/travel-log/en/features.webp" alt="What this fork adds: one-click travel log, exploration &amp; offerings, artifact details, top 5 changes, snapshot export &amp; import">
+<img src="assets/screenshots/travel-log/en/features.webp" alt="What this fork adds: one-click travel log, snapshots on the go, one log per account, every span on one page, newly maxed artifacts, exploration &amp; offerings">
 
-<img src="assets/screenshots/travel-log/en/features-upstream.webp" alt="Already built into Moongazer: auto sync, overview, characters &amp; bag, collection, wishes &amp; planner, UI &amp; privacy">
+<img src="assets/screenshots/travel-log/en/features-upstream.webp" alt="Already built into Moongazer: auto sync (reads data when you log in to the game, saves every snapshot), overview, characters &amp; bag, collection, wishes &amp; planner, UI &amp; privacy">
 
-<img src="assets/screenshots/travel-log/en/feature-report.webp" alt="Report overview: top 5 changes, growth &amp; activity, fold &amp; expand">
+<img src="assets/screenshots/travel-log/en/feature-report.webp" alt="Every span, on one page: top five gains and spends, View details, fold &amp; expand">
 
-<img src="assets/screenshots/travel-log/en/feature-artifacts.webp" alt="Artifacts &amp; weapons: newly maxed artifacts and new weapons, total rolls and per-substat upgrade hits, new copies and levels">
+<img src="assets/screenshots/travel-log/en/feature-artifacts.webp" alt="Artifacts &amp; weapons: total rolls and hit counts of newly maxed artifacts, boosted substats marked in capsules, new copies and star ratings">
 
 <img src="assets/screenshots/travel-log/en/feature-explore.webp" alt="Exploration · offerings · reputation: offering upgrades carry their own emblem icon, areas and offerings sit in one nation capsule, reputation only records real changes">
 
-<img src="assets/screenshots/travel-log/en/feature-outputs.webp" alt="One run, three outputs: web page .html, xlsx workbook with 4 sheets, section images with one 3x long image per category">
+<img src="assets/screenshots/travel-log/en/feature-outputs.webp" alt="One run, three outputs: click Generate my Travel Log! and the web page .html, workbook .xlsx with 4 sheets and section images (7 categories of 3x long images + full-page preview) land on your Desktop">
 
 <details>
 <summary>Feature details</summary>

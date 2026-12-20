@@ -18,21 +18,21 @@ Windows 10/11（64 位）· 免费 · 简体中文 / English 界面 · 非官方
 
 ## 使用方法
 
-<img src="assets/screenshots/travel-log/zh/steps.webp" alt="三步：选择起点与终点快照；点击「生成你的旅行日志！」；查看并分享报告。">
+<img src="assets/screenshots/travel-log/zh/steps.webp" alt="三步：选好起点与终点快照；点击「生成你的旅行日志!」，网页 · 表格 · 分类段图三件套自动到桌面；每一段旅程的变化一页看全。">
 
 ## 功能
 
-<img src="assets/screenshots/travel-log/zh/features.webp" alt="旅行日志新增：一键生成旅行日志、探索与供奉、圣遗物详情、变化之最 TOP5、快照导出与导入">
+<img src="assets/screenshots/travel-log/zh/features.webp" alt="旅行日志新增：一键生成旅行日志、快照也能带走、多账号各自成册、每一段旅程一页看全、新满级圣遗物、探索与供奉">
 
-<img src="assets/screenshots/travel-log/zh/features-upstream.webp" alt="上游已有功能：自动同步、总览、角色与背包、收集、祈愿与规划、界面与隐私">
+<img src="assets/screenshots/travel-log/zh/features-upstream.webp" alt="上游已有功能：自动同步（登录游戏时自动读取数据，保存每一份快照）、总览、角色与背包、收集、祈愿与规划、界面与隐私">
 
-<img src="assets/screenshots/travel-log/zh/feature-report.webp" alt="报告总览：变化之最 TOP5、养成与活动、折叠与展开">
+<img src="assets/screenshots/travel-log/zh/feature-report.webp" alt="每一段旅程，一页看全：变化之最收获最多与消耗最多 TOP5、点开「查看详情」、折叠与展开">
 
-<img src="assets/screenshots/travel-log/zh/feature-artifacts.webp" alt="圣遗物与武器：新满级圣遗物与新增武器、词条总数与强化命中次数、新获得数量与等级">
+<img src="assets/screenshots/travel-log/zh/feature-artifacts.webp" alt="圣遗物与武器：新满级圣遗物的词条数与命中次数、强化命中用胶囊标出、新获得数量与等级">
 
 <img src="assets/screenshots/travel-log/zh/feature-explore.webp" alt="探索 · 供奉 · 声望：供奉升级带专属徽记图标、区域探索与供奉归入同一国家胶囊、声望只记真实变化">
 
-<img src="assets/screenshots/travel-log/zh/feature-outputs.webp" alt="一次生成，三种用法：网页版 .html、xlsx 表格 4 个工作表、分类段图每个大类一张 3 倍长图">
+<img src="assets/screenshots/travel-log/zh/feature-outputs.webp" alt="一次生成，三种用法：点「生成你的旅行日志!」，网页版旅行日志 .html、xlsx 表格 4 个工作表、分类段图七大类 3 倍长图 + 整页预览，三件套收进桌面">
 
 <details>
 <summary>功能详细说明</summary>
