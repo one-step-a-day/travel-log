@@ -32,7 +32,7 @@ Windows 10/11（64 位）· 免费 · 简体中文 / English 界面 · 非官方
 
 <img src="assets/screenshots/travel-log/zh/feature-artifacts.webp" alt="圣遗物与武器：新满级圣遗物的词条数与命中次数、强化命中用胶囊标出、新获得数量与等级">
 
-<img src="assets/screenshots/travel-log/zh/feature-explore.webp" alt="探索 · 供奉 · 声望：供奉升级带专属徽记图标、区域探索与供奉归入同一国家胶囊、声望只记真实变化">
+<img src="assets/screenshots/travel-log/zh/feature-explore.webp" alt="探索 · 供奉 · 声望：区域探索度、供奉体系与城市声望，按所属国家归组显示">
 
 <img src="assets/screenshots/travel-log/zh/features-upstream.webp" alt="上游已有功能：自动同步（登录游戏时自动读取数据，保存每一份快照）、总览、角色与背包、收集、祈愿与规划、界面与隐私">
 

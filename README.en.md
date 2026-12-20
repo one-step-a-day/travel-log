@@ -32,7 +32,7 @@ An independent fork of [Moongazer](https://github.com/Capybara-sea/moongazer) ·
 
 <img src="assets/screenshots/travel-log/en/feature-artifacts.webp" alt="Artifacts &amp; weapons: total rolls and hit counts of newly maxed artifacts, boosted substats marked in capsules, new copies and star ratings">
 
-<img src="assets/screenshots/travel-log/en/feature-explore.webp" alt="Exploration · offerings · reputation: offering upgrades carry their own emblem icon, areas and offerings sit in one nation capsule, reputation only records real changes">
+<img src="assets/screenshots/travel-log/en/feature-explore.webp" alt="Exploration · offerings · reputation: area exploration, offering systems and city reputation grouped by nation">
 
 <img src="assets/screenshots/travel-log/en/features-upstream.webp" alt="Already built into Moongazer: auto sync (reads data when you log in to the game, saves every snapshot), overview, characters &amp; bag, collection, wishes &amp; planner, UI &amp; privacy">
 
