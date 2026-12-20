@@ -149,9 +149,20 @@ pub fn setup_name(product: &str, version: &str) -> String {
     format!("{product}_{version}_x64-setup.exe")
 }
 
+/// The prefix the portable zip is named with: the product's name when it is
+/// plain ASCII, else the Latin brand name, since GitHub drops characters
+/// outside ASCII from uploaded asset names.
+fn portable_prefix(product: &str) -> &str {
+    if product.is_ascii() {
+        product
+    } else {
+        "TravelLog"
+    }
+}
+
 /// The portable zip's file name, as the release page names it too.
 pub fn portable_name(product: &str, version: &str) -> String {
-    format!("{product}_{version}_x64-portable.zip")
+    format!("{}_{version}_x64-portable.zip", portable_prefix(product))
 }
 
 /// The app's product name, which the release files are named after.
