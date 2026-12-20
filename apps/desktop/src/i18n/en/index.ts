@@ -751,6 +751,10 @@ export const en: Text = {
     generated: "Your travel journal is written",
     showInFolder: "Show in folder",
     missingIcons: (count: number) => `${count} items have no icon`,
+    /** While icons are still downloading ahead: what a report written now would miss. */
+    iconsPendingTitle: "Icons are still downloading",
+    iconsPending: (done: string, total: string, percent: string) =>
+      `Done ${done} / ${total} (${percent}%). A travel journal written now will miss the icons not downloaded yet (character avatars, talent and constellation icons); write it again after the download finishes to get them all.`,
     generateFailed: "Your travel journal could not be written",
     /** Where the three files a run writes end up. */
     desktopNote: "The files go to the Desktop",

@@ -36,10 +36,12 @@ type Props = {
   tone?: NoticeTone
   /** Buttons at the right end. */
   actions?: ReactNode
+  /** Under the text, such as a progress bar. */
+  children?: ReactNode
 }
 
 /** A bar that says why a page has nothing to show or what to mind: a note, done, a warning or an error. */
-export function Notice({ title, detail, tone = "info", actions }: Props) {
+export function Notice({ title, detail, tone = "info", actions, children }: Props) {
   const Icon = ICON[tone]
   return (
     <section
@@ -54,6 +56,7 @@ export function Notice({ title, detail, tone = "info", actions }: Props) {
       <div className="flex min-w-0 flex-[1_1_200px] flex-col">
         {title && <h2 className="font-medium text-[14px] leading-6">{title}</h2>}
         {detail && <p className={cn("select-text text-muted", !title && "leading-6")}>{detail}</p>}
+        {children && <div className="mt-2">{children}</div>}
       </div>
       {actions && <div className="flex gap-2 self-center">{actions}</div>}
     </section>

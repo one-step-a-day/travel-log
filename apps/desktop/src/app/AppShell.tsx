@@ -20,6 +20,7 @@ import { Activity, type ReactNode, useEffect, useLayoutEffect, useRef, useState 
 import { RollReset } from "@/components/RollingNumber"
 import { GameLaunchButton } from "@/features/launcher/GameLaunchButton"
 import { MessageCenter } from "@/features/messages/MessageCenter"
+import { IconDownloadStrip } from "@/features/settings/IconDownloadStrip"
 import { SyncShade } from "@/features/sync/SyncCard"
 import { StaleDot } from "@/features/wishes/StaleWishes"
 import { text } from "@/i18n"
@@ -101,6 +102,7 @@ export function AppShell({ pages }: Props) {
   return (
     <div className="flex h-full min-h-0 flex-col">
       <TitleBar />
+      <IconDownloadStrip />
       <div className="flex min-h-0 flex-1">
         {/* Scrolls in a window too short for it, rather than squeezing the panel at the bottom. */}
         <nav

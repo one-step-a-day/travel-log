@@ -4,6 +4,7 @@
 
 import { Button } from "@heroui/react"
 import { memo, type ReactNode, useCallback, useEffect, useMemo, useState } from "react"
+import { Bar } from "@/components/Bar"
 import { CheckboxField } from "@/components/CheckboxField"
 import { ConfirmDelete } from "@/components/ConfirmDelete"
 import { EmptyState } from "@/components/EmptyState"
@@ -22,6 +23,7 @@ import { revealFile } from "@/lib/backend/wishes"
 import { formatDate, formatDateTime, formatNumber } from "@/lib/format"
 import { useBatches } from "@/lib/useBatches"
 import { useAccountStore } from "@/stores/accountStore"
+import { useIconStore } from "@/stores/iconStore"
 import { useSnapshotStore } from "@/stores/snapshotStore"
 import { BagStatCard } from "./BagStatCard"
 import {
@@ -93,6 +95,12 @@ export function BagStatPage() {
   // a card draws and the order a block is built in, and the rows are built before
   // either panel exists.
   const onlyChanged = useAccountStore(s => s.bagstatOnlyChanged)
+
+  // Icons still downloading ahead: a report written now would miss the ones not in yet.
+  const prefetchOn = useIconStore(s => s.prefetch)
+  const iconProgress = useIconStore(s => s.progress)
+  const iconsDownloading =
+    prefetchOn && iconProgress?.running && iconProgress.total > 0 ? iconProgress : null
 
   // Newest first, so the end defaults to the first and the start to the second.
   const { start, end } = useMemo(
@@ -363,6 +371,19 @@ export function BagStatPage() {
             {text.confirmDelete.cancel}
           </Button>
         </div>
+      )}
+      {iconsDownloading && (
+        <Notice
+          tone="info"
+          title={t.iconsPendingTitle}
+          detail={t.iconsPending(
+            formatNumber(iconsDownloading.done),
+            formatNumber(iconsDownloading.total),
+            String(Math.floor((iconsDownloading.done / iconsDownloading.total) * 100)),
+          )}
+        >
+          <Bar value={iconsDownloading.done / iconsDownloading.total} className="h-1 max-w-72" />
+        </Notice>
       )}
       {kept && <Notice tone="ok" detail={kept} />}
       {recordsFailed && <Notice tone="err" detail={t.recordsFailed} />}

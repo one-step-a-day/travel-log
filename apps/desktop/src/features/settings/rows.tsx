@@ -2,6 +2,7 @@
 // Copyright (c) 2026 Capybara_sea
 
 import { useEffect } from "react"
+import { Bar } from "@/components/Bar"
 import { Switch } from "@/components/Switch"
 import type { WishRecord } from "@/domain/wishes"
 import { ExportMenu, ImportButton } from "@/features/wishes/ImportExport"
@@ -236,11 +237,22 @@ export function IconPrefetchRow() {
     else if (progress.done < progress.total) detail = t.iconsPartial(done, total)
     else detail = t.iconsDone(total)
   }
+  const bar =
+    prefetch && progress?.running && progress.total > 0 ? (
+      <Bar value={progress.done / progress.total} className="mt-1.5 h-1 w-44" />
+    ) : null
   return (
     <Row
       title={t.icons}
       hint={t.iconsHint}
-      detail={detail}
+      detail={
+        detail ? (
+          <>
+            {detail}
+            {bar}
+          </>
+        ) : null
+      }
       error={error && text.withReason(t.iconsFailed, error)}
     >
       <Switch

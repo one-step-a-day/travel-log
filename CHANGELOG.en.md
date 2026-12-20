@@ -8,6 +8,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- Icon download progress: while icons are downloaded ahead after startup, a strip under the title bar shows the count done, a progress bar and the percentage, and the matching settings row carries a bar too; the Travel Log page notes while icons are still downloading that a report written now would miss the icons not in yet (character avatars, talent and constellation icons), so it is not taken for a fault.
+
 ## [1.0.1] - 2026-12-20
 
 ### Changed

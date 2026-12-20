@@ -45,6 +45,15 @@ describe("Notice", () => {
     )
     expect(html.indexOf('id="go"')).toBeGreaterThan(html.indexOf(">Older</h2>"))
   })
+
+  it("puts children under the text, such as a progress bar", () => {
+    const html = renderToStaticMarkup(
+      <Notice title="Working" detail="Almost there">
+        <span id="bar">bar</span>
+      </Notice>,
+    )
+    expect(html.indexOf('id="bar"')).toBeGreaterThan(html.indexOf(">Almost there</p>"))
+  })
 })
 
 describe("withReason", () => {

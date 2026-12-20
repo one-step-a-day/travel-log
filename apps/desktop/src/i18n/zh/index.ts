@@ -723,6 +723,10 @@ export const zh = {
     generated: "旅行日志已生成",
     showInFolder: "在文件夹中显示",
     missingIcons: (count: number) => `有 ${count} 种物品没有图标`,
+    /** While icons are still downloading ahead: what a report written now would miss. */
+    iconsPendingTitle: "图标正在后台下载",
+    iconsPending: (done: string, total: string, percent: string) =>
+      `已完成 ${done} / ${total}（${percent}%）。现在生成的旅行日志会缺少尚未下载的图标（如角色头像、技能与命座图标）；下载完成后再生成即可齐全。`,
     generateFailed: "旅行日志生成失败",
     /** Where the three files a run writes end up. */
     desktopNote: "产物默认放到桌面",
