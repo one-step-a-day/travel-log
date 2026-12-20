@@ -6,6 +6,8 @@
 
 ## [Unreleased]
 
+## [1.0.0] - 2026-12-20
+
 ### 新增
 
 - 背包页新增「旅行日志」：选两份快照，一键生成网页、xlsx 表格与分类段图三件套到桌面。
@@ -649,7 +651,8 @@
 - 设置页、明暗主题、界面动效；游戏图标在第一次显示时下载。
 - 关于页：帮助与反馈、致谢和第三方许可。
 
-[unreleased]: https://github.com/Capybara-sea/moongazer/compare/v0.7.1...HEAD
+[unreleased]: https://github.com/one-step-a-day/travel-log/compare/v1.0.0...HEAD
+[1.0.0]: https://github.com/one-step-a-day/travel-log/compare/v0.7.1...v1.0.0
 [0.7.1]: https://github.com/Capybara-sea/moongazer/compare/v0.7.0...v0.7.1
 [0.7.0]: https://github.com/Capybara-sea/moongazer/compare/v0.6.9...v0.7.0
 [0.6.9]: https://github.com/Capybara-sea/moongazer/compare/v0.6.8...v0.6.9
