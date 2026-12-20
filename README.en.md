@@ -6,6 +6,22 @@ A Windows desktop app forked from [Moongazer](https://github.com/Capybara-sea/mo
 
 > Unofficial tool, not affiliated with HoYoverse. Game art, icons and game data belong to HoYoverse and are included for personal study only.
 
+## Screenshots
+
+![Report cover: span, magnitude and change counts](assets/screenshots/travel-log/report-cover.jpg)
+
+![Overview: top changes (top five gains and spends) and growth & activity rows (characters, friendship, weapons, artifacts, exploration, reputation, achievements, quests)](assets/screenshots/travel-log/report-overview.jpg)
+
+![Section cards: currency with the official rarity-plate icons and deltas](assets/screenshots/travel-log/report-currency.jpg)
+
+What the "view details" button opens:
+
+![Character changes: avatars, star ratings, skill and constellation icons](assets/screenshots/travel-log/report-characters.jpg)
+
+![Weapon changes: official rarity-plate icons, star ratings and copy counts](assets/screenshots/travel-log/report-weapons.jpg)
+
+![Newly maxed artifacts: official plate icons, slot, main and substats, total rolls and substat hit counts](assets/screenshots/travel-log/report-artifacts.jpg)
+
 ## Travel Log (what this fork adds)
 
 - **One-click export**: on the Travel Log page choose the start and end snapshots (by default the first snapshot of each day); it writes to the Desktop and opens the page; file names end with the generating account's UID (omitted when the snapshot has none):
@@ -70,7 +86,7 @@ cargo build --release --features custom-protocol --manifest-path apps/desktop/sr
 
 Code is released under [MIT](LICENSE) (upstream copyright Capybara_sea). The following are not covered by MIT:
 
-- Upstream logo, app icons and README screenshots/images (`assets/logo/`, `assets/screenshots/`, `apps/desktop/src-tauri/icons/`). Per upstream, a fork that publishes the app must replace them with its own logo and icons (this private development repository has not replaced them yet).
+- Upstream logo, app icons and README screenshots/images (`assets/logo/`, `assets/screenshots/`, `apps/desktop/src-tauri/icons/`). Per upstream, a fork that publishes the app must replace them with its own logo and icons (the app still uses the upstream logo and icons for now; to be replaced).
 - Game art (header illustrations, character stickers, category and item icons, nation sigils) and game data, copyright HoYoverse.
 - Third-party components and fonts, see [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
 

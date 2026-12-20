@@ -6,6 +6,22 @@
 
 > 非官方工具，与米哈游无关；游戏美术、图标与游戏数据的版权归米哈游所有，仅供个人学习交流。
 
+## 截图
+
+![报告封面：起始/截止时间、区间与增减统计](assets/screenshots/travel-log/report-cover.jpg)
+
+![报告概览：变化之最（收获 / 消耗 TOP5）与养成与活动（角色、好感、武器、圣遗物、探索、声望、成就、任务）](assets/screenshots/travel-log/report-overview.jpg)
+
+![分类卡片：货币（官方底纹图标与增减）](assets/screenshots/travel-log/report-currency.jpg)
+
+点击「查看详情」可展开的明细：
+
+![角色变化详情：头像、星级、技能与命座图标](assets/screenshots/travel-log/report-characters.jpg)
+
+![武器变化详情：官方底纹图标、星级与数量](assets/screenshots/travel-log/report-weapons.jpg)
+
+![新满级圣遗物详情：官方底纹图标、部位、主副属性、词条数与命中次数](assets/screenshots/travel-log/report-artifacts.jpg)
+
 ## 旅行日志（本 fork 的新增与改动）
 
 - **一键生成旅行日志**：在「旅行日志」页选好起点/终点快照（默认两天的当日首次），一次产出到桌面并在浏览器打开（文件名末尾带生成账号的 UID，快照没有 UID 时省略）：
@@ -70,7 +86,7 @@ cargo build --release --features custom-protocol --manifest-path apps/desktop/sr
 
 代码以 [MIT](LICENSE) 许可证发布（上游版权归 Capybara_sea 所有）。以下内容不在 MIT 范围内：
 
-- 上游的 logo、应用图标与 README 截图/图片（`assets/logo/`、`assets/screenshots/`、`apps/desktop/src-tauri/icons/`）；按上游要求，公开发布程序前需换成自己的 logo 与图标（当前为私有开发仓库，尚未替换）。
+- 上游的 logo、应用图标与 README 截图/图片（`assets/logo/`、`assets/screenshots/`、`apps/desktop/src-tauri/icons/`）；按上游要求，fork 发布程序前须换成自己的 logo 与图标（目前程序图标与界面 logo 仍沿用上游图标，待替换）。
 - 游戏美术（报告里的页头插画、角色贴纸、类别图标、物品图标、国家徽记等）与游戏数据，版权归米哈游所有。
 - 第三方组件与字体，见 [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md)。
 
