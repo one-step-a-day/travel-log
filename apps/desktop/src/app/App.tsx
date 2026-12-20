@@ -2,7 +2,6 @@
 // Copyright (c) 2026 Capybara_sea
 
 import { ToastProvider } from "@heroui/react"
-import { LogoWarmUp } from "@/components/brand/AnimatedLogo"
 import { AboutPage } from "@/features/about/AboutPage"
 import { UpdateToasts } from "@/features/about/UpdateToasts"
 import { WhatsNewDialog } from "@/features/about/WhatsNewDialog"
@@ -65,7 +64,6 @@ export function App() {
       <SyncEvents />
       <WishEvents />
       <IconPrefetch />
-      <LogoWarmUp />
     </>
   )
 }

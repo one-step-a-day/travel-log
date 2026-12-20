@@ -1,3 +1,5 @@
+<p align="center"><img src="assets/logo/logo-square.png" width="112" alt="旅行日志 Travel Log"></p>
+
 # 旅行日志（Moongazer 旅行日志 fork）
 
 [English](README.en.md)
@@ -86,7 +88,7 @@ cargo build --release --features custom-protocol --manifest-path apps/desktop/sr
 
 代码以 [MIT](LICENSE) 许可证发布（上游版权归 Capybara_sea 所有）。以下内容不在 MIT 范围内：
 
-- 上游的 logo、应用图标与 README 截图/图片（`assets/logo/`、`assets/screenshots/`、`apps/desktop/src-tauri/icons/`）；按上游要求，fork 发布程序前须换成自己的 logo 与图标（目前程序图标与界面 logo 仍沿用上游图标，待替换）。
+- 上游望月的 logo、应用图标与 README 宣传图不在 MIT 范围内：本 fork 已将其移除，改用旅行日志自己的 logo 与应用图标（`assets/logo/`、`apps/desktop/src-tauri/icons/`，为本 fork 原创，随代码以 MIT 发布；`assets/screenshots/travel-log/` 为旅行日志报告截图）。
 - 游戏美术（报告里的页头插画、角色贴纸、类别图标、物品图标、国家徽记等）与游戏数据，版权归米哈游所有。
 - 第三方组件与字体，见 [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md)。
 

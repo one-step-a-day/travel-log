@@ -243,15 +243,15 @@ pub fn write_text(root: &Path, frontend_dist: &Path, out: &Path) -> Result<()> {
     frontend.entries.sort_by(|a, b| a.name.cmp(&b.name));
 
     let license = fs::read_to_string(root.join("LICENSE")).context("reading LICENSE")?;
-    let mut s = format!("Moongazer\n\n{}\n\n", clean(&license));
+    let mut s = format!("Travel Log\n\n{}\n\n", clean(&license));
     s += &wrap(
-        "The Moongazer logo and app icons (assets/logo/, the icons generated from it and the \
-         logo shown in the app) are not covered by the MIT license above. All rights reserved.",
+        "The Travel Log logo and app icons (assets/logo/ and the icons generated from it) are \
+         original artwork for this fork, released under the MIT license above.",
         "",
     );
     s += "\n\nThird-party notices\n\n";
     s += &wrap(
-        "Moongazer contains the software and data below. Each entry names its license texts, \
+        "Travel Log contains the software and data below. Each entry names its license texts, \
          which follow at the end.",
         "",
     );

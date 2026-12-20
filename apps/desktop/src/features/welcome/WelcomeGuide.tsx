@@ -4,7 +4,7 @@
 import { AlertDialog, Button } from "@heroui/react"
 import { RefreshCw } from "lucide-react"
 import { useEffect, useState } from "react"
-import { AnimatedLogo } from "@/components/brand/AnimatedLogo"
+import { Logo } from "@/components/brand/Logo"
 import { StatusDot } from "@/components/StatusDot"
 import { TabFrame } from "@/components/TabFrame"
 import { ImportButton } from "@/features/overview/ImportButton"
@@ -135,7 +135,7 @@ function Lead({ children }: { children: string }) {
 function Welcome() {
   return (
     <>
-      <AnimatedLogo className="mx-auto mt-2 mb-6 size-28 flex-none" />
+      <Logo className="mx-auto mt-2 mb-6 size-28 flex-none" />
       <Lead>{t.intro}</Lead>
       <LanguageRow />
     </>

@@ -13,13 +13,16 @@ use anyhow::{Context, Result};
 use crate::util;
 
 const ICON_DIR: &str = "apps/desktop/src-tauri/icons";
-/// Referenced by tauri.conf.json (bundle.icon) or used as the window icon.
-const KEEP: [&str; 5] = [
+/// Referenced by tauri.conf.json (bundle.icon, installerIcon, sidebarImage) or
+/// used as the window icon. The installer sidebar is a hand-made image, not
+/// generated from the source, so it is kept as it is.
+const KEEP: [&str; 6] = [
     "32x32.png",
     "128x128.png",
     "128x128@2x.png",
     "icon.ico",
     "icon.png",
+    "installer-sidebar.bmp",
 ];
 
 pub fn run(root: &Path, source: &str) -> Result<()> {

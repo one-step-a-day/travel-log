@@ -66,7 +66,7 @@ const licenseGroups: Record<string, string> = {
 
 export const zh = {
   appName: "旅行日志",
-  appNameLatin: "Moongazer Bagstat",
+  appNameLatin: "Travel Log",
   devBuild: "开发版",
   testBuild: "测试版",
   /** A failure and its reason, joined by the language's colon. */

@@ -1,3 +1,5 @@
+<p align="center"><img src="assets/logo/logo-square.png" width="112" alt="Travel Log"></p>
+
 # Travel Log (Moongazer travel-log fork)
 
 [简体中文](README.md)
@@ -86,7 +88,7 @@ cargo build --release --features custom-protocol --manifest-path apps/desktop/sr
 
 Code is released under [MIT](LICENSE) (upstream copyright Capybara_sea). The following are not covered by MIT:
 
-- Upstream logo, app icons and README screenshots/images (`assets/logo/`, `assets/screenshots/`, `apps/desktop/src-tauri/icons/`). Per upstream, a fork that publishes the app must replace them with its own logo and icons (the app still uses the upstream logo and icons for now; to be replaced).
+- Upstream Moongazer's logo, app icons and README promo images are not covered by MIT: this fork removed them and uses Travel Log's own logo and app icons (`assets/logo/`, `apps/desktop/src-tauri/icons/`), original to this fork and released under MIT with the code (`assets/screenshots/travel-log/` holds Travel Log report screenshots).
 - Game art (header illustrations, character stickers, category and item icons, nation sigils) and game data, copyright HoYoverse.
 - Third-party components and fonts, see [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
 

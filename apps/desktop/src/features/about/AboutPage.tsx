@@ -13,7 +13,7 @@ import {
   Users,
 } from "lucide-react"
 import { type ReactNode, useState } from "react"
-import { AnimatedLogo } from "@/components/brand/AnimatedLogo"
+import { Logo } from "@/components/brand/Logo"
 import { CopyLink } from "@/components/CopyLink"
 import { Notice } from "@/components/Notice"
 import { Panel } from "@/components/Panel"
@@ -57,7 +57,7 @@ function About() {
         aria-label={text.appName}
         className="flex-row flex-wrap items-center gap-6 rounded-[18px] px-6 py-5.5"
       >
-        <AnimatedLogo className="size-32 flex-none" />
+        <Logo className="size-32 flex-none" />
         <div className="flex min-w-0 flex-[1_1_280px] flex-col gap-2.5">
           <div className="flex flex-col gap-0.5">
             <h1 className="font-semibold text-2xl leading-[1.3] tracking-[0.04em]">

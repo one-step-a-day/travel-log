@@ -3,7 +3,7 @@
 
 import { Button } from "@heroui/react"
 import { RefreshCw } from "lucide-react"
-import { AnimatedLogo } from "@/components/brand/AnimatedLogo"
+import { Logo } from "@/components/brand/Logo"
 import { Notice } from "@/components/Notice"
 import { StatusDot } from "@/components/StatusDot"
 import { useTip } from "@/components/Tip"
@@ -39,7 +39,7 @@ function Welcome() {
     // what is below it comes.
     <div className="mx-auto flex w-full max-w-[520px] flex-col gap-8 px-6 pt-[14vh] pb-6">
       <div className="flex flex-col items-center gap-5">
-        <AnimatedLogo className="size-32 flex-none" />
+        <Logo className="size-32 flex-none" />
         <h1 className="font-semibold text-2xl leading-[1.3] tracking-[0.04em]">{t.title}</h1>
         <p className="text-center text-[12px] text-muted leading-[2] tracking-[0.12em]">
           {text.about.letter.map(line => (
