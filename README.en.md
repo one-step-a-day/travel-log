@@ -31,7 +31,7 @@ A Windows desktop app forked from [Moongazer](https://github.com/Capybara-sea/mo
 
 ## Download and installation
 
-No prebuilt release yet. Once released, download the installer (setup.exe) or portable zip from this repository's Releases. If Windows SmartScreen appears on first run, confirm the file came from this repository's Releases before running it.
+Download the portable build from this repository's Releases: 旅行日志.exe is a single file, no installation needed. If Windows SmartScreen appears on first run, confirm the file came from this repository's Releases before running it.
 
 ## Before you start
 

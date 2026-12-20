@@ -31,7 +31,7 @@
 
 ## 下载与安装
 
-尚未发布预编译版本。发布后可从本仓库的 Releases 下载安装版（setup.exe）或便携版（zip）；第一次运行若出现 Windows SmartScreen 提示，请确认文件来自本仓库的 Releases 后再运行。
+发布版可从本仓库的 Releases 下载：便携版（`旅行日志.exe`，单文件免安装，双击即用）。第一次运行若出现 Windows SmartScreen 提示，请确认文件来自本仓库的 Releases 后再运行。
 
 ## 使用前须知
 
