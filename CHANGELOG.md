@@ -6,6 +6,8 @@
 
 ## [Unreleased]
 
+## [1.0.2] - 2026-12-20
+
 ### 新增
 
 - 图标下载进度条：启动后的「提前下载图标」进行时，标题栏下方显示一条进度条（已完成 / 总数、进度条与百分比），设置页对应行也配上进度条；旅行日志页在图标尚未下载完时提示此时生成的报告会缺少尚未下载的图标（如角色头像、技能与命座图标），免得被当成故障。
@@ -666,7 +668,8 @@
 - 设置页、明暗主题、界面动效；游戏图标在第一次显示时下载。
 - 关于页：帮助与反馈、致谢和第三方许可。
 
-[unreleased]: https://github.com/one-step-a-day/travel-log/compare/v1.0.1...HEAD
+[unreleased]: https://github.com/one-step-a-day/travel-log/compare/v1.0.2...HEAD
+[1.0.2]: https://github.com/one-step-a-day/travel-log/compare/v1.0.1...v1.0.2
 [1.0.1]: https://github.com/one-step-a-day/travel-log/compare/v1.0.0...v1.0.1
 [1.0.0]: https://github.com/one-step-a-day/travel-log/compare/v0.7.1...v1.0.0
 [0.7.1]: https://github.com/Capybara-sea/moongazer/compare/v0.7.0...v0.7.1

@@ -8,6 +8,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.0.2] - 2026-12-20
+
 ### Added
 
 - Icon download progress: while icons are downloaded ahead after startup, a strip under the title bar shows the count done, a progress bar and the percentage, and the matching settings row carries a bar too; the Travel Log page notes while icons are still downloading that a report written now would miss the icons not in yet (character avatars, talent and constellation icons), so it is not taken for a fault.
@@ -795,7 +797,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - About page with help and feedback, acknowledgments and third-party
   licenses.
 
-[unreleased]: https://github.com/one-step-a-day/travel-log/compare/v1.0.1...HEAD
+[unreleased]: https://github.com/one-step-a-day/travel-log/compare/v1.0.2...HEAD
+[1.0.2]: https://github.com/one-step-a-day/travel-log/compare/v1.0.1...v1.0.2
 [1.0.1]: https://github.com/one-step-a-day/travel-log/compare/v1.0.0...v1.0.1
 [1.0.0]: https://github.com/one-step-a-day/travel-log/compare/v0.7.1...v1.0.0
 [0.7.1]: https://github.com/Capybara-sea/moongazer/compare/v0.7.0...v0.7.1
