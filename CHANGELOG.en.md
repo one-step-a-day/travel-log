@@ -8,6 +8,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- New app icon: a fan-made circular Paimon badge (cream background, warm gold ring, with Genshin Impact's triquetra motif); the window, tray and desktop icons, the installer sidebar art and the in-app logo all follow it, and the animated logo is replaced by the static badge. Paimon and the game art are copyright HoYoverse and used only for this non-commercial fan tool (see the third-party notices).
+- Rewrote the Chinese and English READMEs around real app and report screenshots with feature captions (10 showcase images), dropping upstream Moongazer's promo art and wording; the repository social preview is now the cream card with the triquetra watermark.
+
+### Fixed
+
+- The portable zip is now named in ASCII (`TravelLog_<version>_x64-portable.zip`) so GitHub Releases keeps the file name instead of dropping non-ASCII characters.
+
 ## [1.0.0] - 2026-12-20
 
 ### Added
