@@ -32,9 +32,13 @@ const RULE_NAMES = [
 ]
 
 type Held = { takenAt: number; materials: Record<string, number> }
+// The fixture is a snapshot export that is not part of this repository: point
+// BAGSTAT_SNAPSHOTS at one to run these checks; without it the suite is skipped.
 const path = process.env.BAGSTAT_SNAPSHOTS
-if (path === undefined) throw new Error("set BAGSTAT_SNAPSHOTS to the snapshots path")
-const snapshots = JSON.parse(readFileSync(path, "utf8")) as Record<string, Held>
+const snapshots = (path === undefined ? {} : JSON.parse(readFileSync(path, "utf8"))) as Record<
+  string,
+  Held
+>
 
 /** The display name the generated table keys on; the key stands in when absent. */
 const nameOf = (key: string): string => {
@@ -75,70 +79,73 @@ const judged = KEY_ORDER.map(key => ({
   }),
 }))
 
-describe("every material of the snapshots the page is built against", () => {
-  it("is judged once, with a section and a known rule", () => {
-    expect(KEY_ORDER.length).toBeGreaterThan(1500)
-    for (const { key, hit } of judged) {
-      // A judgement is a section, always: the fallback is `unsorted`, never a gap.
-      expect(typeof hit.section, key).toBe("string")
-      if (hit.source !== undefined) expect(RULE_NAMES, key).toContain(hit.source)
-    }
-  })
-
-  it("places every material, and leaves none unplaced", () => {
-    // An excluded kind is dropped from the report by design; it is not unplaced.
-    const unplaced = judged
-      .filter(({ hit }) => hit.section === UNSORTED && hit.source !== "excluded")
-      .map(({ key }) => `${key} ${nameOf(key)}`)
-    expect(unplaced).toEqual([])
-  })
-
-  it("shows no section the page has no chip for", () => {
-    const known = new Set<string>([...BAGSTAT_SECTIONS, UNSORTED])
-    const unknown = judged
-      .filter(({ hit }) => !known.has(hit.section))
-      .map(({ key, hit }) => `${key} ${nameOf(key)}: ${hit.section}`)
-    expect(unknown).toEqual([])
-  })
-
-  it("files every cooked dish as a dish, whatever its id says", () => {
-    // ★ The id range alone misfiles: four cooked dishes sit below 108000, beside
-    //   the raw food, and showed up in the report's ingredient group. A cooked
-    //   dish carries a quality prefix; a raw ingredient never does. This runs
-    //   the rule over every food-typed material the bundled data names.
-    //
-    // A quality prefix alone is not the test: the game also names quest items
-    // 奇怪的纸条 / 奇怪的石头. Only a food-typed item with the prefix is a dish.
-    const foodTypeWord = "食物"
-    const foods = Object.entries(materialNames).filter(([, entry]) => {
-      const text = entry.type === undefined ? undefined : materialTypes[entry.type]?.name
-      return text === foodTypeWord
+describe.skipIf(path === undefined)(
+  "every material of the snapshots the page is built against",
+  () => {
+    it("is judged once, with a section and a known rule", () => {
+      expect(KEY_ORDER.length).toBeGreaterThan(1500)
+      for (const { key, hit } of judged) {
+        // A judgement is a section, always: the fallback is `unsorted`, never a gap.
+        expect(typeof hit.section, key).toBe("string")
+        if (hit.source !== undefined) expect(RULE_NAMES, key).toContain(hit.source)
+      }
     })
-    const seasoned = foods.filter(([, entry]) => isSeasoned(entry.name))
-    expect(seasoned.length).toBeGreaterThan(500)
 
-    const misfiled = seasoned.filter(([key, entry]) => {
-      const typeText = entry.type === undefined ? undefined : materialTypes[entry.type]?.name
-      const hit = sectionOf({
-        key,
-        name: entry.name,
-        type: typeText,
-        id: entry.id,
-        sectionMap: BAG_STAT_SECTIONS,
-        chefMap: CHEF_DISHES,
-        rules: BAG_STAT_RULES,
+    it("places every material, and leaves none unplaced", () => {
+      // An excluded kind is dropped from the report by design; it is not unplaced.
+      const unplaced = judged
+        .filter(({ hit }) => hit.section === UNSORTED && hit.source !== "excluded")
+        .map(({ key }) => `${key} ${nameOf(key)}`)
+      expect(unplaced).toEqual([])
+    })
+
+    it("shows no section the page has no chip for", () => {
+      const known = new Set<string>([...BAGSTAT_SECTIONS, UNSORTED])
+      const unknown = judged
+        .filter(({ hit }) => !known.has(hit.section))
+        .map(({ key, hit }) => `${key} ${nameOf(key)}: ${hit.section}`)
+      expect(unknown).toEqual([])
+    })
+
+    it("files every cooked dish as a dish, whatever its id says", () => {
+      // ★ The id range alone misfiles: four cooked dishes sit below 108000, beside
+      //   the raw food, and showed up in the report's ingredient group. A cooked
+      //   dish carries a quality prefix; a raw ingredient never does. This runs
+      //   the rule over every food-typed material the bundled data names.
+      //
+      // A quality prefix alone is not the test: the game also names quest items
+      // 奇怪的纸条 / 奇怪的石头. Only a food-typed item with the prefix is a dish.
+      const foodTypeWord = "食物"
+      const foods = Object.entries(materialNames).filter(([, entry]) => {
+        const text = entry.type === undefined ? undefined : materialTypes[entry.type]?.name
+        return text === foodTypeWord
       })
-      // A chef's speciality is its own section, which is a dish too.
-      return hit.section !== "dish" && hit.section !== "chefDish"
-    })
-    expect(misfiled.map(([key]) => `${key} ${nameOf(key)}`)).toEqual([])
-  })
+      const seasoned = foods.filter(([, entry]) => isSeasoned(entry.name))
+      expect(seasoned.length).toBeGreaterThan(500)
 
-  it("carries every section the icon library's taxonomy has", () => {
-    // The library's own split, in this report's keys: the three ascension
-    // families apart, so a drop can say whether it feeds a character, a weapon
-    // or an artifact. A section falling out of the list fails this.
-    const required: BagStatSection[] = ["charDevelop", "weaponDevelop", "artifactDevelop"]
-    for (const section of required) expect(BAGSTAT_SECTIONS).toContain(section)
-  })
-})
+      const misfiled = seasoned.filter(([key, entry]) => {
+        const typeText = entry.type === undefined ? undefined : materialTypes[entry.type]?.name
+        const hit = sectionOf({
+          key,
+          name: entry.name,
+          type: typeText,
+          id: entry.id,
+          sectionMap: BAG_STAT_SECTIONS,
+          chefMap: CHEF_DISHES,
+          rules: BAG_STAT_RULES,
+        })
+        // A chef's speciality is its own section, which is a dish too.
+        return hit.section !== "dish" && hit.section !== "chefDish"
+      })
+      expect(misfiled.map(([key]) => `${key} ${nameOf(key)}`)).toEqual([])
+    })
+
+    it("carries every section the icon library's taxonomy has", () => {
+      // The library's own split, in this report's keys: the three ascension
+      // families apart, so a drop can say whether it feeds a character, a weapon
+      // or an artifact. A section falling out of the list fails this.
+      const required: BagStatSection[] = ["charDevelop", "weaponDevelop", "artifactDevelop"]
+      for (const section of required) expect(BAGSTAT_SECTIONS).toContain(section)
+    })
+  },
+)

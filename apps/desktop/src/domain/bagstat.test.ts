@@ -4,6 +4,7 @@
 import { readFileSync } from "node:fs"
 import { describe, expect, it } from "vitest"
 import { collection, names } from "@/domain/gameData"
+import namesTable from "@/generated/names.json"
 import {
   BAGSTAT_SECTIONS,
   type BagStatRules,
@@ -14,10 +15,15 @@ import {
 } from "./bagstat"
 import { CHEF_DISHES } from "./names"
 
-/** The texts the rules match; the data generator keeps them, since this file may hold none. */
-const rulesPath = process.env.BAGSTAT_RULES
-if (rulesPath === undefined) throw new Error("set BAGSTAT_RULES to the rules path")
-const rules = JSON.parse(readFileSync(rulesPath, "utf8")).bagStatRules as BagStatRules
+/**
+ * The texts the rules match: the generated table carries them, and may hold
+ * none here; BAGSTAT_RULES names another table to test, when set.
+ */
+const rules = (
+  process.env.BAGSTAT_RULES === undefined
+    ? namesTable
+    : JSON.parse(readFileSync(process.env.BAGSTAT_RULES, "utf8"))
+).bagStatRules as BagStatRules
 
 /**
  * The chain's rules, checked one at a time and in the order they must run.

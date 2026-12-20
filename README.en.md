@@ -31,7 +31,7 @@ A Windows desktop app forked from [Moongazer](https://github.com/Capybara-sea/mo
 
 ## Download and installation
 
-Download the portable build from this repository's Releases: 旅行日志.exe is a single file, no installation needed. If Windows SmartScreen appears on first run, confirm the file came from this repository's Releases before running it.
+Download the portable zip (`TravelLog_<version>_x64-portable.zip`) from this repository's Releases: unzip it and run 旅行日志.exe inside (a single file, no installation needed). If Windows SmartScreen appears on first run, confirm the file came from this repository's Releases before running it.
 
 ## Before you start
 
@@ -56,7 +56,7 @@ cargo build --release --features custom-protocol --manifest-path apps/desktop/sr
 - Release builds must pass `--features custom-protocol`; without it the exe runs in dev mode.
 - `apps/desktop/src/generated/`, `tools/datagen/.cache/` and `capture-pack/` are not in git. `cargo xtask gen-data` builds the first from pinned public game-data repositories on GitHub (needs network); `cargo xtask pack` builds the capture pack for auto sync.
 - The capture crates `teyvat.me-capture` are fetched by Cargo from GitHub at tag `v1.18.11` (see root `Cargo.toml`).
-- Data-driven tests need the `BAGSTAT_SNAPSHOTS` and `BAGSTAT_RULES` fixture variables; the repository contains no real account data.
+- Data-driven page tests are skipped by default (the repository contains no real account snapshots); set `BAGSTAT_SNAPSHOTS` to a snapshot fixture to run them. `BAGSTAT_RULES` is optional and defaults to `bagStatRules` in the generated table.
 
 ## Acknowledgments
 

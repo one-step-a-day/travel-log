@@ -31,7 +31,7 @@
 
 ## 下载与安装
 
-发布版可从本仓库的 Releases 下载：便携版（`旅行日志.exe`，单文件免安装，双击即用）。第一次运行若出现 Windows SmartScreen 提示，请确认文件来自本仓库的 Releases 后再运行。
+发布版可从本仓库的 Releases 下载便携版 `TravelLog_版本号_x64-portable.zip`：解压后运行其中的 `旅行日志.exe`（单文件免安装，双击即用）。第一次运行若出现 Windows SmartScreen 提示，请确认文件来自本仓库的 Releases 后再运行。
 
 ## 使用前须知
 
@@ -56,7 +56,7 @@ cargo build --release --features custom-protocol --manifest-path apps/desktop/sr
 - 发布构建必须带 `--features custom-protocol`，否则得到的是开发模式 exe。
 - `apps/desktop/src/generated/`、`tools/datagen/.cache/`、`capture-pack/` 不入库：前者由 `cargo xtask gen-data` 从 GitHub 上锁定版本的公开游戏数据仓库生成（需要联网），`cargo xtask pack` 用于生成自动同步的抓包数据包。
 - 抓包依赖 `teyvat.me-capture` 由 Cargo 按 tag `v1.18.13` 从 GitHub 拉取（见根 `Cargo.toml`）。
-- 本地测试数据驱动的用例需要 `BAGSTAT_SNAPSHOTS`、`BAGSTAT_RULES` 两个 fixture 环境变量（仓库不含真实账号数据）。
+- 数据驱动的整页测试默认跳过（仓库不含真实账号快照）：设 `BAGSTAT_SNAPSHOTS` 指向一份快照夹具 JSON 即可运行；`BAGSTAT_RULES` 可选，默认读取生成数据表里的 `bagStatRules`。
 
 ## 致谢
 
