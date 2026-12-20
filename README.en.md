@@ -120,7 +120,7 @@ cargo build --release --features custom-protocol --manifest-path apps/desktop/sr
 
 Code is released under [MIT](LICENSE) (upstream copyright Capybara_sea). The following are not covered by MIT:
 
-- Upstream Moongazer's logo, app icons and README promo images are not covered by MIT: this fork removed them and uses Travel Log's own logo and app icons (`assets/logo/`, `apps/desktop/src-tauri/icons/`), original to this fork and released under MIT with the code (`assets/screenshots/travel-log/` holds Travel Log report screenshots and showcase graphics).
+- Upstream Moongazer's logo, app icons and README promo images are not covered by MIT and were removed from this fork. The current app icon is a fan-made illustration of Paimon, a character from Genshin Impact (`assets/logo/`, `apps/desktop/src-tauri/icons/`); Paimon and the game art are copyright HoYoverse and used only for this non-commercial fan tool. `assets/screenshots/travel-log/` holds Travel Log report screenshots and showcase graphics.
 - Game art (header illustrations, character stickers, category and item icons, nation sigils) and game art in the screenshots, copyright HoYoverse.
 - Third-party components and fonts, see [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
 

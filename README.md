@@ -120,7 +120,7 @@ cargo build --release --features custom-protocol --manifest-path apps/desktop/sr
 
 代码以 [MIT](LICENSE) 许可证发布（上游版权归 Capybara_sea 所有）。以下内容不在 MIT 范围内：
 
-- 上游望月的 logo、应用图标与 README 宣传图不在 MIT 范围内：本 fork 已将其移除，改用旅行日志自己的 logo 与应用图标（`assets/logo/`、`apps/desktop/src-tauri/icons/`，为本 fork 原创，随代码以 MIT 发布；`assets/screenshots/travel-log/` 为旅行日志报告截图与展示图）。
+- 上游望月的 logo、应用图标与 README 宣传图不在 MIT 范围内，本 fork 已将其移除；现行应用图标为同人绘制的《原神》角色派蒙形象（`assets/logo/`、`apps/desktop/src-tauri/icons/`），派蒙及游戏美术的版权归米哈游所有，仅用于这个非商业的同人工具；`assets/screenshots/travel-log/` 为旅行日志报告截图与展示图。
 - 游戏美术（报告里的页头插画、角色贴纸、类别图标、物品图标、国家徽记等）与游戏数据，版权归米哈游所有。
 - 第三方组件与字体，见 [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md)。
 
