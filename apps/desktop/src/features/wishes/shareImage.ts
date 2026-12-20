@@ -3,7 +3,7 @@
 
 /** The share image: the picked pools' cards as the page shows them, in its language and either theme. */
 
-import logoUrl from "@logo/icon.svg?url"
+import logoUrl from "@logo/icon.png?url"
 import { lang, text } from "@/i18n"
 import { iconUrl } from "@/lib/iconUrl"
 import type { CardView } from "@/stores/poolCardStore"

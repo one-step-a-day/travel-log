@@ -1,15 +1,8 @@
 /* SPDX-License-Identifier: MIT */
 /* Copyright (c) 2026 Capybara_sea */
 
-/* The inline logo fills its wrapper; the drawing is in assets/logo/logo.svg. */
+/* The logo image fills its wrapper; the artwork is assets/logo/icon.png. */
 .brand-logo {
   display: block;
-}
-
-/* margin: HeroUI buttons give every svg inside them margins and a size. */
-.brand-logo > svg {
-  display: block;
-  width: 100%;
-  height: 100%;
-  margin: 0;
+  object-fit: contain;
 }

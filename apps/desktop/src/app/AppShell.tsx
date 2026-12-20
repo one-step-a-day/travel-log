@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Capybara_sea
 
-import iconUrl from "@logo/icon.svg?url"
+import iconUrl from "@logo/icon.png?url"
 import {
   Backpack,
   ClipboardList,

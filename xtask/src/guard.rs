@@ -889,7 +889,7 @@ mod tests {
             ".editorconfig",
             ".gitignore",
             "apps/desktop/src-tauri/icons/icon.ico",
-            "assets/logo/logo.svg",
+            "assets/logo/icon.png",
             "assets/screenshots/overview.webp",
             "apps/desktop/src/game-database.ts",
             "keyboard.rs",

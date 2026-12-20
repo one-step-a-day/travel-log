@@ -1,4 +1,4 @@
-<p align="center"><img src="assets/logo/logo-square.png" width="112" alt="旅行日志 Travel Log"></p>
+<p align="center"><img src="assets/logo/icon.png" width="112" alt="旅行日志 Travel Log"></p>
 
 # 旅行日志（Moongazer 旅行日志 fork）
 

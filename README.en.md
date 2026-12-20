@@ -1,4 +1,4 @@
-<p align="center"><img src="assets/logo/logo-square.png" width="112" alt="Travel Log"></p>
+<p align="center"><img src="assets/logo/icon.png" width="112" alt="Travel Log"></p>
 
 # Travel Log (Moongazer travel-log fork)
 
