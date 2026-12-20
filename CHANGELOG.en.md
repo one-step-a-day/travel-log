@@ -8,6 +8,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.0.1] - 2026-12-20
+
 ### Changed
 
 - New app icon: a fan-made circular Paimon badge (cream background, warm gold ring, with Genshin Impact's triquetra motif); the window, tray and desktop icons, the installer sidebar art and the in-app logo all follow it, and the animated logo is replaced by the static badge. Paimon and the game art are copyright HoYoverse and used only for this non-commercial fan tool (see the third-party notices).
@@ -789,7 +791,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - About page with help and feedback, acknowledgments and third-party
   licenses.
 
-[unreleased]: https://github.com/one-step-a-day/travel-log/compare/v1.0.0...HEAD
+[unreleased]: https://github.com/one-step-a-day/travel-log/compare/v1.0.1...HEAD
+[1.0.1]: https://github.com/one-step-a-day/travel-log/compare/v1.0.0...v1.0.1
 [1.0.0]: https://github.com/one-step-a-day/travel-log/compare/v0.7.1...v1.0.0
 [0.7.1]: https://github.com/Capybara-sea/moongazer/compare/v0.7.0...v0.7.1
 [0.7.0]: https://github.com/Capybara-sea/moongazer/compare/v0.6.9...v0.7.0

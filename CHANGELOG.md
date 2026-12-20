@@ -6,6 +6,8 @@
 
 ## [Unreleased]
 
+## [1.0.1] - 2026-12-20
+
 ### 变更
 
 - 换用全新应用图标：同人绘制的派蒙圆形徽章（奶油底色、暖金描边，配原神标志性的凯尔特三角纹样），窗口、托盘、桌面程序图标、安装包侧栏插画与界面内 logo 一并更新；界面里原来的动态 logo 换成静态徽章。派蒙与游戏美术的版权归米哈游所有，仅用于这个非商业同人工具（详见第三方声明）。
@@ -660,7 +662,8 @@
 - 设置页、明暗主题、界面动效；游戏图标在第一次显示时下载。
 - 关于页：帮助与反馈、致谢和第三方许可。
 
-[unreleased]: https://github.com/one-step-a-day/travel-log/compare/v1.0.0...HEAD
+[unreleased]: https://github.com/one-step-a-day/travel-log/compare/v1.0.1...HEAD
+[1.0.1]: https://github.com/one-step-a-day/travel-log/compare/v1.0.0...v1.0.1
 [1.0.0]: https://github.com/one-step-a-day/travel-log/compare/v0.7.1...v1.0.0
 [0.7.1]: https://github.com/Capybara-sea/moongazer/compare/v0.7.0...v0.7.1
 [0.7.0]: https://github.com/Capybara-sea/moongazer/compare/v0.6.9...v0.7.0
