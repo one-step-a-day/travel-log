@@ -22,13 +22,13 @@ Windows 10/11（64 位）· 免费 · 简体中文 / English 界面 · 非官方
 
 ## 功能
 
-<img src="assets/screenshots/travel-log/zh/features.webp" alt="旅行日志新增：一键生成旅行日志、官方底纹图标、探索与供奉、圣遗物详情、变化之最 TOP5、快照导出与导入">
+<img src="assets/screenshots/travel-log/zh/features.webp" alt="旅行日志新增：一键生成旅行日志、探索与供奉、圣遗物详情、变化之最 TOP5、快照导出与导入">
 
 <img src="assets/screenshots/travel-log/zh/features-upstream.webp" alt="上游已有功能：自动同步、总览、角色与背包、收集、祈愿与规划、界面与隐私">
 
 <img src="assets/screenshots/travel-log/zh/feature-report.webp" alt="报告总览：变化之最 TOP5、养成与活动、折叠与展开">
 
-<img src="assets/screenshots/travel-log/zh/feature-artifacts.webp" alt="圣遗物与武器：官方底纹图标与星级、词条总数与强化命中次数、新获得数量与等级">
+<img src="assets/screenshots/travel-log/zh/feature-artifacts.webp" alt="圣遗物与武器：新满级圣遗物与新增武器、词条总数与强化命中次数、新获得数量与等级">
 
 <img src="assets/screenshots/travel-log/zh/feature-explore.webp" alt="探索 · 供奉 · 声望：供奉升级带专属徽记图标、区域探索与供奉归入同一国家胶囊、声望只记真实变化">
 
@@ -43,10 +43,9 @@ Windows 10/11（64 位）· 免费 · 简体中文 / English 界面 · 非官方
   - `旅行日志_起_止_UID.html`（网页版旅行日志）；
   - `旅行日志表_起_止_UID.xlsx`（日期主表、完整变化、全部物品、说明 4 个工作表）；
   - `分类段_起_止_UID/`（每个大类一张 3 倍截图，另附整页预览）。
-- **内置图标**：`官方底纹图标库` 的 材料 + 料理 + 武器 + 圣遗物 共 3849 张转为 128px WebP 打包进 exe，报告按物品全名精确匹配（武器与圣遗物的详情卡片用带星级底纹的官方图标），缺图时回退到程序自己的图标缓存。
 - **探索与供奉**：报告「养成与活动」的「探索」一行除各区域探索度外，还会列出期间升级的供奉体系（三界路飨祭、祀珑典仪、摹忆中枢、影域解析装置、聚所等），每个供奉名前带该供奉自己的徽记图标；区域与供奉按所属国家归组进同一枚大胶囊，胶囊外左侧挂着放大的该国国家徽记；总览「地区探索」里空之神殿的探索度并入蒙德，其供奉「摹忆中枢」与至冬的「影域解析装置」也各归入所在国家的格子（声望仍按各国原本的城市声望显示）。
 - **变化之最与养成与活动**：总览「变化之最」按变化量列出收获最多 / 消耗最多 TOP5；「养成与活动」的每一行以标签排布（角色、好感、武器、圣遗物、探索、声望、成就、任务），超过 6 项先折叠、点「展开其余 N 项」再展开；声望与供奉的读数只记真实变化，读数回落的异常读取会被忽略。
-- **圣遗物详情**：新满级圣遗物用官方底纹图标，显示部位、主副属性与总「词条 N 次」，强化命中的副词条带胶囊并标出命中次数。
+- **圣遗物详情**：新满级圣遗物显示部位、主副属性与总「词条 N 次」，强化命中的副词条带胶囊并标出命中次数。
 - **页头背景**：18 张 `周年拾光册` 插画重裁后打包进 exe，每生成一次轮换下一张，画面聚焦在人物所在的视觉焦点。
 - **字体选择**：报告工具栏的字体下拉会读取本机已安装的字体（Windows 用 DirectWrite 枚举），也可选「最常使用」自动使用生成次数最多的字体；字体只按名字引用、从不打包，看报告的电脑装了才生效。
 - **保留天数提示**：最大保存天数选有限天数时，下拉旁的备注图标悬停提示「超过最近 N 天的将被删除」，选「一直保存」时不显示。
@@ -70,15 +69,15 @@ Windows 10/11（64 位）· 免费 · 简体中文 / English 界面 · 非官方
 
 ![报告概览：变化之最（收获 / 消耗 TOP5）与养成与活动（角色、好感、武器、圣遗物、探索、声望、成就、任务）](assets/screenshots/travel-log/report-overview.jpg)
 
-![分类卡片：货币（官方底纹图标与增减）](assets/screenshots/travel-log/report-currency.jpg)
+![分类卡片：货币（物品图标与增减）](assets/screenshots/travel-log/report-currency.jpg)
 
 点击「查看详情」可展开的明细：
 
 ![角色变化详情：头像、星级、技能与命座图标](assets/screenshots/travel-log/report-characters.jpg)
 
-![武器变化详情：官方底纹图标、星级与数量](assets/screenshots/travel-log/report-weapons.jpg)
+![武器变化详情：星级、数量与图标](assets/screenshots/travel-log/report-weapons.jpg)
 
-![新满级圣遗物详情：官方底纹图标、部位、主副属性、词条数与命中次数](assets/screenshots/travel-log/report-artifacts.jpg)
+![新满级圣遗物详情：部位、主副属性、词条数与命中次数](assets/screenshots/travel-log/report-artifacts.jpg)
 
 ## 使用前须知
 

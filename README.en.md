@@ -22,13 +22,13 @@ An independent fork of [Moongazer](https://github.com/Capybara-sea/moongazer) ·
 
 ## Features
 
-<img src="assets/screenshots/travel-log/en/features.webp" alt="What this fork adds: one-click travel log, official plate icons, exploration &amp; offerings, artifact details, top 5 changes, snapshot export &amp; import">
+<img src="assets/screenshots/travel-log/en/features.webp" alt="What this fork adds: one-click travel log, exploration &amp; offerings, artifact details, top 5 changes, snapshot export &amp; import">
 
 <img src="assets/screenshots/travel-log/en/features-upstream.webp" alt="Already built into Moongazer: auto sync, overview, characters &amp; bag, collection, wishes &amp; planner, UI &amp; privacy">
 
 <img src="assets/screenshots/travel-log/en/feature-report.webp" alt="Report overview: top 5 changes, growth &amp; activity, fold &amp; expand">
 
-<img src="assets/screenshots/travel-log/en/feature-artifacts.webp" alt="Artifacts &amp; weapons: official rarity-plate icons and star ratings, total rolls and per-substat upgrade hits, new copies and levels">
+<img src="assets/screenshots/travel-log/en/feature-artifacts.webp" alt="Artifacts &amp; weapons: newly maxed artifacts and new weapons, total rolls and per-substat upgrade hits, new copies and levels">
 
 <img src="assets/screenshots/travel-log/en/feature-explore.webp" alt="Exploration · offerings · reputation: offering upgrades carry their own emblem icon, areas and offerings sit in one nation capsule, reputation only records real changes">
 
@@ -43,10 +43,9 @@ An independent fork of [Moongazer](https://github.com/Capybara-sea/moongazer) ·
   - `旅行日志_<start>_<end>_<uid>.html` (the web report);
   - `旅行日志表_<start>_<end>_<uid>.xlsx` (4 sheets: daily changes, all changes, all items, notes);
   - `分类段_<start>_<end>_<uid>/` (one 3x screenshot per section plus a full-page preview).
-- **Bundled icons**: 3849 WebP icons (128 px) built from the item library (materials + dishes + weapons + artifacts) into the exe, matched by full item name (weapon and artifact detail cards show the library's rarity-plate icons), falling back to the app's own icon cache when missing.
 - **Exploration and offerings**: the growth block's "Exploration" row lists each area whose share moved and the offering systems that leveled up in the span (Three Realms Gateway Offering, Rainjade Oblation, Memory Core, Shadow Realm Analyzer, the meeting points and so on), each offering behind its own emblem; areas and offerings are gathered by nation into the same big capsule whose nation sigil sits enlarged just outside it on the left. In the overview's Exploration card, the Firmament's Temple of Space counts toward Mondstadt — whose tile also lists its offering Memory Core — and Snezhnaya's tile lists the Shadow Realm Analyzer; reputation still shows each nation's own city reputation.
 - **Top changes and growth & activity**: the overview ranks the top five gains and spends by change amount; every growth row is laid out as tags (characters, friendship, weapons, artifacts, exploration, reputation, achievements, quests) and folds after six items behind "show remaining N"; reputation and offering readings only record real changes, and readings that drop back are ignored.
-- **Artifact details**: newly maxed artifacts use the official rarity plates, with slot, main and substats and total "rolls ×N"; boosted substats are capsules showing how many times they were hit.
+- **Artifact details**: newly maxed artifacts show slot, main and substats and total "rolls ×N"; boosted substats are capsules showing how many times they were hit.
 - **Header art**: 18 illustrations from the anniversary album recropped around their focal point and bundled into the exe; every export rotates to the next one.
 - **Font picker**: the report's font list is read from the fonts installed on this PC (DirectWrite on Windows). A "most used" choice picks the font that has written the most reports. Fonts are referenced by name only and never bundled.
 - **Retention hint**: when a finite keep-days limit is chosen, a note beside the picker explains on hover that snapshots older than N days are deleted; nothing is shown for "keep everything".
@@ -70,15 +69,15 @@ An independent fork of [Moongazer](https://github.com/Capybara-sea/moongazer) ·
 
 ![Overview: top changes (top five gains and spends) and growth & activity rows (characters, friendship, weapons, artifacts, exploration, reputation, achievements, quests)](assets/screenshots/travel-log/report-overview.jpg)
 
-![Section cards: currency with the official rarity-plate icons and deltas](assets/screenshots/travel-log/report-currency.jpg)
+![Section cards: currency with item icons and deltas](assets/screenshots/travel-log/report-currency.jpg)
 
 What the "view details" button opens:
 
 ![Character changes: avatars, star ratings, skill and constellation icons](assets/screenshots/travel-log/report-characters.jpg)
 
-![Weapon changes: official rarity-plate icons, star ratings and copy counts](assets/screenshots/travel-log/report-weapons.jpg)
+![Weapon changes: star ratings, copy counts and icons](assets/screenshots/travel-log/report-weapons.jpg)
 
-![Newly maxed artifacts: official plate icons, slot, main and substats, total rolls and substat hit counts](assets/screenshots/travel-log/report-artifacts.jpg)
+![Newly maxed artifacts: slot, main and substats, total rolls and substat hit counts](assets/screenshots/travel-log/report-artifacts.jpg)
 
 ## Before you start
 
