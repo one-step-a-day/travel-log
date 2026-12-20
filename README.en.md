@@ -1,14 +1,70 @@
-<p align="center"><img src="assets/logo/icon.png" width="112" alt="Travel Log"></p>
+<div align="center">
 
-# Travel Log (Moongazer travel-log fork)
+[简体中文](README.md) · **English**
 
-[简体中文](README.md)
+<a href="https://github.com/one-step-a-day/travel-log/releases/latest">
+<img src="assets/screenshots/travel-log/en/hero.webp" alt="Travel Log: pick two Genshin Impact account snapshots and generate your Travel Log report in one click.">
+</a>
 
-A Windows desktop app forked from [Moongazer](https://github.com/Capybara-sea/moongazer): it syncs snapshots of your Genshin Impact account and records characters, weapons, bag materials, achievements, Primogems and wishes. This fork adds a **Travel Log** page on top of the bag page: pick two snapshots and export a web page, an xlsx workbook and section images in one click.
+<a href="https://github.com/one-step-a-day/travel-log/releases/latest">
+<img src="assets/screenshots/travel-log/en/download.webp" width="220" alt="Download latest">
+</a>
 
-> Unofficial tool, not affiliated with HoYoverse. Game art, icons and game data belong to HoYoverse and are included for personal study only.
+Windows 10/11 (64-bit) · Free · Chinese / English UI · Unofficial tool
 
-## Screenshots
+An independent fork of [Moongazer](https://github.com/Capybara-sea/moongazer) · Unofficial tool, not affiliated with HoYoverse; game art, icons and game data belong to HoYoverse and are included for personal study only
+
+</div>
+
+## How it works
+
+<img src="assets/screenshots/travel-log/en/steps.webp" alt="Three steps: choose the start and end snapshots; click Generate my Travel Log!; view and share the report.">
+
+## Features
+
+<img src="assets/screenshots/travel-log/en/features.webp" alt="What this fork adds: one-click travel log, official plate icons, exploration &amp; offerings, artifact details, top 5 changes, snapshot export &amp; import">
+
+<img src="assets/screenshots/travel-log/en/features-upstream.webp" alt="Already built into Moongazer: auto sync, overview, characters &amp; bag, collection, wishes &amp; planner, UI &amp; privacy">
+
+<img src="assets/screenshots/travel-log/en/feature-report.webp" alt="Report overview: top 5 changes, growth &amp; activity, fold &amp; expand">
+
+<img src="assets/screenshots/travel-log/en/feature-artifacts.webp" alt="Artifacts &amp; weapons: official rarity-plate icons and star ratings, total rolls and per-substat upgrade hits, new copies and levels">
+
+<img src="assets/screenshots/travel-log/en/feature-explore.webp" alt="Exploration · offerings · reputation: offering upgrades carry their own emblem icon, areas and offerings sit in one nation capsule, reputation only records real changes">
+
+<img src="assets/screenshots/travel-log/en/feature-outputs.webp" alt="One run, three outputs: web page .html, xlsx workbook with 4 sheets, section images with one 3x long image per category">
+
+<details>
+<summary>Feature details</summary>
+
+### Travel Log (what this fork adds)
+
+- **One-click export**: on the Travel Log page choose the start and end snapshots (by default the first snapshot of each day); it writes to the Desktop and opens the page; file names end with the generating account's UID (omitted when the snapshot has none):
+  - `旅行日志_<start>_<end>_<uid>.html` (the web report);
+  - `旅行日志表_<start>_<end>_<uid>.xlsx` (4 sheets: daily changes, all changes, all items, notes);
+  - `分类段_<start>_<end>_<uid>/` (one 3x screenshot per section plus a full-page preview).
+- **Bundled icons**: 3849 WebP icons (128 px) built from the item library (materials + dishes + weapons + artifacts) into the exe, matched by full item name (weapon and artifact detail cards show the library's rarity-plate icons), falling back to the app's own icon cache when missing.
+- **Exploration and offerings**: the growth block's "Exploration" row lists each area whose share moved and the offering systems that leveled up in the span (Three Realms Gateway Offering, Rainjade Oblation, Memory Core, Shadow Realm Analyzer, the meeting points and so on), each offering behind its own emblem; areas and offerings are gathered by nation into the same big capsule whose nation sigil sits enlarged just outside it on the left. In the overview's Exploration card, the Firmament's Temple of Space counts toward Mondstadt — whose tile also lists its offering Memory Core — and Snezhnaya's tile lists the Shadow Realm Analyzer; reputation still shows each nation's own city reputation.
+- **Top changes and growth & activity**: the overview ranks the top five gains and spends by change amount; every growth row is laid out as tags (characters, friendship, weapons, artifacts, exploration, reputation, achievements, quests) and folds after six items behind "show remaining N"; reputation and offering readings only record real changes, and readings that drop back are ignored.
+- **Artifact details**: newly maxed artifacts use the official rarity plates, with slot, main and substats and total "rolls ×N"; boosted substats are capsules showing how many times they were hit.
+- **Header art**: 18 illustrations from the anniversary album recropped around their focal point and bundled into the exe; every export rotates to the next one.
+- **Font picker**: the report's font list is read from the fonts installed on this PC (DirectWrite on Windows). A "most used" choice picks the font that has written the most reports. Fonts are referenced by name only and never bundled.
+- **Retention hint**: when a finite keep-days limit is chosen, a note beside the picker explains on hover that snapshots older than N days are deleted; nothing is shown for "keep everything".
+- **Snapshot export and import**: on the Travel Log page, Export snapshots ticks any time points (the current span's ends by default) into a bundle file on the Desktop; Import snapshots first looks through the Desktop, Downloads and Documents for bundles, says so when there is none, and otherwise lists every time point (those already saved or past the keep-days limit are marked and cannot be ticked) to bring in with their original read times.
+- The page always groups by the author's 7 broad tabs; dates show the weekday; "active days" and the original author's name are removed.
+- **Auto update is disabled**: a local build with empty update endpoints and no update route / connection test in settings or welcome.
+
+### Features from upstream
+
+- **Auto sync**: reads game network traffic and saves snapshots (needs administrator rights).
+- **Overview / Characters / Weapons / Artifacts / Bag**: levels, talents, artifact scores and bag statistics per account.
+- **Collection**: cooking, furnishings, spincrystals, achievements and battle pass.
+- **Wishes and planner**: wish history, and materials / Mora needed to raise characters and weapons.
+- Chinese and English UI, light and dark themes; account data stays on this PC.
+
+</details>
+
+## Report screenshots
 
 ![Report cover: span, magnitude and change counts](assets/screenshots/travel-log/report-cover.jpg)
 
@@ -24,39 +80,16 @@ What the "view details" button opens:
 
 ![Newly maxed artifacts: official plate icons, slot, main and substats, total rolls and substat hit counts](assets/screenshots/travel-log/report-artifacts.jpg)
 
-## Travel Log (what this fork adds)
-
-- **One-click export**: on the Travel Log page choose the start and end snapshots (by default the first snapshot of each day); it writes to the Desktop and opens the page; file names end with the generating account's UID (omitted when the snapshot has none):
-  - `旅行日志_<start>_<end>_<uid>.html` (the web report);
-  - `旅行日志表_<start>_<end>_<uid>.xlsx` (4 sheets: daily changes, all changes, all items, notes);
-  - `分类段_<start>_<end>_<uid>/` (one 3x screenshot per section plus a full-page preview).
-- **Bundled icons**: 3849 WebP icons (128 px) built from the item library (materials + dishes + weapons + artifacts) into the exe, matched by full item name (weapon and artifact detail cards show the library's rarity-plate icons), falling back to the app's own icon cache when missing.
-- **Exploration and offerings**: the growth block's "Exploration" row lists each area whose share moved and the offering systems that leveled up in the span (Three Realms Gateway Offering, Rainjade Oblation, Memory Core, Shadow Realm Analyzer, the meeting points and so on), each offering behind its own emblem; areas and offerings are gathered by nation into the same big capsule whose nation sigil sits enlarged just outside it on the left. In the overview's Exploration card, the Firmament's Temple of Space counts toward Mondstadt — whose tile also lists its offering Memory Core — and Snezhnaya's tile lists the Shadow Realm Analyzer; reputation still shows each nation's own city reputation.
-- **Header art**: 18 illustrations from the anniversary album recropped around their focal point and bundled into the exe; every export rotates to the next one.
-- **Font picker**: the report's font list is read from the fonts installed on this PC (DirectWrite on Windows). A "most used" choice picks the font that has written the most reports. Fonts are referenced by name only and never bundled.
-- **Retention hint**: when a finite keep-days limit is chosen, a note beside the picker explains on hover that snapshots older than N days are deleted; nothing is shown for "keep everything".
-- **Snapshot export and import**: on the Travel Log page, Export snapshots ticks any time points (the current span's ends by default) into a bundle file on the Desktop; Import snapshots first looks through the Desktop, Downloads and Documents for bundles, says so when there is none, and otherwise lists every time point (those already saved or past the keep-days limit are marked and cannot be ticked) to bring in with their original read times.
-- The page always groups by the author's 7 broad tabs; dates show the weekday; "active days" and the original author's name are removed.
-- **Auto update is disabled**: a local build with empty update endpoints and no update route / connection test in settings or welcome.
-
-## Features from upstream
-
-- **Auto sync**: reads game network traffic and saves snapshots (needs administrator rights).
-- **Overview / Characters / Weapons / Artifacts / Bag**: levels, talents, artifact scores and bag statistics per account.
-- **Collection**: cooking, furnishings, spincrystals, achievements and battle pass.
-- **Wishes and planner**: wish history, and materials / Mora needed to raise characters and weapons.
-- Chinese and English UI, light and dark themes; account data stays on this PC.
-
-## Download and installation
-
-Download the portable zip (`TravelLog_<version>_x64-portable.zip`) from this repository's Releases: unzip it and run 旅行日志.exe inside (a single file, no installation needed). If Windows SmartScreen appears on first run, confirm the file came from this repository's Releases before running it.
-
 ## Before you start
 
 - Unofficial tool; use at your own risk.
 - Auto sync needs administrator rights, only reads Genshin's network traffic, never sends data to the game or modifies game files.
 - Account data (snapshots, wishes) stays in the local data folder and is not uploaded.
 - Reports are local files; fonts render only when the PC opening the report has them installed.
+
+## Download and installation
+
+Download the portable zip (`TravelLog_<version>_x64-portable.zip`) from this repository's Releases: unzip it and run 旅行日志.exe inside (a single file, no installation needed). If Windows SmartScreen appears on first run, confirm the file came from this repository's Releases before running it.
 
 ## Building from source (for developers)
 
@@ -73,7 +106,7 @@ cargo build --release --features custom-protocol --manifest-path apps/desktop/sr
 
 - Release builds must pass `--features custom-protocol`; without it the exe runs in dev mode.
 - `apps/desktop/src/generated/`, `tools/datagen/.cache/` and `capture-pack/` are not in git. `cargo xtask gen-data` builds the first from pinned public game-data repositories on GitHub (needs network); `cargo xtask pack` builds the capture pack for auto sync.
-- The capture crates `teyvat.me-capture` are fetched by Cargo from GitHub at tag `v1.18.11` (see root `Cargo.toml`).
+- The capture crates `teyvat.me-capture` are fetched by Cargo from GitHub at tag `v1.18.13` (see root `Cargo.toml`).
 - Data-driven page tests are skipped by default (the repository contains no real account snapshots); set `BAGSTAT_SNAPSHOTS` to a snapshot fixture to run them. `BAGSTAT_RULES` is optional and defaults to `bagStatRules` in the generated table.
 
 ## Acknowledgments
@@ -88,8 +121,8 @@ cargo build --release --features custom-protocol --manifest-path apps/desktop/sr
 
 Code is released under [MIT](LICENSE) (upstream copyright Capybara_sea). The following are not covered by MIT:
 
-- Upstream Moongazer's logo, app icons and README promo images are not covered by MIT: this fork removed them and uses Travel Log's own logo and app icons (`assets/logo/`, `apps/desktop/src-tauri/icons/`), original to this fork and released under MIT with the code (`assets/screenshots/travel-log/` holds Travel Log report screenshots).
-- Game art (header illustrations, character stickers, category and item icons, nation sigils) and game data, copyright HoYoverse.
+- Upstream Moongazer's logo, app icons and README promo images are not covered by MIT: this fork removed them and uses Travel Log's own logo and app icons (`assets/logo/`, `apps/desktop/src-tauri/icons/`), original to this fork and released under MIT with the code (`assets/screenshots/travel-log/` holds Travel Log report screenshots and showcase graphics).
+- Game art (header illustrations, character stickers, category and item icons, nation sigils) and game art in the screenshots, copyright HoYoverse.
 - Third-party components and fonts, see [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
 
 ## Disclaimer
