@@ -60,7 +60,7 @@ export function spanStamp(start: number, end: number): string {
 
 /**
  * A file name's tag for a span: the span's two ends and the account's UID,
- * "20261210-094946_20261211-111433_211954943"; just the ends when the
+ * "20261210-094946_20261211-111433_100000001"; just the ends when the
  * snapshot has no UID.
  */
 export function nameTag(start: number, end: number, uid: number | null): string {

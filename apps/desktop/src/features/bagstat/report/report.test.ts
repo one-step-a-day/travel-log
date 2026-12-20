@@ -54,7 +54,7 @@ const rows = [
 ]
 
 const start = { takenAt: at(2026, 12, 9, 11, 44, 59) }
-const end = { takenAt: at(2026, 12, 10, 9, 49, 46), uid: 211954943 }
+const end = { takenAt: at(2026, 12, 10, 9, 49, 46), uid: 100000001 }
 const { html, fileName } = buildReport({
   rows,
   start,
@@ -225,7 +225,7 @@ describe("the report's blocks", () => {
     expect(html).toContain("2026-12-09 11:44:59")
     expect(html).toContain("2026-12-10 09:49:46")
     expect(html).toContain(t.spanHours(22, 5))
-    expect(html).toContain("UID 211954943")
+    expect(html).toContain("UID 100000001")
     expect(html).toContain(t.tabsNote)
     // The span is chosen by hand, so the dashboard does not call it today.
     expect(html).toContain(`<div class="dh"><b class="ev-h">{{BAG}}${t.starTitle}</b>`)
@@ -235,7 +235,7 @@ describe("the report's blocks", () => {
     expect(html).not.toContain('<p class="fmeta">')
     expect(html).not.toContain("数据由游戏网络流量读取")
     expect(html).toContain('<p class="fhint">')
-    expect(fileName).toBe("旅行日志_20261209-114459_20261210-094946_211954943.html")
+    expect(fileName).toBe("旅行日志_20261209-114459_20261210-094946_100000001.html")
   })
 
   it("names the files for the account's UID, and leaves it out when there is none", () => {
@@ -249,8 +249,8 @@ describe("the report's blocks", () => {
     })
     expect(anonymous.fileName).toBe("旅行日志_20261209-114459_20261210-094946.html")
     expect(anonymous.tag).toBe("20261209-114459_20261210-094946")
-    expect(t.sectionsDir("x_211954943")).toBe("分类段_x_211954943")
-    expect(t.previewName("x_211954943")).toBe("旅行日志_x_211954943_预览")
+    expect(t.sectionsDir("x_100000001")).toBe("分类段_x_100000001")
+    expect(t.previewName("x_100000001")).toBe("旅行日志_x_100000001_预览")
   })
 
   it("says when the span is long enough to hide a missing save point", () => {
@@ -900,7 +900,7 @@ describe("the report's workbook", () => {
   const book = buildBook({
     rows: named,
     start: { id: 21, takenAt: start.takenAt },
-    end: { id: 22, takenAt: end.takenAt, uid: 211954943 },
+    end: { id: 22, takenAt: end.takenAt, uid: 100000001 },
   })
   const sheet = (n: number) => book.entries[`xl/worksheets/sheet${n}.xml`] ?? ""
   const main = sheet(1)
@@ -909,7 +909,7 @@ describe("the report's workbook", () => {
   const notes = sheet(4)
 
   it("is named for the day it ends on, and holds the four sheets", () => {
-    expect(book.name).toBe("旅行日志表_20261209-114459_20261210-094946_211954943.xlsx")
+    expect(book.name).toBe("旅行日志表_20261209-114459_20261210-094946_100000001.xlsx")
     expect(Object.keys(book.entries).sort()).toEqual([
       "[Content_Types].xml",
       "_rels/.rels",
@@ -942,7 +942,7 @@ describe("the report's workbook", () => {
     const book = buildBook({
       rows: withDevelop,
       start: { id: 21, takenAt: start.takenAt },
-      end: { id: 22, takenAt: end.takenAt, uid: 211954943 },
+      end: { id: 22, takenAt: end.takenAt, uid: 100000001 },
     })
     const main = book.entries["xl/worksheets/sheet1.xml"] ?? ""
     const titles = [...main.matchAll(/▎([^（]*)（/g)].map(m => m[1])
@@ -973,7 +973,7 @@ describe("the report's workbook", () => {
 
   it("says where its numbers come from", () => {
     expect(notes).toContain(t.bookSource)
-    expect(notes).toContain(t.bookUid("211954943"))
+    expect(notes).toContain(t.bookUid("100000001"))
     expect(notes).toContain(t.bookStart(21, "2026-12-09 11:44:59"))
     expect(notes).toContain(t.bookEnd(22, "2026-12-10 09:49:46"))
     expect(notes).toContain(t.bookCounts(10, 9))

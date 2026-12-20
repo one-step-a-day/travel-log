@@ -7,7 +7,7 @@ import { fileStamp } from "./report/format"
 /**
  * The tag a snapshot bundle's file name carries: the account's UID and the
  * first and last of the chosen time points, as in
- * "211954943_20261210-094946_20261211-111433". One time point names just its
+ * "100000001_20261210-094946_20261211-111433". One time point names just its
  * own time; without a UID only the times stay.
  */
 export function bundleTag(points: readonly { takenAt: number; uid: number | null }[]): string {

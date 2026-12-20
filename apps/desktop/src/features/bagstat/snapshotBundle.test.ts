@@ -13,16 +13,16 @@ const at = (day: number, hour: number, minute = 0, second = 0) =>
 describe("a snapshot bundle's file name", () => {
   it("carries the account's UID and the first and last time points, whatever order they come in", () => {
     const tag = bundleTag([
-      { takenAt: at(16, 10, 31, 25), uid: 211954943 },
-      { takenAt: at(15, 10, 38, 9), uid: 211954943 },
+      { takenAt: at(16, 10, 31, 25), uid: 100000001 },
+      { takenAt: at(15, 10, 38, 9), uid: 100000001 },
     ])
-    expect(tag).toBe("211954943_20261215-103809_20261216-103125")
+    expect(tag).toBe("100000001_20261215-103809_20261216-103125")
     expect(t.snapshotFile(tag)).toBe(`${t.snapshotPrefix}${tag}.json`)
   })
 
   it("names one time point by its time alone, and drops the UID when there is none", () => {
-    expect(bundleTag([{ takenAt: at(15, 10, 38, 9), uid: 211954943 }])).toBe(
-      "211954943_20261215-103809",
+    expect(bundleTag([{ takenAt: at(15, 10, 38, 9), uid: 100000001 }])).toBe(
+      "100000001_20261215-103809",
     )
     expect(
       bundleTag([
