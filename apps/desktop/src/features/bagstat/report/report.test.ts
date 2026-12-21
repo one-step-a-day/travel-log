@@ -590,6 +590,37 @@ describe("the report's growth block", () => {
     expect(whole).not.toContain("ev-cut")
   })
 
+  it("shows every tag and detail panel from the start when asked expanded", () => {
+    const keys = Object.keys(names.characters).slice(0, 7)
+    if (keys.length < 7) throw new Error("the bundled table has too few characters")
+    const fresh = (count: number) => ({
+      ...after,
+      characters: keys.slice(0, count).map(key => ({
+        key,
+        level: 40,
+        constellation: 0,
+        talent: { auto: 1, skill: 1, burst: 1 },
+      })),
+    })
+    const block = eventsBlock({ ...before, characters: [] }, fresh(7), undefined, true)
+    // No fold cut, no fold button, and no hidden detail panel.
+    expect(block).not.toContain("ev-cut")
+    expect(block).not.toContain('class="ev-fold"')
+    const row =
+      block.match(
+        new RegExp(
+          `<span class="ev-k">${t.events.character}</span><span class="ev-v ev-tags">(.*?)</span></div>`,
+        ),
+      )?.[1] ?? ""
+    expect(row.match(/<span class="ev-t">/g)).toHaveLength(7)
+    expect(block).not.toContain("ev-x")
+    expect(block).not.toContain('class="ev-d" hidden')
+    expect(block).toContain('<div class="ev-d"><div class="ev-d-h">')
+    expect(block).toContain(`aria-expanded="true" data-more="${t.events.detailMore}"`)
+    expect(block).toContain(`>${t.events.detailClose}</button>`)
+    expect(block).not.toContain(`>${t.events.detailMore}</button>`)
+  })
+
   it("names the kinds that did not change on one muted line", () => {
     const block = eventsBlock(before, before)
     expect(block).toContain(t.events.nothing)

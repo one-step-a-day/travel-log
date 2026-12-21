@@ -86,8 +86,16 @@ type AccountState = {
   /**
    * Which of the report's products a run writes; the page itself is always
    * written. Only the page is on by default, and the rest are ticked by hand.
+   * `expand`: write the growth block with every fold open and every detail
+   * panel shown, for the page and its pictures alike.
    */
-  bagstatProducts: { book: boolean; sections: boolean; preview: boolean; small: boolean }
+  bagstatProducts: {
+    book: boolean
+    sections: boolean
+    preview: boolean
+    small: boolean
+    expand: boolean
+  }
   /** The font the report asks for: `system`, `most-used`, or a family installed here. */
   bagstatFont: string
 }
@@ -121,7 +129,7 @@ export const useAccountStore = create<AccountState>((set, get) => ({
   bagstatStartId: null,
   bagstatEndId: null,
   bagstatDaily: true,
-  bagstatProducts: { book: false, sections: false, preview: false, small: false },
+  bagstatProducts: { book: false, sections: false, preview: false, small: false, expand: false },
   bagstatFont: "system",
 
   select(id) {

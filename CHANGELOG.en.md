@@ -12,6 +12,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - The travel log report's "Top changes" lists now grow with the span: TOP5 from seven days, TOP10 from fourteen days and TOP15 from thirty days (shorter spans still show one item each); a "!" note beside the heading shows these rules on hover or click.
 - The travel log report's growth heading now shows the account's Adventure Rank (from the snapshot's `gi_player.ar`); when it moved in the span it reads like the rows below ("Adventure Rank 59→60", shown in Chinese in the report).
+- The travel log page gains a "fully expanded" option: the page and the section, full and small images it writes show the growth block with every tag visible (no "show the remaining N" fold) and every detail panel opened from the start (its button switches to the collapse label and still folds it on click).
 
 ## [1.1.0] - 2026-12-21
 

@@ -261,7 +261,7 @@ export function BagStatPage() {
         getSnapshotExport(start.id),
         getSnapshotExport(end.id),
       ])
-      const growth = eventsBlock(startRaw, endRaw)
+      const growth = eventsBlock(startRaw, endRaw, undefined, products.expand)
       const writtenFont = resolveFont(font, fontUses, fonts)
       const hero = nextHero(loadLastHero())
       const report = buildReport({ rows, start, end, growth, font: writtenFont, hero })
@@ -472,6 +472,11 @@ export function BagStatPage() {
                   checked={products.small}
                   label={t.report.wantSmall}
                   onChange={pick("small")}
+                />
+                <CheckboxField
+                  checked={products.expand}
+                  label={t.report.wantExpand}
+                  onChange={pick("expand")}
                 />
                 <LabeledSelect
                   label={t.report.font}

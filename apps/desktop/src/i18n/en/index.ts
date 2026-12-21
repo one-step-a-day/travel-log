@@ -1044,6 +1044,7 @@ export const en: Text = {
       wantSections: "分类段图",
       wantPreview: "全图",
       wantSmall: "全图小",
+      wantExpand: "完全展开",
       bookFailed: "表格没生成",
       imagesFailed: "图片没生成",
       up: "增加",

@@ -915,12 +915,14 @@ function adventureRankTag(start: Json | undefined, end: Json | undefined): strin
  * The block's markup: a line per kind that changed, then one muted line for
  * the kinds that did not, or a single line when nothing did. `areaNames` are
  * the game's own names for the areas, by area id; without them exploration
- * falls back to the cities.
+ * falls back to the cities. `expanded`: every fold opened and every detail
+ * panel shown from the start, for a page and pictures read rather than clicked.
  */
 export function eventsBlock(
   startRaw: unknown,
   endRaw: unknown,
   areaNames: Readonly<Record<string, string>> = AREA_NAMES,
+  expanded = false,
 ): string {
   const t = text.bagstat.report
   const e = t.events
@@ -955,14 +957,14 @@ export function eventsBlock(
   const hit = kinds.filter(kind => kind.lines.length > 0)
   const idle = kinds.filter(kind => kind.lines.length === 0).map(kind => kind.label)
   const moreButton =
-    `<button class="ev-more" type="button" aria-expanded="false" data-more="${e.detailMore}" data-close="${e.detailClose}"` +
+    `<button class="ev-more" type="button" aria-expanded="${expanded ? "true" : "false"}" data-more="${e.detailMore}" data-close="${e.detailClose}"` +
     ` onclick="var d=this.closest('.ev-r').nextElementSibling;if(!d||!d.classList.contains('ev-d'))return;` +
     `var c=d.hasAttribute('hidden');if(c){d.removeAttribute('hidden');this.textContent=this.dataset.close}` +
     `else{d.setAttribute('hidden','');this.textContent=this.dataset.more}this.setAttribute('aria-expanded',c?'true':'false')">` +
-    `${e.detailMore}</button>`
+    `${expanded ? e.detailClose : e.detailMore}</button>`
   const rows: string[] = []
   for (const kind of hit) {
-    const folded = kind.lines.length > FOLD_AFTER
+    const folded = !expanded && kind.lines.length > FOLD_AFTER
     const foldButton =
       `<button class="ev-fold" type="button" aria-expanded="false"` +
       ` data-more="${e.foldMore(kind.lines.length - FOLD_AFTER)}" data-less="${e.foldLess}"` +
@@ -974,24 +976,29 @@ export function eventsBlock(
     // long row stays scanable. A line that starts as markup (an offering
     // group) is already a capsule of its own and is kept as it is.
     const tagged = (line: string, i: number) => {
-      const cut = i >= FOLD_AFTER ? " ev-x" : ""
+      const cut = !expanded && i >= FOLD_AFTER ? " ev-x" : ""
       return line.startsWith("<")
         ? cut
           ? `<span class="ev-x">${line}</span>`
           : line
         : `<span class="ev-t${cut}">${escaped(line)}</span>`
     }
+    // A detail panel stands open from the start when the block is asked expanded.
+    const detail =
+      kind.detail && expanded
+        ? kind.detail.replace('<div class="ev-d" hidden>', '<div class="ev-d">')
+        : kind.detail
     const first = kind.lines[0] ?? ""
     const body =
       kind.lines.length > 1
         ? `<span class="ev-v ev-tags${folded ? " ev-cut" : ""}">${kind.lines
             .map(tagged)
-            .join("")}${folded ? foldButton : ""}${kind.detail ? moreButton : ""}</span>`
-        : `<span class="ev-v">${first.startsWith("<") ? first : escaped(first)}${kind.detail ? moreButton : ""}</span>`
+            .join("")}${folded ? foldButton : ""}${detail ? moreButton : ""}</span>`
+        : `<span class="ev-v">${first.startsWith("<") ? first : escaped(first)}${detail ? moreButton : ""}</span>`
     rows.push(
       `<div class="ev-r">{{EVI:${kind.label}}}<span class="ev-k">${kind.label}</span>${body}</div>`,
     )
-    if (kind.detail) rows.push(kind.detail)
+    if (detail) rows.push(detail)
   }
   if (hit.length === 0) {
     rows.push(`<div class="ev-r off"><span class="ev-v">${e.nothing}</span></div>`)
