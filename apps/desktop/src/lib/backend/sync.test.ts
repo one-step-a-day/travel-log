@@ -112,12 +112,14 @@ describe("auto sync responses", () => {
       captureMethod: "npcap",
       npcapInstalled: false,
       npcapAdminOnly: false,
+      autoSaveMinutes: 15,
     }
     expect(parseSyncSettings(settings)).toEqual(settings)
     expect(() => parseSyncSettings({ ...settings, captureMethod: "pcap" })).toThrow(BackendError)
     expect(() => parseSyncSettings({ ...settings, npcapAdminOnly: undefined })).toThrow(
       BackendError,
     )
+    expect(() => parseSyncSettings({ ...settings, autoSaveMinutes: "15" })).toThrow(BackendError)
     expect(() => parseSyncSettings({ autoStart: "yes" })).toThrow(BackendError)
     expect(() => parseSyncSettings({ autoStart: false, wishAutoRead: true })).toThrow(BackendError)
   })

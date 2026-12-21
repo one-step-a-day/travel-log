@@ -10,6 +10,7 @@ import {
   getCaptureStatus,
   getSyncSettings,
   saveCaptureNow,
+  setSyncAutoSaveMinutes,
   setSyncAutoStart,
   startCapture,
   stopCapture,
@@ -37,10 +38,17 @@ type CaptureState = {
    * the page loads. Null until read.
    */
   autoStart: boolean | null
+  /**
+   * Minutes between auto saves; 0 is off. Kept by the Rust side too. Null
+   * until read.
+   */
+  autoSaveMinutes: number | null
   /** Why the last start, stop, save or log folder failed. */
   error: string | null
   /** Why the auto start setting could not be saved. */
   autoStartError: string | null
+  /** Why the auto save interval could not be saved. */
+  autoSaveError: string | null
   /** Whether to ask if sync should start with the app; asked once, after a start by hand. */
   askAutoStart: boolean
   load: () => Promise<void>
@@ -56,6 +64,7 @@ type CaptureState = {
   /** Opens the panel only once there is a status to show. */
   setPanelOpen: (open: boolean) => void
   setAutoStart: (on: boolean) => Promise<void>
+  setAutoSaveMinutes: (minutes: number) => Promise<void>
   /** The answer to that question, whichever it was; it is not asked again. */
   answerAutoStart: (on: boolean) => Promise<void>
   /** The welcome guide showed the auto start switch, so the question is not asked. */
@@ -123,14 +132,20 @@ export const useCaptureStore = create<CaptureState>((set, get) => {
     panelOpen: false,
     busy: false,
     autoStart: null,
+    autoSaveMinutes: null,
     error: null,
     autoStartError: null,
+    autoSaveError: null,
     askAutoStart: false,
 
     async load() {
       const failed = (error: unknown) => set({ loadError: toBackendError(error).message })
       await getAppInfo().then(info => set({ version: info.version }), failed)
-      await getSyncSettings().then(settings => set({ autoStart: settings.autoStart }), failed)
+      await getSyncSettings().then(
+        settings =>
+          set({ autoStart: settings.autoStart, autoSaveMinutes: settings.autoSaveMinutes }),
+        failed,
+      )
       await getCaptureStatus().then(status => {
         // A status event that came meanwhile is newer.
         if (get().status === null) set({ status })
@@ -194,6 +209,16 @@ export const useCaptureStore = create<CaptureState>((set, get) => {
         await setSyncAutoStart(on)
       } catch (error) {
         set({ autoStart: before, autoStartError: toBackendError(error).message })
+      }
+    },
+
+    async setAutoSaveMinutes(minutes) {
+      const before = get().autoSaveMinutes
+      set({ autoSaveMinutes: minutes, autoSaveError: null })
+      try {
+        await setSyncAutoSaveMinutes(minutes)
+      } catch (error) {
+        set({ autoSaveMinutes: before, autoSaveError: toBackendError(error).message })
       }
     },
 

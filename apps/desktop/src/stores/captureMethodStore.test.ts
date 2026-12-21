@@ -16,6 +16,7 @@ const settings = {
   captureMethod: "npcap",
   npcapInstalled: true,
   npcapAdminOnly: false,
+  autoSaveMinutes: 0,
 } as const
 const get = useCaptureMethodStore.getState
 

@@ -1401,6 +1401,10 @@ export const zh = {
     stop: "停止自动同步",
     restart: "重新开启自动同步",
     saveNow: "立即保存快照",
+    autoSave: "定时自动保存快照",
+    autoSaveHint: "开启后按设定间隔自动保存一份快照，最短 5 分钟。",
+    autoSaveEvery: "每",
+    autoSaveUnit: "分钟自动保存一次",
     openLog: "查看日志",
     settings: "相关设置",
     startNote:

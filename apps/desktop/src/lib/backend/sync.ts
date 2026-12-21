@@ -97,6 +97,8 @@ export type SyncSettings = {
   npcapInstalled: boolean
   /** Npcap captures only with administrator rights on this PC. */
   npcapAdminOnly: boolean
+  /** Minutes between auto saves; 0 means off, anything else is at least 5. */
+  autoSaveMinutes: number
 }
 
 function parseProblem(value: unknown): CaptureProblem | null {
@@ -194,7 +196,8 @@ export function parseSyncSettings(value: unknown): SyncSettings {
     typeof value.wishAutoRead === "boolean" &&
     isOneOf(CAPTURE_METHODS, value.captureMethod) &&
     typeof value.npcapInstalled === "boolean" &&
-    typeof value.npcapAdminOnly === "boolean"
+    typeof value.npcapAdminOnly === "boolean" &&
+    isNumber(value.autoSaveMinutes)
   ) {
     return {
       autoStart: value.autoStart,
@@ -202,6 +205,7 @@ export function parseSyncSettings(value: unknown): SyncSettings {
       captureMethod: value.captureMethod,
       npcapInstalled: value.npcapInstalled,
       npcapAdminOnly: value.npcapAdminOnly,
+      autoSaveMinutes: value.autoSaveMinutes,
     }
   }
   throw protocolError("sync settings")
@@ -252,6 +256,11 @@ export async function getSyncSettings() {
 
 export async function setSyncAutoStart(on: boolean) {
   await call("set_sync_auto_start", { on })
+}
+
+/** Saves a snapshot every `minutes` minutes while sync runs; 0 turns it off (anything else is at least 5). */
+export async function setSyncAutoSaveMinutes(minutes: number) {
+  await call("set_sync_auto_save_minutes", { minutes })
 }
 
 /** A running sync moves to it at once, asking for the login again. */

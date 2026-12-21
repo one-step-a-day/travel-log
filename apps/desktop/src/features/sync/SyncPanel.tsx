@@ -9,6 +9,7 @@ import { Fold } from "@/components/Fold"
 import { LinkButton } from "@/components/LinkButton"
 import { ProfileAvatar } from "@/components/ProfileAvatar"
 import { StatusDot, TONE_SOFT } from "@/components/StatusDot"
+import { Switch } from "@/components/Switch"
 import { UidLine } from "@/components/UidLine"
 import { changeRows } from "@/domain/changes"
 import { text } from "@/i18n"
@@ -38,6 +39,11 @@ const t = text.sync
 const SHOWN_ROWS = 8
 /** The fade of a block taking another's place (controls.css .mg-appear). */
 const APPEAR_MS = 200
+/** The shortest interval auto save takes, in minutes. */
+const MIN_AUTO_SAVE_MINUTES = 5
+/** A bordered number field, as the reminder's fields look. */
+const FIELD =
+  "mg-field flex h-8 items-center rounded-[8px] border bg-(--field-background) px-2 has-[:disabled]:opacity-50"
 
 const close = () => useCaptureStore.getState().setPanelOpen(false)
 
@@ -84,6 +90,7 @@ export function SyncPanel({ now }: { now: number }) {
       <GapFold value={status.phase === "connected" ? status : null}>
         {shown => <Changes savedAt={shown.savedAt} />}
       </GapFold>
+      <AutoSave />
       <Actions status={status} />
       {error && (
         <p className="select-text text-[12px] text-(--err)">
@@ -296,6 +303,85 @@ function Changes({ savedAt }: { savedAt: number | null }) {
   )
 }
 
+/**
+ * Auto save: a switch and, while it is on, the minutes between saves (5 at
+ * the shortest). The interval lives with the Rust side, which runs the timer.
+ */
+function AutoSave() {
+  const minutes = useCaptureStore(s => s.autoSaveMinutes)
+  const error = useCaptureStore(s => s.autoSaveError)
+  const on = minutes !== null && minutes > 0
+  const [typed, setTyped] = useState("")
+  const [shown, setShown] = useState<number | null>(null)
+  // The field follows the saved value, when it loads and after each commit.
+  if (minutes !== null && minutes !== shown) {
+    setShown(minutes)
+    setTyped(String(Math.max(minutes, MIN_AUTO_SAVE_MINUTES)))
+  }
+  const save = (value: number) => void useCaptureStore.getState().setAutoSaveMinutes(value)
+  const commit = (next: string) => {
+    const n = Number(next)
+    const value =
+      next !== "" && Number.isInteger(n)
+        ? Math.max(MIN_AUTO_SAVE_MINUTES, n)
+        : MIN_AUTO_SAVE_MINUTES
+    if (value !== minutes) save(value)
+    setTyped(String(value))
+  }
+  return (
+    <div className="flex flex-col gap-1.5">
+      <div className="flex items-center justify-between gap-3">
+        <span className="flex min-w-0 flex-col gap-0.5">
+          <span className="font-normal text-[13px]">{t.autoSave}</span>
+          <span className="text-[11px] text-muted">{t.autoSaveHint}</span>
+        </span>
+        <Switch
+          checked={on}
+          label={t.autoSave}
+          disabled={minutes === null}
+          onChange={next => {
+            if (next) {
+              const n = Number(typed)
+              save(Number.isInteger(n) && n >= MIN_AUTO_SAVE_MINUTES ? n : MIN_AUTO_SAVE_MINUTES)
+            } else {
+              save(0)
+            }
+          }}
+        />
+      </div>
+      {on && (
+        <label className="flex items-center gap-1.5 text-[12px] text-muted">
+          <span>{t.autoSaveEvery}</span>
+          <span className={FIELD}>
+            <input
+              type="number"
+              min={MIN_AUTO_SAVE_MINUTES}
+              step={1}
+              aria-label={t.autoSave}
+              value={typed}
+              onChange={e => {
+                const next = e.currentTarget.value
+                setTyped(next)
+                const n = Number(next)
+                if (next !== "" && Number.isInteger(n) && n >= MIN_AUTO_SAVE_MINUTES) {
+                  save(n)
+                }
+              }}
+              onBlur={e => commit(e.currentTarget.value)}
+              onKeyDown={e => {
+                if (e.key === "Enter") e.currentTarget.blur()
+              }}
+              className="tabular w-10 min-w-0 bg-transparent text-right text-foreground outline-none"
+            />
+          </span>
+          <span>{t.autoSaveUnit}</span>
+        </label>
+      )}
+      {error && <span className="select-text text-[12px] text-(--err)">{error}</span>}
+    </div>
+  )
+}
+
 const LABEL: Record<Action, string> = {
   start: t.start,
   stop: t.stop,
@@ -303,7 +389,6 @@ const LABEL: Record<Action, string> = {
   saveNow: t.saveNow,
   openLog: t.openLog,
 }
-
 function act(action: Action) {
   const store = useCaptureStore.getState()
   const run = {

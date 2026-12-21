@@ -1456,6 +1456,10 @@ export const en: Text = {
     stop: "Stop auto sync",
     restart: "Restart auto sync",
     saveNow: "Save snapshot now",
+    autoSave: "Auto-save snapshots",
+    autoSaveHint: "While on, a snapshot is saved every set number of minutes (5 at the shortest).",
+    autoSaveEvery: "Every",
+    autoSaveUnit: "minutes, save a snapshot",
     openLog: "View log",
     settings: "Sync settings",
     startNote:

@@ -221,6 +221,8 @@ enum Event {
     WatchGame(Sender<GameEvent>),
     /// Reading the wish history was turned on or off.
     WishAutoRead(bool),
+    /// Auto save's interval in minutes changed; 0 turns it off.
+    AutoSave(u32),
     /// The user asked for an account's wish history to be read, every page
     /// with `true`.
     WishRefresh(u64, bool, Reply<Refresh>),
@@ -389,6 +391,10 @@ impl AutoSync {
 
     pub fn set_wish_auto_read(&self, on: bool) {
         self.send(Event::WishAutoRead(on));
+    }
+
+    pub fn set_auto_save(&self, minutes: u32) {
+        self.send(Event::AutoSave(minutes));
     }
 
     pub async fn refresh_wishes(&self, uid: u64, all: bool) -> Refresh {
@@ -610,6 +616,14 @@ struct Supervisor {
     chain: Option<Chain>,
     wishes: Reader,
     game_tap: Option<Sender<GameEvent>>,
+    /// Auto save's interval while it is on, and when the next save is due.
+    auto_save: Option<Duration>,
+    next_auto_save: Option<Instant>,
+}
+
+/// How long between auto saves; `None` when off.
+fn auto_save_interval(minutes: u32) -> Option<Duration> {
+    (minutes > 0).then(|| Duration::from_secs(u64::from(minutes) * 60))
 }
 
 impl Supervisor {
@@ -622,6 +636,7 @@ impl Supervisor {
         batches: Arc<Mutex<Vec<Batch>>>,
     ) -> Self {
         let status = shared.lock().unwrap_or_else(|e| e.into_inner()).clone();
+        let auto_save = auto_save_interval(settings::auto_save_minutes(&app));
         Self {
             method: settings::capture_method(&app),
             compatible: settings::compatible_capture(&app),
@@ -629,6 +644,8 @@ impl Supervisor {
             etw: settings::etw_capture(&app),
             raw_grace: RAW_GRACE,
             game_tap: None,
+            auto_save,
+            next_auto_save: auto_save.map(|interval| Instant::now() + interval),
             wishes: Reader::new(
                 settings::wish_auto_read(&app),
                 Box::new(CredentialStore::new(&app.config().identifier)),
@@ -719,6 +736,7 @@ impl Supervisor {
                 }
             }
             Event::WishAutoRead(on) => self.wishes.set_on(on),
+            Event::AutoSave(minutes) => self.set_auto_save(minutes),
             Event::WishRefresh(uid, all, reply) => {
                 let _ = reply.send(self.wishes.refresh(uid, all));
             }
@@ -1315,6 +1333,12 @@ impl Supervisor {
             && login_lost(self.status.login_at, run.missed_at, now_ms())
     }
 
+    /// Turns auto save on with `minutes` between saves, or off for 0; the first save is due one interval from now.
+    fn set_auto_save(&mut self, minutes: u32) {
+        self.auto_save = auto_save_interval(minutes);
+        self.next_auto_save = self.auto_save.map(|interval| Instant::now() + interval);
+    }
+
     fn save_now(&mut self) {
         self.save(false);
     }
@@ -1606,6 +1630,13 @@ impl Supervisor {
     fn tick(&mut self) {
         self.wishes.tick(&self.app);
         let now = Instant::now();
+        if let (Some(interval), Some(due)) = (self.auto_save, self.next_auto_save)
+            && now >= due
+        {
+            self.next_auto_save = Some(now + interval);
+            // The same as "save snapshot now": a save is kept even with nothing changed.
+            self.save(false);
+        }
         if (cfg!(windows) || self.run.is_some()) && now >= self.next_scan {
             self.next_scan = now + GAME_SCAN;
             self.scan_game();
@@ -1911,6 +1942,13 @@ fn taken_at(export: &Export) -> i64 {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn auto_save_is_off_at_zero_and_counts_minutes_otherwise() {
+        assert_eq!(auto_save_interval(0), None);
+        assert_eq!(auto_save_interval(5), Some(Duration::from_secs(300)));
+        assert_eq!(auto_save_interval(30), Some(Duration::from_secs(1800)));
+    }
 
     #[cfg(windows)]
     #[test]

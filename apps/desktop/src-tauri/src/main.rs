@@ -345,6 +345,7 @@ fn main() {
             capture::service::capture_save_now,
             capture::settings::sync_settings,
             capture::settings::set_sync_auto_start,
+            capture::settings::set_sync_auto_save_minutes,
             capture::settings::set_wish_auto_read,
             capture::settings::set_capture_method,
             capture::npcap::install_npcap,

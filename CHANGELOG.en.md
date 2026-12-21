@@ -8,6 +8,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- The auto sync panel gains "Auto-save snapshots": off by default; once on, enter the interval in minutes (5 at the shortest) and a snapshot is saved every that many minutes while sync runs.
+
 ## [1.1.1] - 2026-12-21
 
 ### Changed

@@ -23,6 +23,10 @@ const METHOD: &str = "sync.captureMethod";
 /// Reads the wish history when the game's history opens. Off by default: it
 /// sends the game's key to the game's API.
 const WISH_AUTO_READ: &str = "wishes.autoRead";
+/// Saves a snapshot every this many minutes while sync runs; 0 (the default) is off.
+const AUTO_SAVE_MINUTES: &str = "sync.autoSaveMinutes";
+/// The shortest interval one can pick.
+pub const MIN_AUTO_SAVE_MINUTES: u32 = 5;
 
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -33,6 +37,7 @@ pub struct SyncSettings {
     npcap_installed: bool,
     /// Npcap captures only with administrator rights on this PC.
     npcap_admin_only: bool,
+    auto_save_minutes: u32,
 }
 
 /// How to capture. `Auto` starts on pktmon and moves on its own when a PC
@@ -75,6 +80,21 @@ pub fn wish_auto_read(app: &AppHandle) -> bool {
     flag(app, WISH_AUTO_READ)
 }
 
+/// The timer's interval in minutes; 0 means off. Anything between 1 and 4 counts as the shortest.
+fn read_auto_save_minutes(storage: &Storage) -> u32 {
+    match storage
+        .setting(AUTO_SAVE_MINUTES)
+        .and_then(|value| value.parse::<u32>().ok())
+    {
+        Some(0) | None => 0,
+        Some(minutes) => minutes.max(MIN_AUTO_SAVE_MINUTES),
+    }
+}
+
+pub fn auto_save_minutes(app: &AppHandle) -> u32 {
+    read_auto_save_minutes(&app.state::<Storage>())
+}
+
 pub fn set_compatible_capture(app: &AppHandle, on: bool) {
     if let Err(err) = app
         .state::<Storage>()
@@ -112,6 +132,7 @@ pub fn sync_settings(storage: State<'_, Storage>) -> SyncSettings {
         capture_method: read_method(&storage),
         npcap_installed: super::backend::npcap_installed(),
         npcap_admin_only: super::backend::npcap_admin_only(),
+        auto_save_minutes: read_auto_save_minutes(&storage),
     }
 }
 
@@ -130,6 +151,23 @@ pub fn set_capture_method(
 #[tauri::command]
 pub fn set_sync_auto_start(storage: State<'_, Storage>, on: bool) -> Result<(), SnapshotError> {
     storage.set_setting(AUTO_START, &on.to_string())
+}
+
+/// Sets the auto save interval; 0 turns it off, anything else is at least five minutes.
+#[tauri::command]
+pub fn set_sync_auto_save_minutes(
+    storage: State<'_, Storage>,
+    sync: State<'_, AutoSync>,
+    minutes: u32,
+) -> Result<(), SnapshotError> {
+    let minutes = if minutes == 0 {
+        0
+    } else {
+        minutes.max(MIN_AUTO_SAVE_MINUTES)
+    };
+    storage.set_setting(AUTO_SAVE_MINUTES, &minutes.to_string())?;
+    sync.set_auto_save(minutes);
+    Ok(())
 }
 
 #[tauri::command]
