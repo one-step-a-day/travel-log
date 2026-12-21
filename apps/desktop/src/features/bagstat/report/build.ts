@@ -254,7 +254,7 @@ export function buildReport({ rows, start, end, growth, font, hero }: ReportInpu
     `${growth}</div>`
   const foot =
     `<div class="foot"><div class="brand"><i></i><b></b><i></i></div>` +
-    `<div class="brandname">${t.brandName}</div><p class="fhint">${t.tabsNote}</p>` +
+    `<p class="fhint">${t.capNote}</p>` +
     `<p class="fhint">${t.pinNote}</p></div>`
 
   const html =

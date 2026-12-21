@@ -262,7 +262,6 @@ tbody tr.hide{display:none}
 .foot .brand i:first-child{background:linear-gradient(90deg,transparent,#DDCFA8)}
 .foot .brand i:last-child{background:linear-gradient(90deg,#DDCFA8,transparent)}
 .foot .brand b{width:15px;height:15px;flex:0 0 auto;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M12 0.6 L13.7 10.3 L23.4 12 L13.7 13.7 L12 23.4 L10.3 13.7 L0.6 12 L10.3 10.3 Z' fill='%23C9AE79'/%3E%3C/svg%3E");background-size:contain;background-repeat:no-repeat;background-position:center;opacity:.85}
-.foot .brandname{font-size:13px;letter-spacing:.16em;color:var(--gold-deep);font-weight:500;margin-bottom:9px;text-indent:.16em}
 .foot .up{color:var(--up)}
 .foot .down{color:var(--down)}
 #top{position:fixed;right:26px;bottom:26px;width:44px;height:44px;border-radius:50%; display:none;align-items:center;justify-content:center;cursor:pointer;z-index:9; background:linear-gradient(180deg,#FCFAF5,#EFE8D9);border:1px solid var(--line); color:var(--gold-deep);font-size:15px;backdrop-filter:blur(6px); box-shadow:0 6px 16px rgba(122,101,68,.20);transition:transform .18s ease}
@@ -548,7 +547,6 @@ export const REPORT_CARD_STYLE = `
 
 /* ── 页脚装帧 ── */
 .foot{margin-top:30px}
-.foot .brandname{font-size:13px;letter-spacing:.34em;color:var(--gold-deep);margin:2px 0 6px}
 </style>
 
 <style id="final-2026-12-06">

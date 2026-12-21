@@ -226,7 +226,12 @@ describe("the report's blocks", () => {
     expect(html).toContain("2026-12-10 09:49:46")
     expect(html).toContain(t.spanHours(22, 5))
     expect(html).toContain("UID 100000001")
-    expect(html).toContain(t.tabsNote)
+    expect(html).toContain(t.capNote)
+    // The old footer title and grouping line are gone; the cap rule takes their place.
+    expect(html).not.toContain("原 神 · 背 包 材 料 统 计")
+    expect(html).not.toContain("按 7 个大类分组")
+    expect(t.capNote).toContain("9500")
+    expect(t.capNote).toContain("矿物")
     // The span is chosen by hand, so the dashboard does not call it today.
     expect(html).toContain(`<div class="dh"><b class="ev-h">{{BAG}}${t.starTitle}</b>`)
     expect(html).not.toContain("今日之星")
