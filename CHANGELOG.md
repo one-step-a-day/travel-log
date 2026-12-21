@@ -6,6 +6,8 @@
 
 ## [Unreleased]
 
+## [1.1.1] - 2026-12-21
+
 ### 变更
 
 - 旅行日志报告「变化之最」的 TOP 列表随跨度分级：满 7 天显示 TOP5，满 14 天显示 TOP10，满 30 天显示 TOP15（不足 7 天仍各显示一项）；标题右侧新增「!」备注，悬停或点击可查看这条分级说明。
@@ -729,7 +731,8 @@
 - 设置页、明暗主题、界面动效；游戏图标在第一次显示时下载。
 - 关于页：帮助与反馈、致谢和第三方许可。
 
-[unreleased]: https://github.com/one-step-a-day/travel-log/compare/v1.1.0...HEAD
+[unreleased]: https://github.com/one-step-a-day/travel-log/compare/v1.1.1...HEAD
+[1.1.1]: https://github.com/one-step-a-day/travel-log/compare/v1.1.0...v1.1.1
 [1.1.0]: https://github.com/one-step-a-day/travel-log/compare/v1.0.2...v1.1.0
 [1.0.2]: https://github.com/one-step-a-day/travel-log/compare/v1.0.1...v1.0.2
 [1.0.1]: https://github.com/one-step-a-day/travel-log/compare/v1.0.0...v1.0.1

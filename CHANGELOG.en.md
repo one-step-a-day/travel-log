@@ -8,6 +8,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.1.1] - 2026-12-21
+
 ### Changed
 
 - The travel log report's "Top changes" lists now grow with the span: TOP5 from seven days, TOP10 from fourteen days and TOP15 from thirty days (shorter spans still show one item each); a "!" note beside the heading shows these rules on hover or click.
@@ -858,7 +860,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - About page with help and feedback, acknowledgments and third-party
   licenses.
 
-[unreleased]: https://github.com/one-step-a-day/travel-log/compare/v1.1.0...HEAD
+[unreleased]: https://github.com/one-step-a-day/travel-log/compare/v1.1.1...HEAD
+[1.1.1]: https://github.com/one-step-a-day/travel-log/compare/v1.1.0...v1.1.1
 [1.1.0]: https://github.com/one-step-a-day/travel-log/compare/v1.0.2...v1.1.0
 [1.0.2]: https://github.com/one-step-a-day/travel-log/compare/v1.0.1...v1.0.2
 [1.0.1]: https://github.com/one-step-a-day/travel-log/compare/v1.0.0...v1.0.1
