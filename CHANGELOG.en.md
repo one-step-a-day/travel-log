@@ -11,6 +11,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - The travel log report's "Top changes" lists now grow with the span: TOP5 from seven days, TOP10 from fourteen days and TOP15 from thirty days (shorter spans still show one item each); a "!" note beside the heading shows these rules on hover or click.
+- The travel log report's growth heading now shows the account's Adventure Rank (from the snapshot's `gi_player.ar`); when it moved in the span it reads like the rows below ("Adventure Rank 59→60", shown in Chinese in the report).
 
 ## [1.1.0] - 2026-12-21
 

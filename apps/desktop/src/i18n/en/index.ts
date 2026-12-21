@@ -1105,6 +1105,8 @@ export const en: Text = {
         achievement: "成就",
         idle: (labels: string) => `未变化：${labels}`,
         nothing: "区间内无养成与活动变化",
+        adventureRank: (rank: string) => `冒险等阶 ${rank}`,
+        adventureRankUp: (from: string, to: string) => `冒险等阶 ${from}→${to}`,
         new: "新获得",
         level: (from: string, to: string) => `Lv.${from}→${to}`,
         levelNow: (level: string) => `Lv.${level}`,

@@ -453,6 +453,23 @@ describe("the report's growth block", () => {
     expect(block).toContain(t.events.achievements(3, 5))
   })
 
+  it("shows the Adventure Rank beside the heading, and the change once it moved", () => {
+    const block = (startAr?: number, endAr?: number) =>
+      eventsBlock(
+        { ...before, gi_player: startAr === undefined ? {} : { ar: startAr } },
+        { ...after, gi_player: endAr === undefined ? {} : { ar: endAr } },
+      )
+    expect(block(60, 60)).toContain(`<span class="ev-ar">${t.events.adventureRank("60")}</span>`)
+    expect(block(59, 60)).toContain(
+      `<span class="ev-ar chg">${t.events.adventureRankUp("59", "60")}</span>`,
+    )
+    // A snapshot without the rank falls back to what the end snapshot says.
+    expect(block(undefined, 60)).toContain(
+      `<span class="ev-ar">${t.events.adventureRank("60")}</span>`,
+    )
+    expect(block(60, undefined)).not.toContain("ev-ar")
+  })
+
   it("puts each city's own emblem ahead of its reputation line, and none where none is known", () => {
     const withRep = (reputation: Record<string, number>) => ({
       ...after,

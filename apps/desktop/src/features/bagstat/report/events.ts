@@ -900,6 +900,17 @@ const escaped = (value: string) =>
 /** How many tags of one row show before the rest fold behind one button. */
 const FOLD_AFTER = 6
 
+/** The account's Adventure Rank beside the growth heading; a change reads like the rows below. */
+function adventureRankTag(start: Json | undefined, end: Json | undefined): string {
+  const e = text.bagstat.report.events
+  const then = num(record(start?.gi_player)?.ar)
+  const now = num(record(end?.gi_player)?.ar)
+  if (now === undefined) return ""
+  const moved = then !== undefined && then !== now
+  const label = moved ? e.adventureRankUp(shown(then), shown(now)) : e.adventureRank(shown(now))
+  return `<span class="ev-ar${moved ? " chg" : ""}">${escaped(label)}</span>`
+}
+
 /**
  * The block's markup: a line per kind that changed, then one muted line for
  * the kinds that did not, or a single line when nothing did. `areaNames` are
@@ -987,5 +998,5 @@ export function eventsBlock(
   } else if (idle.length > 0) {
     rows.push(`<div class="ev-r off"><span class="ev-v">${e.idle(idle.join(" · "))}</span></div>`)
   }
-  return `<div class="dcol"><div class="dh"><b class="ev-h">{{ADV}}${t.growth}</b></div><div class="evts">${rows.join("")}</div></div>`
+  return `<div class="dcol"><div class="dh"><b class="ev-h">{{ADV}}${t.growth}</b>${adventureRankTag(start, end)}</div><div class="evts">${rows.join("")}</div></div>`
 }
