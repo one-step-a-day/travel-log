@@ -6,6 +6,8 @@
 
 ## [Unreleased]
 
+## [1.1.2] - 2026-12-22
+
 ### 新增
 
 - 自动同步面板新增「定时自动保存快照」：默认关闭；开启后可自行输入间隔（不能低于 5 分钟），同步期间每隔该间隔自动保存一份快照。
@@ -735,7 +737,8 @@
 - 设置页、明暗主题、界面动效；游戏图标在第一次显示时下载。
 - 关于页：帮助与反馈、致谢和第三方许可。
 
-[unreleased]: https://github.com/one-step-a-day/travel-log/compare/v1.1.1...HEAD
+[unreleased]: https://github.com/one-step-a-day/travel-log/compare/v1.1.2...HEAD
+[1.1.2]: https://github.com/one-step-a-day/travel-log/compare/v1.1.1...v1.1.2
 [1.1.1]: https://github.com/one-step-a-day/travel-log/compare/v1.1.0...v1.1.1
 [1.1.0]: https://github.com/one-step-a-day/travel-log/compare/v1.0.2...v1.1.0
 [1.0.2]: https://github.com/one-step-a-day/travel-log/compare/v1.0.1...v1.0.2

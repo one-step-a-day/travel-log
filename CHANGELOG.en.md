@@ -8,6 +8,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.1.2] - 2026-12-22
+
 ### Added
 
 - The auto sync panel gains "Auto-save snapshots": off by default; once on, enter the interval in minutes (5 at the shortest) and a snapshot is saved every that many minutes while sync runs.
@@ -864,7 +866,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - About page with help and feedback, acknowledgments and third-party
   licenses.
 
-[unreleased]: https://github.com/one-step-a-day/travel-log/compare/v1.1.1...HEAD
+[unreleased]: https://github.com/one-step-a-day/travel-log/compare/v1.1.2...HEAD
+[1.1.2]: https://github.com/one-step-a-day/travel-log/compare/v1.1.1...v1.1.2
 [1.1.1]: https://github.com/one-step-a-day/travel-log/compare/v1.1.0...v1.1.1
 [1.1.0]: https://github.com/one-step-a-day/travel-log/compare/v1.0.2...v1.1.0
 [1.0.2]: https://github.com/one-step-a-day/travel-log/compare/v1.0.1...v1.0.2
