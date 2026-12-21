@@ -479,6 +479,11 @@ export const REPORT_CARD_STYLE = `
 .dh b{display:flex;align-items:center;gap:8px;font-size:14px;font-weight:800;color:#8A6E3C;letter-spacing:.14em}
 .dh b::before{content:"";width:7px;height:7px;flex:0 0 7px;transform:rotate(45deg);background:#C9AE79}
 .dh span{font-size:10.5px;color:#A2957C;letter-spacing:.06em}
+.dh-note{position:relative;margin-left:auto;flex:0 0 auto;align-self:center;display:inline-flex;align-items:center;justify-content:center;width:16px;height:16px;padding:0;border-radius:50%;border:1px solid rgba(180,149,102,.75);background:rgba(255,252,244,.7);color:#8A6E3C;font-family:inherit;font-size:10.5px;font-weight:800;line-height:1;letter-spacing:0;cursor:help;outline:none}
+.dh-note::before{content:"";position:absolute;right:4px;top:calc(100% + 1px);border:5px solid transparent;border-bottom-color:#3B3428;opacity:0;visibility:hidden;transition:opacity .15s ease,visibility .15s;z-index:21}
+.dh-note::after{content:attr(data-tip);position:absolute;right:-4px;top:calc(100% + 10px);z-index:20;width:238px;padding:8px 10px;border-radius:9px;background:#3B3428;color:#F7F1E3;font-size:11.5px;font-weight:500;line-height:1.6;letter-spacing:.02em;text-align:left;white-space:normal;box-shadow:0 6px 18px rgba(50,38,18,.28);opacity:0;visibility:hidden;transform:translateY(-3px);transition:opacity .15s ease,transform .15s ease,visibility .15s;pointer-events:none}
+.dh-note:hover::before,.dh-note:hover::after,.dh-note:focus::before,.dh-note:focus::after{opacity:1;visibility:visible;transform:translateY(0)}
+.dh-note:focus-visible{box-shadow:0 0 0 2px rgba(201,174,121,.5)}
 .stars{display:flex;gap:12px}
 .star{flex:1;min-width:0;display:flex;align-items:center;gap:12px;padding:10px 12px;border-radius:12px;
       background:linear-gradient(180deg,#FFFFFF 0%,#FBF6EA 100%);

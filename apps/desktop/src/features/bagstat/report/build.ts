@@ -248,7 +248,9 @@ export function buildReport({ rows, start, end, growth, font, hero }: ReportInpu
       : `<div class="stars">${star(topUp, "up")}${star(topDown, "dn")}</div>`
   const dash =
     `<div class="dash"><div class="dcol"><div class="dh"><b class="ev-h">{{BAG}}${t.starTitle}</b>` +
-    `<span>${t.starNote}</span></div>${overview}</div>` +
+    `<span>${t.starNote}</span>` +
+    `<button type="button" class="dh-note" aria-label="${escaped(t.topNote)}" data-tip="${escaped(t.topNote)}">!</button>` +
+    `</div>${overview}</div>` +
     `${growth}</div>`
   const foot =
     `<div class="foot"><div class="brand"><i></i><b></b><i></i></div>` +

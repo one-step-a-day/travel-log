@@ -235,6 +235,10 @@ describe("the report's blocks", () => {
     expect(html).not.toContain('<p class="fmeta">')
     expect(html).not.toContain("数据由游戏网络流量读取")
     expect(html).toContain('<p class="fhint">')
+    // The note beside the top-changes heading explains the span tiers on hover or focus.
+    expect(html).toContain('<button type="button" class="dh-note"')
+    expect(html).toContain(`data-tip="${t.topNote}"`)
+    expect(t.topNote).toContain("TOP5")
     expect(fileName).toBe("旅行日志_20261209-114459_20261210-094946_100000001.html")
   })
 

@@ -1018,6 +1018,8 @@ export const zh = {
       unit: "项",
       starTitle: "变化之最",
       starNote: "按变化量 · 不含货币",
+      topNote:
+        "时间跨度达到 7 天及以上时，显示收获最多与消耗最多的 TOP5；满 14 天显示 TOP10，满 30 天显示 TOP15；不足 7 天时各显示一项。",
       mostGained: "收获最多",
       mostSpent: "消耗最多",
       none: "无",
