@@ -8,6 +8,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.1.0] - 2026-12-21
+
 ### Added
 
 - Merged upstream 0.8.1: new gear page (experimental), in-game bulk lock/unlock of artifacts and locating base pieces, run as administrator on every start, character friendship progress and estimated days to max, item trend and pinned items, manual editing of Capturing Radiance in wish history, map markers for Radiant Spincrystals, guide search source picker, merged furnishing page and more; a new UI palette and corner radii; game data updated to 7.3.
@@ -849,7 +851,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - About page with help and feedback, acknowledgments and third-party
   licenses.
 
-[unreleased]: https://github.com/one-step-a-day/travel-log/compare/v1.0.2...HEAD
+[unreleased]: https://github.com/one-step-a-day/travel-log/compare/v1.1.0...HEAD
+[1.1.0]: https://github.com/one-step-a-day/travel-log/compare/v1.0.2...v1.1.0
 [1.0.2]: https://github.com/one-step-a-day/travel-log/compare/v1.0.1...v1.0.2
 [1.0.1]: https://github.com/one-step-a-day/travel-log/compare/v1.0.0...v1.0.1
 [1.0.0]: https://github.com/one-step-a-day/travel-log/compare/v0.7.1...v1.0.0

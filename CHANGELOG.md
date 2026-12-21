@@ -6,6 +6,8 @@
 
 ## [Unreleased]
 
+## [1.1.0] - 2026-12-21
+
 ### 新增
 
 - 合并上游 0.8.1：新增配装页（实验性）、游戏内批量加锁/解锁圣遗物与定位胚子、每次启动都以管理员身份运行、角色好感进度与预计满级天数、背包物品走势与关注、祈愿记录手动修改捕获明光、旋曜玉帛地图点位、攻略搜索来源选择、摆设合并页等；界面配色与圆角整体改版；游戏数据更新到 7.3。
@@ -720,7 +722,8 @@
 - 设置页、明暗主题、界面动效；游戏图标在第一次显示时下载。
 - 关于页：帮助与反馈、致谢和第三方许可。
 
-[unreleased]: https://github.com/one-step-a-day/travel-log/compare/v1.0.2...HEAD
+[unreleased]: https://github.com/one-step-a-day/travel-log/compare/v1.1.0...HEAD
+[1.1.0]: https://github.com/one-step-a-day/travel-log/compare/v1.0.2...v1.1.0
 [1.0.2]: https://github.com/one-step-a-day/travel-log/compare/v1.0.1...v1.0.2
 [1.0.1]: https://github.com/one-step-a-day/travel-log/compare/v1.0.0...v1.0.1
 [1.0.0]: https://github.com/one-step-a-day/travel-log/compare/v0.7.1...v1.0.0
