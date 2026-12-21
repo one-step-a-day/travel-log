@@ -8,6 +8,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- The travel log report's "Top changes" lists now grow with the span: TOP5 from seven days, TOP10 from fourteen days and TOP15 from thirty days (shorter spans still show one item each).
+
 ## [1.1.0] - 2026-12-21
 
 ### Added

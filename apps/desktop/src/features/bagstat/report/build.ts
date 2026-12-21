@@ -156,23 +156,29 @@ function star(row: BagStatRow | undefined, kind: "up" | "dn"): string {
   )
 }
 
-/** The span from which the overview lists the five biggest gains and losses each. */
-const TOP5_SPAN = 7 * 24 * 3_600_000
+/** How many items each of the overview's top lists holds, or 0 while the span is too short for lists. */
+function topListSize(spanMs: number): number {
+  const day = 24 * 3_600_000
+  if (spanMs >= 30 * day) return 15
+  if (spanMs >= 14 * day) return 10
+  if (spanMs >= 7 * day) return 5
+  return 0
+}
 
-/** One of the overview band's TOP5 lists: the five items that moved most, up or down. */
-function topList(rows: readonly BagStatRow[], kind: "up" | "dn"): string {
+/** One of the overview band's top lists: the items that moved most, up or down. */
+function topList(rows: readonly BagStatRow[], kind: "up" | "dn", count: number): string {
   const t = text.bagstat.report
   const label = kind === "up" ? t.mostGained : t.mostSpent
   const top = [...rows]
     .sort((x, y) => (kind === "up" ? y.delta - x.delta : x.delta - y.delta))
-    .slice(0, 5)
+    .slice(0, count)
   const items = top.map(
     row =>
       `<li><span class="ti">{{ICON:${row.name}|${row.icon ?? ""}}}</span>` +
       `<span class="tn">${escaped(row.name)}</span><span class="tv">${signed(row.delta)}</span></li>`,
   )
   return (
-    `<div class="top ${kind}"><div class="top-h"><span class="sk">${label}</span><em>TOP5</em></div>` +
+    `<div class="top ${kind}"><div class="top-h"><span class="sk">${label}</span><em>TOP${count}</em></div>` +
     (items.length > 0 ? `<ol>${items.join("")}</ol>` : `<div class="top-none">${t.none}</div>`) +
     `</div>`
   )
@@ -224,7 +230,7 @@ export function buildReport({ rows, start, end, growth, font, hero }: ReportInpu
   )
   const spanMs = end.takenAt - start.takenAt
   const longSpan = spanMs > 36 * 3_600_000
-  const weekly = spanMs >= TOP5_SPAN
+  const topSize = topListSize(spanMs)
   const topmeta =
     `<div class="topmeta"><p class="fhint">${t.from} ${stamp(start.takenAt)} · ${t.to} ${stamp(end.takenAt)} · ` +
     `${t.span} ${span(spanMs)}${longSpan ? t.gap : ""} · ${t.uid} ${end.uid ?? ""}</p></div>`
@@ -236,9 +242,10 @@ export function buildReport({ rows, start, end, growth, font, hero }: ReportInpu
     `${plaque("down", "down", t.down, changed.filter(row => row.delta < 0).length)}` +
     `<div class="stat plain"><span class="k">${t.fullOrWarn}</span>` +
     `<span class="v"><b>${full + warn}</b><span class="unit">${t.unit}</span></span></div></div></div>`
-  const overview = weekly
-    ? `<div class="tops">${topList(ups, "up")}${topList(downs, "dn")}</div>`
-    : `<div class="stars">${star(topUp, "up")}${star(topDown, "dn")}</div>`
+  const overview =
+    topSize > 0
+      ? `<div class="tops">${topList(ups, "up", topSize)}${topList(downs, "dn", topSize)}</div>`
+      : `<div class="stars">${star(topUp, "up")}${star(topDown, "dn")}</div>`
   const dash =
     `<div class="dash"><div class="dcol"><div class="dh"><b class="ev-h">{{BAG}}${t.starTitle}</b>` +
     `<span>${t.starNote}</span></div>${overview}</div>` +

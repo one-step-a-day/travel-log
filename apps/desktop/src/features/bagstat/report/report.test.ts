@@ -311,6 +311,44 @@ describe("the report's blocks", () => {
     expect(week).toContain(`<span class="sk">${t.mostGained}</span>`)
     expect(week).toContain(`<span class="sk">${t.mostSpent}</span>`)
   })
+
+  it("grows the top lists to ten items at fourteen days and fifteen at thirty", () => {
+    // Enough movers on both sides to fill the longest list.
+    const many = [
+      ...rows,
+      ...Array.from({ length: 20 }, (_, i) => row(`Gain${i}`, "item", "item", 0, 100 + i)),
+      ...Array.from({ length: 20 }, (_, i) => row(`Loss${i}`, "item", "item", 100 + i, 0)),
+    ]
+    const lists = (days: number) => {
+      const doc = buildReport({
+        rows: many,
+        start: { takenAt: end.takenAt - days * 24 * 3_600_000 },
+        end,
+        growth: "",
+        font: "system",
+        hero: 1,
+      }).html
+      const count = (kind: "up" | "dn") => {
+        const found = doc.match(
+          new RegExp(`<div class="top ${kind}">[\\s\\S]*?<ol>([\\s\\S]*?)</ol>`),
+        )
+        return [...(found?.[1] ?? "").matchAll(/<li>/g)].length
+      }
+      const label = (top: string) => (doc.match(new RegExp(`<em>${top}</em>`, "g")) ?? []).length
+      return {
+        up: count("up"),
+        dn: count("dn"),
+        top5: label("TOP5"),
+        top10: label("TOP10"),
+        top15: label("TOP15"),
+      }
+    }
+    expect(lists(7)).toEqual({ up: 5, dn: 5, top5: 2, top10: 0, top15: 0 })
+    expect(lists(14 - 1 / 1440)).toEqual({ up: 5, dn: 5, top5: 2, top10: 0, top15: 0 })
+    expect(lists(14)).toEqual({ up: 10, dn: 10, top5: 0, top10: 2, top15: 0 })
+    expect(lists(30 - 1 / 1440)).toEqual({ up: 10, dn: 10, top5: 0, top10: 2, top15: 0 })
+    expect(lists(30)).toEqual({ up: 15, dn: 15, top5: 0, top10: 0, top15: 2 })
+  })
 })
 
 describe("the report's growth block", () => {
