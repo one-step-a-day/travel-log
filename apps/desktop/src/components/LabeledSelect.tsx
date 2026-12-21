@@ -104,10 +104,10 @@ export function LabeledSelect({
       }}
       className={cn("group", className)}
     >
-      <Select.Trigger className="h-9 items-center group-data-open:border-(--accent) gap-1.5 rounded-[9px] py-0 pr-2 pl-2.5 text-[13px] shadow-none">
+      <Select.Trigger className="h-9 items-center group-data-open:border-(--accent) gap-1.5 rounded-[8px] py-0 pr-2 pl-2.5 text-[13px] shadow-none">
         {mark ?? <span className="text-muted">{label}</span>}
         {picked?.icon && (
-          <span className="flex size-[22px] flex-none overflow-hidden rounded-[5px]">
+          <span className="flex size-[22px] flex-none overflow-hidden rounded-[6px]">
             {picked.icon}
           </span>
         )}
@@ -160,9 +160,9 @@ function OptionList({
       key={option.value}
       id={option.value}
       textValue={option.frame ?? option.label}
-      className="gap-2.5 rounded-[6px] text-[13px]"
+      className="gap-2 rounded-[6px] text-[13px]"
     >
-      <Tip content={option.tip} className="flex min-w-0 flex-1 items-center gap-2.5">
+      <Tip content={option.tip} className="flex min-w-0 flex-1 items-center gap-2">
         {option.icon ? (
           <span className="flex size-6 flex-none overflow-hidden rounded-[6px]">{option.icon}</span>
         ) : (
@@ -194,7 +194,7 @@ function OptionList({
               <ListBox.Section key={group} id={group}>
                 <Header
                   className={cn(
-                    "px-2 pt-2 pb-1 font-medium text-[12px] text-muted",
+                    "px-2 pt-2 pb-1 font-normal text-[12px] text-muted",
                     groupClassName,
                   )}
                 >
@@ -241,9 +241,14 @@ export function SwapValue({ value }: { value: string }) {
   // Entering only while the old one leaves: a page shown again would replay it.
   return (
     <span className="mg-vals max-w-full">
-      <span key={shown.now.key} className={cn("truncate", shown.old && "is-entering")}>
+      <Tip
+        key={shown.now.key}
+        whenCut
+        content={shown.now.text}
+        className={cn("truncate", shown.old && "is-entering")}
+      >
         {shown.now.text}
-      </span>
+      </Tip>
       {shown.old && (
         <span key={shown.old.key} aria-hidden className="is-leaving truncate">
           {shown.old.text}

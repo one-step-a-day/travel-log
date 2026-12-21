@@ -4,6 +4,7 @@
 import { AlertDialog, Button } from "@heroui/react"
 import { ChevronRight, History } from "lucide-react"
 import { useEffect, useId, useState } from "react"
+import { EmptyState } from "@/components/EmptyState"
 import { Fold } from "@/components/Fold"
 import { Pager } from "@/components/Pager"
 import { Segmented } from "@/components/Segmented"
@@ -26,7 +27,7 @@ export function ChallengeHistory({ uid }: { uid: number | null }) {
   const [open, setOpen] = useState(false)
   return (
     <>
-      <Button variant="secondary" onPress={() => setOpen(true)}>
+      <Button variant="tertiary" onPress={() => setOpen(true)}>
         <History aria-hidden size={16} />
         {t.challengeHistory}
       </Button>
@@ -41,7 +42,7 @@ export function ChallengeHistory({ uid }: { uid: number | null }) {
                 {open && <HistoryContents key={uid ?? "none"} currentUid={uid} />}
               </AlertDialog.Body>
               <AlertDialog.Footer>
-                <Button variant="secondary" slot="close">
+                <Button variant="tertiary" slot="close">
                   {t.close}
                 </Button>
               </AlertDialog.Footer>
@@ -57,7 +58,7 @@ export function ChallengeHistory({ uid }: { uid: number | null }) {
 function HistoryContents({ currentUid }: { currentUid: number | null }) {
   const [kind, setKind] = useState<ChallengeKind>("abyss")
   const tabs = useId()
-  if (currentUid === null) return <p>{t.noAccount}</p>
+  if (currentUid === null) return <EmptyState>{t.noAccount}</EmptyState>
   return (
     <>
       <Segmented
@@ -108,7 +109,7 @@ function SeasonList({ uid, kind }: { uid: number; kind: ChallengeKind }) {
       </p>
     )
   if (!seasons) return <p role="status">{t.loading}</p>
-  if (seasons.length === 0) return <p>{t.noChallenges}</p>
+  if (seasons.length === 0) return <EmptyState>{t.noChallenges}</EmptyState>
   return (
     <>
       <ol className="flex flex-col gap-1.5">
@@ -129,13 +130,13 @@ function SeasonCard({ entry, kind, zone }: SeasonProps) {
   const [open, setOpen] = useState(false)
   const id = useId()
   return (
-    <div className="rounded-[9px] border border-border">
+    <div className="rounded-[8px] border border-border">
       <button
         type="button"
         aria-expanded={open}
         aria-controls={id}
         onClick={() => setOpen(!open)}
-        className="flex w-full cursor-pointer items-center gap-2 rounded-[8px] px-3 py-2 text-left font-medium transition-colors duration-200 ease-[ease] hover:bg-default/60 motion-reduce:transition-none"
+        className="flex w-full cursor-pointer items-center gap-2 rounded-[8px] px-3 py-2 text-left font-normal transition-colors duration-200 ease-[ease] hover:bg-default/60 motion-reduce:transition-none"
       >
         <ChevronRight
           aria-hidden
@@ -176,7 +177,7 @@ function Fields({ value }: { value: Record<string, unknown> }) {
         if (Array.isArray(item)) {
           return [
             <div key={field}>
-              <dt className="font-medium">{label}</dt>
+              <dt className="font-normal">{label}</dt>
               <dd>
                 {item.every(entry => !isRecord(entry)) ? (
                   item.join(" · ")
@@ -197,7 +198,7 @@ function Fields({ value }: { value: Record<string, unknown> }) {
         if (isRecord(item)) {
           return [
             <div key={field}>
-              <dt className="font-medium">{label}</dt>
+              <dt className="font-normal">{label}</dt>
               <dd>
                 <Fields value={item} />
               </dd>

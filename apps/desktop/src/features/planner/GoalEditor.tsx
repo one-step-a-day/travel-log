@@ -15,6 +15,7 @@ import {
   type Talent,
   talentCap,
   talentPhase,
+  withinCaps,
 } from "@/domain/planner"
 import { text } from "@/i18n"
 import { cn } from "@/lib/cn"
@@ -57,13 +58,13 @@ export function GoalEditor({ card, update, onClose, onAdd, children }: Props) {
                 <AlertDialog.Header>
                   <AlertDialog.Heading>{goalName(shown.goal)}</AlertDialog.Heading>
                 </AlertDialog.Header>
-                <AlertDialog.Body className="flex flex-col gap-5 text-[13px]">
+                <AlertDialog.Body className="flex flex-col gap-4 text-[13px]">
                   {(shown.goal.kind === "custom" || shown.goal.kind === "customWeapon") && (
                     <CustomFields key={shown.goal.id} goal={shown.goal} update={update} />
                   )}
                   <div
                     className={cn(
-                      "grid gap-5",
+                      "grid gap-4",
                       isWeaponGoal(shown.goal)
                         ? "grid-cols-[minmax(0,252px)]"
                         : "grid-cols-[200px_1fr]",
@@ -155,7 +156,7 @@ function StagePicker({ card, update }: PartProps) {
                 key={`${stage.level}/${stage.phase}`}
                 label={stageLabel(stage, caps)}
                 selected={compareStages(stage, picked) === 0}
-                disabled={compareStages(stage, from.stage) < 0}
+                disabled={compareStages(stage, withinCaps(from.stage, caps)) < 0}
                 onPick={() => pick(stage)}
               />
             ))}
@@ -290,7 +291,7 @@ function OrderEditor({ card, update }: PartProps) {
                 {...drag.item(at)}
                 {...drag.handle(at)}
                 aria-label={t.dragLabel(ranked ? t.rankedName(name, at + 1) : name)}
-                className="flex items-center gap-1 rounded-[8px] border border-border bg-overlay py-1 pr-2.5 pl-1.5 transition-colors duration-150 hover:border-(--field-border) focus-visible:outline-2 focus-visible:outline-(--focus) focus-visible:outline-offset-2 motion-reduce:transition-none"
+                className="flex items-center gap-1 rounded-[8px] border border-border bg-overlay py-1 pr-3 pl-1.5 transition-colors duration-150 hover:border-(--field-border) focus-visible:outline-2 focus-visible:outline-(--focus) focus-visible:outline-offset-2 motion-reduce:transition-none"
               >
                 <GripVertical aria-hidden size={13} className="text-muted" />
                 {ranked && <RankBadge rank={at} />}

@@ -4,6 +4,7 @@
 import type { Account } from "@/domain/account"
 import { type ArtifactMarks, artifactMarks } from "@/domain/artifactMark"
 import { type TalentKey, type TalentLevel, talentLevels, wielderKey } from "@/domain/builds"
+import { EMPTY_GEAR, type GearData, weightsOf } from "@/domain/gear"
 import type { Artifact, Weapon } from "@/domain/good"
 import { type CharacterData, lookup, weaponData } from "@/domain/names"
 import { lang, text } from "@/i18n"
@@ -17,7 +18,6 @@ export type CardSet = { key: string; name: string; icon?: string; rarity: number
 export type CardInfo = {
   /** Normal attack, skill and burst, with the +3 of the constellations reached. */
   talents: ({ key: TalentKey } & TalentLevel)[]
-  friendship?: number
   weapon?: { key: string; name: string; icon?: string; rarity?: number; refinement: number }
   /** Sets with two or more equipped pieces, most first; undefined when no artifact is equipped. */
   sets?: CardSet[]
@@ -30,13 +30,14 @@ export function traits({ weapon }: Pick<CharacterData, "weapon">) {
   return weapon ? text.game.weaponTypes[weapon] : ""
 }
 
-/** Each character's card values by key, going through the weapons and artifacts once. */
-export function cardInfos({
-  characters,
-  weapons,
-  artifacts,
-  characterInfo,
-}: Pick<Account, "characters" | "weapons" | "artifacts" | "characterInfo">) {
+/**
+ * Each character's card values by key, going through the weapons and artifacts once. The
+ * scores follow the weights the player set for a character in `gear`.
+ */
+export function cardInfos(
+  { characters, weapons, artifacts }: Pick<Account, "characters" | "weapons" | "artifacts">,
+  gear: Pick<GearData, "weights"> = EMPTY_GEAR,
+) {
   const weaponOf = new Map<string, Weapon>()
   for (const weapon of weapons) {
     if (weapon.location && !weaponOf.has(weapon.location)) weaponOf.set(weapon.location, weapon)
@@ -58,10 +59,9 @@ export function cardInfos({
         character.key,
         {
           talents: TALENTS.map(key => ({ key, ...levels[key] })),
-          friendship: characterInfo.get(character.key)?.friendship,
           weapon: weapon && weaponInfo(weapon),
           sets: equippedSets(pieces),
-          mark: pieces && artifactMarks(character, weapon, pieces),
+          mark: pieces && artifactMarks(character, weapon, pieces, weightsOf(gear, character.key)),
         },
       ]
     }),

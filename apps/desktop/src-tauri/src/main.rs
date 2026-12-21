@@ -11,11 +11,18 @@ compile_error!("Moongazer's Unix support is Linux-only; macOS is not supported y
 mod background;
 mod capture;
 mod data_location;
+#[cfg(windows)]
+mod elevation;
+mod friendship;
+mod gear;
 mod hutao;
 mod icons;
 #[cfg(windows)]
+mod ingame;
+#[cfg(windows)]
 mod launcher;
 mod logging;
+mod materials;
 mod notices;
 mod planner;
 mod portable;
@@ -24,6 +31,7 @@ mod reminders;
 mod report;
 mod retention;
 mod sections;
+mod shell;
 mod snapshot_bundle;
 mod snapshots;
 #[cfg(windows)]
@@ -63,13 +71,13 @@ use tauri_plugin_dialog::DialogExt;
 const DARK_BACKGROUND: Color = Color(0x14, 0x1c, 0x30, 0xff);
 
 fn main() {
-    // The elevated capture and launch modes are this exe too, and branch off
-    // before anything of the app's own runs.
+    // The capture mode and the elevated jobs are this exe too, and branch
+    // off before anything of the app's own runs.
     if let Some(code) = capture::helper::run_if_asked() {
         std::process::exit(code);
     }
     #[cfg(windows)]
-    if let Some(code) = launcher::grant::run_if_asked() {
+    if let Some(code) = elevation::run_if_asked() {
         std::process::exit(code);
     }
     text::init();
@@ -93,12 +101,16 @@ fn main() {
         fatal(info.payload_as_str().unwrap_or("unknown error"));
     }));
 
+    let mut context = tauri::generate_context!();
+    #[cfg(windows)]
+    if let Some(code) = elevation::hand_off(&context.config().identifier) {
+        std::process::exit(code);
+    }
     #[cfg(windows)]
     if !webview2::check() {
         return;
     }
-    let mut context = tauri::generate_context!();
-    let portable = portable::detect(data_location::in_use(&context.config().identifier));
+    let portable = portable::detect(data_location::in_use(context.config()));
     let data_beside = portable
         .as_ref()
         .filter(|portable| portable.data_beside)
@@ -124,7 +136,7 @@ fn main() {
                 dir.join(portable::DATA_DIR),
             ))
         }
-        None => data_location::resolve(&mut context),
+        None => data_location::resolve(&mut context, portable.is_some()),
     };
     let is_portable = portable.is_some();
     let data_beside = data_beside.is_some();
@@ -165,6 +177,8 @@ fn main() {
             );
             app.manage(snapshots::Storage::open(data));
             #[cfg(windows)]
+            app.manage(ingame::Running::default());
+            #[cfg(windows)]
             app.manage(launcher::Launcher::new(&app.state::<snapshots::Storage>()));
             let window = app
                 .get_webview_window("main")
@@ -194,6 +208,10 @@ fn main() {
                     .title(labels.app_name)
                     .show(|_| {});
             }
+            #[cfg(windows)]
+            elevation::accept_starts(app.handle());
+            #[cfg(windows)]
+            elevation::clear_earlier_grants(app.handle());
             background::tray(app.handle())?;
             background::on_notification_click(app.handle())?;
             #[cfg(windows)]
@@ -227,9 +245,19 @@ fn main() {
             #[cfg(windows)]
             launcher::launch_game,
             #[cfg(windows)]
-            launcher::grant::launch_grant,
+            elevation::elevation_status,
             #[cfg(windows)]
-            launcher::grant::set_launch_grant,
+            elevation::set_elevation_grant,
+            #[cfg(windows)]
+            elevation::restart_elevated,
+            #[cfg(windows)]
+            elevation::take_resume_page,
+            #[cfg(windows)]
+            ingame::ingame_lock,
+            #[cfg(windows)]
+            ingame::ingame_equip,
+            #[cfg(windows)]
+            ingame::ingame_cancel,
             background::set_language,
             background::set_close_quits,
             startup::start_with_windows,
@@ -263,20 +291,28 @@ fn main() {
             snapshots::open_homepage,
             snapshots::open_group_chat,
             snapshots::open_channel,
-            snapshots::open_video_search,
+            snapshots::open_guide_search,
+            snapshots::open_spincrystal_map,
             snapshots::open_travelers_tales,
             snapshots::open_arcana_exchange,
             planner::planner_data,
             planner::save_planner_data,
             planner::read_plan_file,
             planner::export_plan_file,
+            gear::gear_data,
+            gear::save_gear_data,
             tasks::tasks_data,
             tasks::save_tasks_data,
             reminders::reminders_data,
             reminders::save_reminders_data,
+            materials::pinned_materials,
+            materials::save_pinned_materials,
+            materials::material_history,
+            friendship::friendship_history,
             wishes::wish_records,
             wishes::waiting_wishes,
             wishes::wish_uids,
+            wishes::mark_radiance,
             wishes::refile_wishes,
             wishes::delete_wish_archive,
             wishes::read_wish_file,
@@ -314,8 +350,6 @@ fn main() {
             capture::npcap::install_npcap,
             capture::npcap::open_npcap_page,
             capture::npcap::check_npcap,
-            capture::settings::sync_grant,
-            capture::settings::set_sync_grant,
         ])
         .build(context);
 

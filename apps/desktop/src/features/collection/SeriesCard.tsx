@@ -10,7 +10,7 @@ import { lookup } from "@/domain/names"
 import { text } from "@/i18n"
 import { cn } from "@/lib/cn"
 import { formatDateTime, formatNumber } from "@/lib/format"
-import { VideoSearchButton } from "./VideoSearchButton"
+import { GuideSearch } from "./GuideSearch"
 
 const t = text.achievementPage
 const PRIMOGEM = lookup("materials", "Primogem")
@@ -62,7 +62,7 @@ function Tier({ row, lead, quest, goalName, version }: TierProps) {
   return (
     <div
       className={cn(
-        "grid grid-cols-[26px_52px_minmax(0,1fr)_auto] items-center gap-3 px-3.5 py-3",
+        "grid grid-cols-[26px_52px_minmax(0,1fr)_auto] items-center gap-3 px-3 py-3",
         !lead && "border-(--separator) border-t",
       )}
     >
@@ -84,7 +84,7 @@ function Tier({ row, lead, quest, goalName, version }: TierProps) {
           row.done ? "bg-accent text-(--on-accent)" : "text-(--accent-text)",
         )}
       >
-        <GameIcon icon={PRIMOGEM.icon} label={PRIMOGEM.name} className="size-3.5 text-[9px]" />
+        <GameIcon icon={PRIMOGEM.icon} label={PRIMOGEM.name} className="size-3.5 text-[10px]" />
         {info.primogems}
       </span>
       <span className="flex min-w-0 flex-col gap-0.5">
@@ -99,7 +99,7 @@ function Tier({ row, lead, quest, goalName, version }: TierProps) {
               {version}
             </Tip>
           )}
-          {lead && <VideoSearchButton title={info.title} />}
+          {lead && <GuideSearch kind="achievement" title={info.title} />}
         </span>
         <span className="text-[13px] text-muted">{info.desc}</span>
       </span>

@@ -1,8 +1,6 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Capybara_sea
 
-import { Button, Popover } from "@heroui/react"
-import { ChevronDown } from "lucide-react"
 import { useMemo } from "react"
 import { useShallow } from "zustand/react/shallow"
 import { Bar } from "@/components/Bar"
@@ -13,7 +11,8 @@ import { Panel } from "@/components/Panel"
 import { iconTone, RarityChip } from "@/components/RarityChip"
 import { SearchBox } from "@/components/SearchBox"
 import { ShownCount } from "@/components/ShownCount"
-import { Switch } from "@/components/Switch"
+import { ShowOption, ShowSettings } from "@/components/ShowSettings"
+import { StatTile } from "@/components/StatTile"
 import { Tip } from "@/components/Tip"
 import {
   type CookingView,
@@ -33,7 +32,7 @@ import { cn } from "@/lib/cn"
 import { type SortValues, sortRows } from "@/lib/sortRows"
 import { useCurrentAccount } from "@/stores/accountStore"
 import { type RecipeSortKey, useCookingListStore } from "@/stores/cookingListStore"
-import { AccountNotices, BackLink, HeadStat, PageHead } from "./parts"
+import { AccountNotices, PageHead } from "./parts"
 
 const t = text.cookingPage
 const STATUSES: RecipeStatus[] = ["unlearned", "learning", "mastered"]
@@ -65,9 +64,10 @@ export function CookingPage() {
   const shown = useCookingListStore(s => s.shown)
   const view = useMemo(() => (account ? cookingView(account, shown) : undefined), [account, shown])
   return (
-    <div className="mx-auto flex max-w-[1240px] flex-col gap-4 p-6">
-      <BackLink />
-      <PageHead title={t.title}>{view && <Stats view={view} />}</PageHead>
+    <div className="flex flex-col gap-4 p-6">
+      <PageHead back title={t.title}>
+        {view && <Stats view={view} />}
+      </PageHead>
       <AccountNotices />
       {account && !view && <EmptyState>{t.notRead}</EmptyState>}
       {view && <Toolbar view={view} />}
@@ -82,13 +82,13 @@ function Stats({ view }: { view: CookingView }) {
   const total = view.rows.length
   return (
     <>
-      <HeadStat
+      <StatTile
         label={t.learned}
         value={view.learned}
         of={total}
         bar={share(view.learned, total)}
       />
-      <HeadStat
+      <StatTile
         label={t.mastered}
         value={view.mastered}
         of={view.learned}
@@ -96,9 +96,9 @@ function Stats({ view }: { view: CookingView }) {
         tip={t.masteredLine}
       />
       {view.specialsHad === undefined ? (
-        <HeadStat label={t.specials} value={t.specialsNotRead} />
+        <StatTile label={t.specials} value={t.specialsNotRead} />
       ) : (
-        <HeadStat
+        <StatTile
           label={t.specials}
           value={view.specialsHad}
           of={SPECIAL_DISHES}
@@ -115,12 +115,10 @@ function Toolbar({ view }: { view: CookingView }) {
   const { setQuery } = useCookingListStore.getState()
   const shown = useListed(view).length
   return (
-    <div className="flex flex-wrap items-center justify-between gap-3">
+    <div className="flex flex-wrap items-center justify-end gap-3">
       <SearchBox value={query} label={t.search} onChange={setQuery} />
-      <div className="flex flex-wrap items-center gap-3">
-        <ShownMenu hidden={view.hidden} />
-        <ShownCount shown={shown} total={view.rows.length} format={t.shown} />
-      </div>
+      <ShownMenu hidden={view.hidden} />
+      <ShownCount shown={shown} total={view.rows.length} format={t.shown} />
     </div>
   )
 }
@@ -197,27 +195,24 @@ function Table({ view }: { view: CookingView }) {
               key={row.info.id}
               className={cn("border-border border-t", row.status === "mastered" && "text-muted")}
             >
-              <td className="px-2.5 py-1.5">
+              <td className="px-3 py-1.5">
                 <Name info={row.info} />
               </td>
-              <td className="whitespace-nowrap px-2.5 py-1.5">{t.types[row.info.type]}</td>
-              <td className="px-2.5 py-1.5">
+              <td className="whitespace-nowrap px-3 py-1.5">{t.types[row.info.type]}</td>
+              <td className="px-3 py-1.5">
                 <Proficiency row={row} />
               </td>
-              <td className="px-2.5 py-1.5">
+              <td className="px-3 py-1.5">
                 <Special row={row} />
               </td>
               {/* Takes the width left; a longer text is cut, whole in its tip. */}
-              <td className="w-full max-w-0 px-2.5 py-1.5 text-muted">
+              <td className="w-full max-w-0 px-3 py-1.5 text-muted">
                 <Tip content={sourceText(row.info)} className="block truncate">
                   {sourceText(row.info)}
                 </Tip>
               </td>
               <td
-                className={cn(
-                  "whitespace-nowrap px-2.5 py-1.5 text-right",
-                  STATUS_TONES[row.status],
-                )}
+                className={cn("whitespace-nowrap px-3 py-1.5 text-right", STATUS_TONES[row.status])}
               >
                 {t.status[row.status]}
               </td>
@@ -228,7 +223,7 @@ function Table({ view }: { view: CookingView }) {
       {rows.length === 0 && (
         <EmptyLine
           action={<ClearFilters onPress={useCookingListStore.getState().reset} />}
-          className="border-border border-t px-2.5"
+          className="border-border border-t px-3"
         >
           {t.noMatch}
         </EmptyLine>
@@ -243,15 +238,18 @@ function Name({ info }: { info: RecipeInfo }) {
     <Tip
       content={<RecipeTip info={info} />}
       bubbleClassName="flex w-[320px] flex-col gap-2"
-      className="flex min-w-[180px] items-center gap-2.5"
+      className="flex min-w-[180px] items-center gap-2"
     >
       <GameIcon
         icon={info.icon}
         label={info.name}
-        className={cn("size-8 rounded-[7px] text-[13px]", iconTone(info.rarity))}
+        className={cn("size-8 rounded-[6px] text-[13px]", iconTone(info.rarity))}
       />
-      <span className="font-medium">{info.name}</span>
-      <RarityChip rarity={info.rarity} />
+      {/* In the text, so that they stay after a name of two lines. */}
+      <span className="font-normal">
+        {info.name}
+        <RarityChip rarity={info.rarity} className="ml-2" />
+      </span>
     </Tip>
   )
 }
@@ -267,7 +265,7 @@ function RecipeTip({ info }: { info: RecipeInfo }) {
           const { name, icon } = lookup("materials", key)
           return (
             <span key={key} className="flex items-center gap-1.5 tabular">
-              <GameIcon icon={icon} label={name} className="size-6 rounded-[5px] text-[11px]" />
+              <GameIcon icon={icon} label={name} className="size-6 rounded-[6px] text-[11px]" />
               {t.ingredient(name, count)}
             </span>
           )
@@ -343,34 +341,21 @@ function ShownMenu({ hidden }: { hidden: number }) {
     { key: "otherServer", name: t.shownOtherServer, hint: t.shownOtherServerHint },
   ]
   return (
-    <Popover>
-      <Button variant="secondary" className="btn-s min-w-0 gap-1 font-normal">
-        {hidden > 0 ? t.shownHidden(hidden) : t.shownMenu}
-        <ChevronDown aria-hidden size={14} className="text-muted" />
-      </Button>
-      <Popover.Content placement="bottom end" offset={6} className="pop w-[320px]">
-        <Popover.Dialog
-          aria-label={t.shownMenu}
-          className="pop-pad gap-0 p-4 text-[13px] outline-none"
-        >
-          <h3 className="font-semibold">{t.shownMenu}</h3>
-          <p className="mt-0.5 mb-2 text-[12px] text-muted">{t.shownLine}</p>
-          {rows.map(row => (
-            <div key={row.key} className="flex items-center justify-between gap-3 py-1.5">
-              <span className="flex min-w-0 flex-col">
-                <span>{row.name}</span>
-                <span className="text-[12px] text-muted">{row.hint}</span>
-              </span>
-              <Switch
-                checked={shown[row.key]}
-                label={row.name}
-                onChange={on => setShown({ ...shown, [row.key]: on })}
-              />
-            </div>
-          ))}
-        </Popover.Dialog>
-      </Popover.Content>
-    </Popover>
+    <ShowSettings
+      label={hidden > 0 ? t.shownHidden(hidden) : undefined}
+      title={t.shownMenu}
+      note={t.shownLine}
+    >
+      {rows.map(row => (
+        <ShowOption
+          key={row.key}
+          name={row.name}
+          hint={row.hint}
+          on={shown[row.key]}
+          onChange={on => setShown({ ...shown, [row.key]: on })}
+        />
+      ))}
+    </ShowSettings>
   )
 }
 

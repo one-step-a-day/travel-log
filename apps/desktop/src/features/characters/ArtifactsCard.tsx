@@ -5,15 +5,16 @@ import { Lock, Star } from "lucide-react"
 import { CardHeader } from "@/components/CardHeader"
 import { EmptyLine } from "@/components/EmptyState"
 import { GameIcon } from "@/components/GameIcon"
+import { gradeTone } from "@/components/gradeTone"
 import { Panel } from "@/components/Panel"
 import { iconTone } from "@/components/RarityChip"
 import { SetEffectTooltip } from "@/components/SetEffectTooltip"
 import { Tip } from "@/components/Tip"
 import type { ArtifactMarks, PieceMark, SubstatMark } from "@/domain/artifactMark"
 import type { Cause } from "@/domain/artifactMarkCharacters"
-import { artifactIcon, formatStat, mainStatValue, statName } from "@/domain/builds"
+import { formatStat, mainStatValue } from "@/domain/builds"
 import type { Artifact, Substat } from "@/domain/good"
-import { lookup } from "@/domain/names"
+import { artifactIcon, lookup, statName } from "@/domain/names"
 import { type Roll, rollHistory } from "@/domain/rolls"
 import { text } from "@/i18n"
 import { cn } from "@/lib/cn"
@@ -34,12 +35,12 @@ type Props = {
 export function ArtifactsCard({ artifacts, marks }: Props) {
   const pieces = bySlot(artifacts)
   return (
-    <Panel aria-label={t.artifacts} className="px-4.5 py-4">
+    <Panel aria-label={t.artifacts} className="px-4 py-4">
       <CardHeader title={t.artifacts}>
         <SetChips pieces={pieces} />
       </CardHeader>
       {pieces.length > 0 ? (
-        <div className="grid grid-cols-[repeat(auto-fill,minmax(230px,1fr))] gap-2.5">
+        <div className="grid grid-cols-[repeat(auto-fill,minmax(230px,1fr))] gap-2">
           {pieces.map(piece => (
             <Piece
               key={piece.slotKey}
@@ -72,11 +73,6 @@ export function SetChips({ pieces }: { pieces: Artifact[] }) {
   ))
 }
 
-export function gradeTone(grade: string) {
-  if (grade === "ACE" || grade === "MAX") return "text-(--gold-fg)"
-  return grade.startsWith("S") ? "text-(--accent-text)" : "text-muted"
-}
-
 function causeName(cause: Cause) {
   if (typeof cause === "string") return t.markCauses[cause]
   if ("stat" in cause) return statName(cause.stat)
@@ -84,16 +80,17 @@ function causeName(cause: Cause) {
 }
 
 function TotalTile({ marks }: { marks: ArtifactMarks }) {
-  const { applied, generic } = marks.rules
+  const { applied, generic, custom } = marks.rules
   return (
     <div className="flex flex-col justify-center gap-2 rounded-[12px] border border-border px-4 py-3">
       <span className="text-[13px] text-muted">{t.markTitle}</span>
-      <span className="flex items-baseline gap-2.5 font-semibold text-[22px] leading-none">
+      <span className="flex items-baseline gap-2 font-semibold text-[20px] leading-none">
         <span className="tabular">{marks.total.toFixed(1)}</span>
         <span className={gradeTone(marks.grade)}>{marks.grade}</span>
       </span>
       <span className="text-[12px] text-muted">{t.markAverage((marks.total / 5).toFixed(1))}</span>
       {generic && <span className="text-[12px] text-(--warn)">{t.markGeneric}</span>}
+      {custom && <span className="text-[12px] text-accent">{t.customWeights}</span>}
       {applied.length > 0 && (
         <span className="text-[12px]">{t.markApplied(applied.map(causeName))}</span>
       )}
@@ -112,8 +109,8 @@ function Piece({ artifact, equipped, mark }: PieceProps) {
   const value = mainStatValue(artifact.rarity, mainStatKey, level)
   const history = rollHistory(artifact)
   return (
-    <div className="glass-inset flex flex-col gap-2 rounded-[12px] bg-surface-secondary px-3 py-2.5">
-      <div className="flex items-center gap-2.5">
+    <div className="glass-inset flex flex-col gap-2 rounded-[12px] bg-surface-secondary px-3 py-2">
+      <div className="flex items-center gap-2">
         <SetEffectTooltip setKey={setKey} equipped={equipped}>
           <GameIcon
             icon={artifactIcon(setKey, slotKey)}

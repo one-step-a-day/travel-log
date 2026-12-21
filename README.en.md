@@ -53,7 +53,7 @@ An independent fork of [Moongazer](https://github.com/Capybara-sea/moongazer) ·
 - **Retention hint**: when a finite keep-days limit is chosen, a note beside the picker explains on hover that snapshots older than N days are deleted; nothing is shown for "keep everything".
 - **Snapshot export and import**: on the Travel Log page, Export snapshots ticks any time points (the current span's ends by default) into a bundle file on the Desktop; Import snapshots first looks through the Desktop, Downloads and Documents for bundles, says so when there is none, and otherwise lists every time point (those already saved or past the keep-days limit are marked and cannot be ticked) to bring in with their original read times.
 - The page always groups by the author's 7 broad tabs; dates show the weekday; "active days" and the original author's name are removed.
-- **Auto update is disabled**: a local build with empty update endpoints and no update route / connection test in settings or welcome.
+- **Auto update**: updates come from this repository's Releases (`latest.json`); updates are checked at startup (can be turned off in the settings), a new version downloads in the background and the "Restart to update" button on the About page swaps it in and restarts; a portable copy in a read-only folder opens the release page instead.
 
 ### Features from upstream
 

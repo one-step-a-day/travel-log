@@ -16,6 +16,7 @@ import {
 } from "./collection"
 import { faq } from "./faq"
 import { hutao } from "./hutao"
+import { ingame } from "./ingame"
 import { planner } from "./planner"
 import { reminders } from "./reminders"
 import { resinPlan, tasks, upgrade } from "./tasks"
@@ -69,6 +70,29 @@ const stats: Record<string, string> = {
   geo_dmg_: "Geo DMG Bonus",
 }
 
+/** Short stat names for narrow places; see statShort. */
+const statsShort: Record<string, string> = {
+  hp: "HP",
+  hp_: "HP",
+  atk: "ATK",
+  atk_: "ATK",
+  def: "DEF",
+  def_: "DEF",
+  eleMas: "EM",
+  enerRech_: "ER",
+  critRate_: "CR",
+  critDMG_: "CD",
+  heal_: "Heal",
+  physical_dmg_: "Phys",
+  pyro_dmg_: "Pyro",
+  hydro_dmg_: "Hydro",
+  anemo_dmg_: "Anemo",
+  electro_dmg_: "Electro",
+  dendro_dmg_: "Dendro",
+  cryo_dmg_: "Cryo",
+  geo_dmg_: "Geo",
+}
+
 /** How to import, inside the pages' line before the first snapshot. */
 const importHint = 'click "Import file" on Overview and select one or more Leyline files'
 
@@ -102,6 +126,7 @@ export const en: Text = {
     collection: "Collection",
     growGroup: "Progression",
     planner: "Planner",
+    gear: "Optimizer",
     settings: "Settings",
     about: "About",
   },
@@ -215,13 +240,14 @@ export const en: Text = {
     label: "View",
     cards: "Cards",
     list: "List",
-    table: "Table",
   },
   filters: {
     clearSearch: "Clear search",
     clear: "Clear filters",
     column: (name: string) => `Filter: ${name}`,
     picked: (name: string, count: number) => `Filter: ${name} (${count} selected)`,
+    searched: (name: string) => `Filter: ${name} (searched)`,
+    counted: (name: string, count: string) => `${name} · ${count}`,
   },
   pager: {
     label: "Pages",
@@ -229,6 +255,14 @@ export const en: Text = {
     next: "Next page",
     page: (n: number) => `Page ${n}`,
     position: (page: number, pages: number) => `Page ${page} of ${pages}`,
+  },
+  page: {
+    back: (to: string) => `Back to ${to}`,
+    close: "Close",
+    show: "Show",
+    sortOrder: (order: string) => `Sort order: ${order}`,
+    sortDesc: "Highest first",
+    sortAsc: "Lowest first",
   },
   setEffects: {
     title: "Set bonus",
@@ -428,6 +462,7 @@ export const en: Text = {
   cookingPage,
   questPage,
   planner,
+  ingame,
   tasks,
   reminders,
   resinPlan,
@@ -515,6 +550,7 @@ export const en: Text = {
       circlet: "Circlet",
     },
     stats,
+    statsShort,
     rarity: (stars: number) => `${stars}★`,
   },
   characters: {
@@ -551,6 +587,17 @@ export const en: Text = {
     pieces: (n: number) => `×${n}`,
     noWeapon: "No weapon equipped",
     noArtifacts: "No artifacts equipped",
+    friendshipLevel: (level: number, percent?: number) =>
+      percent === undefined
+        ? `Friendship Lv. ${level}`
+        : `Friendship Lv. ${level}, ${percent}% to Lv. ${level + 1}`,
+    friendshipLeft: (max: number, exp: string) => `${exp} Friendship EXP to Lv. ${max}`,
+    friendshipDays: (max: number, days: number) =>
+      `About ${days} ${days === 1 ? "day" : "days"} to Lv. ${max}`,
+    friendshipOverMonth: (max: number) => `More than a month to Lv. ${max}`,
+    friendshipNoEstimate:
+      "No estimate yet: needs snapshots at least a day apart with Friendship EXP gained",
+    friendshipReadFailed: "Failed to read earlier snapshots",
   },
   weapons: {
     title: "Weapons",
@@ -560,8 +607,6 @@ export const en: Text = {
     onlyUnleveled: "Below max level",
     sort: "Sort",
     sorts: { rarity: "Rarity", level: "Level", refinement: "Refinement" },
-    direction: "Sort order",
-    directions: { desc: "Highest first", asc: "Lowest first" },
     search: "Search weapons",
     shown: (shown: string, total: string) => `Showing ${shown} / ${total}`,
     list: "Weapon list",
@@ -590,7 +635,7 @@ export const en: Text = {
     set: "Set",
     allSets: "All",
     sort: "Sort",
-    sorts: { level: "Level", substats: "Substats" },
+    sorts: { level: "Level", substats: "Substats", acquired: "Newest" },
     shown: (shown: string, total: string) => `Showing ${shown} / ${total}`,
     list: "Artifact list",
     level: (n: number) => `+${n}`,
@@ -628,6 +673,204 @@ export const en: Text = {
     none: "No matching items",
     elsewhere: (n: string) => `${n} in other categories`,
     empty: "This snapshot has no inventory data.",
+    pinned: "Pinned",
+    pin: "Pin",
+    unpin: "Unpin",
+    pinsFailed: "Could not read the pinned items",
+    pinsSaveFailed: "Could not save the pinned items",
+    trendCount: "Count",
+    trendReading: "Reading the trend…",
+    trendFailed: "Could not read the trend",
+    trendEmpty: "No snapshot with full data is kept.",
+    trendBasis: (count: string, since: string) =>
+      `From the ${count} ${pluralOf(count, "snapshot", "snapshots")} with full data kept, since ${since}.`,
+    close: "Close",
+  },
+  gear: {
+    title: "Artifact optimizer",
+    viewLabel: "Optimizer view",
+    views: {
+      team: "Characters",
+      priority: "Priority",
+      levelling: "Worth leveling",
+      value: "Value",
+      builds: "Builds",
+    },
+    loadFailed: "Could not read the builds",
+    saveFailed: "Could not save the builds",
+    noUid: "This snapshot has no UID, so builds and optimizer settings cannot be saved.",
+    experimental: {
+      tag: "Beta",
+      title: "The artifact optimizer is in beta",
+      body: "It is still being refined. Scores and suggestions are for reference only, and the page may change in later versions. If you have data or suggestions, share them on GitHub or in the QQ channel, or discuss them in the QQ group.",
+      ok: "OK",
+      neverAgain: "Don't show again",
+      neverAgainIn: (seconds: number) => `Don't show again (${seconds})`,
+    },
+    noWearers: "This snapshot has no characters that can be scored.",
+    empty: "This snapshot has no artifacts.",
+    expected: "Expected",
+    defaultBuild: "Default",
+    by: { current: "Keep current sets", any: "Any set" },
+    roles: { damage: "DPS", support: "Support", recharge: "Energy Recharge" },
+    byWeights: "Stat weights",
+    four: (set: string) => `${set}, 4-piece`,
+    twoTwo: (first: string, second: string) => `${first} + ${second}`,
+    wearing: "Equipped",
+    team: {
+      line: "Picks artifacts for each character by its build. Characters with a higher priority pick first.",
+      toPriority: "Set priority",
+      up: "To improve",
+      swaps: "Artifacts to change",
+      characterUnit: "",
+      pieceUnit: "",
+      show: "Characters shown",
+      showAll: (n: string) => `All ${n}`,
+      showUp: (n: string) => `To improve ${n}`,
+      shown: (shown: string, total: string) => `Showing ${shown} / ${total}`,
+      options: "Options",
+      optionsLabel: "Optimizer options",
+      fromOthers: "May take artifacts from characters lower in the list",
+      fromOthersHint: "When off, picks only from unequipped artifacts.",
+      expected: "Count unleveled artifacts by their expected score at max level",
+      expectedHint: "When off, counts artifacts at their current level.",
+      list: "Character suggestions",
+      details: (name: string) => `Details for ${name}`,
+      now: "Current",
+      best: "Suggested",
+      same: "Already the best",
+      change: (n: number) => `Change ${n}`,
+      kept: "Kept as is",
+      keepHint: "Suggests no change for this character, and no one takes its artifacts.",
+      build: "Build",
+      editBuilds: "Edit builds",
+      short: "The artifacts cannot make up a build's sets, so any set was allowed.",
+      shortKept: "The artifacts cannot make up a build's sets, so the equipped ones were kept.",
+      stays: "No change",
+      kinds: {
+        damage: "DMG",
+        heal: "Healing",
+        shield: "Shield",
+        other: "Effect",
+        weights: "Score",
+      },
+      critRate: "CRIT Rate (in combat)",
+      overflow: (amount: string) => `${amount} over the cap`,
+      belowFloor: (amount: string) => `below the minimum of ${amount}`,
+      lowers: (number: string) => `Lower ${number}`,
+      misses: (stat: string) => `${stat} below min`,
+      lowersLine: (number: string) => `These would lower ${number}.`,
+      missesLine: (stat: string, number: string) =>
+        `Even with these, ${stat} would stay below the default minimum, and ${number} would drop.`,
+      // Follows one of the lines above.
+      skipped: " Equipping all skips this character; to change anyway, equip them here.",
+      noMatch: "No match",
+      noMatchLine: (closest: readonly string[]) =>
+        `No combination is within the stat ranges, so the equipped artifacts are kept. The closest has ${new Intl.ListFormat("en").format(closest)}.`,
+      belowMin: (stat: string, amount: string, min: string) => `${stat} ${amount} (minimum ${min})`,
+      aboveMax: (stat: string, amount: string, max: string) => `${stat} ${amount} (maximum ${max})`,
+      forSets:
+        'The number drops because the build asks for another set. To keep the equipped one, change the build to "Keep current sets".',
+      working: "Optimizing artifacts",
+      failed: "Optimization failed",
+      slotEmpty: "None",
+      givenTo: (name: string) => `Goes to ${name}`,
+      bench: (n: number) =>
+        `${n} ${n === 1 ? "character has" : "characters have"} no artifacts equipped and ${n === 1 ? "is" : "are"} left out. Put one in a tier to add it.`,
+      remove: "Remove from the list",
+      none: "No character has artifacts equipped.",
+      noneUp: "Every character already has its best artifacts.",
+    },
+    priority: {
+      line: "Characters pick their artifacts tier by tier from the top, and from left to right within a tier. Drag a character into a tier to rank it, or select it and use the arrow keys. Unranked characters pick last.",
+      tier: (tier: number) => `T${tier}`,
+      pool: "Unranked",
+      other: "Other",
+      idle: "An unranked character with no artifacts equipped is left out. Put it in a tier to add it.",
+      idleTip: (name: string) => `${name} (no artifacts equipped)`,
+      face: (name: string, place: string) => `${name}, ${place}`,
+    },
+    builds: {
+      line: "A build sets the sets, main stats and calculation a character is optimized for. The default builds come from GGArtifact; damage is calculated by miao-plugin's method.",
+      characters: "Characters",
+      search: "Search characters",
+      noCharacter: "No characters match",
+      count: (n: number) => (n === 1 ? "1 build" : `${n} builds`),
+      custom: "Customized",
+      add: "New build",
+      restore: "Restore defaults",
+      edit: (name: string) => `Edit ${name}`,
+      done: "Done",
+      delete: (name: string) => `Delete ${name}`,
+      name: "Name",
+      namePlaceholder: "Named by its sets when empty",
+      sets: "Sets",
+      modeLabel: "Set combination",
+      modes: { any: "Any", four: "4-piece", two: "2 + 2" },
+      first: "Set",
+      second: "Second set",
+      mains: "Main stats",
+      anyMain: "Any",
+      owned: (n: string) => `${n} owned`,
+      entry: "Optimize for",
+      limits: "Stat ranges (stats page)",
+      limitsLine: "Combinations outside these ranges are left out.",
+      minOf: (stat: string) => `Minimum ${stat}`,
+      maxOf: (stat: string) => `Maximum ${stat}`,
+      noLimit: "None",
+      auto: "Auto",
+      autoCap: (percent: number) => `Auto ${percent}%`,
+      erFloorHint:
+        "The minimum Energy Recharge is a reference value: when it cannot be reached, the closest combination is chosen. Enter your own to filter by it.",
+      none: "No builds: any set is allowed.",
+      advanced: "Advanced",
+      weights: "Stat weights",
+      weightsLine:
+        "How much each stat counts towards the score, 0 to 100. The default weights change with the weapon and sets; your own stay as entered and apply to every score of this character. They change the artifacts suggested only for builds that go by stat weights.",
+      customWeights: "Custom weights",
+      weightOf: (stat: string) => `Weight of ${stat}`,
+    },
+    value: {
+      line: "An artifact's value is its score at max level for the selected character it suits best. Unleveled artifacts count by the average result of leveling.",
+      bySlot: "Filter by slot",
+      all: "All",
+      set: "Set",
+      allSets: "All",
+      main: "Main stat",
+      allMains: "All",
+      levels: "Level",
+      levelFilters: { all: "All", unlevelled: "Below max", levelled: "Max level" },
+      shown: (shown: string, total: string) => `Showing ${shown} / ${total}`,
+      valuedFor: "Characters",
+      everyone: "All",
+      valuedForCount: (n: number) => `${n} selected`,
+      valuedForLabel: "Characters to value artifacts for",
+      valuedForLine:
+        "Values artifacts for the selected characters only; for all when none is selected.",
+      searchCharacter: "Search characters",
+      noCharacter: "No characters match",
+      list: "Artifacts by value",
+      inSet: "Build",
+      inSetTip: "One of this character's builds uses this set",
+      detail: "Value for each character",
+      better: "Above current",
+      mark: "The line marks the score of the artifact equipped",
+      rest: (grade: string, n: number) => `${grade} and below: ${n}`,
+      top: "Best suited characters",
+      worn: (score: string) => `Current ${score}`,
+      beats: (chance: string) => `${chance} to beat current`,
+      range: (low: string, high: string) => `${low} – ${high}`,
+      emptySlot: "Slot empty",
+      similar: "Show similar",
+      similarTip: "Show only artifacts of the same set, slot and main stat",
+      none: "No artifacts match",
+    },
+    levelling: {
+      line: "For each slot, the unleveled artifacts expected to score the highest at max level. The light bar is the range leveling can end in; the line marks the score of the artifact the character has equipped.",
+      none: "No artifacts below max level",
+      more: "Show more",
+      less: "Show less",
+    },
   },
   bagstat: {
     title: "Travel journal",
@@ -916,7 +1159,8 @@ export const en: Text = {
     },
   },
   characterDetail: {
-    where: "Breadcrumb",
+    openGear: "Open in optimizer",
+    customWeights: "Custom weights",
     back: "Characters",
     position: (at: number, total: number) => `${at} of ${total}`,
     previous: "Previous",
@@ -1133,6 +1377,8 @@ export const en: Text = {
     },
     notes: {
       declined: "Administrator permission was not granted, so auto sync is off.",
+      noAdmin:
+        "This Windows account cannot run Travel Log as administrator. Change the reading method to Npcap in Settings.",
       launchFailed: "The sync helper failed to start. Try again; if it still fails, check the log.",
       packUnavailable:
         "This build lacks the data auto sync needs. Download and reinstall Travel Log, then try again.",
@@ -1208,7 +1454,7 @@ export const en: Text = {
     openLog: "View log",
     settings: "Sync settings",
     startNote:
-      "Windows may ask for administrator permission once; this can be changed in Settings. Only the separate sync helper uses it, to receive network data; it does not parse the data.",
+      "When administrator rights are needed, Travel Log restarts as administrator, and Windows may ask first. This can be changed in Settings.",
     failed: "Action failed",
   },
   launcher: {
@@ -1240,35 +1486,6 @@ export const en: Text = {
       "Starward protocol not detected. Check that Starward is installed and set up.",
     starwardFailed:
       "The game started, but Starward could not be reached. This session may not be recorded.",
-    grant: "Ask for administrator permission only once",
-    grantHint:
-      "Asks once when turned on, then again only after Travel Log updates or the game moves.",
-    grantStates: {
-      missing: "Not allowed yet; confirm the next time you launch the game from Travel Log.",
-      outdated:
-        "Travel Log was updated; confirm once more the next time you launch the game from it.",
-      moved:
-        "The game's path changed; confirm once more the next time you launch it from Travel Log.",
-      ready: "Allowed.",
-    },
-    grantNoGame: "Choose a valid game file first.",
-    grantDeclined: "Administrator permission was not granted, so this stays off.",
-    grantFailed: "Setup failed, so this stays off",
-    grantUnprotected:
-      "Cannot be set up, so Windows still asks at each launch. This needs a copy of Travel Log in the Program Files folder, which other programs may be able to change.",
-    grantUnprotectedLeft:
-      "Turned off by Travel Log, so Windows still asks at each launch: other programs may be able to change the Program Files folder. The earlier setup has not been deleted and other programs can still use it; turn this off to delete it.",
-    grantAsked: "The last launch still asked",
-    grantAskedNext: ". If this happens again, turn this off and on again.",
-    grantReasons: {
-      folder: (folder: string) =>
-        `the folder "${folder}" holds other files; move them out, then try again`,
-      unprotected:
-        "other programs may be able to change the Program Files folder, so the copy this needs cannot be kept there",
-      authorize: "the copy or the scheduled tasks could not be created",
-      task: "the scheduled task did not start the game",
-      refused: "the game file did not pass the check of its path and digital signature",
-    },
     pick: "Choose file",
     change: "Change",
     clear: "Clear",
@@ -1293,33 +1510,19 @@ export const en: Text = {
     retry: "Retry",
   },
   settings: {
+    guideSources: "Guide sources",
+    guideNames: {
+      bilibili: "Bilibili",
+      youtube: "YouTube",
+      miyoushe: "Miyoushe",
+      hoyolab: "HoYoLAB",
+    },
     title: "Settings",
     sync: "Auto sync",
     autoStart: "Turn on when Travel Log opens",
     autoStartHint: "Starts syncing when Travel Log opens.",
-    grant: "Ask for administrator permission only once",
-    grantHint:
-      "Asks again after Travel Log updates. Once allowed, other programs on this PC can also start the sync helper.",
-    grantStates: {
-      missing: "Not allowed yet; confirm the next time sync turns on.",
-      outdated: "Travel Log was updated; confirm once more the next time sync turns on.",
-      ready: "Allowed.",
-    },
-    grantUnneeded:
-      "Npcap does not need administrator permission, so Windows does not ask when sync turns on.",
-    grantFolder: (folder: string) =>
-      `Cannot be set up, so Windows still asks each time sync turns on. The folder "${folder}" holds other files; move them out, then turn sync on again.`,
-    grantUnprotected:
-      "Cannot be set up, so Windows still asks each time sync turns on. This needs a copy of Travel Log in the Program Files folder, which other programs may be able to change.",
-    grantUnprotectedLeft:
-      "Turned off by Travel Log, so Windows still asks each time sync turns on: other programs may be able to change the Program Files folder. The earlier setup has not been deleted and other programs can still use it; turn this off to delete it.",
-    grantNotSetUp:
-      "Setup failed, so Windows still asks each time sync turns on. Travel Log will try again the next time.",
     grantUnavailable:
       "Not available for this Windows account: it must be an administrator with User Account Control on.",
-    grantSyncOn: "Stop auto sync first.",
-    grantDeclined: "No administrator permission; the task was not deleted.",
-    grantFailed: "Failed to delete the task",
     captureMethod: "Reading method",
     captureMethods: { auto: "Auto", pktmon: "pktmon", compatible: "Compatible", npcap: "Npcap" },
     captureMethodHints: {
@@ -1490,14 +1693,21 @@ export const en: Text = {
     channelQrHint: 'Channel "望月", number pd68494360. Scan with QQ on your phone to join.',
     credits: "Credits and licenses",
     thirdParty: "Third-party licenses",
-    where: "Breadcrumb",
     back: "About",
     creditList: [
+      {
+        name: "Moongazer · Capybara_sea",
+        what: "The original project; Travel Log is an independent fork of it.",
+      },
       { name: "Teyvat.me Capture", what: "The Leyline format and the decoding behind auto sync." },
       { name: "DimbreathBot/AnimeGameData", what: "Game data." },
       { name: "Snap.Metadata", what: "Game data." },
       { name: "Genshin Optimizer", what: "The GOOD format." },
-      { name: "miao-plugin", what: "The artifact score's method and weights." },
+      {
+        name: "miao-plugin",
+        what: "The artifact score's method and weights, and the damage calculation of the optimizer.",
+      },
+      { name: "GGArtifact", what: "Each character's default builds." },
       { name: "Snap Hutao, Enka.Network, Project Amber", what: "Game icons." },
       { name: "Sarasa Gothic", what: "UI font." },
     ],

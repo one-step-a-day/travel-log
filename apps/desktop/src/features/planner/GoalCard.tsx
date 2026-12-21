@@ -23,10 +23,12 @@ import {
   type DomainDay,
   isExp,
   type Line,
+  levelOfCap,
   type Stage,
   TALENTS,
   tierOf,
   waitsToLevel,
+  withinCaps,
 } from "@/domain/planner"
 import type { ResinEstimate } from "@/domain/resinEstimate"
 import { text } from "@/i18n"
@@ -45,13 +47,20 @@ export function stageLabel(stage: Stage, caps: readonly number[]) {
   return `${stage.level}${waitsToLevel(stage, caps) ? "★" : ""}`
 }
 
+/** The level goal as a card shows it: a character past the last cap, at 95 or 100, shows its own. */
+export function shownStage({ goal, from, caps }: Pick<Card, "goal" | "from" | "caps">) {
+  const past = compareStages(from.stage, withinCaps(from.stage, caps)) > 0
+  return past ? from.stage : isWeaponGoal(goal) ? goal.to : goal.to.stage
+}
+
 /** The whole of a card's level goal, with the caps and the ascensions left, for hover. */
-export function stageTip({ goal, from: { stage }, caps }: Card) {
-  const to = isWeaponGoal(goal) ? goal.to : goal.to.stage
+export function stageTip(card: Card) {
+  const { from, caps } = card
+  const to = shownStage(card)
   return t.stageTitle(
-    `${stage.level}/${caps[stage.phase] ?? ""}`,
-    `${to.level}/${caps[to.phase] ?? ""}`,
-    Math.max(0, to.phase - stage.phase),
+    levelOfCap(from.stage, caps),
+    levelOfCap(to, caps),
+    Math.max(0, to.phase - from.stage.phase),
   )
 }
 
@@ -110,7 +119,7 @@ type Props = {
 export function GoalCard(props: Props) {
   const { card, resin, flash, totals, day, drag, selection, slideRef, onEdit, onReplace } = props
   const { goal, from, caps, lines, stageKeys, off } = card
-  const toStage = isWeaponGoal(goal) ? goal.to : goal.to.stage
+  const toStage = shownStage(card)
   const halvedBy = moraNote(card)
   const sorted = lines.toSorted(byKind)
   const rest = sorted.filter(l => l.key !== "Mora")
@@ -136,7 +145,7 @@ export function GoalCard(props: Props) {
       tabIndex={-1}
       aria-labelledby={goalTitleId(goal.id)}
       className={cn(
-        "glass group relative flex flex-col gap-3 rounded-[16px] border border-border bg-surface px-4.5 py-4 outline-none",
+        "glass group relative flex flex-col gap-3 rounded-[16px] border border-border bg-surface px-4 py-4 outline-none",
         selectedLook(selection),
       )}
     >
@@ -154,7 +163,7 @@ export function GoalCard(props: Props) {
             type="button"
             data-drag-handle
             onClick={onEdit}
-            className="flex min-w-0 flex-1 cursor-pointer items-stretch gap-3 rounded-[10px] px-1 py-0.5 text-left transition-colors duration-150 hover:bg-default/40 motion-reduce:transition-none"
+            className="flex min-w-0 flex-1 cursor-pointer items-stretch gap-3 rounded-[12px] px-1 py-0.5 text-left transition-colors duration-150 hover:bg-default/40 motion-reduce:transition-none"
           >
             <Target
               label={t.level}
@@ -236,7 +245,7 @@ function Target({ label, tip, from, to, state }: TargetProps) {
       <span className="flex items-center gap-1 whitespace-nowrap text-[11px] text-muted">
         {label}
       </span>
-      <span className="tabular whitespace-nowrap text-[17px] leading-tight">
+      <span className="tabular whitespace-nowrap text-[16px] leading-tight">
         {state === "done" ? (
           <span className="font-semibold text-(--ok)">{to}</span>
         ) : state === "off" ? (
@@ -265,7 +274,7 @@ function Avatar({ card }: { card: Card }) {
       icon={face.icon}
       label={face.label}
       placeholder={face.placeholder}
-      className={cn("size-14 rounded-[14px] text-[20px]", face.tone)}
+      className={cn("size-14 rounded-[16px] text-[20px]", face.tone)}
     />
   )
 }

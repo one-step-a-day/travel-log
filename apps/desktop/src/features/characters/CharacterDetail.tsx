@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Capybara_sea
 
+import { Button } from "@heroui/react"
+import { Shirt } from "lucide-react"
 import { useMemo } from "react"
 import { Notice, type NoticeTone } from "@/components/Notice"
 import { Segmented } from "@/components/Segmented"
@@ -8,14 +10,17 @@ import { TabFrame } from "@/components/TabFrame"
 import type { Account } from "@/domain/account"
 import { artifactMarks } from "@/domain/artifactMark"
 import { wielderKey } from "@/domain/builds"
+import { weightsOf } from "@/domain/gear"
 import type { Character } from "@/domain/good"
-import { characterData } from "@/domain/names"
 import { travelerGains } from "@/domain/travelerGains"
 import { useEmptyBody } from "@/features/overview/emptyBody"
 import { text } from "@/i18n"
+import { navigate } from "@/lib/route"
 import { useCurrentAccount, usePreviousAccount } from "@/stores/accountStore"
 import { DETAIL_VIEWS, useCharacterListStore } from "@/stores/characterListStore"
+import { useGearViewStore } from "@/stores/gearViewStore"
 import { useSnapshotStore } from "@/stores/snapshotStore"
+import { useGear } from "@/stores/useGear"
 import { ArtifactsSummary } from "./ArtifactsSummary"
 import { ArtifactsView } from "./ArtifactsView"
 import { ChangesCard } from "./ChangesCard"
@@ -24,6 +29,7 @@ import { cardInfos } from "./cardInfo"
 import { characterChanges } from "./changes"
 import { DetailHeader } from "./DetailHeader"
 import { comparedAccount, detailOrder, neighbors } from "./detail"
+import { useFriendships } from "./friendship"
 import { InfoCard } from "./InfoCard"
 import { shownSet } from "./order"
 import { PlanButton } from "./PlanButton"
@@ -98,20 +104,21 @@ function Detail({ account, uid, character, previous }: Props) {
   const query = useCharacterListStore(s => s.query)
   const sort = useCharacterListStore(s => s.sort)
   const { key } = character
-  const infos = useMemo(() => cardInfos(account), [account])
+  const gear = useGear()
+  const infos = useMemo(() => cardInfos(account, gear), [account, gear])
+  const friendships = useFriendships(account)
   const set = shownSet(infos, picked)
   const order = detailOrder(account.characters, { element, rarity, set, query, sort }, infos, key)
   const wielder = wielderKey(key)
   const weapon = account.weapons.find(w => w.location === wielder)
   const artifacts = account.artifacts.filter(a => a.location === wielder)
-  const marks = artifactMarks(character, weapon, artifacts)
+  const marks = artifactMarks(character, weapon, artifacts, weightsOf(gear, key))
   const gains = wielder === "Traveler" ? travelerGains(account) : undefined
   const changes = previous && characterChanges(account, previous, key)
 
   return (
     <>
       <DetailHeader
-        name={characterData(key).name}
         order={neighbors(
           order.map(c => c.key),
           key,
@@ -123,7 +130,11 @@ function Detail({ account, uid, character, previous }: Props) {
             page's entrance styles. Those move the glass panels themselves:
             opacity on an ancestor would cut them off from the glow behind. */}
         <div key={key} className="flex min-w-0 flex-[999_1_560px] flex-col gap-4">
-          <InfoCard character={character} info={account.characterInfo.get(key)} />
+          <InfoCard
+            character={character}
+            info={account.characterInfo.get(key)}
+            friendship={friendships.get(key)}
+          />
           <div className="flex flex-wrap items-center gap-3">
             <Segmented
               mode="tab"
@@ -133,11 +144,22 @@ function Detail({ account, uid, character, previous }: Props) {
               options={DETAIL_VIEWS.map(value => ({ value, label: t.views[value] }))}
               onPick={useCharacterListStore.getState().setDetailView}
             />
-            {uid !== undefined && (
-              <div className="ml-auto">
-                <PlanButton account={account} uid={uid} characterKey={key} />
-              </div>
-            )}
+            <div className="ml-auto flex flex-wrap items-center gap-2">
+              {artifacts.length > 0 && (
+                <Button
+                  variant="tertiary"
+                  size="sm"
+                  onPress={() => {
+                    useGearViewStore.getState().setView("team")
+                    navigate("gear")
+                  }}
+                >
+                  <Shirt aria-hidden size={15} />
+                  {t.openGear}
+                </Button>
+              )}
+              {uid !== undefined && <PlanButton account={account} uid={uid} characterKey={key} />}
+            </div>
           </div>
           <TabFrame
             value={view}

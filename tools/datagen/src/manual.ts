@@ -3,6 +3,17 @@
 
 type City = { name: string; offerings: number[] }
 
+// Kongying Tavern uses the same numbered item names as the Chinese game table.
+export const spincrystalText = {
+  name: "旋曜玉帛",
+  shop: "「周游壶灵」购买获取",
+  label: /【(旋曜玉帛·其[零一二三四五六七八九十百]+)】/g,
+  reference: /（ID：(\d+)）/g,
+}
+
+// What miao-plugin calls a twin.
+export const twinName = "空"
+
 // The game calls each twin just Traveler, whatever the element.
 export const travelerNames: Record<string, string> = {
   TravelerAnemo: "旅行者（风元素）",
@@ -340,8 +351,9 @@ export type AnecdoteGuide = {
  * Every anecdote's place, and for the hidden ones what brings them on, by the game's id. Drawn
  * from the Bilibili creator 栖霆杨's "原神游逸旅闻"
  * (https://www.bilibili.com/toy/genshin-travelers-tales), which the author let us use with credit
- * on 2026-11-21; written in our own words. New anecdotes are added here once that page has them.
- * Times of day and the chains the game's table has come from the table instead.
+ * on 2026-11-21; written in our own words, but every entry must keep the meaning of the author's
+ * text: check the original before rewording one, including in copy reviews. New anecdotes are
+ * added here once that page has them. Times of day and the chains the game's table has come from the table instead.
  */
 export const anecdoteGuide: Record<number, AnecdoteGuide> = {
   100001: { place: "蒙德城" },
@@ -497,7 +509,7 @@ export const anecdoteGuide: Record<number, AnecdoteGuide> = {
   },
   107101: {
     place: "聚所共建·西风戍垒台阶下",
-    trigger: "与聚所人员对话后",
+    trigger: "与聚所对话后",
     unsure: "可能需先记录「诺艾尔·剑术」",
   },
   107201: { place: "伦波岛 · 那夏镇 · 秘谜书屋", trigger: "与书屋店主对话后" },
@@ -505,7 +517,7 @@ export const anecdoteGuide: Record<number, AnecdoteGuide> = {
     place: "烟硌山峰 · 秘境「月童的库藏」",
     trigger: "在此圣遗物秘境消耗体力并离开后",
   },
-  107401: { place: "聚所共建·西风戍垒", trigger: "与聚所人员对话后" },
+  107401: { place: "聚所共建·西风戍垒", trigger: "与聚所对话后" },
   107501: { place: "蒙德城", quest: { id: 6017, name: "魔神任务「真实之月」（空月之歌第八幕）" } },
   107601: {
     place: "蒙德城",
@@ -559,12 +571,16 @@ export type QuestNeed = {
   any?: true
   /** The level they have to be. */
   level?: number
+  /** The friendship level they have to be at. */
+  friendship?: number
   /** It waits after the quest before it: 7 days, for the weekly reset, or for the next day. */
   wait?: "sevenDays" | "weekly" | "daily"
 }
 
 const atLevel70 = (character: string): QuestNeed => ({ characters: [character], level: 70 })
 const intelGatherer: QuestNeed = { characters: ["Nefer", "Jahoda"], any: true }
+const linnea = (friendship: number, quests: number[]) =>
+  Object.fromEntries(quests.map(id => [id, { characters: ["Linnea"], friendship }]))
 const waiting = (wait: QuestNeed["wait"], quests: number[]) =>
   Object.fromEntries(quests.map(id => [id, { wait }]))
 
@@ -599,6 +615,14 @@ export const questNeeds: Record<number, QuestNeed> = {
   76069: { characters: ["Varka"] },
   76076: { characters: ["Flins", "Illuga"], any: true },
   76087: { characters: ["Flins"] },
+  // Started by reaching a friendship level with the character (both wikis).
+  71163: { characters: ["Zibai"], friendship: 6 },
+  // Linnea's Naturalist Archive: plant, mineral and animal research, each kind's special lecture
+  // after its four, open at her friendship levels 1, 3 and 5 (the game's text, Fandom). Special
+  // Research: Melusine? follows Animal Research: Frostfin Whales (both wikis).
+  ...linnea(1, [76198, 76199, 76200, 76201, 76170]),
+  ...linnea(3, [76194, 76195, 76196, 76197, 76171]),
+  ...linnea(5, [76189, 76190, 76191, 76192, 76172, 76193]),
   // Intel quests: only members of the Curatorium of Secrets gather intel (the game's text, both
   // wikis); the last three are each one's own, then both's.
   76042: intelGatherer,
@@ -815,11 +839,15 @@ export const furnishingSources: Record<number, string> = {
   374311: "Google Play 礼品卡活动获取",
 }
 
-const WISHES_7_3 = {
-  Version: "7.3",
-  Order: 1,
-  From: "2026-12-16T06:00:00+08:00",
-  To: "2027-01-05T17:59:00+08:00",
+type WishBanner = {
+  Version: string
+  Order: number
+  From: string
+  To: string
+  Type: number
+  Name: string
+  UpOrangeList: string[]
+  UpPurpleList: string[]
 }
 
 /**
@@ -827,29 +855,7 @@ const WISHES_7_3 = {
  * featured items by Chinese name. From the game's wish notices. Generation fails once
  * Snap.Metadata has the same half of the version: remove them then.
  */
-export const wishBanners = [
-  {
-    ...WISHES_7_3,
-    Type: 301,
-    Name: "极夜初晓时",
-    UpOrangeList: ["安娜丝塔夏"],
-    UpPurpleList: ["砂糖", "莱依拉", "阿罗夏"],
-  },
-  {
-    ...WISHES_7_3,
-    Type: 400,
-    Name: "奉星执仪",
-    UpOrangeList: ["达妮卡"],
-    UpPurpleList: ["砂糖", "莱依拉", "阿罗夏"],
-  },
-  {
-    ...WISHES_7_3,
-    Type: 302,
-    Name: "神铸赋形",
-    UpOrangeList: ["春潮", "银昼"],
-    UpPurpleList: ["匣里龙吟", "雨裁", "西风长枪", "祭礼残章", "柔风游弦"],
-  },
-]
+export const wishBanners: WishBanner[] = []
 
 /**
  * The English of each Chinese text above that is written out, for generated/en/. The game's own
@@ -970,7 +976,7 @@ export const translations: Record<string, string> = {
   "法尔伽的传说任务「致予远征之人」（天狼之章第一幕）":
     'Varka\'s Story Quest "To Those Who Embark on the Expedition" (Lupus Majoris Chapter, Act I)',
   聚所共建·西风戍垒台阶下: "Joint Meeting Point Construction: Favonius Keep, below the steps",
-  与聚所人员对话后: "After talking to someone at the Meeting Point",
+  与聚所对话后: "After talking to the Meeting Point",
   "可能需先记录「诺艾尔·剑术」": '"Noelle: Bladework" may need to be recorded first',
   "烟硌山峰 · 秘境「月童的库藏」": 'Ashveil Peak · Domain "Moonchild\'s Treasures"',
   "魔神任务「真实之月」（空月之歌第八幕）":
@@ -1193,9 +1199,6 @@ export const translations: Record<string, string> = {
     "From a Luxurious Chest on the floating island above Qingyun Peak",
   "纳塔六个部族的部族声望均达到 4 级获得":
     "Reward for reaching Tribe Reputation Lv. 4 with all six tribes of Natlan",
-  极夜初晓时: "Darkest Night Turns to Dawn",
-  奉星执仪: "In the Pale Star's Service",
-  神铸赋形: "Epitome Invocation",
 }
 
 /**
@@ -1338,3 +1341,103 @@ export const standardFiveStars = [
   "天空之翼",
   "阿莫斯之弓",
 ]
+
+/**
+ * What GGArtifact's builds pick pieces by where miao-plugin's default entry is not the build's way
+ * to play, by GGArtifact's build id: another entry of the character's, by its title, or "weights"
+ * for the build's own stat weights.
+ */
+export const gearEntries: Record<string, string> = {
+  // 茜特菈莉, 烬城勇者绘卷
+  EB7CPkm: "weights",
+  // 茜特菈莉, 千岩牢固
+  EB6ymmG: "weights",
+  // 茜特菈莉, 烬城勇者绘卷
+  EB7CPu8: "Q释放融化伤害",
+  // 恰斯卡, 翠绿之影
+  "DuU-PN8": "E追影弹伤害",
+  // 爱诺, 纺月的夜歌
+  Fwtnzqm: "满辉绽放伤害",
+  // 爱诺, 教官
+  FwtZU5m: "满辉绽放伤害",
+  // 闲云, 长夜之誓
+  B_QWXIm: "E三段跳冲击波伤害",
+  // 伊安珊, 烬城勇者绘卷
+  EvhRG0G: "动能标示攻击力最多提升",
+  // 莱欧斯利, 逐影猎人
+  B7YBeLO: "一轮普攻5A接重击",
+  // 绮良良, 深林的记忆
+  AOzwYGm: "护盾最大吸收量",
+  // 夜兰, 绝缘之旗印
+  "7UixGOu": "Q协同单段伤害",
+  // 纳西妲, 深林的记忆
+  "8xrSooG": "灭净三业·蔓激化",
+  // 迪希雅, 乐园遗落之花
+  "9z1oNNG": "weights",
+  // 迪希雅, 千岩牢固
+  "9z1cYXm": "weights",
+  // 卡维, 乐园遗落之花
+  A6LrIxO: "Q后绽放伤害",
+  // 伊法, 翠绿之影
+  FCJP9NW: "扩散反应伤害",
+  // 神里绫人, 来歆余响
+  "4R7vMUu": "E后瞬水剑三段伤害",
+  // 八重神子, 黄金剧团
+  "14w-xy8": "叄阶杀生樱伤害",
+  // 托马, 乐园遗落之花
+  "2OlNo7e": "weights",
+  // 珊瑚宫心海, 乐园遗落之花
+  "3ZFlYfu": "weights",
+  // 枫原万叶, 翠绿之影
+  "37JYT3m": "扩散反应伤害",
+  // 温迪, 翠绿之影
+  "3GdbRJm": "扩散反应伤害",
+  // 砂糖, 翠绿之影
+  "4HpwHW0": "扩散反应伤害",
+  // 安柏, 昔日宗室之仪
+  "2679SmG": "weights",
+  // 布伦妮, 翠绿之影
+  Jj0rLZm: "weights",
+  // 布伦妮, 天之美赐
+  Jj10PaG: "weights",
+}
+
+/** The Energy Recharge some of GGArtifact's builds want where the estimate is off, by build id. */
+export const gearErFloors: Record<string, number> = {
+  // 八重神子, 黄金剧团
+  "14w-xy8": 120,
+  // 八重神子, 影中沉凝的幻灭
+  "14x4IEO": 120,
+  // 八重神子, 炉火融炼之心
+  "14x533O": 120,
+  // 雷电将军, 绝缘之旗印
+  "72moNbu": 250,
+  // 香菱, 绝缘之旗印
+  "7C4rJPe": 180,
+  // 旅行者, 深林的记忆
+  "8MbGvoG": 180,
+  // 班尼特, 昔日宗室之仪
+  "3iZg9WG": 200,
+  // 莫娜, 昔日宗室之仪
+  "5J0AsGG": 180,
+  // 莫娜, 千岩牢固
+  "5J07QXm": 180,
+  // 行秋, 绝缘之旗印
+  "5beKcfe": 180,
+  // 诺艾尔, 华馆梦醒形骸记
+  "5kyGh0O": 120,
+  // 诺艾尔, 逐影猎人
+  "5kyTf5O": 120,
+  // 奥黛塔, 炉火融炼之心
+  J_f7VZO: 120,
+}
+
+/** What tells two of a character's builds with one set apart, by GGArtifact's build id. */
+export const gearRoles: Record<string, "damage" | "support" | "recharge"> = {
+  EB7CPkm: "support",
+  EB7CPu8: "damage",
+  FnZeWYG: "support",
+  FnZeWhe: "damage",
+  J_f7VZO: "damage",
+  J_f7Vfe: "recharge",
+}

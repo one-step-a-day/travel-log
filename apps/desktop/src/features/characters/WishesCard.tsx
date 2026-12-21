@@ -3,8 +3,8 @@
 
 import { Fragment, useEffect, useMemo, useState } from "react"
 import { CardHeader } from "@/components/CardHeader"
+import { EmptyLine } from "@/components/EmptyState"
 import { Panel } from "@/components/Panel"
-import { Tag } from "@/components/Tag"
 import {
   bannerOf,
   HARD_PITY,
@@ -14,7 +14,8 @@ import {
   lastFeatured,
   luckOf,
 } from "@/domain/wishes"
-import { LUCK_TEXT, TAG_TONES } from "@/features/wishes/items"
+import { LUCK_TEXT } from "@/features/wishes/items"
+import { markOf, PullTag } from "@/features/wishes/PullTag"
 import { SummaryPulls } from "@/features/wishes/SummaryPulls"
 import { text } from "@/i18n"
 import { cn } from "@/lib/cn"
@@ -46,7 +47,7 @@ export function WishesCard({ uid, characterKey }: { uid: number; characterKey: s
   if (itemId === undefined || storeUid !== uid) return null
   if (status === "failed") {
     return (
-      <Panel aria-label={t.character.title} className="gap-1 px-4.5 py-4">
+      <Panel aria-label={t.character.title} className="gap-1 px-4 py-4">
         <CardHeader title={t.character.title} />
         <p className="text-(--err) text-[13px]">{text.withReason(t.loadFailed, error ?? "")}</p>
       </Panel>
@@ -56,7 +57,7 @@ export function WishesCard({ uid, characterKey }: { uid: number; characterKey: s
   const featured = lastFeatured(itemId)
   if (pulls.length === 0 && !featured && !isStandard(itemId)) return null
   return (
-    <Panel aria-label={t.character.title} className="gap-1 px-4.5 py-4">
+    <Panel aria-label={t.character.title} className="gap-1 px-4 py-4">
       <CardHeader
         title={t.character.title}
         lead={
@@ -72,7 +73,7 @@ export function WishesCard({ uid, characterKey }: { uid: number; characterKey: s
         )}
       </CardHeader>
       {pulls.length === 0 ? (
-        <p className="text-[13px] text-muted">{t.character.none}</p>
+        <EmptyLine className="px-0">{t.character.none}</EmptyLine>
       ) : (
         <div className="grid grid-cols-[auto_minmax(0,1fr)_auto_auto] items-center gap-x-3 gap-y-1.5 text-[13px] tabular">
           {pulls.slice(0, SHOWN).map(pull => (
@@ -82,7 +83,7 @@ export function WishesCard({ uid, characterKey }: { uid: number; characterKey: s
               <span
                 className={cn(
                   "text-right",
-                  !pull.tag && "col-span-2",
+                  !markOf(pull.tag) && "col-span-2",
                   pull.rank === 5 && [
                     "font-semibold",
                     LUCK_TEXT[luckOf(pull.pity, HARD_PITY[pull.pool])],
@@ -91,11 +92,7 @@ export function WishesCard({ uid, characterKey }: { uid: number; characterKey: s
               >
                 {t.summary.pity(pull.pity)}
               </span>
-              {pull.tag && (
-                <Tag {...TAG_TONES[pull.tag]} className="justify-self-end">
-                  {t.tags[pull.tag]}
-                </Tag>
-              )}
+              <PullTag tag={pull.tag} small={false} className="justify-self-end" />
             </Fragment>
           ))}
         </div>

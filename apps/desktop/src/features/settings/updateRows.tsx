@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Capybara_sea
 
+import { Row } from "@/components/SettingRow"
 import { Switch } from "@/components/Switch"
 import { text } from "@/i18n"
 import { useUpdateStore } from "@/stores/updateStore"
-import { Row } from "./parts"
 
 export function AutoCheckRow() {
   const autoCheck = useUpdateStore(s => s.autoCheck)

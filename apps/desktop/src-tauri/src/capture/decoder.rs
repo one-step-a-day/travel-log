@@ -33,6 +33,7 @@ use super::formulas::Formulas;
 use super::furnishings::Furnishings;
 use super::pack::Pack;
 use super::stall::{self, Held, Stall};
+use super::takeoff::{self, TakeOffs};
 use super::{commissions, events, expeditions};
 
 /// What the export names as its source, in place of upstream's own name.
@@ -103,6 +104,11 @@ pub struct Decoder {
     /// The login's crafting formulas, likewise.
     formulas: Formulas,
     furnishings: Furnishings,
+    /// How the game says a slot was left empty.
+    takeoffs: TakeOffs,
+    /// The artifacts read as taken off, for the replay test.
+    #[cfg(test)]
+    pub taken_off: usize,
     causes: Causes,
     /// When a client's handshake last went by (unix milliseconds).
     handshake_ms: Option<u64>,
@@ -140,6 +146,45 @@ pub struct Fed {
     pub wish: Vec<WishEvent>,
     /// Wishes made, as the game's replies to them told.
     pub live: Vec<LiveWish>,
+    /// Locks and gear moves of the account's items, as the game just said:
+    /// what the in-game actions check their clicks by.
+    pub game: Vec<GameEvent>,
+}
+
+/// A change to the account's gear the game's server just confirmed.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum GameEvent {
+    /// A weapon's or an artifact's lock, now.
+    Locked { guid: u64, locked: bool },
+    /// Gear moved onto a character: the guids in the game's notify, the
+    /// item's and the character's among them.
+    Equipped { guids: Vec<u64> },
+}
+
+/// Guids are minted as `(uid << 32) + counter`.
+const MIN_GUID: u64 = 1 << 32;
+
+/// What `found` would say about the gear once applied.
+fn game_events(found: &CommandMatch) -> Vec<GameEvent> {
+    match found {
+        CommandMatch::ChangedItems(items) => items
+            .iter()
+            .filter(|item| item.has_equip())
+            .map(|item| GameEvent::Locked {
+                guid: item.guid,
+                locked: item.equip().is_locked,
+            })
+            .collect(),
+        CommandMatch::Flat(flat) => vec![GameEvent::Equipped {
+            guids: flat
+                .varints
+                .iter()
+                .map(|(_, value)| *value)
+                .filter(|value| *value >= MIN_GUID)
+                .collect(),
+        }],
+        _ => Vec::new(),
+    }
 }
 
 /// An export, with what the export left out and its keyed form (for telling
@@ -192,6 +237,9 @@ impl Decoder {
             collections,
             formulas: Formulas::new(pack.formula_items),
             furnishings: Furnishings::default(),
+            takeoffs: TakeOffs::default(),
+            #[cfg(test)]
+            taken_off: 0,
             causes: Causes::default(),
             handshake_ms: None,
         }
@@ -427,14 +475,40 @@ impl Decoder {
             let mut applied = Vec::new();
             for (id, found) in classified {
                 let kind = found.kind();
+                if let CommandMatch::Flat(flat) = &found {
+                    self.takeoffs.learn(id, flat);
+                    if let Some((character, slot)) = self.takeoffs.read(id, flat)
+                        && takeoff::apply(&mut self.player_data, character, slot)
+                    {
+                        #[cfg(test)]
+                        {
+                            self.taken_off += 1;
+                        }
+                        fed.data = true;
+                        applied.push((id, kind));
+                        continue;
+                    }
+                }
                 let candidate = self.collections.candidate(&found);
+                let events = game_events(&found);
                 let lone = match &found {
                     CommandMatch::Records(records) if records.lists.len() == 1 => {
                         Some(records.clone())
                     }
                     _ => None,
                 };
-                if decode::apply_commands(&mut self.player_data, vec![(id, found)]).any() {
+                let result = decode::apply_commands(&mut self.player_data, vec![(id, found)]);
+                if result.any() {
+                    // Only the account's own items change it, and a notify
+                    // upstream took for gear sets `items`.
+                    if result.items {
+                        let uid = self.uid().map(u64::from);
+                        fed.game
+                            .extend(events.into_iter().filter(|event| match event {
+                                GameEvent::Locked { guid, .. } => uid == Some(guid >> 32),
+                                GameEvent::Equipped { .. } => true,
+                            }));
+                    }
                     fed.data = true;
                     applied.push((id, kind));
                     if let Some(candidate) = candidate {
@@ -738,6 +812,34 @@ mod tests {
             ..wish
         };
         assert_eq!(live_wish(&player_data, &unknown_banner), None);
+    }
+
+    #[test]
+    fn an_artifact_taken_off_is_read_in_its_place_among_the_messages() {
+        use takeoff::tests::{FLOWER, LUMINE, SWORD, emptied, message, player, put_on, wearer};
+        let mut decoder = decoder();
+        decoder.player_data = player();
+        let mut feed = |messages: &[teyvatme_protocol::FlatMessage]| {
+            let report = KeyReport {
+                state: KeyState::Session,
+                recovery_failed: false,
+                login_uid: None,
+            };
+            let commands = messages.iter().map(message).collect();
+            let mut fed = Fed::default();
+            let packet = SnifferEvent::Packet(GamePacket::Commands(commands), report);
+            decoder.handle(packet, LOGIN_MS, &mut fed);
+            (fed.data, wearer(&decoder.player_data, FLOWER))
+        };
+        let sword = put_on(LUMINE, 6, SWORD, 11_101);
+        let flower = put_on(LUMINE, 1, FLOWER, 81_544);
+        // Not before a whole notify told how it is laid out.
+        assert_eq!(feed(&[emptied(LUMINE, 1)]), (false, "Lumine".into()));
+        assert_eq!(feed(&[sword, emptied(LUMINE, 1)]), (true, String::new()));
+        assert_eq!(feed(&[emptied(LUMINE, 1)]), (false, String::new()));
+        // Off and on again in one packet.
+        assert_eq!(feed(std::slice::from_ref(&flower)), (true, "Lumine".into()));
+        assert_eq!(feed(&[emptied(LUMINE, 1), flower]), (true, "Lumine".into()));
     }
 
     #[test]

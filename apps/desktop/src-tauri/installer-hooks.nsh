@@ -23,7 +23,7 @@ LangString ^Name 2052 "旅行日志"
   StrCpy $R8 0
   moongazer_sync_${MoongazerId}:
     ; SYNCHRONIZE. Denied access means it exists all the same.
-    System::Call 'kernel32::OpenMutexW(i 0x00100000, i 0, w "Local\io.github.capybara-sea.moongazer.capture") p .R9 ?e'
+    System::Call 'kernel32::OpenMutexW(i 0x00100000, i 0, w "Local\${BUNDLEID}.capture") p .R9 ?e'
     Pop $R7
     ${If} $R9 P<> 0
       System::Call 'kernel32::CloseHandle(p R9)'
@@ -63,8 +63,8 @@ LangString ^Name 2052 "旅行日志"
   !insertmacro MOONGAZER_DELETE_EXE
 !macroend
 
-; A sync helper or a game launch allowed to start without the elevation prompt
-; left a copy of the exe in Program Files and tasks (src/capture/grant.rs). Only
+; A sync helper, a game launch or the app allowed to start without the elevation
+; prompt left a copy of the exe in Program Files and tasks (src/capture/grant.rs). Only
 ; an elevated process can remove them, so a real uninstall (not an update)
 ; asks once; a no leaves them, and the app's settings can still remove them.
 !macro NSIS_HOOK_PREUNINSTALL
@@ -72,6 +72,7 @@ LangString ^Name 2052 "旅行日志"
   ${If} $UpdateMode <> 1
     ${If} ${FileExists} "$PROGRAMFILES64\Moongazer\${BUNDLEID}\*.*"
     ${OrIf} ${FileExists} "$PROGRAMFILES64\Moongazer Launch\${BUNDLEID}\*.*"
+    ${OrIf} ${FileExists} "$PROGRAMFILES64\Moongazer App\${BUNDLEID}\*.*"
       ExecShellWait "runas" "$INSTDIR\${MAINBINARYNAME}.exe" "--unauthorize ${BUNDLEID}" SW_HIDE
     ${EndIf}
   ${EndIf}
@@ -85,6 +86,18 @@ LangString ^Name 2052 "旅行日志"
 !define MOONGAZER_PROTOCOL_COMMAND '"$INSTDIR\${MAINBINARYNAME}.exe" --oauth-callback "%1"'
 
 !macro NSIS_HOOK_POSTINSTALL
+  ; Where this identifier is installed, for the app to find its data
+  ; (src/data_location.rs). The template's default value of this key is shared
+  ; by builds with other identifiers; it deletes the key with the app's data.
+  WriteRegStr SHCTX "${MANUPRODUCTKEY}" "${BUNDLEID}" "$INSTDIR"
+  ; The app runs an update elevated when it runs elevated itself, and then this
+  ; copies the new exe for its grant, if this user has one (src/elevation.rs),
+  ; so that the next start does not ask again. Not elevated, the exe exits at
+  ; once.
+  ${If} $UpdateMode = 1
+  ${AndIf} ${FileExists} "$PROGRAMFILES64\Moongazer App\${BUNDLEID}\*.*"
+    ExecWait '"$INSTDIR\${MAINBINARYNAME}.exe" --refresh-app ${BUNDLEID}'
+  ${EndIf}
   ; RegOpenKeyEx distinguishes a missing class from an unreadable key. ReadRegStr
   ; alone also reports missing/overlong commands as errors: neither is ownership.
   System::Call 'advapi32::RegOpenKeyExW(p 0x80000000, w "moongazer", i 0, i 0x20019, *p .R9) i .R7'
@@ -135,6 +148,13 @@ LangString ^Name 2052 "旅行日志"
     ${IfNot} ${Errors}
     ${AndIf} $R8 == '${MOONGAZER_PROTOCOL_COMMAND}'
       DeleteRegKey HKCU "${MOONGAZER_PROTOCOL_KEY}"
+    ${EndIf}
+    ; The data's default folder (src/data_location.rs); the template deletes
+    ; only the local and roaming data folders. Unticked, it stays, and so
+    ; does the install folder.
+    ${If} $DeleteAppDataCheckboxState = 1
+      RMDir /r "$INSTDIR\app-data"
+      RMDir "$INSTDIR"
     ${EndIf}
   ${EndIf}
 !macroend

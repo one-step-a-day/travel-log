@@ -81,6 +81,8 @@ export const wishes: Text["wishes"] = {
     logo: "Show Travel Log logo",
     recent: (count: number) => `Latest ${count} only`,
     recentOf: (count: number, of: number) => `Latest ${n(count)} of ${n(of)}`,
+    tooLong: (count: number, of: number) =>
+      `Too long to show in full: latest ${n(count)} of ${n(of)}`,
     theme: "Image color",
     dark: "Dark",
     light: "Light",
@@ -154,7 +156,8 @@ export const wishes: Text["wishes"] = {
     nav: "wish records to update",
   },
   notice: {
-    close: "Close",
+    /** The lines after a notice's first, as one. */
+    rest: (lines: readonly string[]) => lines.join("; "),
     readDone: (added: number, parts: string) =>
       added > 0 ? `Read: ${counted(added, "new record")} (${parts})` : "Read: no new records",
     readDelay:
@@ -205,7 +208,6 @@ export const wishes: Text["wishes"] = {
     cancel: "Cancel",
   },
   display: {
-    button: "Settings",
     title: "Banners shown",
     hideEmpty: "Show only banners with records",
     hideEmptyNote: (names: string) =>
@@ -215,7 +217,7 @@ export const wishes: Text["wishes"] = {
     note: 'Remembered; also in Settings under "Wishes"',
   },
   row: {
-    pulls: "wishes",
+    pulls: (count: number | string) => (String(count) === "1" ? "wish" : "wishes"),
     made: "Wished",
     guaranteed: "Guaranteed",
     guaranteedTip: "The next 5-star is the featured one",
@@ -333,10 +335,14 @@ export const wishes: Text["wishes"] = {
     up: "UP",
   },
   tagNotes: {
-    won: "won the 50/50",
-    guaranteed: "the featured one after a lost 50/50",
-    lost: "a standard 5-star",
-    radiance: "won with the counter at 3 (calculated)",
+    radiance: "Calculated",
+    radianceGame: "Marked by Travel Log, cannot be changed",
+    manual: "Changed manually",
+    locks: {
+      early: "Capturing Radiance began with 5.0",
+      guaranteed: "Guaranteed, so it cannot be Radiance",
+      live: "No official record yet; it can be changed once read",
+    },
   },
   full: {
     title: "All records",
@@ -350,6 +356,22 @@ export const wishes: Text["wishes"] = {
     foot: (count: number) => `${counted(count, "record")} · 50 a page`,
     none: "No matching records",
     close: "Close",
+    markRadiance: "Mark as Radiance",
+    markWon: "Mark as UP",
+    restoreRadiance: "Restore the calculated tag",
+    markFailed: "Change failed",
+    markGone: "Travel Log has marked this record, or it no longer exists.",
+  },
+  radianceAsk: {
+    mark: (name: string, date: string) =>
+      `Mark ${name}, wished ${date}, as won by Capturing Radiance?`,
+    unmark: (name: string, date: string) =>
+      `Mark ${name}, wished ${date}, as UP without Capturing Radiance?`,
+    restore: (name: string, date: string) =>
+      `Undo the manual change to ${name}, wished ${date}, and restore the calculated tag?`,
+    note: "The Capturing Radiance counter from this wish on is calculated again.",
+    cancel: "Cancel",
+    confirm: "Confirm",
   },
   empty: {
     autoTitle: "Read from the game (recommended)",
@@ -375,7 +397,7 @@ export const wishes: Text["wishes"] = {
     noBag: "No inventory data; currencies count as 0",
     total: "Event wishes available",
     unit: "wishes",
-    parts: { have: "have", refund: "returned", extra: "extra" },
+    parts: { have: "Have", refund: "returned", extra: "extra" },
     acquaint: (count: number) => `Plus ${counted(count, "Acquaint Fate")} for the Standard Wish`,
     pulls: (count: number) => counted(count, "wish", "wishes"),
     stardust: (count: number) => `${n(count)} more this month`,
@@ -444,6 +466,7 @@ export const wishes: Text["wishes"] = {
     },
     filterLabel: "Banner type",
     onlyPulled: "Only banners wished on",
+    shown: (shown: string, total: string) => `Showing ${shown} / ${total}`,
     sum: (pulls: number, fives: number, ups: number) =>
       `${counted(pulls, "wish", "wishes")} · ${fives} 5-star · ${ups} featured`,
     phase: (second: boolean, from: string, to: string) =>
@@ -471,10 +494,10 @@ export const wishes: Text["wishes"] = {
     stars: { 5: "5-star", 4: "4-star" },
     starLabel: "Rarity",
     sortLabel: "Sort",
+    shown: (shown: string, total: string) => `Showing ${shown} / ${total}`,
     search: "Search items",
     none: "No matching characters or weapons",
     sorts: { gap: "Longest since featured", recent: "Recently featured", count: "Times featured" },
-    head: (kind: string, count: number) => `${kind} · ${count}`,
     count: "Times",
     gap: "Since",
     standard: "Standard",

@@ -25,7 +25,11 @@ import { Coins, SetDetail } from "./FurnishingDetail"
 import { keptSets, listedCharacters, listedSets, nothingKept } from "./furnishingLists"
 
 const t = text.furnishingPage
-const GRID = "grid grid-cols-[44px_minmax(140px,1fr)_200px_300px_72px_16px] gap-3"
+// The primogems column is wider in English, where its text is longer.
+const GRID =
+  lang === "en"
+    ? "grid grid-cols-[44px_minmax(140px,1fr)_200px_300px_104px_16px] gap-3"
+    : "grid grid-cols-[44px_minmax(140px,1fr)_200px_300px_72px_16px] gap-3"
 const PLACES: SetPlace[] = ["indoor", "outdoor"]
 
 const craftable = (row: SetRow) => row.units.filter(u => u.getting === "craft").length
@@ -78,13 +82,13 @@ export function SetList({ view }: { view: FurnishingView }) {
               onClick={() => setOpen(opened ? null : row.info.id)}
               className={cn(
                 GRID,
-                "w-full cursor-pointer items-center rounded-[10px] px-2.5 py-2 text-left transition-colors hover:bg-surface-secondary motion-reduce:transition-none",
+                "w-full cursor-pointer items-center rounded-[12px] px-3 py-2 text-left transition-colors hover:bg-surface-secondary motion-reduce:transition-none",
               )}
             >
               <GameIcon
                 icon={row.info.icon}
                 label={row.info.name}
-                className={cn("size-11 rounded-[10px]", iconTone(4))}
+                className={cn("size-11 rounded-[8px]", iconTone(4))}
               />
               <SetName row={row} />
               <SetState row={row} bag={view.bag} />
@@ -93,12 +97,7 @@ export function SetList({ view }: { view: FurnishingView }) {
                   <Companion key={c.event} character={c.character} status={c.status} />
                 ))}
               </span>
-              <span
-                className={cn(
-                  "whitespace-nowrap text-right font-semibold text-(--gold-fg) text-[13px] tabular",
-                  lang === "en" ? "w-[104px]" : "w-[72px]",
-                )}
-              >
+              <span className="whitespace-nowrap text-right font-semibold text-(--gold-fg) text-[13px] tabular">
                 {row.claimable > 0 && t.claimable(row.claimable * COMPANION_PRIMOGEMS)}
               </span>
               <ChevronRight
@@ -129,7 +128,7 @@ function SetHeader({ bag }: { bag: boolean }) {
     firstDesc,
   })
   return (
-    <div className={cn(GRID, "border-border border-b px-2.5")}>
+    <div className={cn(GRID, "border-border border-b px-3")}>
       <ColumnHeader
         asDiv
         label={t.setColumns.set}
@@ -254,8 +253,8 @@ export function CharacterList({ view }: { view: FurnishingView }) {
       {people.map(p => {
         const { name, icon } = lookup("characters", p.character)
         return (
-          <Panel key={p.character} className="gap-2.5 px-4 py-3.5">
-            <div className="flex items-center gap-2.5">
+          <Panel key={p.character} className="gap-2 px-4 py-3">
+            <div className="flex items-center gap-2">
               <GameIcon
                 icon={icon}
                 label={name}

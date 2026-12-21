@@ -29,7 +29,7 @@ import { type SortValues, sortRows } from "@/lib/sortRows"
 import { useBatches } from "@/lib/useBatches"
 import { useAccountStore, useCurrentAccount } from "@/stores/accountStore"
 import { type QuestSortKey, useQuestListStore } from "@/stores/questListStore"
-import { AccountNotices, BackLink, ChipCount, PageHead } from "./parts"
+import { AccountNotices, ChipCount, PageHead } from "./parts"
 import { Cells, ChapterIcon, GRID, KindTag, QuestLine } from "./QuestLine"
 import { QuestSettings } from "./QuestSettings"
 
@@ -63,11 +63,10 @@ export function QuestsPage() {
   const { account } = useCurrentAccount()
   const view = useMemo(() => (account ? questView(account) : undefined), [account])
   return (
-    <div className="mx-auto flex max-w-[1240px] flex-col gap-4 p-6">
-      <BackLink />
+    <div className="flex flex-col gap-4 p-6">
       <PageHead
+        back
         title={t.title}
-        extra={view && <QuestSettings />}
         line={
           view && [
             t.summary(view.rows.length),
@@ -103,8 +102,9 @@ function Toolbar({ view }: { view: QuestView }) {
           )
         })}
       </fieldset>
-      <div className="flex flex-wrap items-center gap-3">
+      <div className="ml-auto flex flex-wrap items-center gap-3">
         <SearchBox value={query} label={t.search} onChange={setQuery} />
+        <QuestSettings />
         <ShownCount
           shown={listedQuests(view, filters).length}
           total={view.rows.length}
@@ -201,7 +201,7 @@ function Table({ view }: { view: QuestView }) {
       {items.length === 0 && (
         <EmptyLine
           action={<ClearFilters onPress={store.reset} />}
-          className="border-border border-t px-2.5"
+          className="border-border border-t px-3"
         >
           {t.noMatch}
         </EmptyLine>
@@ -232,7 +232,7 @@ function SeriesLines({ item, tagged, opened, onToggle }: SeriesProps) {
           aria-hidden
           className={cn("mg-fold-arrow size-3.5 text-muted", opened && "rotate-90")}
         />
-        <span className="flex min-w-0 items-center gap-2.5 font-medium">
+        <span className="flex min-w-0 items-center gap-2 font-normal">
           {item.rows[0] && <ChapterIcon icon={item.rows[0].info.icon} />}
           {item.series}
           {tagged && <KindTag kind={item.kind} />}
@@ -254,7 +254,7 @@ function ChoiceLines({ item, tagged }: { item: QuestItem; tagged: boolean }) {
     <div className="border-border border-t">
       <div className={cn(GRID, "py-2", item.status === "done" && "text-muted")}>
         <Split aria-hidden className="size-3.5 text-muted" />
-        <span className="flex min-w-0 items-center gap-2.5 font-medium">
+        <span className="flex min-w-0 items-center gap-2 font-normal">
           {t.choice}
           {tagged && <KindTag kind={item.kind} />}
         </span>

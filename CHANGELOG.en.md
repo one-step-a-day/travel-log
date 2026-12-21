@@ -8,6 +8,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- Merged upstream 0.8.1: new gear page (experimental), in-game bulk lock/unlock of artifacts and locating base pieces, run as administrator on every start, character friendship progress and estimated days to max, item trend and pinned items, manual editing of Capturing Radiance in wish history, map markers for Radiant Spincrystals, guide search source picker, merged furnishing page and more; a new UI palette and corner radii; game data updated to 7.3.
+
+### Changed
+
+- Auto update is back on: updates come from this repository's Releases (`latest.json`); the About page can check for updates by hand and shows the release notes, a new version downloads in the background and "Restart to update" swaps it in and restarts; a portable copy in a read-only folder opens the release page instead. Versions 1.0.2 and earlier had empty update endpoints and need this version downloaded by hand once.
+- The About page's credits now list the original author: Moongazer (Capybara_sea).
+
 ## [1.0.2] - 2026-12-20
 
 ### Added
@@ -56,6 +65,49 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Chef dishes now cover every character's speciality, built from the game's recipes (127 dishes, including Escoffier's four event dishes) instead of 38 hand-kept names; every character's dish carries their sticker (120 characters; Aloy, Anastasya and Danica have no official stickers and use their avatars).
 - Item names that put a space before the middle dot (such as the Lucky Latte dish) now find their bundled icon instead of falling back to the plain cached one.
 - A single-weight font such as HYWenHei 85W is no longer synthetically bolded in reports.
+
+## [0.8.1] - 2026-12-21
+
+### Changed
+
+- Improved the Optimizer (beta): it now picks artifacts by the character's actual damage.
+- Moongazer comes back to the front after in-game actions.
+- Hovering over a name that is cut short shows it in full.
+
+### Fixed
+
+- Fixed the Inventory opening and closing over and over during artifact actions in the game.
+- Fixed auto sync not updating when artifacts are only taken off.
+- Fixed wrapped and covered text in many places, and some English wording.
+
+## [0.8.0] - 2026-12-21
+
+### Added
+
+- New Optimizer page (beta): it picks artifacts for all your characters and can equip them in the game automatically.
+- Artifacts can be locked or unlocked in bulk in the game, and artifacts worth leveling can be located in the in-game Inventory. Moongazer has to run as administrator for this.
+- New setting "Always run as administrator".
+- The Characters page shows Friendship progress and the estimated days to the max level.
+- The Inventory page shows item trends and can pin items.
+- Capturing Radiance can be changed by hand in the wish history.
+- Spincrystals can open their spots on the Kongying Tavern map; guide searches can use a chosen source.
+- The Quests page shows the Friendship level needed; the Artifacts page can be sorted by time obtained.
+
+### Changed
+
+- Redesigned the interface.
+- Furnishing Sets and the Furnishing Archive are now one page.
+- A new installation keeps its data in the app-data folder inside the install folder.
+- When auto sync needs administrator rights, the whole of Moongazer restarts as administrator.
+
+### Removed
+
+- Removed "Ask for administrator permission only once"; where it was on, "Always run as administrator" is turned on instead.
+
+### Fixed
+
+- Fixed planner characters above level 90 disappearing.
+- Fixed some drop sources, anecdote triggers, the Furnishing Archive filters and misaligned layouts.
 
 ## [0.7.1] - 2026-12-18
 
@@ -801,41 +853,43 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 [1.0.2]: https://github.com/one-step-a-day/travel-log/compare/v1.0.1...v1.0.2
 [1.0.1]: https://github.com/one-step-a-day/travel-log/compare/v1.0.0...v1.0.1
 [1.0.0]: https://github.com/one-step-a-day/travel-log/compare/v0.7.1...v1.0.0
-[0.7.1]: https://github.com/Capybara-sea/moongazer/compare/v0.7.0...v0.7.1
-[0.7.0]: https://github.com/Capybara-sea/moongazer/compare/v0.6.9...v0.7.0
-[0.6.9]: https://github.com/Capybara-sea/moongazer/compare/v0.6.8...v0.6.9
-[0.6.8]: https://github.com/Capybara-sea/moongazer/compare/v0.6.7...v0.6.8
-[0.6.7]: https://github.com/Capybara-sea/moongazer/compare/v0.6.6...v0.6.7
-[0.6.6]: https://github.com/Capybara-sea/moongazer/compare/v0.6.5...v0.6.6
-[0.6.5]: https://github.com/Capybara-sea/moongazer/compare/v0.6.4...v0.6.5
-[0.6.4]: https://github.com/Capybara-sea/moongazer/compare/v0.6.3...v0.6.4
-[0.6.3]: https://github.com/Capybara-sea/moongazer/compare/v0.6.2...v0.6.3
-[0.6.2]: https://github.com/Capybara-sea/moongazer/compare/v0.6.1...v0.6.2
-[0.6.1]: https://github.com/Capybara-sea/moongazer/compare/v0.6.0...v0.6.1
-[0.6.0]: https://github.com/Capybara-sea/moongazer/compare/v0.5.7...v0.6.0
-[0.5.7]: https://github.com/Capybara-sea/moongazer/compare/v0.5.6...v0.5.7
-[0.5.6]: https://github.com/Capybara-sea/moongazer/compare/v0.5.5...v0.5.6
-[0.5.5]: https://github.com/Capybara-sea/moongazer/compare/v0.5.4...v0.5.5
-[0.5.4]: https://github.com/Capybara-sea/moongazer/compare/v0.5.3...v0.5.4
-[0.5.3]: https://github.com/Capybara-sea/moongazer/compare/v0.5.2...v0.5.3
-[0.5.2]: https://github.com/Capybara-sea/moongazer/compare/v0.5.1...v0.5.2
-[0.5.1]: https://github.com/Capybara-sea/moongazer/compare/v0.5.0...v0.5.1
-[0.5.0]: https://github.com/Capybara-sea/moongazer/compare/v0.4.8...v0.5.0
-[0.4.8]: https://github.com/Capybara-sea/moongazer/compare/v0.4.7...v0.4.8
-[0.4.7]: https://github.com/Capybara-sea/moongazer/compare/v0.4.6...v0.4.7
-[0.4.6]: https://github.com/Capybara-sea/moongazer/compare/v0.4.5...v0.4.6
-[0.4.5]: https://github.com/Capybara-sea/moongazer/compare/v0.4.4...v0.4.5
-[0.4.4]: https://github.com/Capybara-sea/moongazer/compare/v0.4.3...v0.4.4
-[0.4.3]: https://github.com/Capybara-sea/moongazer/compare/v0.4.2...v0.4.3
-[0.4.2]: https://github.com/Capybara-sea/moongazer/compare/v0.4.1...v0.4.2
-[0.4.1]: https://github.com/Capybara-sea/moongazer/compare/v0.4.0...v0.4.1
-[0.4.0]: https://github.com/Capybara-sea/moongazer/compare/v0.3.5...v0.4.0
-[0.3.5]: https://github.com/Capybara-sea/moongazer/compare/v0.3.4...v0.3.5
-[0.3.4]: https://github.com/Capybara-sea/moongazer/compare/v0.3.3...v0.3.4
-[0.3.3]: https://github.com/Capybara-sea/moongazer/compare/v0.3.2...v0.3.3
-[0.3.2]: https://github.com/Capybara-sea/moongazer/compare/v0.3.1...v0.3.2
-[0.3.1]: https://github.com/Capybara-sea/moongazer/compare/v0.3.0...v0.3.1
-[0.3.0]: https://github.com/Capybara-sea/moongazer/compare/v0.2.0...v0.3.0
-[0.2.0]: https://github.com/Capybara-sea/moongazer/compare/v0.1.1...v0.2.0
-[0.1.1]: https://github.com/Capybara-sea/moongazer/compare/v0.1.0...v0.1.1
-[0.1.0]: https://github.com/Capybara-sea/moongazer/releases/tag/v0.1.0
+[0.8.1]: https://github.com/Moongazer-Project/Moongazer/compare/v0.8.0...v0.8.1
+[0.8.0]: https://github.com/Moongazer-Project/Moongazer/compare/v0.7.1...v0.8.0
+[0.7.1]: https://github.com/Moongazer-Project/Moongazer/compare/v0.7.0...v0.7.1
+[0.7.0]: https://github.com/Moongazer-Project/Moongazer/compare/v0.6.9...v0.7.0
+[0.6.9]: https://github.com/Moongazer-Project/Moongazer/compare/v0.6.8...v0.6.9
+[0.6.8]: https://github.com/Moongazer-Project/Moongazer/compare/v0.6.7...v0.6.8
+[0.6.7]: https://github.com/Moongazer-Project/Moongazer/compare/v0.6.6...v0.6.7
+[0.6.6]: https://github.com/Moongazer-Project/Moongazer/compare/v0.6.5...v0.6.6
+[0.6.5]: https://github.com/Moongazer-Project/Moongazer/compare/v0.6.4...v0.6.5
+[0.6.4]: https://github.com/Moongazer-Project/Moongazer/compare/v0.6.3...v0.6.4
+[0.6.3]: https://github.com/Moongazer-Project/Moongazer/compare/v0.6.2...v0.6.3
+[0.6.2]: https://github.com/Moongazer-Project/Moongazer/compare/v0.6.1...v0.6.2
+[0.6.1]: https://github.com/Moongazer-Project/Moongazer/compare/v0.6.0...v0.6.1
+[0.6.0]: https://github.com/Moongazer-Project/Moongazer/compare/v0.5.7...v0.6.0
+[0.5.7]: https://github.com/Moongazer-Project/Moongazer/compare/v0.5.6...v0.5.7
+[0.5.6]: https://github.com/Moongazer-Project/Moongazer/compare/v0.5.5...v0.5.6
+[0.5.5]: https://github.com/Moongazer-Project/Moongazer/compare/v0.5.4...v0.5.5
+[0.5.4]: https://github.com/Moongazer-Project/Moongazer/compare/v0.5.3...v0.5.4
+[0.5.3]: https://github.com/Moongazer-Project/Moongazer/compare/v0.5.2...v0.5.3
+[0.5.2]: https://github.com/Moongazer-Project/Moongazer/compare/v0.5.1...v0.5.2
+[0.5.1]: https://github.com/Moongazer-Project/Moongazer/compare/v0.5.0...v0.5.1
+[0.5.0]: https://github.com/Moongazer-Project/Moongazer/compare/v0.4.8...v0.5.0
+[0.4.8]: https://github.com/Moongazer-Project/Moongazer/compare/v0.4.7...v0.4.8
+[0.4.7]: https://github.com/Moongazer-Project/Moongazer/compare/v0.4.6...v0.4.7
+[0.4.6]: https://github.com/Moongazer-Project/Moongazer/compare/v0.4.5...v0.4.6
+[0.4.5]: https://github.com/Moongazer-Project/Moongazer/compare/v0.4.4...v0.4.5
+[0.4.4]: https://github.com/Moongazer-Project/Moongazer/compare/v0.4.3...v0.4.4
+[0.4.3]: https://github.com/Moongazer-Project/Moongazer/compare/v0.4.2...v0.4.3
+[0.4.2]: https://github.com/Moongazer-Project/Moongazer/compare/v0.4.1...v0.4.2
+[0.4.1]: https://github.com/Moongazer-Project/Moongazer/compare/v0.4.0...v0.4.1
+[0.4.0]: https://github.com/Moongazer-Project/Moongazer/compare/v0.3.5...v0.4.0
+[0.3.5]: https://github.com/Moongazer-Project/Moongazer/compare/v0.3.4...v0.3.5
+[0.3.4]: https://github.com/Moongazer-Project/Moongazer/compare/v0.3.3...v0.3.4
+[0.3.3]: https://github.com/Moongazer-Project/Moongazer/compare/v0.3.2...v0.3.3
+[0.3.2]: https://github.com/Moongazer-Project/Moongazer/compare/v0.3.1...v0.3.2
+[0.3.1]: https://github.com/Moongazer-Project/Moongazer/compare/v0.3.0...v0.3.1
+[0.3.0]: https://github.com/Moongazer-Project/Moongazer/compare/v0.2.0...v0.3.0
+[0.2.0]: https://github.com/Moongazer-Project/Moongazer/compare/v0.1.1...v0.2.0
+[0.1.1]: https://github.com/Moongazer-Project/Moongazer/compare/v0.1.0...v0.1.1
+[0.1.0]: https://github.com/Moongazer-Project/Moongazer/releases/tag/v0.1.0

@@ -3,7 +3,9 @@
 
 import { DoorOpen, GripVertical } from "lucide-react"
 import { useState } from "react"
+import { CardHeader } from "@/components/CardHeader"
 import { CheckboxField } from "@/components/CheckboxField"
+import { EmptyLine } from "@/components/EmptyState"
 import { GLIDES, Panel } from "@/components/Panel"
 import { RollingNumber } from "@/components/RollingNumber"
 import { Tip, useTip } from "@/components/Tip"
@@ -129,7 +131,7 @@ export function TotalCell({ total }: { total: MaterialTotal }) {
   return (
     <li {...tip.props} data-glide className="flex w-[48px] flex-col items-center gap-0.5">
       <span className={cn("relative", met && "opacity-40")}>
-        <MaterialIcon view={view} className="size-11 rounded-[10px] text-[16px]" />
+        <MaterialIcon view={view} className="size-11 rounded-[8px] text-[16px]" />
         {converted && <Mark>{t.convertMark}</Mark>}
       </span>
       <span
@@ -156,15 +158,15 @@ export function TodayPanel({ totals, day }: { totals: Totals; day: DomainDay }) 
   const panel = useListGlide<HTMLElement>(totals)
   return (
     <Panel ref={panel} className={GLIDES}>
-      <h2 className="font-semibold text-[15px]">{t.today(weekday)}</h2>
+      <CardHeader title={t.today(weekday)} />
       {allOpen === undefined ? <Weekdays today={weekday} /> : <AllOpen until={allOpen} />}
-      <p className="text-[12px] text-muted">
-        {allOpen === undefined && weekday === 6
-          ? t.sunday
-          : open.length > 0
-            ? t.todayHint
-            : t.todayNone}
-      </p>
+      {allOpen === undefined && weekday === 6 ? (
+        <p className="text-[12px] text-muted">{t.sunday}</p>
+      ) : open.length > 0 ? (
+        <p className="text-[12px] text-muted">{t.todayHint}</p>
+      ) : (
+        <EmptyLine className="p-0">{t.todayNone}</EmptyLine>
+      )}
       {open.length > 0 && (
         <ul className={CELLS}>
           {open.map(total => (
@@ -197,7 +199,7 @@ function Weekdays({ today }: { today: number }) {
 /** In the weekdays' place while every domain is open, when the weekday does not matter. */
 function AllOpen({ until }: { until: number }) {
   return (
-    <div className="flex items-center gap-2.5 rounded-[12px] bg-(--accent-soft) px-3 py-2">
+    <div className="flex items-center gap-2 rounded-[12px] bg-(--accent-soft) px-3 py-2">
       <DoorOpen aria-hidden size={20} className="flex-none text-(--accent-text)" />
       <div className="flex min-w-0 flex-col">
         <span className="font-semibold text-[13px]">{t.allOpen}</span>
@@ -253,15 +255,14 @@ export function SummaryPanel({ totals, order, resin }: SummaryProps) {
   const panel = useListGlide<HTMLElement>([...shown, resin?.estimate.rows.length].join())
   return (
     <Panel ref={panel} className={GLIDES}>
-      <div className="flex items-center gap-2">
-        <h2 className="flex-1 font-semibold text-[15px]">{t.summary}</h2>
-        <CheckboxField checked={onlyShort} label={t.onlyShort} onChange={setOnlyShort} />
-      </div>
+      <CardHeader title={t.summary}>
+        <CheckboxField size="s" checked={onlyShort} label={t.onlyShort} onChange={setOnlyShort} />
+      </CardHeader>
       {resin && <ResinTotal {...resin} />}
       {ids.length === 0 && (
-        <p data-glide className="text-[12px] text-muted">
-          {t.summaryEmpty}
-        </p>
+        <div data-glide>
+          <EmptyLine className="p-0">{t.summaryEmpty}</EmptyLine>
+        </div>
       )}
       {ids.map((id, index) => {
         const name = groupName(id)
@@ -280,7 +281,7 @@ export function SummaryPanel({ totals, order, resin }: SummaryProps) {
                       type="button"
                       {...drag.handle(index)}
                       aria-label={t.dragLabel(name)}
-                      className="-ml-1 flex h-5 w-4 flex-none cursor-grab items-center justify-center rounded-[5px] transition-colors duration-150 hover:bg-default/60 hover:text-foreground focus-visible:outline-2 focus-visible:outline-(--focus) focus-visible:outline-offset-2 motion-reduce:transition-none"
+                      className="-ml-1 flex h-5 w-4 flex-none cursor-grab items-center justify-center rounded-[6px] transition-colors duration-150 hover:bg-default/60 hover:text-foreground focus-visible:outline-2 focus-visible:outline-(--focus) focus-visible:outline-offset-2 motion-reduce:transition-none"
                     >
                       <GripVertical aria-hidden size={13} />
                     </button>

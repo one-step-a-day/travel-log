@@ -15,6 +15,8 @@ import {
   type Snapshot,
   toBackendError,
 } from "@/lib/backend"
+import { useGearStore } from "@/stores/gearStore"
+import { usePinnedMaterialsStore } from "@/stores/pinnedMaterialsStore"
 import { usePlannerStore } from "@/stores/plannerStore"
 import { useRemindersStore } from "@/stores/remindersStore"
 import { useTasksStore } from "@/stores/tasksStore"
@@ -174,8 +176,10 @@ export const useSnapshotStore = create<SnapshotState>((set, get) => ({
     if (uid !== null) {
       useRemindersStore.getState().forget(uid)
       usePlannerStore.getState().forget(uid)
+      useGearStore.getState().forget(uid)
       useTasksStore.getState().forget(uid)
       useWishStore.getState().forget(uid)
+      usePinnedMaterialsStore.getState().forget(uid)
     }
     await get().load()
     return true

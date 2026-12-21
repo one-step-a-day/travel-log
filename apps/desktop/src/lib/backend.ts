@@ -520,9 +520,16 @@ export async function openChannel() {
   await call("open_channel")
 }
 
-/** A video search for `keyword`, Bilibili's or in English YouTube's; fixed on the Rust side. */
-export async function openVideoSearch(keyword: string) {
-  await call("open_video_search", { keyword })
+export const GUIDE_SITES = ["bilibili", "youtube", "miyoushe", "hoyolab"] as const
+export type GuideSite = (typeof GUIDE_SITES)[number]
+
+/** Search addresses and their query parameters are fixed on the Rust side. */
+export async function openGuideSearch(site: GuideSite, keyword: string) {
+  await call("open_guide_search", { site, keyword })
+}
+
+export async function openSpincrystalMap(markerId: number) {
+  await call("open_spincrystal_map", { markerId })
 }
 
 /** The Bilibili page the anecdotes guide comes from; its address is fixed on the Rust side. */
@@ -549,6 +556,22 @@ export async function getPlannerData(uid: number): Promise<unknown> {
 
 export async function savePlannerData(uid: number, data: unknown) {
   await call("save_planner_data", { uid, data: JSON.stringify(data) })
+}
+
+/** The account's artifact builds as saved, parsed but not checked; null before the first save. */
+export async function getGearData(uid: number): Promise<unknown> {
+  const value = await call("gear_data", { uid })
+  if (value === null) return null
+  if (typeof value !== "string") throw protocolError("gear data")
+  try {
+    return JSON.parse(value) as unknown
+  } catch {
+    throw protocolError("gear data")
+  }
+}
+
+export async function saveGearData(uid: number, data: unknown) {
+  await call("save_gear_data", { uid, data: JSON.stringify(data) })
 }
 
 /** Asks for a plan file: its text, unchecked; null when the user cancels. */

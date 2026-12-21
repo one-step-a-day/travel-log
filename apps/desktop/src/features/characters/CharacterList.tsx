@@ -9,6 +9,7 @@ import { FilterChip } from "@/components/FilterChip"
 import { GameIcon } from "@/components/GameIcon"
 import { LabeledSelect } from "@/components/LabeledSelect"
 import { Notice } from "@/components/Notice"
+import { PageHeader } from "@/components/PageHeader"
 import { SearchBox } from "@/components/SearchBox"
 import { ShownCount } from "@/components/ShownCount"
 import { SnapshotLine } from "@/components/SnapshotLine"
@@ -26,10 +27,12 @@ import {
   useCharacterListStore,
 } from "@/stores/characterListStore"
 import { useSnapshotStore } from "@/stores/snapshotStore"
+import { useGear } from "@/stores/useGear"
 import { CharacterCard } from "./CharacterCard"
 import { CharacterTable } from "./CharacterTable"
 import { cardInfos } from "./cardInfo"
 import { ELEMENT_CHIP } from "./elementStyles"
+import { useFriendships } from "./friendship"
 import { setOptions, shownSet, visibleCharacters } from "./order"
 
 const t = text.characters
@@ -51,15 +54,18 @@ export function CharacterList() {
   const { snapshot, entry, account } = useCurrentAccount()
   return (
     <div className="flex flex-col gap-4 p-6">
-      <div className="flex flex-col">
-        <h1 className="font-semibold text-[20px] leading-[1.3]">{t.title}</h1>
-        {account && snapshot && (
-          <SnapshotLine
-            snapshot={snapshot}
-            parts={[t.summary(formatNumber(account.characters.length))]}
-          />
-        )}
-      </div>
+      <PageHeader
+        title={t.title}
+        sub={
+          account &&
+          snapshot && (
+            <SnapshotLine
+              snapshot={snapshot}
+              parts={[t.summary(formatNumber(account.characters.length))]}
+            />
+          )
+        }
+      />
       {loadError && !snapshots && (
         <Notice tone="err" title={text.overview.loadFailed} detail={loadError} />
       )}
@@ -88,7 +94,9 @@ function Characters({ account }: { account: Account }) {
   const query = useCharacterListStore(s => s.query)
   const sort = useCharacterListStore(s => s.sort)
   const view = useCharacterListStore(s => s.view)
-  const infos = useMemo(() => cardInfos(account), [account])
+  const gear = useGear()
+  const infos = useMemo(() => cardInfos(account, gear), [account, gear])
+  const friendships = useFriendships(account)
   const sets = useMemo(() => setOptions(infos), [infos])
   const set = shownSet(infos, picked)
   const shown = useMemo(
@@ -102,7 +110,7 @@ function Characters({ account }: { account: Account }) {
           <ElementFilter />
           <RarityFilter />
         </div>
-        <div className="flex flex-wrap items-center gap-3">
+        <div className="ml-auto flex flex-wrap items-center gap-3">
           {/* Narrower in Chinese, with the set filter, so the toolbar fits one row at 1280 px. */}
           <SearchBox
             value={query}
@@ -134,12 +142,21 @@ function Characters({ account }: { account: Account }) {
           {t.none}
         </EmptyState>
       ) : view === "list" ? (
-        <CharacterTable characters={shown} infos={infos} />
+        <CharacterTable characters={shown} infos={infos} friendships={friendships} />
       ) : (
         <div className="grid grid-cols-[repeat(auto-fill,minmax(250px,1fr))] gap-3">
           {shown.map(character => {
             const info = infos.get(character.key)
-            return info && <CharacterCard key={character.key} character={character} info={info} />
+            return (
+              info && (
+                <CharacterCard
+                  key={character.key}
+                  character={character}
+                  info={info}
+                  friendship={friendships.get(character.key)}
+                />
+              )
+            )
           })}
         </div>
       )}
@@ -185,7 +202,7 @@ function SetFilter({ sets, value, total }: SetFilterProps) {
       value={value ?? ""}
       options={options}
       onChange={picked => useCharacterListStore.getState().setSet(picked || null)}
-      className={lang === "en" ? "w-72" : "w-[152px]"}
+      className={lang === "en" ? "w-72" : "w-36"}
     />
   )
 }
@@ -229,7 +246,7 @@ function ElementFilter() {
             onPress={() => setElement(option)}
             selected={ELEMENT_CHIP[option]}
             label={name}
-            className="w-[34px] justify-center px-0"
+            className="w-9 justify-center px-0"
           >
             <span aria-hidden>
               <ElementIcon element={option} className="size-[18px] text-[10px]" />

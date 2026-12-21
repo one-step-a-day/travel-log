@@ -12,12 +12,14 @@ import {
   Library,
   Package,
   Settings,
+  Shirt,
   Sparkles,
   Sword,
   Users,
 } from "lucide-react"
 import { Activity, type ReactNode, useEffect, useLayoutEffect, useRef, useState } from "react"
 import { RollReset } from "@/components/RollingNumber"
+import { Tag } from "@/components/Tag"
 import { GameLaunchButton } from "@/features/launcher/GameLaunchButton"
 import { MessageCenter } from "@/features/messages/MessageCenter"
 import { IconDownloadStrip } from "@/features/settings/IconDownloadStrip"
@@ -45,6 +47,7 @@ const NAV_ICONS = {
   collection: Library,
   wishes: Sparkles,
   planner: ClipboardList,
+  gear: Shirt,
   settings: Settings,
   about: Info,
 } as const
@@ -197,14 +200,19 @@ function SideMenu({ page }: { page: PageKey }) {
               onClick={() => navigate(p.key)}
               aria-current={active ? "page" : undefined}
               className={cn(
-                "relative flex h-7 cursor-pointer items-center gap-2.5 whitespace-nowrap rounded-[6px] px-3 text-left text-sm transition-colors motion-reduce:transition-none [@media(min-height:650px)]:h-8 [@media(min-height:740px)]:h-9",
+                "relative flex h-7 cursor-pointer items-center gap-2 whitespace-nowrap rounded-[6px] px-3 text-left text-sm transition-colors motion-reduce:transition-none [@media(min-height:650px)]:h-8 [@media(min-height:740px)]:h-9",
                 active
-                  ? "font-medium text-foreground"
+                  ? "font-normal text-foreground"
                   : "text-muted hover:bg-default/60 hover:text-foreground",
               )}
             >
               <Icon size={17} aria-hidden />
               {p.label}
+              {p.tag && (
+                <Tag small tone="warn" className="ml-auto">
+                  {p.tag}
+                </Tag>
+              )}
               {p.key === "wishes" && <StaleDot />}
             </button>
           </div>

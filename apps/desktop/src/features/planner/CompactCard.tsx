@@ -10,7 +10,7 @@ import { text } from "@/i18n"
 import { cn } from "@/lib/cn"
 import { cardStatus, resinNote } from "./CardFooter"
 import { goalFace } from "./FaceGroup"
-import { stageLabel, stageTip } from "./GoalCard"
+import { shownStage, stageLabel, stageTip } from "./GoalCard"
 import { type CardDrag, CardGrip, dimmed, EditGoal, goalTitleId } from "./GoalHeader"
 import { Wielder } from "./GoalPicker"
 import { ResinAmount } from "./ResinAmount"
@@ -44,7 +44,7 @@ export function CompactCard(props: Props) {
   const face = goalFace(goal)
   const status = cardStatus(card, t.compactStatus)
   const note = resinNote(resin)
-  const to = isWeaponGoal(goal) ? goal.to : goal.to.stage
+  const to = shownStage(card)
   const talents = isWeaponGoal(goal) ? undefined : goal.to.talents
   return (
     <article
@@ -86,7 +86,7 @@ export function CompactCard(props: Props) {
             <EditGoal
               goal={goal}
               onEdit={onEdit}
-              className={cn("btn-xs -mr-1", selection && "invisible")}
+              className={cn("btn-s -mr-1", selection && "invisible")}
             />
           </div>
           <div className="flex items-center justify-between gap-2 text-[12px] leading-4">

@@ -4,16 +4,17 @@
 import { CardHeader } from "@/components/CardHeader"
 import { EmptyLine } from "@/components/EmptyState"
 import { GameIcon } from "@/components/GameIcon"
+import { gradeTone } from "@/components/gradeTone"
 import { Panel } from "@/components/Panel"
 import { iconTone } from "@/components/RarityChip"
 import { SetEffectTooltip } from "@/components/SetEffectTooltip"
 import type { ArtifactMarks } from "@/domain/artifactMark"
-import { artifactIcon, formatStat, mainStatValue, statName } from "@/domain/builds"
+import { formatStat, mainStatValue } from "@/domain/builds"
 import type { Artifact } from "@/domain/good"
-import { lookup } from "@/domain/names"
+import { artifactIcon, lookup, statName } from "@/domain/names"
 import { text } from "@/i18n"
 import { cn } from "@/lib/cn"
-import { gradeTone, SetChips } from "./ArtifactsCard"
+import { SetChips } from "./ArtifactsCard"
 import { bySlot } from "./artifacts"
 
 const t = text.characterDetail
@@ -24,7 +25,7 @@ type Props = { artifacts: Artifact[]; marks: ArtifactMarks | undefined }
 export function ArtifactsSummary({ artifacts, marks }: Props) {
   const pieces = bySlot(artifacts)
   return (
-    <Panel aria-label={t.artifacts} className="gap-1 px-4.5 py-4">
+    <Panel aria-label={t.artifacts} className="gap-1 px-4 py-4">
       <CardHeader
         title={t.artifacts}
         lead={
@@ -48,7 +49,7 @@ export function ArtifactsSummary({ artifacts, marks }: Props) {
           return (
             <div
               key={slotKey}
-              className="col-span-full grid grid-cols-subgrid items-center gap-x-3 gap-y-1 border-(--separator) border-t py-2.5 text-[13px]"
+              className="col-span-full grid grid-cols-subgrid items-center gap-x-3 gap-y-1 border-(--separator) border-t py-2 text-[13px]"
             >
               <SetEffectTooltip
                 setKey={setKey}
@@ -58,7 +59,7 @@ export function ArtifactsSummary({ artifacts, marks }: Props) {
                 <GameIcon
                   icon={artifactIcon(setKey, slotKey)}
                   label={lookup("artifactSets", setKey).name}
-                  className={cn("size-11 rounded-[10px] text-[16px]", iconTone(rarity))}
+                  className={cn("size-11 rounded-[8px] text-[16px]", iconTone(rarity))}
                 />
               </SetEffectTooltip>
               <span className="mr-2 text-[12px] text-muted">{text.game.slots[slotKey]}</span>
@@ -70,7 +71,7 @@ export function ArtifactsSummary({ artifacts, marks }: Props) {
                 {t.artifactLevel(level)}
               </span>
               {mark && (
-                <span className="ml-3 flex items-baseline justify-end gap-1.5 text-[15px]">
+                <span className="ml-3 flex items-baseline justify-end gap-1.5 text-[16px]">
                   <Score score={mark.score} grade={mark.grade} />
                 </span>
               )}

@@ -20,7 +20,6 @@ vi.stubGlobal("location", { hash: "" })
 vi.stubGlobal("addEventListener", () => {})
 const { QuestLine } = await import("./QuestLine")
 const { QuestParts } = await import("./QuestParts")
-const { VideoSearchButton } = await import("./VideoSearchButton")
 
 const line = (status: QuestStatus | undefined, desc?: string, chosen?: QuestStatus) => {
   const row: QuestRow = {
@@ -116,9 +115,9 @@ describe("an entry of several main quests", () => {
     expect(html.match(/<mark/g)?.length).toBe(1)
   })
 
-  it("has a video search on those left to do only", () => {
+  it("has guide searches on those left to do only", () => {
     const html = renderToStaticMarkup(<QuestParts parts={parts} title="Fake quest" query="" />)
-    const label = (name: string) => renderToStaticMarkup(<VideoSearchButton title={name} />)
+    const label = (name: string) => `aria-label="${text.collection.searchGuide.bilibili(name)}"`
     expect(html).toContain(label("Second fake part"))
     expect(html).not.toContain(label("First fake part"))
   })
@@ -170,7 +169,7 @@ describe("what an entry needs", () => {
   it("names the characters, in the warning color only while missing and still to do", () => {
     const needs = { characters: ["Albedo", "Klee"], any: true, level: 70 }
     const names = [characterName("Albedo"), characterName("Klee")]
-    const tag = text.questPage.needsTag(names, true, 70)
+    const tag = text.questPage.needsTag(names, needs)
     expect(render(needs)).toContain(tag)
     for (const row of [
       {},
@@ -183,6 +182,15 @@ describe("what an entry needs", () => {
       expect(render(needs, row)).not.toContain(warned)
     }
     expect(render(needs, { needsMet: false })).toContain(warned)
+  })
+
+  it("says the friendship level a character has to be at", () => {
+    const needs = { characters: ["Albedo"], friendship: 6 }
+    const names = [characterName("Albedo")]
+    const tag = text.questPage.needsTag(names, needs)
+    expect(render(needs)).toContain(tag)
+    expect(tag).not.toBe(text.questPage.needsTag(names, {}))
+    expect(tag).toContain("6")
   })
 
   it("says how it unlocks over time", () => {

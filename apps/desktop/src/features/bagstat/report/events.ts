@@ -9,10 +9,11 @@
  */
 
 import { REGION_ORDER } from "@/domain/bagstat"
-import { artifactIcon, formatStat, mainStatValue, statName } from "@/domain/builds"
+import { formatStat, mainStatValue } from "@/domain/builds"
 import { collection, names, overview } from "@/domain/gameData"
 import type { SlotKey } from "@/domain/good"
 import { type Json, list, num, record, str } from "@/domain/json"
+import { artifactIcon, statName } from "@/domain/names"
 import { STYGIAN_SEASONS } from "@/domain/overviewData"
 import { QUEST_KINDS, QUESTS, type QuestInfo, type QuestKind } from "@/domain/quests"
 import { rollHistory } from "@/domain/rolls"

@@ -54,6 +54,13 @@ describe("Notice", () => {
     )
     expect(html.indexOf('id="bar"')).toBeGreaterThan(html.indexOf(">Almost there</p>"))
   })
+
+  it("has a close button only when it can be closed", () => {
+    expect(renderToStaticMarkup(<Notice title="Note" />)).not.toContain("<button")
+    const html = renderToStaticMarkup(<Notice title="Note" onClose={() => {}} />)
+    expect(html).toContain("<button")
+    expect(html).toContain("btn-s")
+  })
 })
 
 describe("withReason", () => {

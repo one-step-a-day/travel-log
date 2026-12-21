@@ -6,6 +6,7 @@
 //! in the app's local data directory, which the portable build keeps in
 //! `app-data`.
 
+use std::num::NonZeroU32;
 use std::path::PathBuf;
 use std::sync::{Mutex, MutexGuard};
 use std::time::{SystemTime, UNIX_EPOCH};
@@ -234,7 +235,8 @@ pub async fn delete_snapshot(storage: State<'_, Storage>, id: i64) -> Result<(),
 
 /// Deletes an account: all its snapshots and `snapshots`, those without a UID
 /// the list shows under it, with their sessions' batches; its wishes, challenge
-/// records and wish key; and its planner, tasks and reminder settings. `uid`
+/// records and wish key; and its planner, tasks, reminder settings, followed items and
+/// artifact builds. `uid`
 /// `None` is the snapshots of no account. False, deleting nothing, while wishes
 /// are read or imported: they could write some of the account's back.
 #[tauri::command]
@@ -249,6 +251,8 @@ pub async fn delete_account(
                 crate::planner::key(uid),
                 crate::tasks::key(uid),
                 crate::reminders::key(uid),
+                crate::materials::key(uid),
+                crate::gear::key(uid),
                 crate::wishes::read_at_key(uid),
             ]
         })
@@ -610,21 +614,19 @@ pub fn open_log_dir(app: tauri::AppHandle) -> Result<(), SnapshotError> {
     let dir = tauri::Manager::path(&app)
         .app_log_dir()
         .map_err(|err| SnapshotError::OpenFolder(err.to_string()))?;
-    tauri_plugin_opener::open_path(&dir, None::<&str>)
-        .map_err(|err| SnapshotError::OpenFolder(err.to_string()))
+    crate::shell::open_path(&dir).map_err(|err| SnapshotError::OpenFolder(err.to_string()))
 }
 
 #[tauri::command]
 pub fn open_data_dir(storage: State<'_, Storage>) -> Result<(), SnapshotError> {
-    tauri_plugin_opener::open_path(&storage.dir, None::<&str>)
-        .map_err(|err| SnapshotError::OpenFolder(err.to_string()))
+    crate::shell::open_path(&storage.dir).map_err(|err| SnapshotError::OpenFolder(err.to_string()))
 }
 
 /// The project's page (`repository` in the root Cargo.toml). The web page
 /// passes no address, so this opens nothing else.
 #[tauri::command]
 pub fn open_homepage() -> Result<(), SnapshotError> {
-    tauri_plugin_opener::open_url(env!("CARGO_PKG_REPOSITORY"), None::<&str>)
+    crate::shell::open_url(env!("CARGO_PKG_REPOSITORY"))
         .map_err(|err| SnapshotError::OpenLink(err.to_string()))
 }
 
@@ -633,8 +635,7 @@ const GROUP_CHAT: &str = "https://qm.qq.com/q/knbjLmXja0";
 
 #[tauri::command]
 pub fn open_group_chat() -> Result<(), SnapshotError> {
-    tauri_plugin_opener::open_url(GROUP_CHAT, None::<&str>)
-        .map_err(|err| SnapshotError::OpenLink(err.to_string()))
+    crate::shell::open_url(GROUP_CHAT).map_err(|err| SnapshotError::OpenLink(err.to_string()))
 }
 
 /// The QQ channel's share link; fixed here like the homepage.
@@ -642,8 +643,7 @@ const CHANNEL: &str = "https://pd.qq.com/s/0ed4duqwl5";
 
 #[tauri::command]
 pub fn open_channel() -> Result<(), SnapshotError> {
-    tauri_plugin_opener::open_url(CHANNEL, None::<&str>)
-        .map_err(|err| SnapshotError::OpenLink(err.to_string()))
+    crate::shell::open_url(CHANNEL).map_err(|err| SnapshotError::OpenLink(err.to_string()))
 }
 
 /// The Bilibili page the anecdotes guide is drawn from, credited on the
@@ -652,8 +652,18 @@ const TRAVELERS_TALES: &str = "https://www.bilibili.com/toy/genshin-travelers-ta
 
 #[tauri::command]
 pub fn open_travelers_tales() -> Result<(), SnapshotError> {
-    tauri_plugin_opener::open_url(TRAVELERS_TALES, None::<&str>)
+    crate::shell::open_url(TRAVELERS_TALES).map_err(|err| SnapshotError::OpenLink(err.to_string()))
+}
+
+#[tauri::command]
+pub fn open_spincrystal_map(marker_id: NonZeroU32) -> Result<(), SnapshotError> {
+    crate::shell::open_url(spincrystal_map_url(marker_id))
         .map_err(|err| SnapshotError::OpenLink(err.to_string()))
+}
+
+fn spincrystal_map_url(marker_id: NonZeroU32) -> String {
+    // The root site's redirect drops the query string.
+    format!("https://v3.yuanshen.site/?id={marker_id}")
 }
 
 /// The Lunar Arcana exchange site (BetterGI's); fixed here like the homepage.
@@ -666,8 +676,7 @@ const ARCANA_EXCHANGE: &str = "https://lunar.bettergi.com/";
 pub fn open_arcana_exchange(code: Option<String>, uid: Option<u64>) -> Result<(), SnapshotError> {
     let url = arcana_exchange_url(code.as_deref(), uid)
         .ok_or_else(|| SnapshotError::OpenLink("not a Box code".into()))?;
-    tauri_plugin_opener::open_url(url, None::<&str>)
-        .map_err(|err| SnapshotError::OpenLink(err.to_string()))
+    crate::shell::open_url(url).map_err(|err| SnapshotError::OpenLink(err.to_string()))
 }
 
 /// Only the Box code's own letters go into the address, so the page cannot
@@ -686,24 +695,28 @@ fn arcana_exchange_url(code: Option<&str>, uid: Option<u64>) -> Option<String> {
     ))
 }
 
-/// Video search, with its query parameter: Bilibili's for the Chinese UI,
-/// YouTube's for the English one. The page passes only what to look for, such
-/// as an achievement's name, so the addresses stay fixed here.
-const BILIBILI_SEARCH: (&str, &str) = ("https://search.bilibili.com/all", "keyword");
-const YOUTUBE_SEARCH: (&str, &str) = ("https://www.youtube.com/results", "search_query");
-
-#[tauri::command]
-pub fn open_video_search(keyword: String) -> Result<(), SnapshotError> {
-    let url = video_search_url(&keyword, crate::text::is_english())?;
-    tauri_plugin_opener::open_url(url.as_str(), None::<&str>)
-        .map_err(|err| SnapshotError::OpenLink(err.to_string()))
+/// The page chooses a guide site and a search term. Only these addresses can be opened.
+#[derive(serde::Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum GuideSite {
+    Bilibili,
+    Youtube,
+    Miyoushe,
+    Hoyolab,
 }
 
-fn video_search_url(keyword: &str, english: bool) -> Result<reqwest::Url, SnapshotError> {
-    let (address, query) = if english {
-        YOUTUBE_SEARCH
-    } else {
-        BILIBILI_SEARCH
+#[tauri::command]
+pub fn open_guide_search(site: GuideSite, keyword: String) -> Result<(), SnapshotError> {
+    let url = guide_search_url(site, &keyword)?;
+    crate::shell::open_url(url.as_str()).map_err(|err| SnapshotError::OpenLink(err.to_string()))
+}
+
+fn guide_search_url(site: GuideSite, keyword: &str) -> Result<reqwest::Url, SnapshotError> {
+    let (address, query) = match site {
+        GuideSite::Bilibili => ("https://search.bilibili.com/all", "keyword"),
+        GuideSite::Youtube => ("https://www.youtube.com/results", "search_query"),
+        GuideSite::Miyoushe => ("https://www.miyoushe.com/ys/search", "keyword"),
+        GuideSite::Hoyolab => ("https://www.hoyolab.com/search", "keyword"),
     };
     reqwest::Url::parse_with_params(address, [(query, keyword)])
         .map_err(|err| SnapshotError::OpenLink(err.to_string()))
@@ -720,6 +733,17 @@ pub(crate) fn now_ms() -> i64 {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_map_opens_a_positive_marker_id_on_the_v3_site() {
+        assert_eq!(
+            spincrystal_map_url(NonZeroU32::new(42).unwrap()),
+            "https://v3.yuanshen.site/?id=42"
+        );
+        for invalid in ["0", "-1", "1.5", r#""1&x=2""#] {
+            assert!(serde_json::from_str::<NonZeroU32>(invalid).is_err());
+        }
+    }
 
     #[test]
     fn delete_wish_archive_refuses_a_local_import_still_being_prepared() {
@@ -832,22 +856,23 @@ mod tests {
     }
 
     #[test]
-    fn a_search_keyword_stays_inside_the_query() {
-        let url = video_search_url("a&b=c #d", false).expect("a fixed address parses");
-        assert_eq!(url.host_str(), Some("search.bilibili.com"));
-        assert_eq!(url.path(), "/all");
-        let pairs: Vec<_> = url.query_pairs().into_owned().collect();
-        assert_eq!(pairs, [("keyword".to_owned(), "a&b=c #d".to_owned())]);
-        assert_eq!(url.fragment(), None);
-    }
-
-    #[test]
-    fn the_english_ui_searches_youtube() {
-        let url = video_search_url("a&b=c #d", true).expect("a fixed address parses");
-        assert_eq!(url.host_str(), Some("www.youtube.com"));
-        assert_eq!(url.path(), "/results");
-        let pairs: Vec<_> = url.query_pairs().into_owned().collect();
-        assert_eq!(pairs, [("search_query".to_owned(), "a&b=c #d".to_owned())]);
+    fn guide_search_keeps_the_keyword_in_one_query_parameter() {
+        let keyword = "a&b=c +#d % \u{6210}\u{5c31}";
+        for (site, host, path, query) in [
+            ("bilibili", "search.bilibili.com", "/all", "keyword"),
+            ("youtube", "www.youtube.com", "/results", "search_query"),
+            ("miyoushe", "www.miyoushe.com", "/ys/search", "keyword"),
+            ("hoyolab", "www.hoyolab.com", "/search", "keyword"),
+        ] {
+            let site = serde_json::from_value(serde_json::json!(site)).expect("known guide site");
+            let url = guide_search_url(site, keyword).expect("a fixed address parses");
+            assert_eq!(url.scheme(), "https");
+            assert_eq!(url.host_str(), Some(host));
+            assert_eq!(url.path(), path);
+            let pairs: Vec<_> = url.query_pairs().into_owned().collect();
+            assert_eq!(pairs, [(query.to_owned(), keyword.to_owned())]);
+            assert_eq!(url.fragment(), None);
+        }
     }
 
     #[test]

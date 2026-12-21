@@ -77,6 +77,7 @@ export const wishes = {
     logo: "显示旅行日志 logo",
     recent: (count: number) => `仅显示最近 ${count} 个`,
     recentOf: (count: number, of: number) => `最近 ${n(count)} 个，共 ${n(of)} 个`,
+    tooLong: (count: number, of: number) => `列表过长，仅显示最近 ${n(count)} 个，共 ${n(of)} 个`,
     theme: "图片颜色",
     dark: "深色",
     light: "浅色",
@@ -152,7 +153,8 @@ export const wishes = {
     nav: "有祈愿记录待更新",
   },
   notice: {
-    close: "关闭提示",
+    /** The lines after a notice's first, as one. */
+    rest: (lines: readonly string[]) => lines.join("；"),
     readDone: (added: number, parts: string) =>
       added > 0 ? `读取完成：新增 ${n(added)} 条（${parts}）` : "读取完成，暂无新记录",
     readDelay: "新的祈愿记录需经过一段时间才可查询，请稍后再更新。",
@@ -197,7 +199,6 @@ export const wishes = {
     cancel: "取消",
   },
   display: {
-    button: "设置",
     title: "卡池显示",
     hideEmpty: "仅显示有记录的卡池",
     hideEmptyNote: (names: string) => (names ? `当前无记录的：${names}` : "所有卡池均有记录"),
@@ -206,7 +207,7 @@ export const wishes = {
     note: "也可在“设置 › 祈愿”中更改",
   },
   row: {
-    pulls: "抽",
+    pulls: (_count: number | string) => "抽",
     made: "已抽",
     guaranteed: "大保底",
     guaranteedTip: "下一个五星必定是 UP",
@@ -323,10 +324,14 @@ export const wishes = {
     up: "UP",
   },
   tagNotes: {
-    won: "小保底未歪",
-    guaranteed: "歪了之后必出的 UP",
-    lost: "出了常驻",
-    radiance: "计数为 3 时必中（推算）",
+    radiance: "推算",
+    radianceGame: "由旅行日志标记，不可更改",
+    manual: "手动修改",
+    locks: {
+      early: "5.0 以前没有捕获明光",
+      guaranteed: "大保底，不能标为捕获明光",
+      live: "暂无官方记录，读取后可修改",
+    },
   },
   full: {
     title: "完整记录",
@@ -339,6 +344,20 @@ export const wishes = {
     foot: (count: number) => `共 ${n(count)} 条 · 每页 50 条`,
     none: "无符合条件的记录",
     close: "关闭",
+    markRadiance: "标为捕获明光",
+    markWon: "标为 UP",
+    restoreRadiance: "恢复为推算",
+    markFailed: "修改失败",
+    markGone: "该记录已由旅行日志标记，或已不存在。",
+  },
+  radianceAsk: {
+    mark: (name: string, date: string) => `将 ${date} 抽到的${name}标为捕获明光？`,
+    unmark: (name: string, date: string) => `将 ${date} 抽到的${name}标为 UP（未触发捕获明光）？`,
+    restore: (name: string, date: string) =>
+      `撤销 ${date} 抽到的${name}的手动修改，恢复为推算结果？`,
+    note: "之后的捕获明光计数会随之重新推算。",
+    cancel: "取消",
+    confirm: "确定",
   },
   empty: {
     autoTitle: "从游戏读取（推荐）",
@@ -425,6 +444,7 @@ export const wishes = {
     filters: { all: "全部", character: "角色活动", weapon: "武器活动", chronicled: "集录" },
     filterLabel: "卡池类型",
     onlyPulled: "仅显示已祈愿",
+    shown: (shown: string, total: string) => `显示 ${shown} / ${total}`,
     sum: (pulls: number, fives: number, ups: number) =>
       `抽了 ${n(pulls)} · 五星 ${fives} · UP ${ups}`,
     phase: (second: boolean, from: string, to: string) =>
@@ -451,10 +471,10 @@ export const wishes = {
     stars: { 5: "五星", 4: "四星" },
     starLabel: "星级",
     sortLabel: "排序",
+    shown: (shown: string, total: string) => `显示 ${shown} / ${total}`,
     search: "搜索角色或武器",
     none: "无符合条件的角色或武器",
     sorts: { gap: "最久未 UP", recent: "最近 UP", count: "UP 次数" },
-    head: (kind: string, count: number) => `${kind} · ${count}`,
     count: "次数",
     gap: "已隔",
     standard: "已加入常驻",

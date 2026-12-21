@@ -16,7 +16,7 @@ use tauri::Url;
 
 /// tauri.conf.json lists this one: the chosen sources stand in for it.
 const GITHUB_ENDPOINT: &str =
-    "https://github.com/Capybara-sea/moongazer/releases/latest/download/latest.json";
+    "https://github.com/Moongazer-Project/Moongazer/releases/latest/download/latest.json";
 /// The mirror marks a release its latest only once its files check out.
 const CNB_ENDPOINT: &str =
     "https://cnb.cool/capybara_sea/moongazer/-/releases/latest/download/latest.json";
@@ -208,11 +208,16 @@ mod tests {
     fn the_release_config_lists_the_github_endpoint() {
         // Otherwise the release would keep its configured address and ignore
         // the chosen route without a word. The dev branch lists none: no updates.
+        // The fork lists its own repository's latest.json, which is kept as is.
+        const FORK_ENDPOINT: &str =
+            "https://github.com/one-step-a-day/travel-log/releases/latest/download/latest.json";
         let config: serde_json::Value =
             serde_json::from_str(include_str!("../tauri.conf.json")).expect("tauri.conf.json");
         let listed = &config["plugins"]["updater"]["endpoints"];
         assert!(
-            *listed == serde_json::json!([GITHUB_ENDPOINT]) || *listed == serde_json::json!([]),
+            *listed == serde_json::json!([GITHUB_ENDPOINT])
+                || *listed == serde_json::json!([FORK_ENDPOINT])
+                || *listed == serde_json::json!([]),
             "{listed}"
         );
     }

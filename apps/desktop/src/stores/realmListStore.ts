@@ -5,6 +5,8 @@ import { create } from "zustand"
 import type { SpincrystalStatus } from "@/domain/spincrystals"
 import type { Sort } from "@/lib/sortRows"
 
+/** The furnishings page's tabs: the gift sets and the archive of every furnishing. */
+export type FurnishingTab = "sets" | "codex"
 export type FurnishingListView = "sets" | "characters" | "furnishings"
 /** Which sets every view is of: those with primogems to claim, all, or those not learned. */
 export type SetFilter = "claimable" | "all" | "notLearned"
@@ -16,6 +18,8 @@ export type SpincrystalSortKey = "label" | "song" | "hint" | "status"
 
 /** How the furnishing sets and spincrystals pages are filtered, kept while other pages show. */
 type RealmListState = {
+  /** The furnishings page's tab last shown, which its card on the collection's overview opens. */
+  tab: FurnishingTab
   view: FurnishingListView
   sets: SetFilter
   query: string
@@ -29,13 +33,14 @@ type RealmListState = {
   unitSort: Sort<UnitSortKey>
   /** The set row opened, by suite id. */
   open: number | null
-  /** A spincrystal area id, or null for every area. */
-  area: number | null
+  /** The spincrystals' area column's filter, by area id; empty for all. */
+  areas: readonly number[]
   /** The spincrystals' status column's filter; empty for all. */
   filter: readonly SpincrystalStatus[]
   /** The spincrystals page's search, apart from the furnishing sets' one. */
   crystalQuery: string
   crystalSort: Sort<SpincrystalSortKey>
+  setTab: (tab: FurnishingTab) => void
   setView: (view: FurnishingListView) => void
   setSets: (sets: SetFilter) => void
   setQuery: (query: string) => void
@@ -45,7 +50,7 @@ type RealmListState = {
   setSetSort: (setSort: Sort<SetSortKey>) => void
   setUnitSort: (unitSort: Sort<UnitSortKey>) => void
   setOpen: (open: number | null) => void
-  setArea: (area: number | null) => void
+  setAreas: (areas: readonly number[]) => void
   setFilter: (filter: readonly SpincrystalStatus[]) => void
   setCrystalQuery: (crystalQuery: string) => void
   setCrystalSort: (crystalSort: Sort<SpincrystalSortKey>) => void
@@ -56,6 +61,7 @@ type RealmListState = {
 }
 
 export const useRealmListStore = create<RealmListState>(set => ({
+  tab: "sets",
   view: "sets",
   sets: "all",
   query: "",
@@ -65,10 +71,11 @@ export const useRealmListStore = create<RealmListState>(set => ({
   setSort: null,
   unitSort: null,
   open: null,
-  area: null,
+  areas: [],
   filter: [],
   crystalQuery: "",
   crystalSort: null,
+  setTab: tab => set({ tab }),
   setView: view => set({ view }),
   setSets: sets => set({ sets }),
   setQuery: query => set({ query }),
@@ -78,10 +85,10 @@ export const useRealmListStore = create<RealmListState>(set => ({
   setSetSort: setSort => set({ setSort }),
   setUnitSort: unitSort => set({ unitSort }),
   setOpen: open => set({ open }),
-  setArea: area => set({ area }),
+  setAreas: areas => set({ areas }),
   setFilter: filter => set({ filter }),
   setCrystalQuery: crystalQuery => set({ crystalQuery }),
   setCrystalSort: crystalSort => set({ crystalSort }),
   resetSets: () => set({ sets: "all", query: "", onlyShort: true, place: [], getting: [] }),
-  resetCrystals: () => set({ area: null, filter: [], crystalQuery: "" }),
+  resetCrystals: () => set({ areas: [], filter: [], crystalQuery: "" }),
 }))

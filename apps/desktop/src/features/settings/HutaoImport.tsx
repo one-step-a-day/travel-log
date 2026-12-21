@@ -5,6 +5,8 @@ import { Button } from "@heroui/react"
 import { FolderInput } from "lucide-react"
 import { useState } from "react"
 import { CheckboxField } from "@/components/CheckboxField"
+import { EmptyLine } from "@/components/EmptyState"
+import { ROW_BUTTON, Row } from "@/components/SettingRow"
 import { hutaoPlannerCatalog } from "@/domain/hutao"
 import { ITEM_IDS } from "@/domain/wishes"
 import { text } from "@/i18n"
@@ -32,7 +34,6 @@ import {
   ProjectAccountPicker,
   projectUid,
 } from "./HutaoImportParts"
-import { ROW_BUTTON, Row } from "./parts"
 
 const t = text.hutao
 
@@ -173,11 +174,7 @@ export function HutaoImportRow() {
                 {t.back}
               </Button>
             )}
-            <Button
-              variant={view?.kind === "result" ? "secondary" : "tertiary"}
-              isDisabled={busy !== null}
-              onPress={() => leave()}
-            >
+            <Button variant="tertiary" isDisabled={busy !== null} onPress={() => leave()}>
               {view?.kind === "result" ? t.close : t.cancel}
             </Button>
             {view?.kind === "sources" && (
@@ -210,7 +207,7 @@ export function HutaoImportRow() {
             {folders.map(folder => (
               <Button
                 key={folder.path}
-                variant="secondary"
+                variant="tertiary"
                 className="h-auto min-h-11 w-full justify-start px-3 py-2 font-normal text-foreground"
                 isDisabled={busy !== null || !folder.hasDatabase}
                 onPress={() => void read(() => openPreview(folder.path))}
@@ -229,7 +226,7 @@ export function HutaoImportRow() {
           <>
             <p className="break-all text-xs text-muted">{view.preview.source}</p>
             {!view.preview.datasets.some(d => d.records > 0) && (
-              <p className="text-muted">{t.empty}</p>
+              <EmptyLine className="p-0">{t.empty}</EmptyLine>
             )}
             <ul className="flex flex-col gap-2">
               {view.preview.datasets.map(dataset => {
@@ -261,9 +258,9 @@ export function HutaoImportRow() {
                         }}
                       />
                     ) : (
-                      <p className="px-2.5 py-1 text-muted">{label}</p>
+                      <p className="px-3 py-1 text-muted">{label}</p>
                     )}
-                    {details && <p className="px-2.5 pt-1 text-xs text-muted">{details}</p>}
+                    {details && <p className="px-3 pt-1 text-xs text-muted">{details}</p>}
                     {dataset.kind === "cultivation" && picked.has(dataset.id) && (
                       <ProjectAccountPicker
                         account={projectAccount(dataset.id, dataset.uid)}

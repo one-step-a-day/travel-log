@@ -5,6 +5,8 @@ import { Button } from "@heroui/react"
 import { CloudDownload } from "lucide-react"
 import { useEffect, useRef, useState } from "react"
 import { CheckboxField } from "@/components/CheckboxField"
+import { EmptyLine } from "@/components/EmptyState"
+import { ROW_BUTTON } from "@/components/SettingRow"
 import { ITEM_IDS } from "@/domain/wishes"
 import { text } from "@/i18n"
 import {
@@ -18,7 +20,6 @@ import { formatNumber } from "@/lib/format"
 import { useAppearanceStore } from "@/stores/appearanceStore"
 import { useWishStore } from "@/stores/wishStore"
 import { HutaoBusy, HutaoDialog, hutaoUidLabel } from "./HutaoDialog"
-import { ROW_BUTTON } from "./parts"
 
 const t = text.hutao.cloud
 
@@ -142,14 +143,11 @@ export function HutaoCloudRestore() {
                 {t.switchAccount}
               </Button>
             )}
-            <Button
-              variant={view?.kind === "result" ? "secondary" : "tertiary"}
-              onPress={() => leave()}
-            >
+            <Button variant="tertiary" onPress={() => leave()}>
               {view?.kind === "result" ? text.hutao.close : text.hutao.cancel}
             </Button>
             {view?.kind === "login" && !view.forceLogin && error === "credentialStore" && !busy && (
-              <Button variant="secondary" onPress={() => void login(true)}>
+              <Button variant="tertiary" onPress={() => void login(true)}>
                 {t.reauthorize}
               </Button>
             )}
@@ -175,7 +173,7 @@ export function HutaoCloudRestore() {
         {view?.kind === "login" && !busy && <p className="text-muted">{t.browserHelp}</p>}
         {view?.kind === "select" &&
           (view.entries.length === 0 ? (
-            <p className="text-muted">{t.empty}</p>
+            <EmptyLine className="p-0">{t.empty}</EmptyLine>
           ) : (
             <fieldset disabled={busy} className="grid gap-2">
               <legend className="mb-2">{t.choose}</legend>
@@ -200,7 +198,7 @@ export function HutaoCloudRestore() {
           <ul className="flex flex-col gap-2" aria-live="polite">
             {view.results.map(result => (
               <li key={result.uid} className="border-(--separator) border-b pb-2">
-                <p className="font-medium">{hutaoUidLabel(result.uid, masked)}</p>
+                <p className="font-normal">{hutaoUidLabel(result.uid, masked)}</p>
                 <p className="text-xs text-muted">
                   {t.resultLine(formatNumber(result.added), formatNumber(result.known))}
                 </p>

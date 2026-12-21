@@ -1,13 +1,15 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Capybara_sea
 
+import { Button } from "@heroui/react"
 import { AlignLeft, ChartColumn, ChartPie, LayoutGrid, List, TableProperties } from "lucide-react"
 import { useMemo, useState } from "react"
+import { EmptyLine } from "@/components/EmptyState"
 import { GameIcon } from "@/components/GameIcon"
 import { iconTone } from "@/components/RarityChip"
 import { RollingNumber } from "@/components/RollingNumber"
 import { Segmented } from "@/components/Segmented"
-import { Tip, useTip } from "@/components/Tip"
+import { Tip } from "@/components/Tip"
 import { ViewToggle } from "@/components/ViewToggle"
 import { luckOf } from "@/domain/wishes"
 import { text } from "@/i18n"
@@ -17,7 +19,7 @@ import type { CardStat, CardView } from "@/stores/poolCardStore"
 import { ongoingInterval, presentPool } from "./archivePresentation"
 import { cardPities, cardRange, cardRate, cardStats, type PityFact, RANK_FILL } from "./cardFacts"
 import { LUCK_TONES } from "./items"
-import { markText, PullBadge } from "./PullTag"
+import { markText, PullMark } from "./PullTag"
 import { PullTip } from "./PullTip"
 import type { CardPull, PoolCardModel } from "./poolCards"
 import { RadianceBadge } from "./RadianceBadge"
@@ -52,10 +54,10 @@ export function PoolCard({ card, view, stat, onView, onStat, onFull }: Props) {
   return (
     <section
       aria-label={card.name}
-      className="glass flex h-full min-w-0 flex-col overflow-hidden rounded-[14px] border border-border bg-surface"
+      className="glass flex h-full min-w-0 flex-col overflow-hidden rounded-[16px] border border-border bg-surface"
     >
       <div className="flex h-12 flex-none items-center gap-1.5 border-(--separator) border-b pr-1.5 pl-4">
-        <h2 className="min-w-0 flex-none truncate font-semibold text-[15px]">{card.name}</h2>
+        <h2 className="min-w-0 flex-none truncate font-semibold text-[16px]">{card.name}</h2>
         <span className="min-w-0 flex-1 truncate text-[11px] text-muted tabular">
           {cardRange(card)}
         </span>
@@ -68,11 +70,11 @@ export function PoolCard({ card, view, stat, onView, onStat, onFull }: Props) {
         />
       </div>
 
-      <div className="flex flex-none flex-col gap-2.5 border-(--separator) border-b px-4 py-3.5">
+      <div className="flex flex-none flex-col gap-2 border-(--separator) border-b px-4 py-3">
         <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1.5">
           <div className="flex items-baseline gap-1.5 font-semibold text-[44px] leading-none tabular">
             <RollingNumber value={card.total} />
-            <small className="font-medium text-[14px] text-muted">{t.row.pulls}</small>
+            <small className="font-normal text-[14px] text-muted">{t.row.pulls(card.total)}</small>
           </div>
           {(card.chips.length > 0 || card.radiance) && (
             <div className="flex flex-wrap items-center gap-1.5">
@@ -97,7 +99,7 @@ export function PoolCard({ card, view, stat, onView, onStat, onFull }: Props) {
         </div>
       </div>
 
-      <div className="flex flex-none flex-col gap-2.5 border-(--separator) border-b px-4 py-3.5">
+      <div className="flex flex-none flex-col gap-2 border-(--separator) border-b px-4 py-3">
         <Segmented
           label={c.statLabel(card.name)}
           value={stat}
@@ -113,7 +115,7 @@ export function PoolCard({ card, view, stat, onView, onStat, onFull }: Props) {
 
       <div className="min-h-0 flex-1 overflow-y-auto [scrollbar-gutter:stable] [scrollbar-width:thin]">
         {card.total === 0 ? (
-          <p className="px-4 py-5 text-center text-[12px] text-muted">{c.none(top)}</p>
+          <EmptyLine className="justify-center px-4 py-4">{c.none(top)}</EmptyLine>
         ) : view === "list" ? (
           <SequenceView card={card} top={top} />
         ) : (
@@ -125,18 +127,18 @@ export function PoolCard({ card, view, stat, onView, onStat, onFull }: Props) {
 }
 
 function FullButton({ onPress }: { onPress: () => void }) {
-  const tip = useTip<HTMLButtonElement>(c.full)
   return (
-    <button
-      {...tip.props}
-      type="button"
-      aria-label={c.full}
-      onClick={onPress}
-      className="flex size-9 flex-none cursor-pointer items-center justify-center rounded-[8px] text-muted transition-colors hover:bg-default/60 hover:text-foreground motion-reduce:transition-none"
-    >
-      <TableProperties aria-hidden size={16} />
-      {tip.bubble}
-    </button>
+    <Tip content={c.full} className="contents">
+      <Button
+        variant="ghost"
+        isIconOnly
+        aria-label={c.full}
+        onPress={onPress}
+        className="min-w-0 flex-none text-muted hover:text-foreground"
+      >
+        <TableProperties aria-hidden />
+      </Button>
+    </Tip>
   )
 }
 
@@ -173,17 +175,17 @@ function Stats({ card }: { card: PoolCardModel }) {
   return (
     <div
       className="grid gap-1.5 tabular"
-      style={{ gridTemplateColumns: `repeat(${items.length}, minmax(0, 1fr))` }}
+      style={{ gridTemplateColumns: `repeat(${items.length}, minmax(min-content, 1fr))` }}
     >
       {items.map(item => (
         <div
           key={item.label}
-          className="flex h-14 flex-col justify-center gap-0.5 overflow-hidden rounded-[8px] bg-surface-secondary px-2.5"
+          className="flex h-14 flex-col justify-center gap-0.5 overflow-hidden rounded-[8px] bg-surface-secondary px-3"
         >
           <span className="truncate text-[11px] text-muted">{item.label}</span>
-          <b className={cn("whitespace-nowrap font-semibold text-[15px]", item.tone)}>
+          <b className={cn("whitespace-nowrap font-semibold text-[16px]", item.tone)}>
             {item.value}
-            <small className="font-normal text-[11px] text-muted"> {t.row.pulls}</small>
+            <small className="font-normal text-[11px] text-muted"> {t.row.pulls(item.value)}</small>
           </b>
         </div>
       ))}
@@ -193,11 +195,11 @@ function Stats({ card }: { card: PoolCardModel }) {
 
 function Ratio({ card }: { card: PoolCardModel }) {
   return (
-    <div className="flex h-14 flex-col justify-center gap-2.5 rounded-[8px] bg-surface-secondary px-3 tabular">
+    <div className="flex h-14 flex-col justify-center gap-2 rounded-[8px] bg-surface-secondary px-3 tabular">
       <div
         role="img"
         aria-label={t.list(card.counts.map(r => `${c.rank(r.rank)} ${cardRate(card, r.count)}`))}
-        className="flex h-2 gap-0.5 overflow-hidden rounded-[4px]"
+        className="flex h-2 gap-0.5 overflow-hidden rounded-[6px]"
       >
         {card.counts.map(r => (
           <i
@@ -278,14 +280,16 @@ function RankedView({ card, view }: { card: PoolCardModel; view: "grid" | "bar" 
       ) : rows.length > 0 ? (
         <ul
           aria-label={c.listLabel(card.name, c.rank(rank))}
-          className="grid w-full grid-cols-6 gap-x-1.5 gap-y-2.5"
+          className="grid w-full grid-cols-6 gap-x-1.5 gap-y-2"
         >
           {rows.map(pull => (
             <GridItem key={pull.id} pull={pull} of={of} top={rank === card.top} />
           ))}
         </ul>
       ) : (
-        <p className="wish-archive-empty">{rank === 5 ? t.row.none5 : t.row.none4}</p>
+        <EmptyLine className="w-full justify-center">
+          {rank === 5 ? t.row.none5 : t.row.none4}
+        </EmptyLine>
       )}
     </div>
   )
@@ -297,7 +301,7 @@ function GridItem({ pull, of, top }: { pull: CardPull; of: number; top: boolean 
     <Tip
       as="li"
       tabIndex={0}
-      content={<PullTip name={pull.name} time={pull.time} mark={markText(pull.tag)} />}
+      content={<PullTip name={pull.name} time={pull.time} mark={markText(pull)} />}
       className="wish-grid-item"
     >
       {/* Hidden from screen readers: the name follows. */}
@@ -317,7 +321,7 @@ function GridItem({ pull, of, top }: { pull: CardPull; of: number; top: boolean 
       >
         {pull.pity}
       </span>
-      <PullBadge tag={pull.tag} />
+      <PullMark pull={pull} badge />
     </Tip>
   )
 }

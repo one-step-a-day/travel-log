@@ -5,6 +5,7 @@
 // material types, constellations and weapon passives of game items by GOOD key; overview.json, the
 // game data the overview page needs; builds.json, constellation talent boosts, artifact main stat
 // values, what character stats are computed from, and what artifacts are scored by;
+// damageRules.ts, what damage is worked out by, which is code;
 // collection.json, the achievements, anecdotes, furnishing sets, spincrystals, recipes, Lunar
 // Arcana, quests and what fish are exchanged for; planner.json, what raising characters and weapons
 // costs; activities.json, the names and types of the game's events; and
@@ -30,10 +31,13 @@ import { buildArcana } from "./arcana.ts"
 import { type Builds, buildBuilds } from "./builds.ts"
 import { buildCollection } from "./collection.ts"
 import { buildCooking } from "./cooking.ts"
+import { damageEntries } from "./damageEntries.ts"
+import { buildDamageRules } from "./damageRules.ts"
 import { latestCommit } from "./download.ts"
 import { buildDrops } from "./drops.ts"
 import { buildFishing } from "./fishing.ts"
 import { buildFurnishings } from "./furnishing.ts"
+import { buildGearPresets } from "./ggartifact.ts"
 import {
   cities,
   offerings,
@@ -48,6 +52,7 @@ import { buildOverview, type Overview } from "./overview.ts"
 import { buildPlanner, type Planner } from "./planner.ts"
 import { buildQuests } from "./quests.ts"
 import { visionNames } from "./snap.ts"
+import { spincrystalMarkers } from "./spincrystalMarkers.ts"
 import { buildTables, type Tables } from "./tables.ts"
 import { gameVersion } from "./versions.ts"
 import { buildUgcItems, buildWishes, idsByName } from "./wishes.ts"
@@ -59,6 +64,7 @@ type Sources = {
   /** With the game version it holds, where its commit message named one. */
   animeGameData: Source & { version?: string }
   miaoPlugin: Source
+  ggArtifact: Source
 }
 
 const ROOT = join(import.meta.dirname, "..", "..", "..")
@@ -72,7 +78,7 @@ const MINIMUM: Record<keyof Tables, number> = {
   materials: 1000,
   materialTypes: 20,
 }
-const BUILDS_MINIMUM: Record<keyof Builds | "markRules", number> = {
+const BUILDS_MINIMUM: Record<keyof Builds | "elements" | "markRules" | "gearPresets", number> = {
   talentBoosts: 100,
   mainStats: 5,
   substatRolls: 5,
@@ -83,7 +89,10 @@ const BUILDS_MINIMUM: Record<keyof Builds | "markRules", number> = {
   setBonuses: 30,
   weaponBonuses: 30,
   characterBonuses: 5,
+  burstCosts: 100,
+  elements: 100,
   markRules: 100,
+  gearPresets: 100,
 }
 const COLLECTION_MINIMUM: Record<string, number> = {
   achievementGoals: 70,
@@ -95,6 +104,7 @@ const COLLECTION_MINIMUM: Record<string, number> = {
   arcana: 22,
   quests: 700,
 }
+const DAMAGE_RULES_MINIMUM = 120
 const ACTIVITIES_MINIMUM = 300
 const WISHES_MINIMUM: Record<string, number> = {
   items: 300,
@@ -136,6 +146,7 @@ const pins = [
   sources.genshinOptimizer,
   sources.animeGameData,
   sources.miaoPlugin,
+  sources.ggArtifact,
 ]
 for (const source of pins) {
   if (!/^[0-9a-f]{40}$/.test(source.commit)) throw new Error(`bad commit for ${source.repo}`)
@@ -175,9 +186,41 @@ const keys = characterKeys(zhItems.tables)
 const materialKeys = new Set(Object.keys(zhItems.tables.materials))
 // Neither has text, so one file serves every language.
 const gameBuilds = await buildBuilds(zh, zhItems.ids)
+const markRules = await buildMarkRules(sources.miaoPlugin, zhItems.ids.characters)
 const builds = {
   ...gameBuilds,
-  markRules: await buildMarkRules(sources.miaoPlugin, zhItems.ids.characters),
+  elements: Object.fromEntries(
+    Object.keys(gameBuilds.characterStats).flatMap(key => {
+      const element = zhItems.tables.characters[key]?.element ?? travelerElement(key)
+      return element ? [[key, element]] : []
+    }),
+  ),
+  markRules,
+  gearPresets: await buildGearPresets(
+    sources.ggArtifact,
+    Object.keys(gameBuilds.characterStats),
+    Object.keys(zhItems.tables.artifactSets),
+    { burstCosts: gameBuilds.burstCosts, markRules },
+  ),
+}
+const nameByKey = (table: Record<string, { name: string }>) =>
+  new Map(Object.entries(table).map(([key, entry]) => [key, entry.name]))
+const damageRules = await buildDamageRules(sources.miaoPlugin, zhItems.ids.characters, {
+  weapons: nameByKey(zhItems.tables.weapons),
+  artifactSets: nameByKey(zhItems.tables.artifactSets),
+})
+const titles = new Set([...damageRules.titles.values()].flat())
+const unnamed = [...titles].filter(title => !(title in damageEntries))
+if (unnamed.length > 0) console.log(`warning: damage entries with no English name: ${unnamed}`)
+if (damageRules.titles.size < DAMAGE_RULES_MINIMUM) {
+  throw new Error(`only ${damageRules.titles.size} characters with damage rules`)
+}
+for (const [key, list] of Object.entries(builds.gearPresets)) {
+  for (const { id, entry } of list) {
+    if (entry && entry !== "weights" && !damageRules.titles.get(key)?.includes(entry)) {
+      throw new Error(`${id} of ${key} goes by an entry miao-plugin does not have: ${entry}`)
+    }
+  }
 }
 const planner = await buildPlanner(zh, zhItems.ids, materialKeys)
 /** What raising characters, custom ones too, and weapons spends, whose drops the planner names. */
@@ -243,7 +286,7 @@ const localized = async (
   }
   const manual = (texts: Record<string, string>) =>
     Object.fromEntries(Object.entries(texts).map(([id, text]) => [id, g.manual(text)]))
-  return [
+  const output: [string, string, object][] = [
     [
       join(dir, "names.json"),
       count(tables, MINIMUM),
@@ -255,6 +298,7 @@ const localized = async (
         },
         ...tables,
         drops,
+        damageEntries: language === "EN" ? damageEntries : {},
       },
     ],
     [
@@ -298,6 +342,19 @@ const localized = async (
       },
     ],
   ]
+  // The same file serves both languages. Always replace it, even on a build without a map.
+  if (language === "CHS") {
+    const markers = await spincrystalMarkers(
+      collection.spincrystals,
+      process.env.MOONGAZER_SPINCRYSTAL_INPUT,
+    )
+    output.push([
+      join(dir, "spincrystalMarkers.json"),
+      `${Object.keys(markers).length} spincrystals with map locations`,
+      markers,
+    ])
+  }
+  return output
 }
 
 const en = inEnglish(zh)
@@ -313,6 +370,16 @@ const files: [string, string, object][] = [
   ],
 ]
 for (const [file, counts, value] of files) await write(file, counts, value)
+await writeText(
+  join(OUTPUT, "damageRules.ts"),
+  `${damageRules.titles.size} characters with damage rules`,
+  damageRules.source,
+)
+
+/** "TravelerPyro" to "pyro": the game has one entry for them all. */
+function travelerElement(key: string) {
+  return /^Traveler(\w+)$/.exec(key)?.[1]?.toLowerCase()
+}
 
 /** GOOD keys by Chinese name, of the game's characters; a name two share is left out. */
 function characterKeys(tables: Tables): Map<string, string> {
@@ -338,13 +405,17 @@ function count(output: object, minimum: Record<string, number>): string {
 }
 
 async function write(file: string, counts: string, value: object): Promise<void> {
-  await mkdir(dirname(file), { recursive: true })
   const json = `${JSON.stringify(value, (_key, item: unknown) =>
     typeof item === "object" && item !== null && !Array.isArray(item)
       ? Object.fromEntries(Object.entries(item).sort(([a], [b]) => (a < b ? -1 : 1)))
       : item,
   )}\n`
-  await writeFile(file, json)
+  await writeText(file, counts, json)
+}
+
+async function writeText(file: string, counts: string, content: string): Promise<void> {
+  await mkdir(dirname(file), { recursive: true })
+  await writeFile(file, content)
   console.log(counts)
-  console.log(`wrote ${relative(ROOT, file)} (${Buffer.byteLength(json)} bytes)`)
+  console.log(`wrote ${relative(ROOT, file)} (${Buffer.byteLength(content)} bytes)`)
 }

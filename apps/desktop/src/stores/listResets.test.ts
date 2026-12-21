@@ -9,6 +9,7 @@ import { useCharacterListStore } from "./characterListStore"
 import { useCookingListStore } from "./cookingListStore"
 import { useFishingListStore } from "./fishingListStore"
 import { useFurnishingCodexStore } from "./furnishingCodexStore"
+import { useGearViewStore } from "./gearViewStore"
 import { useMaterialListStore } from "./materialListStore"
 import { useQuestListStore } from "./questListStore"
 import { useRealmListStore } from "./realmListStore"
@@ -127,7 +128,7 @@ describe("clearing a list's filters", () => {
       place: ["indoor"],
       getting: ["craft", "buy"],
       open: 3,
-      area: 2,
+      areas: [2],
       filter: ["bag", "none"],
       crystalQuery: "b",
     })
@@ -140,23 +141,23 @@ describe("clearing a list's filters", () => {
       place: [],
       getting: [],
       open: 3,
-      area: 2,
+      areas: [2],
       filter: ["bag", "none"],
       crystalQuery: "b",
     })
     realm.getState().resetCrystals()
-    expect(realm.getState()).toMatchObject({ area: null, filter: [], crystalQuery: "" })
+    expect(realm.getState()).toMatchObject({ areas: [], filter: [], crystalQuery: "" })
   })
 
   it("puts the furnishing archive's filters back and keeps the sort", () => {
     const codex = useFurnishingCodexStore
     const sort = { key: "have", desc: true } as const
-    codex.setState({ category: "x", place: "indoor", rarity: [4, 5], query: "x", sort })
+    codex.setState({ category: "x", place: ["indoor"], rarity: [4, 5], query: "x", sort })
     codex.getState().setFilters({ origin: ["tubby"], blueprint: ["none"] })
     codex.getState().reset()
     expect(codex.getState()).toMatchObject({
       category: null,
-      place: "all",
+      place: [],
       rarity: [],
       origin: [],
       blueprint: [],
@@ -167,14 +168,14 @@ describe("clearing a list's filters", () => {
 
   it("puts the fishing exchange's filter and search back", () => {
     useFishingListStore.setState({
-      region: "any",
+      regions: ["any"],
       filter: ["todo", "ready"],
       query: "x",
       sort: { key: "name", desc: true },
     })
     useFishingListStore.getState().reset()
     expect(useFishingListStore.getState()).toMatchObject({
-      region: null,
+      regions: [],
       filter: [],
       query: "",
       sort: { key: "name", desc: true },
@@ -233,5 +234,30 @@ describe("clearing a list's filters", () => {
     wishes.getState().resetRecords()
     expect([...wishes.getState().ranks]).toEqual([5, 4, 0])
     expect(wishes.getState().query).toBe("")
+  })
+
+  it("leaves the gear page's tab, order and characters valued for", () => {
+    const gear = useGearViewStore
+    gear.setState({
+      view: "value",
+      slot: "sands",
+      set: "x",
+      main: "atk_",
+      levels: "unlevelled",
+      equip: "equipped",
+      lowFirst: true,
+      valuedFor: ["HuTao"],
+    })
+    gear.getState().reset()
+    expect(gear.getState()).toMatchObject({
+      view: "value",
+      slot: null,
+      set: null,
+      main: null,
+      levels: "all",
+      equip: "all",
+      lowFirst: true,
+      valuedFor: ["HuTao"],
+    })
   })
 })

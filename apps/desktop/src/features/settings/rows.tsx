@@ -3,21 +3,20 @@
 
 import { useEffect } from "react"
 import { Bar } from "@/components/Bar"
+import { ROW_BUTTON, Row, Segments } from "@/components/SettingRow"
 import { Switch } from "@/components/Switch"
 import type { WishRecord } from "@/domain/wishes"
 import { ExportMenu, ImportButton } from "@/features/wishes/ImportExport"
-import { NoticeBar } from "@/features/wishes/RecordsView"
+import { RecordsNotice } from "@/features/wishes/RecordsView"
 import { useWishAccount } from "@/features/wishes/wishAccount"
 import { LANG_NAMES, type Lang, lang, text } from "@/i18n"
 import { formatNumber, shownUid } from "@/lib/format"
 import { useAppearanceStore } from "@/stores/appearanceStore"
-import { needsNoPermission, useCaptureMethodStore } from "@/stores/captureMethodStore"
 import { useCaptureStore } from "@/stores/captureStore"
 import { useIconStore } from "@/stores/iconStore"
 import { useMessageStore } from "@/stores/messageStore"
 import { useStartupStore } from "@/stores/startupStore"
 import { useWishStore } from "@/stores/wishStore"
-import { ROW_BUTTON, Row, Segments } from "./parts"
 
 /** The settings both the settings page and the welcome guide show, each saved as it changes. */
 
@@ -125,47 +124,6 @@ export function AutoStartRow() {
   )
 }
 
-/** Starting the sync helper without the elevation prompt; read again after each start or stop. */
-export function GrantRow() {
-  const grant = useCaptureStore(s => s.grant)
-  const info = useCaptureStore(s => s.grantInfo)
-  const error = useCaptureStore(s => s.grantError)
-  const busy = useCaptureStore(s => s.grantBusy)
-  const helper = useCaptureStore(s => s.status?.helper)
-  const unneeded = useCaptureMethodStore(needsNoPermission)
-  useEffect(() => {
-    void useCaptureMethodStore.getState().load()
-  }, [])
-  useEffect(() => {
-    if (helper !== "starting") void useCaptureStore.getState().loadGrant()
-  }, [helper])
-  const t = text.settings
-  const available = info?.available !== false
-  const failure = grant && available && !unneeded ? info?.failure : null
-  let detail: string | null = null
-  if (unneeded) detail = t.grantUnneeded
-  else if (!available) detail = t.grantUnavailable
-  else if (grant && !failure && info?.state) detail = t.grantStates[info.state]
-  let failed: string | null = null
-  if (error?.kind === "syncOn") failed = t.grantSyncOn
-  else if (error?.kind === "declined") failed = t.grantDeclined
-  else if (error) failed = text.withReason(t.grantFailed, error.message)
-  else if (failure?.kind === "folder") failed = t.grantFolder(failure.path)
-  else if (failure?.kind === "unprotected") {
-    failed = info?.state === "missing" ? t.grantUnprotected : t.grantUnprotectedLeft
-  } else if (failure) failed = t.grantNotSetUp
-  return (
-    <Row title={t.grant} hint={t.grantHint} detail={detail} error={failed}>
-      <Switch
-        checked={grant === true && available}
-        label={t.grant}
-        disabled={grant === null || busy || !available}
-        onChange={on => void useCaptureStore.getState().setGrant(on)}
-      />
-    </Row>
-  )
-}
-
 export function WishAutoReadRow() {
   const autoRead = useWishStore(s => s.autoRead)
   const error = useWishStore(s => s.autoReadError)
@@ -219,7 +177,7 @@ export function WishFilesRow() {
           </div>
         )}
       </Row>
-      {uid !== null && <NoticeBar uid={uid} />}
+      {uid !== null && <RecordsNotice uid={uid} />}
     </>
   )
 }

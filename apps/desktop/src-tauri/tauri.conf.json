@@ -47,8 +47,10 @@
   },
   "plugins": {
     "updater": {
-      "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IDIzNUIyOEIwOUE4QjUzMEMKUldRTVU0dWFzQ2hiSTRpMWJOYzhaL3IxdTdESGlXQzBCU3NWYm5GeFNSU0d2OGd3amZqN1JkWUgK",
-      "endpoints": [],
+      "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IDUwQTE4ODA0Q0Q1NUJGQjUKUldTMXYxWE5CSWloVVAvTWdsSmdBRFZBT2d5eWc4WThCeVJZUy90dnVwc2h5ZTdMRW1hTmt4bTMK",
+      "endpoints": [
+        "https://github.com/one-step-a-day/travel-log/releases/latest/download/latest.json"
+      ],
       "windows": {
         "installMode": "passive"
       },

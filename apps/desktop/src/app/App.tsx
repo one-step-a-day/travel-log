@@ -10,7 +10,11 @@ import { ArtifactsPage } from "@/features/artifacts/ArtifactsPage"
 import { BagStatPage } from "@/features/bagstat/BagStatPage"
 import { CharactersPage } from "@/features/characters/CharactersPage"
 import { CollectionPage } from "@/features/collection/CollectionPage"
+import { GearPage } from "@/features/gear/GearPage"
 import { HomePage } from "@/features/home/HomePage"
+import { ElevationResume } from "@/features/ingame/ElevationResume"
+import { EquipDialog } from "@/features/ingame/EquipDialog"
+import { IngameDialog } from "@/features/ingame/IngameDialog"
 import { LauncherEvents } from "@/features/launcher/LauncherEvents"
 import { MaterialsPage } from "@/features/materials/MaterialsPage"
 import { BackgroundEvents } from "@/features/messages/BackgroundEvents"
@@ -47,6 +51,7 @@ export function App() {
           collection: <CollectionPage key={numbers} />,
           wishes: <WishesPage key={numbers} />,
           planner: <PlannerPage key={numbers} />,
+          gear: <GearPage key={numbers} />,
           settings: <SettingsPage />,
           about: <AboutPage />,
         }}
@@ -59,6 +64,9 @@ export function App() {
       <WhatsNewDialog />
       <WelcomeGuide />
       {WINDOWS && <LauncherEvents />}
+      {WINDOWS && <ElevationResume />}
+      {WINDOWS && <IngameDialog />}
+      {WINDOWS && <EquipDialog />}
       <ReminderTimer />
       <BackgroundEvents />
       <SyncEvents />

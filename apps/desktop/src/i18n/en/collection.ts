@@ -10,26 +10,42 @@ const n = (value: number) => value.toLocaleString("en-US")
 const counted = (value: number, one: string, many = `${one}s`) =>
   `${n(value)} ${value === 1 ? one : many}`
 const quoted = (name: string) => `"${name}"`
+/** What a quest needs of its characters. */
+type Need = { any?: boolean; level?: number; friendship?: number }
 
 export const collection: Text["collection"] = {
   title: "Collection",
-  back: "‹ Collection",
+  back: "Collection",
   percent: (done: number, total: number) => `${total > 0 ? Math.floor((done / total) * 100) : 0}%`,
   achievementsLeft: (primogems: number) => `${n(primogems)} Primogems left to earn`,
   anecdotesLine: (earned: string, total: number, days: string) =>
     `Anecdote Stamps ${earned} / ${n(total)} · ${days}`,
   newer: (count: number) =>
     `${counted(count, "entry", "entries")} from a newer game version. Update Travel Log to show ${count === 1 ? "it" : "them"}.`,
-  furnishingLine: (primogems: number) => `${n(primogems)} Primogems left to claim from companions`,
+  furnishing: {
+    title: "Furnishings",
+    tabLabel: "Furnishings",
+    tabs: { sets: "Sets", codex: "Archive" },
+    line: (learned: number, total: number, primogems: number) =>
+      `Sets ${n(learned)} / ${n(total)} · ${n(primogems)} Primogems left to claim from companions`,
+    setsNotRead: "Sets: not read",
+  },
   spincrystalLine: (placed: string, bag: number) => `Owned: ${placed} · In inventory: ${n(bag)}`,
   cookingLine: (mastered: number, specials: string) =>
     `Proficiency complete: ${n(mastered)} · Special dishes: ${specials}`,
   arcanaLine: (copies: number, spare: number) => `${n(copies)} held · ${n(spare)} tradable`,
-  codexLine: (held: string) => `Types in inventory: ${held}`,
   fishingLine: (ready: number) => `${counted(ready, "item")} available to exchange`,
   peek: "Show summary (spoilers)",
   unpeek: "Hide",
-  searchVideo: (title: string) => `Search YouTube for ${quoted(title)}`,
+  searchGuide: {
+    bilibili: title => `Search Bilibili for guides to ${quoted(title)}`,
+    youtube: title => `Search YouTube for guides to ${quoted(title)}`,
+    miyoushe: title => `Search Miyoushe for guides to ${quoted(title)}`,
+    hoyolab: title => `Search HoYoLAB for guides to ${quoted(title)}`,
+  },
+  searchGuides: (title: string) => `Search for guides to ${quoted(title)}`,
+  guideSettings: "Manage shown sites",
+  guideMenuHint: "Right-click to show all sites",
   searchKeyword: (title: string) => `Genshin Impact ${title}`,
   searchFailed: "Could not open the browser",
 }
@@ -48,7 +64,7 @@ export const questPage: Text["questPage"] = {
     string,
     string
   >,
-  progress: (done: number, total: number) => `${n(done)}/${n(total)}`,
+  progress: (done: number, total: number) => `${n(done)}\u00a0/\u00a0${n(total)}`,
   endings: (claimed: number, total: number) => `Hangout endings ${n(claimed)} / ${n(total)}`,
   notRead: "Quests were not read in this snapshot.",
   kindLabel: "Quest type",
@@ -74,10 +90,10 @@ export const questPage: Text["questPage"] = {
   achievements: (done: number, total: number) => `Achievements ${n(done)} / ${n(total)}`,
   achievementCount: (total: number) => counted(total, "achievement"),
   openAchievements: "Click to see them",
-  needsTag: (names: string[], any: boolean, level: number | undefined) =>
-    `Requires ${names.join(any ? " or " : " and ")}${level ? ` Lv. ${level}` : ""}`,
-  needsTip: (names: string[], any: boolean, level: number | undefined, missing: boolean) =>
-    `Prerequisite: own ${names.join(any ? " or " : " and ")}${level ? ` at Lv. ${level} or higher` : ""}${missing ? ", not met" : ""}`,
+  needsTag: (names: string[], { any, level, friendship }: Need) =>
+    `Requires ${names.join(any ? " or " : " and ")}${level ? ` Lv. ${level}` : ""}${friendship ? ` (Friendship Lv. ${friendship})` : ""}`,
+  needsTip: (names: string[], { any, level, friendship }: Need, missing: boolean) =>
+    `Prerequisite: own ${names.join(any ? " or " : " and ")}${level ? ` at Lv. ${level} or higher` : ""}${friendship ? `${level ? " and" : ""} at Friendship Lv. ${friendship} or higher` : ""}${missing ? ", not met" : ""}`,
   wait: {
     sevenDays: "Unlocks weekly",
     weekly: "Unlocks weekly",
@@ -89,7 +105,6 @@ export const questPage: Text["questPage"] = {
     daily: "Available the day after the previous quest",
   } as Record<string, string>,
   search: "Search quests",
-  settings: "Settings",
   settingsLabel: "Quest list settings",
   settingsLine: "Quests not listed still count toward the totals.",
   onlyChosen: "Only the chosen quest of a choice",
@@ -102,7 +117,6 @@ export const questPage: Text["questPage"] = {
 
 export const furnishingPage: Text["furnishingPage"] = {
   shown: (shown: string, total: string) => `Showing ${shown} / ${total}`,
-  title: "Furnishing Sets",
   scope: "Only gift sets with companion Primogems",
   views: { sets: "By set", characters: "By character", furnishings: "Furnishings needed" },
   setFilters: { claimable: "Primogems to claim", all: "All", notLearned: "Blueprint not learned" },
@@ -114,14 +128,13 @@ export const furnishingPage: Text["furnishingPage"] = {
   noBag:
     "This snapshot has no furnishing counts from the inventory, so completeness and missing furnishings are not shown. Log in to the game with auto sync on to read them.",
   placedNote: "Furnishings placed in the realm cannot be read and count as missing.",
-  stats: "Statistics",
   learned: "Sets learned",
   learnedLine: "Set blueprints learned",
   whole: "Complete in inventory",
   wholeLine: (craftable: number) =>
     `${counted(craftable, "more set")} can be completed by crafting`,
   wholeMissing: "Inventory counts not read",
-  primogems: "Companion Primogems left",
+  primogems: "Primogems left",
   primogemsLine: (claimed: number, total: number) => `Claimed ${n(claimed)} / ${n(total)}`,
   needNote: filter =>
     `${{ all: "All sets are counted.", notLearned: "Only sets with blueprints not learned are counted.", claimable: "Only sets with rewards left to claim are counted." }[filter]} When several sets need the same furnishing, the set that needs the most is counted (it can be taken down after claiming and used for the next set).`,
@@ -194,8 +207,6 @@ export const furnishingPage: Text["furnishingPage"] = {
 }
 
 export const furnishingCodexPage: Text["furnishingCodexPage"] = {
-  shown: (shown: string, total: string) => `Showing ${shown} / ${total}`,
-  title: "Furnishing Archive",
   learned: "Blueprints learned",
   learnedLine: "Counts only the furnishings crafted from a blueprint",
   held: "In inventory",
@@ -206,8 +217,11 @@ export const furnishingCodexPage: Text["furnishingCodexPage"] = {
     "This snapshot has no furnishing counts from the inventory. Log in to the game with auto sync on to read them.",
   notRead: "Furnishing blueprints and inventory furnishings were not read in this snapshot.",
   categories: "Category",
-  all: "All",
+  allCategories: (learned, total) =>
+    learned === undefined ? "All categories" : `All categories · ${n(learned)} / ${n(total)}`,
+  noBlueprint: "No blueprint",
   search: "Search furnishings",
+  rarity: "Rarity",
   allRarities: "All rarities",
   columns: {
     item: "Furnishing",
@@ -216,7 +230,7 @@ export const furnishingCodexPage: Text["furnishingCodexPage"] = {
     status: "Status",
   },
   placeLabel: "Placement",
-  places: { all: "All", indoor: "Indoor", outdoor: "Outdoor" },
+  places: { all: "All placements", indoor: "Indoor", outdoor: "Outdoor" },
   kindLine: of => {
     const types = of.types.join(", ")
     const place = [...(of.indoor ? ["Indoor"] : []), ...(of.outdoor ? ["Outdoor"] : [])].join(", ")
@@ -238,15 +252,13 @@ export const furnishingCodexPage: Text["furnishingCodexPage"] = {
 export const fishingPage: Text["fishingPage"] = {
   title: "Fishing Exchange",
   done: "Exchanged",
-  ready: "Available",
+  readyCount: (count: number) => `${counted(count, "item")} available`,
   readyLine: "Each item is counted alone, without setting aside the fish others need",
-  items: "items",
   notRead: "Fishing exchanges were not read in this snapshot.",
   someNotRead: (count: number) =>
-    `Whether ${counted(count, "item")} ${count === 1 ? "was" : "were"} exchanged was not read in this snapshot; the fish still needed leave ${count === 1 ? "it" : "them"} out.`,
+    `Whether ${counted(count, "item")} ${count === 1 ? "was" : "were"} exchanged was not read in this snapshot, so ${count === 1 ? "it is" : "they are"} not counted under ${quoted("Fish still needed")}.`,
   fish: "Fish still needed",
   fishNote: "For all items not exchanged",
-  regions: "Regions",
   allRegions: "All",
   filters: { all: "All", todo: "Not exchanged", ready: "Available", done: "Exchanged" },
   columns: {
@@ -257,7 +269,6 @@ export const fishingPage: Text["fishingPage"] = {
     status: "Status",
   },
   search: "Search items or fish",
-  shown: (shown: string, total: string) => `Showing ${shown} / ${total}`,
   anyRegion: "Any region",
   progress: (done: number, total: number) => `Exchanged ${n(done)} / ${n(total)}`,
   weapon: "Weapon",
@@ -267,7 +278,6 @@ export const fishingPage: Text["fishingPage"] = {
 }
 
 export const spincrystalPage: Text["spincrystalPage"] = {
-  shown: (shown: string, total: string) => `Showing ${shown} / ${total}`,
   title: "Spincrystals",
   had: "Obtained",
   placed: "Owned",
@@ -284,6 +294,8 @@ export const spincrystalPage: Text["spincrystalPage"] = {
   status: { placed: "Owned", bag: "In inventory", none: "Not owned" } as Record<string, string>,
   noMatch: "No matching Spincrystals",
   search: "Search spincrystals",
+  openMap: (label: string) => `View ${label} on the Kongying Tavern map`,
+  location: (index: number) => `Location ${n(index)}`,
 }
 
 export const cookingPage: Text["cookingPage"] = {
@@ -333,7 +345,7 @@ export const cookingPage: Text["cookingPage"] = {
     notHad: "Not obtained",
     notOwned: "Character not owned",
   },
-  level: (level: number, most: number) => `${level}/${most}`,
+  level: (level: number, most: number) => `${level}\u00a0/\u00a0${most}`,
   ingredients: "Ingredients",
   ingredient: (name: string, count: number) => `${name} ×${count}`,
   autoCook: (most: number) => `Can be cooked automatically at Proficiency ${most}`,
@@ -371,6 +383,7 @@ export const achievementPage: Text["achievementPage"] = {
   byState: "Completion",
   filters: { all: "All", done: "Completed", todo: "Incomplete" },
   search: "Search achievements",
+  guideKeyword: (title: string) => `${title} Achievement`,
   byVersion: "Version",
   allVersions: "All versions",
   sort: "Sort",
@@ -415,10 +428,10 @@ export const anecdotePage: Text["anecdotePage"] = {
     `So the Stamp totals differ: ${n(withHer)} with Lauma, ${n(without)} without.`,
   onlyTodo: "Incomplete only",
   onlyHidden: "Hidden only",
+  shown: (shown: string, total: string) => `Showing ${shown} / ${total}`,
   search: "Search anecdotes",
   full: (seals: number, primogems: number) =>
     `${seals} Anecdote Stamps collected. Claim the reward (${primogems} Primogems) in the game; new anecdotes appear only after that.`,
-  stats: "Statistics",
   done: "Completed",
   doneLine: (waiting: number, unmet: number) =>
     `${n(waiting)} pending · ${n(unmet)} not encountered`,
@@ -493,7 +506,7 @@ export const anecdotePage: Text["anecdotePage"] = {
   ) =>
     `There are more Stamps than anecdotes because of two exceptions: ${quoted(daily)} and ${quoted(then)} give ${total} together; ${quoted(choice)} and ${quoted(farewell)} give ${pair} together, and without Lauma the former must be completed on ${n(days)} days, ${counted(days, "Stamp")} in all.`,
   rulesSource: `Based on the guide ${quoted(GUIDE)} by Bilibili creator ${GUIDE_AUTHOR}.`,
-  areas: "Regions",
+  areas: "Region",
   allAreas: "All",
   characters: "Characters",
   allCharacters: (left: number) =>
@@ -518,7 +531,7 @@ export const anecdotePage: Text["anecdotePage"] = {
   dailyDone: (days: number) => `${counted(days, "day")} so far`,
   pairTotal: (name: string, total: number) => `${total} in total with ${quoted(name)}`,
   repeatDays: (days: number, done: number) =>
-    `Over ${n(days)} days · ${Math.min(done, days)}/${days}`,
+    `Over ${n(days)} days · ${Math.min(done, days)}\u00a0/\u00a0${days}`,
   needsLauma: "Requires Lauma",
   absent: "Does not appear without Lauma; not counted in the total",
   hiddenLine: "Hidden anecdote: appears by chance, cannot be wished for, at most 1 per day",
@@ -540,9 +553,7 @@ export const anecdotePage: Text["anecdotePage"] = {
     `Prerequisite: ${what} (not met), so this anecdote will not appear yet`,
   needUnknown: (what: string) => `Prerequisite: ${what} (cannot be determined from this snapshot)`,
   unsure: (what: string) => `Unconfirmed: ${what}`,
-  video: "Video guide",
-  videoLabel: (title: string) => `Search YouTube for videos on ${quoted(title)}`,
-  videoKeyword: (title: string) => `Genshin Impact Travelers' Tales ${title}`,
+  guideKeyword: title => `Genshin Impact Travelers' Tales ${title}`,
   source: `Each anecdote's location and prerequisites, and how hidden anecdotes trigger, are based on the guide ${quoted(GUIDE)} by Bilibili creator ${GUIDE_AUTHOR}`,
   openSource: "Open",
   openSourceLabel: `Open ${quoted(GUIDE)} in the browser`,
