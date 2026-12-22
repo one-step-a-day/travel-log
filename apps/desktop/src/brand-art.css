@@ -251,11 +251,11 @@
 :root.dark header[data-tauri-decorum-tb] {
   position: relative;
   isolation: isolate;
-  background-color: #f2e9d8;
-  background-image: linear-gradient(180deg, #f8f2e6 0%, #eee3cf 100%);
-  border-bottom-color: #d8c9ad;
-  color: #8b7458;
-  box-shadow: 0 1px 0 rgb(255 255 255 / 0.55);
+  background-color: #2a3442;
+  background-image: linear-gradient(180deg, #354152 0%, #2a3442 100%);
+  border-bottom-color: rgb(238 217 171 / 0.28);
+  color: #f4ecdc;
+  box-shadow: 0 1px 0 rgb(20 27 36 / 0.25);
   backdrop-filter: none;
 }
 :root.dark header[data-tauri-decorum-tb]::before {
@@ -264,10 +264,10 @@
   inset: 0;
   z-index: 0;
   pointer-events: none;
-  background: var(--brand-stars) repeat 0 0 / auto;
-  opacity: 0;
-  -webkit-mask-image: linear-gradient(90deg, transparent 35%, black 100%);
-  mask-image: linear-gradient(90deg, transparent 35%, black 100%);
+  background: var(--brand-stars) repeat 0 0 / 112px 112px;
+  opacity: 0.45;
+  -webkit-mask-image: linear-gradient(90deg, transparent 18%, rgb(0 0 0 / 0.65) 48%, black 100%);
+  mask-image: linear-gradient(90deg, transparent 18%, rgb(0 0 0 / 0.65) 48%, black 100%);
 }
 :root.dark header[data-tauri-decorum-tb] > * {
   position: relative;
@@ -302,8 +302,8 @@ header[data-tauri-decorum-tb] img {
   user-select: none;
 }
 :root.dark .brand-eyebrow {
-  color: #9b8258;
-  opacity: 0.9;
+  color: #eed9ab;
+  opacity: 0.95;
 }
 
 :root:not(.dark) button.decorum-tb-btn {
@@ -324,10 +324,10 @@ header[data-tauri-decorum-tb] img {
   background-color: rgb(84 96 120 / 0.12);
 }
 :root.dark button.decorum-tb-btn {
-  color: #8b7458;
+  color: #f4ecdc;
 }
 :root.dark button.decorum-tb-btn:hover {
-  background-color: rgb(84 96 120 / 0.12);
+  background-color: rgb(238 217 171 / 0.16);
 }
 :root.dark button#decorum-tb-close:hover {
   color: #ffffff;
@@ -335,10 +335,10 @@ header[data-tauri-decorum-tb] img {
   background-color: #c42b1c !important;
 }
 :root.dark header[data-tauri-decorum-tb] button:not(.decorum-tb-btn) {
-  color: #8b7458;
+  color: #eed9ab;
 }
 :root.dark header[data-tauri-decorum-tb] button:not(.decorum-tb-btn):hover {
-  background-color: rgb(84 96 120 / 0.12);
+  background-color: rgb(238 217 171 / 0.16);
 }
 
 /* ------------------------------------------------------------------------- */
