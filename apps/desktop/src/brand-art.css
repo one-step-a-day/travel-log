@@ -157,19 +157,19 @@
   background-attachment: fixed;
 }
 
-/* Paimon's official emote ("哼哼~") — one large, fully coloured sticker sitting
-   in the lower right corner, echoing the logo's mascot on the journal cover. */
+/* Paimon's official emote ("哼哼~") — one oversized, softly faded sticker
+   bleeding off the lower right corner like a printed watermark. */
 :root:not(.dark) body::before {
   inset: 0;
-  background: var(--brand-paimon) no-repeat right 2.5vmin bottom 1.5vmin / min(60vh, 560px) auto;
-  opacity: 0.9;
-  filter: drop-shadow(0 14px 26px rgb(122 101 68 / 0.18));
+  background: var(--brand-paimon) no-repeat right -5vmin bottom -7vmin / min(88vh, 820px) auto;
+  opacity: 0.5;
+  filter: drop-shadow(0 10px 22px rgb(122 101 68 / 0.12));
 }
 :root.dark body::before {
   inset: 0;
-  background: var(--brand-paimon) no-repeat right 2.5vmin bottom 1.5vmin / min(60vh, 560px) auto;
-  opacity: 0.86;
-  filter: drop-shadow(0 14px 30px rgb(0 0 0 / 0.45)) drop-shadow(0 0 22px rgb(201 166 98 / 0.14));
+  background: var(--brand-paimon) no-repeat right -5vmin bottom -7vmin / min(88vh, 820px) auto;
+  opacity: 0.42;
+  filter: drop-shadow(0 12px 28px rgb(0 0 0 / 0.35));
 }
 
 /* Light: a handful of gold stars in the top right corner only. */
