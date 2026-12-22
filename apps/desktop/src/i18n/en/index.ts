@@ -1617,6 +1617,12 @@ export const en: Text = {
     iconsFailed: "Failed to start downloading icons",
     ui: "Interface",
     language: "Language",
+    font: "Interface font",
+    fontHint:
+      "Applies to all interface text in the app. The travel log report font is set separately.",
+    fontDefault: "App default",
+    fontSystem: "Device default",
+    fontInstalled: (count: number) => `Installed fonts (${count})`,
     theme: "Theme",
     numbers: "Large numbers",
     numberStyles: { kmb: "K · M · B", wan: "万 · 亿 (Chinese)" },

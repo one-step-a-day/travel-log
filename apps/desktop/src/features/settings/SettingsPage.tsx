@@ -23,6 +23,7 @@ import { type ThemeMode, useAppearanceStore } from "@/stores/appearanceStore"
 import { useCaptureStore } from "@/stores/captureStore"
 import { useRestartStore } from "@/stores/restartStore"
 import { useWishStore } from "@/stores/wishStore"
+import { AppFontRow } from "./AppFontRow"
 import { CaptureMethodRows } from "./CaptureMethod"
 import { ElevationSettings } from "./ElevationSettings"
 import { GuideSettings } from "./GuideSettings"
@@ -141,6 +142,7 @@ function GeneralPanel() {
   return (
     <Section title={text.settings.general}>
       <LanguageRow />
+      <AppFontRow />
       {WINDOWS && <StartupRows />}
       <CloseWindowRow />
       <NotifyRow />
