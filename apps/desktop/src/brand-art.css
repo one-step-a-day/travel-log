@@ -2,17 +2,22 @@
 /* Copyright (c) 2026 Capybara_sea */
 
 /*
- * Travel Log brand art layer (experiment), v6: Genshin's own menu language,
- * sampled from the two reference screenshots the user supplied:
- *   1. PC profile book — warm ivory paper (#F7F1E6), sand-gold tab bar
- *      (#EED9AB) with cream picked pill (#FBF9F3) and taupe type (#92775D),
- *      slate button (#5F6B7F), olive/tan bars and corner flourishes.
- *   2. Paimon main menu — cream canvas with slate-blue tiles (#647791) and
- *      pale-gold icons (#E9DD93) on a slate rail (#5C718D), under a starry
- *      blue banner (#22488C / #5C9FCE).
- * Light mode pairs the ivory book page with the slate rail and slate tiles;
- * dark mode grows out of the starry slate banner and slate-blue tiles with
- * warm ivory text and sand-gold accents. Unlayered, so it wins over the
+ * Travel Log brand art layer (experiment), v7: exact sampled tones from the
+ * official menu screenshots the user supplied (eyedropper values, no
+ * re-interpretation):
+ *   - Paimon main menu tile grid (the user's own crop): slate tile fill
+ *     #546078 on cream canvas #F4ECE0, cream icon #F4ECDC, label #D4CCC4,
+ *     tile rim #606C80 / #68707C.
+ *   - Same page's rail: #577794 -> #546883 -> #465B74 with pale-gold icons
+ *     #E9DD93; banner blues #325AA2 / #356BCF.
+ *   - PC profile book: ivory paper #F4EFE4 / #F8F4EB, sand-gold tab bar
+ *     #EED9AB with cream picked pill #F8F4E8 and taupe type #90745C /
+ *     #907C5C, muted #D8C4A8, slate button #5F6B7F, olive bar #B7CE82,
+ *     starry banner #424D5E -> #4B6D89 -> #5B9DCA.
+ * Light mode is that palette verbatim. Dark mode is built on the same slate
+ * family (hue ~216, low saturation: #2A3341 ground, #3A4556 cards, #546078
+ * tiles) with the same cream #F4ECDC type and #EED9AB / #E9DD93 accents, and
+ * the starry banner colours on the title bar. Unlayered, so it wins over the
  * theme variables and .glass rules in index.css. The user's Paimon corner
  * watermark keeps its tuned size, bleed and opacity.
  */
@@ -25,7 +30,8 @@
   --brand-paimon: url("./assets/brand/paimon-brand.png");
   --brand-stars: url("./assets/brand/pattern-stars.svg");
   --brand-sand: #eed9ab;
-  --brand-slate: #647791;
+  --brand-slate: #546078;
+  --brand-cream: #f4ecdc;
   --brand-slate-btn: #5f6b7f;
   --brand-gold-pale: #e9dd93;
   --brand-taupe: #92775d;
@@ -35,34 +41,34 @@
 /* Light: ivory book paper, sand-gold tabs, slate buttons and tiles. */
 :root:not(.dark),
 :root :where(.light) {
-  --background: #f4efe5;
-  --foreground: #6b5b47;
-  --surface: #fbf9f3;
-  --surface-foreground: #6b5b47;
-  --surface-secondary: #f1ebdf;
-  --surface-tertiary: #ebe3d3;
-  --surface-hover: #f5f0e6;
-  --overlay: #fbf9f3;
-  --overlay-foreground: #6b5b47;
-  --muted: #83725b;
-  --default: #ece4d3;
+  --background: #f4ece0;
+  --foreground: #7e6b50;
+  --surface: #f9f5ec;
+  --surface-foreground: #7e6b50;
+  --surface-secondary: #f1e8d9;
+  --surface-tertiary: #ebe1cf;
+  --surface-hover: #f4ede0;
+  --overlay: #faf7f0;
+  --overlay-foreground: #7e6b50;
+  --muted: #8f7b60;
+  --default: #ece3d1;
   --default-foreground: #5f5343;
-  --field-background: #fffdf8;
-  --field-foreground: #6b5b47;
-  --field-border: #d6cbb5;
-  --border: #e0d7c5;
-  --separator: #ebe4d6;
-  --segment: #fbf9f3;
+  --field-background: #fcf9f3;
+  --field-foreground: #7e6b50;
+  --field-border: #d8ccb4;
+  --border: #e4dac5;
+  --separator: #ece3d2;
+  --segment: #fbf8f0;
   --accent: #5f6b7f;
-  --accent-hover: #6e7c92;
-  --accent-active: #505c70;
-  --accent-soft: #ebe3d2;
+  --accent-hover: #6c7a8f;
+  --accent-active: #525e71;
+  --accent-soft: #ece3d1;
   --accent-soft-foreground: #5f6b7f;
-  --accent-foreground: #fbf9f3;
+  --accent-foreground: #f8f4eb;
   --accent-text: #536a8a;
   --focus: #7b8ea8;
   --ok: #5d8030;
-  --ok-fill: #a9c675;
+  --ok-fill: #b7ce82;
   --warn: #8e6824;
   --warn-icon: #cfa657;
   --err: #b84a40;
@@ -78,10 +84,10 @@
   --gold-bg: rgb(238 217 171 / 0.42);
   --c-mora: #9c7a34;
   --c-primo: #4f86ad;
-  --overlay-glass: #fbf9f3;
-  --scrollbar-thumb: rgb(100 119 145 / 0.32);
-  --scrollbar-thumb-hover: rgb(100 119 145 / 0.52);
-  --glow-a: rgb(91 159 206 / 0.12);
+  --overlay-glass: #faf7f0;
+  --scrollbar-thumb: rgb(84 96 120 / 0.3);
+  --scrollbar-thumb-hover: rgb(84 96 120 / 0.5);
+  --glow-a: rgb(91 157 202 / 0.1);
   --glow-b: rgb(238 217 171 / 0.25);
   --pop-shadow: 0 12px 32px rgb(95 84 65 / 0.16);
   --drag-shadow: 0 16px 36px rgb(95 84 65 / 0.2);
@@ -97,37 +103,38 @@
     url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='20' height='20' viewBox='0 0 20 20' fill='none'%3E%3Cg transform='rotate(180 10 10)'%3E%3Cpath d='M2.5 17.5V7.5a5 5 0 0 1 5-5h10' stroke='%23d8c298' stroke-width='1.4' stroke-linecap='round'/%3E%3Cpath d='M5.5 14V8.5a3 3 0 0 1 3-3H14' stroke='%23d8c298' stroke-opacity='.65'/%3E%3Cpath d='M5 3.4 6.6 5 5 6.6 3.4 5Z' fill='%23d8c298'/%3E%3C/g%3E%3C/svg%3E");
 }
 
-/* Dark: starry slate-navy night, slate-blue tiles, ivory and sand-gold type. */
+/* Dark: the same dusty slate family (hue ~216, saturation ~18%) stepped down
+   into night: #2A3341 ground, #3A4556 cards, #546078 tiles, cream type. */
 :root.dark,
 :root :where(.dark) {
-  --background: #1b2738;
-  --foreground: #f6f1e6;
-  --surface: #28384d;
-  --surface-foreground: #f6f1e6;
-  --surface-secondary: rgb(148 172 204 / 0.11);
-  --surface-tertiary: #34485f;
-  --surface-hover: #31445b;
-  --overlay: #293a50;
-  --overlay-foreground: #f6f1e6;
-  --muted: #b3bfce;
-  --default: #364a63;
-  --default-foreground: #eef2f7;
-  --field-background: #1c293a;
-  --field-foreground: #f6f1e6;
-  --field-border: #455b78;
-  --border: rgb(166 188 216 / 0.22);
-  --separator: rgb(166 188 216 / 0.13);
-  --segment: #5b718e;
-  --accent: #647791;
-  --accent-hover: #7487a3;
-  --accent-active: #53647d;
+  --background: #2a3341;
+  --foreground: #f4ecdc;
+  --surface: #3a4556;
+  --surface-foreground: #f4ecdc;
+  --surface-secondary: rgb(244 236 220 / 0.07);
+  --surface-tertiary: #455163;
+  --surface-hover: #414d60;
+  --overlay: #3a4556;
+  --overlay-foreground: #f4ecdc;
+  --muted: #b9c2d0;
+  --default: #465468;
+  --default-foreground: #f4ecdc;
+  --field-background: #232b37;
+  --field-foreground: #f4ecdc;
+  --field-border: #55647c;
+  --border: rgb(216 228 242 / 0.16);
+  --separator: rgb(216 228 242 / 0.1);
+  --segment: #546078;
+  --accent: #546078;
+  --accent-hover: #62708a;
+  --accent-active: #47536a;
   --accent-soft: rgb(233 221 147 / 0.14);
   --accent-soft-foreground: #f2e5c8;
-  --accent-foreground: #fbf9f3;
+  --accent-foreground: #f4ecdc;
   --accent-text: #eed9ab;
   --focus: #d9c78e;
   --ok: #b7ce82;
-  --ok-fill: #a8c275;
+  --ok-fill: #b7ce82;
   --warn: #eed9ab;
   --warn-icon: #e9dd93;
   --err: #f2998d;
@@ -137,24 +144,24 @@
   --off: #8f9bad;
   --knob-off: #8b99ac;
   --info: #a9c7e8;
-  --on-accent: #fbf9f3;
-  --on-warn: #2c3542;
+  --on-accent: #f4ecdc;
+  --on-warn: #2c3545;
   --gold-fg: #eed98e;
   --gold-bg: rgb(233 221 147 / 0.14);
   --c-mora: #e8c77a;
   --c-primo: #8ec5ee;
-  --overlay-glass: #293a50;
-  --scrollbar-thumb: rgb(148 172 204 / 0.28);
-  --scrollbar-thumb-hover: rgb(148 172 204 / 0.46);
-  --glow-a: rgb(72 118 178 / 0.22);
-  --glow-b: rgb(91 159 206 / 0.12);
-  --pop-shadow: 0 14px 34px rgb(8 14 24 / 0.45);
-  --drag-shadow: 0 18px 40px rgb(8 14 24 / 0.5);
-  --seg-shadow: 0 1px 3px rgb(10 18 30 / 0.35);
-  --shadow: 0 2px 6px rgb(8 14 24 / 0.24);
-  --glass-shadow: 0 4px 14px rgb(8 14 24 / 0.22);
-  --glass-inset: inset 0 0 0 1px rgb(255 255 255 / 0.05);
-  --overlay-shadow: 0 0 0 1px #455b78 inset, 0 8px 24px rgb(8 14 24 / 0.45);
+  --overlay-glass: #3a4556;
+  --scrollbar-thumb: rgb(216 228 242 / 0.24);
+  --scrollbar-thumb-hover: rgb(216 228 242 / 0.42);
+  --glow-a: rgb(91 157 202 / 0.18);
+  --glow-b: rgb(84 96 120 / 0.3);
+  --pop-shadow: 0 14px 34px rgb(16 22 32 / 0.45);
+  --drag-shadow: 0 18px 40px rgb(16 22 32 / 0.5);
+  --seg-shadow: 0 1px 3px rgb(16 22 32 / 0.35);
+  --shadow: 0 2px 6px rgb(16 22 32 / 0.24);
+  --glass-shadow: 0 4px 14px rgb(16 22 32 / 0.22);
+  --glass-inset: inset 0 0 0 1px rgb(244 236 220 / 0.05);
+  --overlay-shadow: 0 0 0 1px #55647c inset, 0 8px 24px rgb(16 22 32 / 0.45);
   --brand-corners:
     url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='20' height='20' viewBox='0 0 20 20' fill='none'%3E%3Cpath d='M2.5 17.5V7.5a5 5 0 0 1 5-5h10' stroke='%23eed9ab' stroke-opacity='.5' stroke-width='1.4' stroke-linecap='round'/%3E%3Cpath d='M5.5 14V8.5a3 3 0 0 1 3-3H14' stroke='%23eed9ab' stroke-opacity='.32'/%3E%3Cpath d='M5 3.4 6.6 5 5 6.6 3.4 5Z' fill='%23eed9ab' fill-opacity='.5'/%3E%3C/svg%3E"),
     url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='20' height='20' viewBox='0 0 20 20' fill='none'%3E%3Cg transform='rotate(90 10 10)'%3E%3Cpath d='M2.5 17.5V7.5a5 5 0 0 1 5-5h10' stroke='%23eed9ab' stroke-opacity='.5' stroke-width='1.4' stroke-linecap='round'/%3E%3Cpath d='M5.5 14V8.5a3 3 0 0 1 3-3H14' stroke='%23eed9ab' stroke-opacity='.32'/%3E%3Cpath d='M5 3.4 6.6 5 5 6.6 3.4 5Z' fill='%23eed9ab' fill-opacity='.5'/%3E%3C/g%3E%3C/svg%3E"),
@@ -167,22 +174,16 @@
 /* ------------------------------------------------------------------------- */
 
 :root:not(.dark) body {
-  background-color: #f4efe5;
-  background-image:
-    radial-gradient(
-      1200px 620px at 50% -220px,
-      rgb(255 253 248 / 0.95) 0%,
-      rgb(255 253 248 / 0) 72%
-    ),
-    linear-gradient(180deg, #f7f2e8 0%, #efe8da 62%, #e7dfd0 100%);
+  background-color: #f4ece0;
+  background-image: linear-gradient(180deg, #f6efe4 0%, #f4ece0 34%, #f0e7d8 100%);
   background-attachment: fixed;
 }
 :root.dark body {
-  background-color: #1b2738;
+  background-color: #2a3341;
   background-image:
-    radial-gradient(1100px 600px at 82% -10%, rgb(72 118 178 / 0.32) 0%, transparent 68%),
-    radial-gradient(900px 620px at 8% 105%, rgb(51 115 205 / 0.14) 0%, transparent 70%),
-    linear-gradient(180deg, #202e43 0%, #182334 100%);
+    radial-gradient(1100px 600px at 82% -10%, rgb(91 157 202 / 0.16) 0%, transparent 68%),
+    radial-gradient(900px 620px at 8% 105%, rgb(84 96 120 / 0.3) 0%, transparent 70%),
+    linear-gradient(180deg, #303b4b 0%, #262e3a 100%);
   background-attachment: fixed;
 }
 
@@ -241,21 +242,21 @@
 :root:not(.dark) header[data-tauri-decorum-tb] {
   position: relative;
   isolation: isolate;
-  background-color: #fbf8f1;
-  background-image: linear-gradient(180deg, #fcf9f2 0%, #f5efe2 100%);
-  border-bottom-color: #ddd2bc;
-  color: #6b5b47;
+  background-color: #f6efe3;
+  background-image: linear-gradient(180deg, #f8f2e7 0%, #f1e8d9 100%);
+  border-bottom-color: #ddd1ba;
+  color: #8b7458;
   box-shadow: 0 1px 0 rgb(255 255 255 / 0.7);
   backdrop-filter: none;
 }
 :root.dark header[data-tauri-decorum-tb] {
   position: relative;
   isolation: isolate;
-  background-color: #2e405a;
-  background-image: linear-gradient(95deg, #2c3d55 0%, #344b6b 55%, #3d5b84 100%);
-  border-bottom-color: rgb(238 217 171 / 0.3);
-  color: #f5efe0;
-  box-shadow: 0 2px 8px rgb(10 18 30 / 0.25);
+  background-color: #3c4959;
+  background-image: linear-gradient(95deg, #3c4959 0%, #46627d 55%, #4f86b1 100%);
+  border-bottom-color: rgb(238 217 171 / 0.28);
+  color: #f4ecdc;
+  box-shadow: 0 2px 8px rgb(16 22 32 / 0.25);
   backdrop-filter: none;
 }
 :root.dark header[data-tauri-decorum-tb]::before {
@@ -307,10 +308,10 @@ header[data-tauri-decorum-tb] img {
 }
 
 :root:not(.dark) button.decorum-tb-btn {
-  color: #6b5b47;
+  color: #8b7458;
 }
 :root:not(.dark) button.decorum-tb-btn:hover {
-  background-color: rgb(100 119 145 / 0.12);
+  background-color: rgb(84 96 120 / 0.12);
 }
 :root:not(.dark) button#decorum-tb-close:hover {
   color: #ffffff;
@@ -318,13 +319,13 @@ header[data-tauri-decorum-tb] img {
   background-color: #c42b1c !important;
 }
 :root:not(.dark) header[data-tauri-decorum-tb] button:not(.decorum-tb-btn) {
-  color: #6b5b47;
+  color: #8b7458;
 }
 :root:not(.dark) header[data-tauri-decorum-tb] button:not(.decorum-tb-btn):hover {
-  background-color: rgb(100 119 145 / 0.12);
+  background-color: rgb(84 96 120 / 0.12);
 }
 :root.dark button.decorum-tb-btn {
-  color: #ede5d2;
+  color: #f4ecdc;
 }
 :root.dark button.decorum-tb-btn:hover {
   background-color: rgb(255 255 255 / 0.1);
@@ -335,7 +336,7 @@ header[data-tauri-decorum-tb] img {
   background-color: #c42b1c !important;
 }
 :root.dark header[data-tauri-decorum-tb] button:not(.decorum-tb-btn) {
-  color: #ede5d2;
+  color: #f4ecdc;
 }
 :root.dark header[data-tauri-decorum-tb] button:not(.decorum-tb-btn):hover {
   background-color: rgb(255 255 255 / 0.1);
@@ -375,16 +376,16 @@ nav[aria-label] {
   backdrop-filter: none;
 }
 :root:not(.dark) nav[aria-label] {
-  background-color: #5c718d;
-  background-image: linear-gradient(180deg, #657b97 0%, #5b708b 55%, #526780 100%);
-  border-right-color: rgb(66 82 105 / 0.42);
-  box-shadow: inset -1px 0 0 rgb(255 255 255 / 0.1);
+  background-color: #526882;
+  background-image: linear-gradient(180deg, #577794 0%, #546883 55%, #465b74 100%);
+  border-right-color: rgb(56 71 92 / 0.45);
+  box-shadow: inset -1px 0 0 rgb(255 255 255 / 0.08);
 }
 :root.dark nav[aria-label] {
-  background-color: #243348;
-  background-image: linear-gradient(180deg, #2a3b53 0%, #233248 55%, #1d2b3f 100%);
+  background-color: #465a70;
+  background-image: linear-gradient(180deg, #4d6881 0%, #465a70 55%, #3d4f64 100%);
   border-right-color: rgb(238 217 171 / 0.16);
-  box-shadow: inset -1px 0 0 rgb(255 255 255 / 0.04);
+  box-shadow: inset -1px 0 0 rgb(255 255 255 / 0.05);
 }
 nav[aria-label]::before {
   content: "";
@@ -431,7 +432,7 @@ nav[aria-label] .mg-selection::before {
   content: none;
 }
 :root:not(.dark) nav[aria-label] .mg-selection {
-  background-color: #fbf9f3;
+  background-color: #f8f4e8;
 }
 :root.dark nav[aria-label] .mg-selection {
   background-color: #eed9ab;
@@ -449,9 +450,9 @@ nav[aria-label] .mg-selection::before {
 
 /* Clean ivory cards with a warm sand hairline and almost no shadow. */
 :root:not(.dark) [data-page] .glass {
-  background-color: #fbf9f3;
+  background-color: #f9f5ec;
   background-image: none;
-  border-color: #e2d9c8;
+  border-color: #e6dcc8;
   border-radius: 12px;
   box-shadow:
     0 2px 8px rgb(110 95 70 / 0.06),
@@ -459,11 +460,11 @@ nav[aria-label] .mg-selection::before {
   backdrop-filter: none;
 }
 :root.dark [data-page] .glass {
-  background-color: rgb(40 56 77 / 0.96);
+  background-color: rgb(58 69 86 / 0.97);
   background-image: none;
-  border-color: rgb(166 188 216 / 0.2);
+  border-color: rgb(216 228 242 / 0.16);
   border-radius: 12px;
-  box-shadow: 0 4px 14px rgb(8 14 24 / 0.22);
+  box-shadow: 0 4px 14px rgb(16 22 32 / 0.22);
   backdrop-filter: none;
 }
 
@@ -501,7 +502,7 @@ nav[aria-label] .mg-selection::before {
 
 /* Account card's two stat boxes and pale-gold icons (reference 1). */
 :root:not(.dark) [data-page="overview"] dl.glass-inset {
-  background-color: #f3ede1;
+  background-color: #f2ecdf;
   border-radius: 10px;
 }
 :root:not(.dark) [data-page="overview"] dl.glass-inset svg {
@@ -514,47 +515,47 @@ nav[aria-label] .mg-selection::before {
   color: #e9dd93;
 }
 
-/* Overview's six totals become the Paimon menu's slate-blue tiles (#647791)
-   with cream type and an inner top bevel, sitting on the cream canvas. */
+/* Overview's six totals become the Paimon menu's slate tiles, eyedropped
+   from the user's tile-grid crop: fill #546078 on canvas #F4ECE0, cream
+   icon #F4ECDC, soft cream label #D4CCC4, rim #606C80 / #68707C. */
 :root:not(.dark) [data-page="overview"] > div > section:not(.glass) > .glass,
 :root.dark [data-page="overview"] > div > section:not(.glass) > .glass {
-  --foreground: #f8f4eb;
-  --surface-foreground: #f8f4eb;
-  --muted: #e2e8f0;
+  --foreground: #f4ecdc;
+  --surface-foreground: #f4ecdc;
+  --muted: #d4ccc4;
   --ok: #dcf2b0;
   --err: #ffb8ad;
-  color: #f8f4eb;
+  color: #f4ecdc;
   border-radius: 8px;
   background-image: none;
   box-shadow:
-    inset 0 1px 0 rgb(255 255 255 / 0.2),
-    inset 0 0 0 1px rgb(79 95 119 / 0.25),
-    0 2px 5px rgb(72 88 112 / 0.16);
+    inset 0 1px 0 rgb(255 255 255 / 0.16),
+    inset 0 0 0 1px rgb(96 108 128 / 0.85),
+    0 2px 5px rgb(72 88 112 / 0.14);
 }
 :root:not(.dark) [data-page="overview"] > div > section:not(.glass) > .glass {
-  --surface: #647791;
-  --border: rgb(79 95 119 / 0.55);
-  --field-border: rgb(79 95 119 / 0.55);
-  background-color: #647791;
+  --surface: #546078;
+  --border: rgb(96 108 128 / 0.55);
+  --field-border: rgb(96 108 128 / 0.55);
+  background-color: #546078;
 }
 :root.dark [data-page="overview"] > div > section:not(.glass) > .glass {
-  --surface: #465c77;
-  --muted: #d7e0ec;
-  --border: rgb(148 172 204 / 0.32);
-  --field-border: rgb(148 172 204 / 0.32);
-  background-color: #465c77;
+  --surface: #546078;
+  --border: rgb(104 116 138 / 0.5);
+  --field-border: rgb(104 116 138 / 0.5);
+  background-color: #546078;
 }
 
 /* Flat, clean headings — no metallic gradient. */
 :root:not(.dark) [data-page] h1 {
   background-image: none;
-  color: #6b5b47;
+  color: #90745c;
   letter-spacing: 0.03em;
   filter: none;
 }
 :root.dark [data-page] h1 {
   background-image: none;
-  color: #f7f0dc;
+  color: #f4ecdc;
   letter-spacing: 0.03em;
   filter: none;
 }
@@ -587,9 +588,9 @@ nav[aria-label] .mg-selection::before {
    whisper of top light instead of gold leaf. */
 :root:not(.dark) .button--primary {
   --button-bg: #5f6b7f;
-  --button-bg-hover: #6e7c92;
-  --button-bg-pressed: #505c70;
-  --button-fg: #fbf9f3;
+  --button-bg-hover: #6c7a8f;
+  --button-bg-pressed: #525e71;
+  --button-fg: #f8f4eb;
   box-shadow:
     inset 0 1px 0 rgb(255 255 255 / 0.14),
     0 1px 3px rgb(60 70 90 / 0.18);
@@ -598,13 +599,13 @@ nav[aria-label] .mg-selection::before {
   background-image: none;
 }
 :root.dark .button--primary {
-  --button-bg: #647791;
-  --button-bg-hover: #7487a3;
-  --button-bg-pressed: #53647d;
-  --button-fg: #fbf9f3;
+  --button-bg: #5f6b7f;
+  --button-bg-hover: #6d7b90;
+  --button-bg-pressed: #515d70;
+  --button-fg: #f4ecdc;
   box-shadow:
     inset 0 1px 0 rgb(255 255 255 / 0.12),
-    0 1px 3px rgb(8 14 24 / 0.28);
+    0 1px 3px rgb(16 22 32 / 0.28);
 }
 :root.dark .button--primary:not(.btn-own-bg)::before {
   background-image: none;
@@ -618,28 +619,29 @@ nav[aria-label] .mg-selection::before {
   --button-fg: #5f5343;
 }
 :root.dark .button--secondary:not(.btn-own-bg) {
-  --button-bg: #3a4f69;
-  --button-bg-hover: #455c78;
-  --button-bg-pressed: #30445b;
-  --button-fg: #f2e8d0;
+  --button-bg: #47556b;
+  --button-bg-hover: #53617a;
+  --button-bg-pressed: #3c4859;
+  --button-fg: #f4ecdc;
 }
 
 :root:not(.dark) .button--outline:not(.btn-own-bg) {
   --button-fg: #5f5343;
 }
 :root.dark .button--outline:not(.btn-own-bg) {
-  --button-fg: #f2ece0;
+  --button-fg: #f4ecdc;
 }
 
 /* Segmented control: reference 1's sand-gold track (#EED9AB) with a cream
-   picked pill (#FBF9F3). ViewToggle's bordered .mg-segments keeps its own box. */
+   picked pill (#F8F4E8) and taupe type (#90745C). ViewToggle's bordered
+   .mg-segments keeps its own box. */
 :root:not(.dark) .mg-segments:not(.border) {
   background-color: #eed9ab;
   border-radius: 999px;
   box-shadow: inset 0 0 0 1px rgb(190 158 98 / 0.24);
 }
 :root:not(.dark) .mg-segments:not(.border) > .mg-selection {
-  background-color: #fbf9f3;
+  background-color: #f8f4e8;
   background-image: none;
   border-radius: 999px;
   box-shadow:
@@ -647,36 +649,36 @@ nav[aria-label] .mg-selection::before {
     0 0 0 1px rgb(190 158 98 / 0.38);
 }
 :root:not(.dark) .mg-segments:not(.border) button[data-item] {
-  color: #8f7b63;
+  color: #90745c;
 }
 :root:not(.dark) .mg-segments:not(.border) button[data-item]:not([data-picked="true"]):hover {
   color: #7d674e;
 }
 :root:not(.dark) .mg-segments:not(.border) button[data-picked="true"] {
-  color: #8a6e52;
+  color: #90745c;
 }
 
 :root.dark .mg-segments:not(.border) {
-  background-color: #1c293a;
+  background-color: #232b37;
   border-radius: 999px;
   box-shadow: inset 0 0 0 1px rgb(238 217 171 / 0.18);
 }
 :root.dark .mg-segments:not(.border) > .mg-selection {
-  background-color: #5b718e;
+  background-color: #546078;
   background-image: none;
   border-radius: 999px;
   box-shadow:
-    inset 0 1px 0 rgb(255 255 255 / 0.12),
-    0 0 0 1px rgb(238 217 171 / 0.24);
+    inset 0 1px 0 rgb(255 255 255 / 0.14),
+    0 0 0 1px rgb(238 217 171 / 0.22);
 }
 :root.dark .mg-segments:not(.border) button[data-item] {
-  color: #b4c0d0;
+  color: #b4bfce;
 }
 :root.dark .mg-segments:not(.border) button[data-item]:not([data-picked="true"]):hover {
-  color: #f2ece0;
+  color: #f4ecdc;
 }
 :root.dark .mg-segments:not(.border) button[data-picked="true"] {
-  color: #fbf5e6;
+  color: #f4ecdc;
 }
 
 /* ViewToggle's picked icon thumb: a plain sand tint, no sliding bar. */
@@ -690,13 +692,13 @@ nav[aria-label] .mg-selection::before {
 
 /* Popovers and menus: solid paper / slate, crisp hairline. */
 :root:not(.dark) .pop {
-  background-color: #fbf9f3;
-  border-color: #ddd2bc;
+  background-color: #faf7f0;
+  border-color: #ddd1ba;
   box-shadow: var(--pop-shadow);
   backdrop-filter: none;
 }
 :root.dark .pop {
-  background-color: #293a50;
+  background-color: #3a4556;
   border-color: rgb(238 217 171 / 0.2);
   box-shadow: var(--pop-shadow);
   backdrop-filter: none;
