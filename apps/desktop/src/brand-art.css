@@ -30,7 +30,7 @@
   --brand-night: #0c1526;
   --brand-night-2: #16233d;
   --brand-star: #ecd6a4;
-  --brand-crest: url("./assets/brand/crest-brand.svg");
+  --brand-crest: url("./assets/brand/triquetra-brand.svg");
   --brand-stars: url("./assets/brand/pattern-stars.svg");
   --brand-grain: url("./assets/brand/paper.png");
 }
@@ -133,7 +133,7 @@
 }
 
 /* ------------------------------------------------------------------------- */
-/* Canvas: paper grain, soft light, crest watermark, scattered stars          */
+/* Canvas: paper grain, soft light, triquetra wash, scattered stars          */
 /* ------------------------------------------------------------------------- */
 
 :root:not(.dark) body {
@@ -157,23 +157,33 @@
   background-attachment: fixed;
 }
 
-/* The compass star, huge and bleeding off the lower right corner. */
+/* The woven Celtic triquetra of the game's iconography, tiled as a faint
+   watermark wash that is strongest in the lower right corner and fades out
+   beneath the content. */
 :root:not(.dark) body::before {
   inset: 0;
   background: linear-gradient(
     322deg,
-    rgb(201 174 121 / 0.34) 0%,
-    rgb(169 141 87 / 0.14) 40%,
-    transparent 72%
+    rgb(201 174 121 / 0.4) 0%,
+    rgb(169 141 87 / 0.16) 42%,
+    transparent 76%
   );
-  -webkit-mask-image: var(--brand-crest);
-  -webkit-mask-repeat: no-repeat;
-  -webkit-mask-position: right -10vmin bottom -14vmin;
-  -webkit-mask-size: min(74vh, 680px) auto;
-  mask-image: var(--brand-crest);
-  mask-repeat: no-repeat;
-  mask-position: right -10vmin bottom -14vmin;
-  mask-size: min(74vh, 680px) auto;
+  -webkit-mask-image:
+    var(--brand-crest),
+    radial-gradient(74% 86% at 100% 100%, black 0%, rgb(0 0 0 / 0.48) 46%, transparent 82%);
+  -webkit-mask-repeat: repeat, no-repeat;
+  -webkit-mask-size:
+    224px 224px,
+    100% 100%;
+  -webkit-mask-composite: source-in;
+  mask-image:
+    var(--brand-crest),
+    radial-gradient(74% 86% at 100% 100%, black 0%, rgb(0 0 0 / 0.48) 46%, transparent 82%);
+  mask-repeat: repeat, no-repeat;
+  mask-size:
+    224px 224px,
+    100% 100%;
+  mask-composite: intersect;
 }
 :root.dark body::before {
   inset: 0;
@@ -181,16 +191,24 @@
     322deg,
     rgb(236 214 164 / 0.34) 0%,
     rgb(201 166 98 / 0.14) 44%,
-    transparent 76%
+    transparent 78%
   );
-  -webkit-mask-image: var(--brand-crest);
-  -webkit-mask-repeat: no-repeat;
-  -webkit-mask-position: right -10vmin bottom -14vmin;
-  -webkit-mask-size: min(74vh, 680px) auto;
-  mask-image: var(--brand-crest);
-  mask-repeat: no-repeat;
-  mask-position: right -10vmin bottom -14vmin;
-  mask-size: min(74vh, 680px) auto;
+  -webkit-mask-image:
+    var(--brand-crest),
+    radial-gradient(74% 86% at 100% 100%, black 0%, rgb(0 0 0 / 0.46) 46%, transparent 82%);
+  -webkit-mask-repeat: repeat, no-repeat;
+  -webkit-mask-size:
+    224px 224px,
+    100% 100%;
+  -webkit-mask-composite: source-in;
+  mask-image:
+    var(--brand-crest),
+    radial-gradient(74% 86% at 100% 100%, black 0%, rgb(0 0 0 / 0.46) 46%, transparent 82%);
+  mask-repeat: repeat, no-repeat;
+  mask-size:
+    224px 224px,
+    100% 100%;
+  mask-composite: intersect;
 }
 
 /* Light: a handful of gold stars in the top right corner only. */
