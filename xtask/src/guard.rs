@@ -923,11 +923,11 @@ mod tests {
     }
 
     /// Fork delta: the brand art folder takes the layer's own paper grain,
-    /// crest and star tile; images elsewhere in the source tree stay refused.
+    /// triquetra wash and star tile; images elsewhere in the source tree stay refused.
     #[test]
     fn the_brand_art_folder_takes_its_own_assets() {
         assert_eq!(
-            forbidden_path("apps/desktop/src/assets/brand/crest-brand.svg"),
+            forbidden_path("apps/desktop/src/assets/brand/triquetra-brand.svg"),
             None
         );
         assert_eq!(
@@ -938,7 +938,7 @@ mod tests {
             forbidden_path("apps/desktop/src/assets/brand/paper.png"),
             None
         );
-        assert!(forbidden_path("apps/desktop/src/brand/crest-brand.svg").is_some());
+        assert!(forbidden_path("apps/desktop/src/brand/triquetra-brand.svg").is_some());
     }
 
     #[test]
