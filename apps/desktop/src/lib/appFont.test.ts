@@ -2,6 +2,7 @@
 // Copyright (c) 2026 Capybara_sea
 
 import { describe, expect, it } from "vitest"
+import indexCss from "@/index.css?raw"
 import {
   APP_FONT_DEFAULT,
   APP_FONT_SYSTEM,
@@ -58,6 +59,12 @@ describe("the interface font's stack", () => {
 
   it("falls back to default when storage is unavailable, as in a test runner", () => {
     expect(loadAppFont()).toBe(APP_FONT_DEFAULT)
+  })
+
+  it("disables synthetic bold on body, as the report does for heavy single-weight fonts", () => {
+    const css = indexCss.replace(/\/\*[\s\S]*?\*\//g, "")
+    const body = css.match(/body\s*\{([^}]*)\}/)
+    expect(body?.[1]).toContain("font-synthesis-weight: none")
   })
 })
 

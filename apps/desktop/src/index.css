@@ -478,6 +478,8 @@ html {
 body {
   margin: 0;
   font-family: var(--font-sans);
+  /* A single heavy face (e.g. HYWenHei 85W) must not be faux-bolded on 600/700 text. */
+  font-synthesis-weight: none;
 }
 
 /*
