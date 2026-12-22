@@ -1,0 +1,569 @@
+/* SPDX-License-Identifier: MIT */
+/* Copyright (c) 2026 Capybara_sea */
+
+/*
+ * Travel Log brand art layer (experiment): dresses the app in the visual
+ * language of the app logo and the travel log report it generates — warm
+ * parchment with a paper grain, antique gold hairlines, brown ink, four-point
+ * star ornaments and a deep starry night for the dark theme. Unlayered, so it
+ * wins over the theme variables and .glass rules in index.css; every rule is
+ * scoped to the :root theme class or to a .brand-* class, so nothing else in
+ * the app changes shape.
+ */
+
+/* ------------------------------------------------------------------------- */
+/* Palette                                                                    */
+/* ------------------------------------------------------------------------- */
+
+:root {
+  --brand-paper: #f1eadb;
+  --brand-paper-hi: #fefdfa;
+  --brand-paper-lo: #f7f2e8;
+  --brand-gold: #c9ae79;
+  --brand-gold-2: #a98d57;
+  --brand-gold-deep: #8a6e3c;
+  --brand-gold-hi: #e9d9b2;
+  --brand-ink: #4e4336;
+  --brand-ink-2: #6e6a5e;
+  --brand-ink-3: #9a948a;
+  --brand-line: rgb(178 158 120 / 0.42);
+  --brand-night: #0c1526;
+  --brand-night-2: #16233d;
+  --brand-star: #ecd6a4;
+  --brand-crest: url("./assets/brand/crest-brand.svg");
+  --brand-stars: url("./assets/brand/pattern-stars.svg");
+  --brand-grain: url("./assets/brand/paper.png");
+}
+
+/* Light: parchment, ink and antique gold — the report's day palette. */
+:root:not(.dark),
+:root :where(.light) {
+  --background: #f1eadb;
+  --foreground: #3f3629;
+  --surface: rgb(254 252 246 / 0.86);
+  --surface-foreground: var(--foreground);
+  --surface-secondary: rgb(169 141 87 / 0.1);
+  --muted: #7b7260;
+  --default: #ede1c9;
+  --field-background: #fffdf8;
+  --field-border: #d8c8a6;
+  --border: rgb(169 141 87 / 0.36);
+  --separator: rgb(169 141 87 / 0.22);
+  --accent: #7f6028;
+  --accent-hover: #927137;
+  --accent-active: #6a4e1c;
+  --accent-soft: #f3e8cd;
+  --accent-foreground: #fffdf6;
+  --accent-text: #7a5c1e;
+  --focus: #a98d57;
+  --ok: #3c7a58;
+  --ok-fill: #37855c;
+  --warn: #8a6410;
+  --warn-icon: #c99a2e;
+  --err: #b0453a;
+  --danger: #b0453a;
+  --danger-hover: #c05f53;
+  --danger-active: #93362d;
+  --off: #94897a;
+  --knob-off: #a89c88;
+  --info: #4a6491;
+  --on-accent: #fffdf6;
+  --on-warn: #fffdf6;
+  --overlay-glass: rgb(253 250 242 / 0.94);
+  --scrollbar-thumb: rgb(169 141 87 / 0.42);
+  --scrollbar-thumb-hover: rgb(138 110 60 / 0.62);
+  --glow-a: rgb(255 226 170 / 0.34);
+  --glow-b: rgb(201 174 121 / 0.16);
+  --pop-shadow: inset 0 1px 0 rgb(255 255 255 / 0.9), 0 14px 36px rgb(122 101 68 / 0.16);
+  --drag-shadow: 0 18px 40px rgb(122 101 68 / 0.22);
+  --seg-shadow: 0 1px 3px rgb(122 101 68 / 0.14), 0 1px 2px -1px rgb(122 101 68 / 0.12);
+  --shadow: 0 1px 2px rgb(122 101 68 / 0.1);
+}
+
+/* Dark: the starry navy of the logo's journal cover, lit by gilded type. */
+:root.dark,
+:root :where(.dark) {
+  --background: #0d1729;
+  --foreground: #ece3d0;
+  --surface: rgb(24 36 61 / 0.66);
+  --surface-foreground: var(--foreground);
+  --surface-secondary: rgb(201 174 121 / 0.1);
+  --surface-tertiary: rgb(36 52 86 / 0.8);
+  --overlay: #16233c;
+  --overlay-foreground: var(--foreground);
+  --muted: #a79f8b;
+  --default: #24345a;
+  --default-foreground: var(--foreground);
+  --field-background: rgb(10 18 35 / 0.78);
+  --field-foreground: var(--foreground);
+  --field-border: #3d4e72;
+  --border: rgb(201 174 121 / 0.26);
+  --separator: rgb(201 174 121 / 0.15);
+  --accent: #cfa968;
+  --accent-hover: #dcba7e;
+  --accent-active: #b8924f;
+  --accent-soft: rgb(201 166 98 / 0.16);
+  --accent-soft-foreground: #ecd9ae;
+  --accent-foreground: #241b0c;
+  --accent-text: #e8cf9a;
+  --focus: #e0c184;
+  --ok: #5fb892;
+  --ok-fill: #4a9d7c;
+  --warn: #d9b77a;
+  --warn-icon: #cfa657;
+  --err: #ef8f80;
+  --danger: #a8453c;
+  --danger-hover: #bd6056;
+  --danger-active: #873630;
+  --off: #8f8b80;
+  --knob-off: #9c968a;
+  --info: #b3c4e4;
+  --on-accent: #221a0b;
+  --on-warn: #1a1408;
+  --overlay-glass: rgb(19 30 52 / 0.94);
+  --scrollbar-thumb: rgb(201 174 121 / 0.32);
+  --scrollbar-thumb-hover: rgb(201 174 121 / 0.52);
+  --glow-a: rgb(201 166 98 / 0.14);
+  --glow-b: rgb(44 70 128 / 0.42);
+  --overlay-shadow: 0 0 0 1px #3a4f7e inset, 0 8px 24px rgb(0 0 0 / 0.45);
+  --pop-shadow: inset 0 1px 0 rgb(255 255 255 / 0.06), 0 14px 36px rgb(2 6 16 / 0.55);
+  --drag-shadow: 0 18px 40px rgb(2 6 16 / 0.6);
+  --seg-shadow: 0 1px 3px rgb(0 0 0 / 0.35);
+  --shadow: 0 1px 2px rgb(0 0 0 / 0.3);
+}
+
+/* ------------------------------------------------------------------------- */
+/* Canvas: paper grain, soft light, crest watermark, scattered stars          */
+/* ------------------------------------------------------------------------- */
+
+:root:not(.dark) body {
+  background-color: var(--brand-paper);
+  background-image:
+    var(--brand-grain) repeat,
+    radial-gradient(
+      1100px 520px at 50% -150px,
+      rgb(255 252 245 / 0.92) 0%,
+      rgb(255 252 245 / 0) 72%
+    ),
+    linear-gradient(180deg, #efe9dc 0%, #e6ddca 100%);
+  background-attachment: fixed;
+}
+:root.dark body {
+  background-color: var(--brand-night);
+  background-image:
+    radial-gradient(1100px 560px at 85% -12%, rgb(201 166 98 / 0.17) 0%, transparent 66%),
+    radial-gradient(960px 680px at 4% 108%, rgb(46 74 134 / 0.42) 0%, transparent 70%),
+    linear-gradient(180deg, #0f1b31 0%, #0a1220 100%);
+  background-attachment: fixed;
+}
+
+/* The compass star, huge and bleeding off the lower right corner. */
+:root:not(.dark) body::before {
+  inset: 0;
+  background: linear-gradient(
+    322deg,
+    rgb(201 174 121 / 0.34) 0%,
+    rgb(169 141 87 / 0.14) 40%,
+    transparent 72%
+  );
+  -webkit-mask-image: var(--brand-crest);
+  -webkit-mask-repeat: no-repeat;
+  -webkit-mask-position: right -10vmin bottom -14vmin;
+  -webkit-mask-size: min(74vh, 680px) auto;
+  mask-image: var(--brand-crest);
+  mask-repeat: no-repeat;
+  mask-position: right -10vmin bottom -14vmin;
+  mask-size: min(74vh, 680px) auto;
+}
+:root.dark body::before {
+  inset: 0;
+  background: linear-gradient(
+    322deg,
+    rgb(236 214 164 / 0.34) 0%,
+    rgb(201 166 98 / 0.14) 44%,
+    transparent 76%
+  );
+  -webkit-mask-image: var(--brand-crest);
+  -webkit-mask-repeat: no-repeat;
+  -webkit-mask-position: right -10vmin bottom -14vmin;
+  -webkit-mask-size: min(74vh, 680px) auto;
+  mask-image: var(--brand-crest);
+  mask-repeat: no-repeat;
+  mask-position: right -10vmin bottom -14vmin;
+  mask-size: min(74vh, 680px) auto;
+}
+
+/* Light: a handful of gold stars in the top right corner only. */
+:root:not(.dark) body::after {
+  inset: 0;
+  background: var(--brand-stars) repeat 0 0 / auto;
+  opacity: 0.32;
+  -webkit-mask-image: radial-gradient(
+    70% 80% at 100% 0%,
+    black 0%,
+    rgb(0 0 0 / 0.5) 42%,
+    transparent 76%
+  );
+  mask-image: radial-gradient(70% 80% at 100% 0%, black 0%, rgb(0 0 0 / 0.5) 42%, transparent 76%);
+}
+/* Dark: a full starfield, denser toward the lower right like a night sky. */
+:root.dark body::after {
+  inset: 0;
+  background: var(--brand-stars) repeat 0 0 / auto;
+  opacity: 0.46;
+  -webkit-mask-image: radial-gradient(
+    95% 100% at 100% 100%,
+    black 0%,
+    rgb(0 0 0 / 0.5) 44%,
+    transparent 80%
+  );
+  mask-image: radial-gradient(
+    95% 100% at 100% 100%,
+    black 0%,
+    rgb(0 0 0 / 0.5) 44%,
+    transparent 80%
+  );
+}
+
+/* The logo on the home page gets a warm drop shadow instead of a flat edge. */
+.brand-logo {
+  filter: drop-shadow(0 10px 22px rgb(122 101 68 / 0.3));
+}
+:root.dark .brand-logo {
+  filter: drop-shadow(0 12px 28px rgb(0 0 0 / 0.55)) drop-shadow(0 0 18px rgb(201 166 98 / 0.18));
+}
+
+/* ------------------------------------------------------------------------- */
+/* Title bar: parchment with a gold trim, the logo seal and an eyebrow        */
+/* ------------------------------------------------------------------------- */
+
+:root:not(.dark) header[data-tauri-decorum-tb] {
+  position: relative;
+  isolation: isolate;
+  background-color: transparent;
+  background-image: linear-gradient(180deg, #fdfaf3 0%, #f3ead5 100%);
+  border-bottom-color: rgb(169 141 87 / 0.55);
+  color: var(--brand-ink);
+  box-shadow:
+    inset 0 1px 0 rgb(255 255 255 / 0.85),
+    0 1px 0 rgb(201 174 121 / 0.32),
+    0 4px 14px rgb(122 101 68 / 0.1);
+  backdrop-filter: none;
+}
+:root:not(.dark) header[data-tauri-decorum-tb]::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  background: var(--brand-stars) repeat 0 0 / auto;
+  opacity: 0.3;
+  -webkit-mask-image: linear-gradient(90deg, transparent 42%, black 100%);
+  mask-image: linear-gradient(90deg, transparent 42%, black 100%);
+}
+:root:not(.dark) header[data-tauri-decorum-tb] > * {
+  position: relative;
+  z-index: 1;
+}
+
+:root.dark header[data-tauri-decorum-tb] {
+  position: relative;
+  isolation: isolate;
+  background-color: transparent;
+  background-image: linear-gradient(92deg, #12203a 0%, #1a2b4c 55%, #22355b 100%);
+  border-bottom-color: rgb(201 174 121 / 0.55);
+  color: #eddfbb;
+  box-shadow:
+    inset 0 1px 0 rgb(255 255 255 / 0.08),
+    0 1px 0 rgb(201 174 121 / 0.22),
+    0 6px 18px rgb(0 0 0 / 0.3);
+  backdrop-filter: none;
+}
+:root.dark header[data-tauri-decorum-tb]::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  background: var(--brand-stars) repeat 0 0 / auto;
+  opacity: 0.34;
+  -webkit-mask-image: linear-gradient(90deg, transparent 30%, black 100%);
+  mask-image: linear-gradient(90deg, transparent 30%, black 100%);
+}
+:root.dark header[data-tauri-decorum-tb] > * {
+  position: relative;
+  z-index: 1;
+}
+
+/* The app icon sits in a tiny gold ring, like the logo seal. */
+header[data-tauri-decorum-tb] img {
+  width: 19px;
+  height: 19px;
+  border-radius: 50%;
+  box-shadow:
+    0 0 0 1px rgb(169 141 87 / 0.7),
+    0 1px 3px rgb(122 101 68 / 0.3);
+}
+:root.dark header[data-tauri-decorum-tb] img {
+  box-shadow:
+    0 0 0 1px rgb(236 214 164 / 0.6),
+    0 1px 3px rgb(0 0 0 / 0.5);
+}
+
+/* The report's eyebrow, set beside the app name: T R A V E L  L O G. */
+.brand-eyebrow {
+  margin-left: 2px;
+  color: var(--brand-gold-deep);
+  font-size: 9px;
+  font-weight: 500;
+  letter-spacing: 0.3em;
+  line-height: 1;
+  text-transform: uppercase;
+  opacity: 0.85;
+  pointer-events: none;
+  user-select: none;
+}
+:root.dark .brand-eyebrow {
+  color: var(--brand-star);
+  opacity: 0.72;
+}
+
+/* Window buttons: ink on parchment, starlight on night. */
+:root:not(.dark) button.decorum-tb-btn {
+  color: #6b604d;
+}
+:root:not(.dark) button.decorum-tb-btn:hover {
+  background-color: rgb(169 141 87 / 0.16);
+}
+:root:not(.dark) button#decorum-tb-close:hover {
+  color: #ffffff;
+  /* biome-ignore lint/complexity/noImportantStyles: decorum's own close-button rule is !important */
+  background-color: #c42b1c !important;
+}
+:root:not(.dark) header[data-tauri-decorum-tb] button:not(.decorum-tb-btn) {
+  color: #6b604d;
+}
+:root:not(.dark) header[data-tauri-decorum-tb] button:not(.decorum-tb-btn):hover {
+  background-color: rgb(169 141 87 / 0.16);
+}
+:root.dark button.decorum-tb-btn {
+  color: #d9c596;
+}
+:root.dark button.decorum-tb-btn:hover {
+  background-color: rgb(255 255 255 / 0.1);
+}
+:root.dark button#decorum-tb-close:hover {
+  color: #ffffff;
+  /* biome-ignore lint/complexity/noImportantStyles: decorum's own close-button rule is !important */
+  background-color: #c42b1c !important;
+}
+:root.dark header[data-tauri-decorum-tb] button:not(.decorum-tb-btn) {
+  color: #d9c596;
+}
+:root.dark header[data-tauri-decorum-tb] button:not(.decorum-tb-btn):hover {
+  background-color: rgb(255 255 255 / 0.1);
+}
+
+/* ------------------------------------------------------------------------- */
+/* Side menu: parchment, gold edge, a drift of gold stars at the foot          */
+/* ------------------------------------------------------------------------- */
+
+:root:not(.dark) nav[aria-label] {
+  position: relative;
+  isolation: isolate;
+  background-color: transparent;
+  background-image: linear-gradient(180deg, #fbf7ee 0%, #f2e9d4 100%);
+  border-right-color: rgb(169 141 87 / 0.46);
+  box-shadow: inset -1px 0 0 rgb(201 174 121 / 0.2);
+  backdrop-filter: none;
+}
+:root:not(.dark) nav[aria-label]::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  background: var(--brand-stars) repeat 0 0 / auto;
+  opacity: 0.5;
+  -webkit-mask-image: linear-gradient(180deg, transparent 58%, black 100%);
+  mask-image: linear-gradient(180deg, transparent 58%, black 100%);
+}
+:root:not(.dark) nav[aria-label] > * {
+  position: relative;
+  z-index: 1;
+}
+:root.dark nav[aria-label] {
+  position: relative;
+  isolation: isolate;
+  background-color: transparent;
+  background-image: linear-gradient(180deg, #14223c 0%, #0c1628 100%);
+  border-right-color: rgb(201 174 121 / 0.28);
+  box-shadow: inset -1px 0 0 rgb(201 174 121 / 0.08);
+  backdrop-filter: none;
+}
+:root.dark nav[aria-label]::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  background: var(--brand-stars) repeat 0 0 / auto;
+  opacity: 0.55;
+  -webkit-mask-image: linear-gradient(180deg, transparent 58%, black 100%);
+  mask-image: linear-gradient(180deg, transparent 58%, black 100%);
+}
+:root.dark nav[aria-label] > * {
+  position: relative;
+  z-index: 1;
+}
+
+/* The sliding highlight of the side menu, with a gilded bar as its marker. */
+:root:not(.dark) .mg-selection {
+  background: linear-gradient(
+    90deg,
+    rgb(201 174 121 / 0.34) 0%,
+    rgb(201 174 121 / 0.12) 70%,
+    transparent 100%
+  );
+  box-shadow: inset 0 0 0 1px rgb(169 141 87 / 0.32);
+}
+:root:not(.dark) .mg-selection::before {
+  width: 3px;
+  background: linear-gradient(180deg, #e9d9b2, #a98d57);
+  box-shadow: 0 0 6px rgb(201 174 121 / 0.55);
+}
+:root.dark .mg-selection {
+  background: linear-gradient(
+    90deg,
+    rgb(201 166 98 / 0.24) 0%,
+    rgb(201 166 98 / 0.08) 70%,
+    transparent 100%
+  );
+  box-shadow: inset 0 0 0 1px rgb(201 174 121 / 0.28);
+}
+:root.dark .mg-selection::before {
+  width: 3px;
+  background: linear-gradient(180deg, #f3e1b6, #c9a662);
+  box-shadow: 0 0 6px rgb(201 166 98 / 0.5);
+}
+
+/* ------------------------------------------------------------------------- */
+/* Panels, headings, primary buttons                                          */
+/* ------------------------------------------------------------------------- */
+
+/* Paper cards: warm white to cream, a gold hairline across the top, a thin
+   inner frame on the big panels. */
+:root:not(.dark) [data-page] .glass {
+  background-image:
+    linear-gradient(
+      90deg,
+      transparent 0%,
+      rgb(201 174 121 / 0.45) 18%,
+      rgb(201 174 121 / 0.85) 50%,
+      rgb(201 174 121 / 0.45) 82%,
+      transparent 100%
+    ),
+    linear-gradient(180deg, #fefdfa 0%, #f7f2e8 100%);
+  background-size:
+    100% 1px,
+    100% 100%;
+  background-position:
+    top center,
+    top center;
+  background-repeat: no-repeat;
+  border-color: rgb(178 158 120 / 0.45);
+  box-shadow:
+    0 14px 34px rgb(122 101 68 / 0.1),
+    0 2px 6px rgb(122 101 68 / 0.06),
+    inset 0 1px 0 #fff;
+  backdrop-filter: none;
+}
+:root:not(.dark) [data-page] section.glass {
+  outline: 1px solid rgb(201 174 121 / 0.28);
+  outline-offset: -5px;
+}
+:root.dark [data-page] .glass {
+  background-image:
+    linear-gradient(
+      90deg,
+      transparent 0%,
+      rgb(201 174 121 / 0.28) 20%,
+      rgb(201 174 121 / 0.55) 50%,
+      rgb(201 174 121 / 0.28) 80%,
+      transparent 100%
+    ),
+    linear-gradient(180deg, rgb(30 45 75 / 0.84) 0%, rgb(18 29 52 / 0.86) 100%);
+  background-size:
+    100% 1px,
+    100% 100%;
+  background-position:
+    top center,
+    top center;
+  background-repeat: no-repeat;
+  border-color: rgb(201 174 121 / 0.26);
+  box-shadow:
+    0 14px 34px rgb(2 6 16 / 0.4),
+    inset 0 1px 0 rgb(255 255 255 / 0.06);
+  backdrop-filter: none;
+}
+:root.dark [data-page] section.glass {
+  outline: 1px solid rgb(201 174 121 / 0.16);
+  outline-offset: -5px;
+}
+
+/* Page title in the report's gilded ink: light gold down to deep bronze. */
+:root:not(.dark) [data-page] h1 {
+  background-image: linear-gradient(180deg, #c6a768 0%, #8a6e3c 55%, #7a6134 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  letter-spacing: 0.06em;
+  filter: drop-shadow(0 1px 0 rgb(255 255 255 / 0.75));
+}
+:root.dark [data-page] h1 {
+  background-image: linear-gradient(180deg, #f6e6bb 0%, #dcbd80 55%, #c9a662 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  letter-spacing: 0.06em;
+  filter: drop-shadow(0 1px 2px rgb(0 0 0 / 0.45));
+}
+
+/* Card titles get a small four-point star in front — the report's ornament. */
+[data-page] h2 {
+  position: relative;
+  padding-left: 15px;
+  letter-spacing: 0.05em;
+}
+[data-page] h2::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  top: 50%;
+  width: 10px;
+  height: 10px;
+  translate: 0 -50%;
+  background: linear-gradient(180deg, #f0e0b4 0%, #c9ae79 55%, #a98d57 100%);
+  clip-path: polygon(50% 0%, 60% 40%, 100% 50%, 60% 60%, 50% 100%, 40% 60%, 0% 50%, 40% 40%);
+  filter: drop-shadow(0 1px 1px rgb(122 101 68 / 0.3));
+}
+
+/* Primary buttons: gold leaf with ink text in the light theme. */
+:root:not(.dark) .button--primary {
+  --button-bg: #c9a45f;
+  --button-bg-hover: #d6b473;
+  --button-bg-pressed: #b8934e;
+  --button-fg: #33250c;
+  box-shadow:
+    inset 0 1px 0 rgb(255 246 220 / 0.55),
+    inset 0 0 0 1px rgb(138 110 60 / 0.35),
+    0 2px 8px rgb(122 101 68 / 0.22);
+}
+:root:not(.dark) .button--primary:not(.btn-own-bg)::before {
+  background-image: linear-gradient(
+    180deg,
+    rgb(255 248 228 / 0.5) 0%,
+    rgb(255 248 228 / 0) 55%,
+    rgb(120 85 30 / 0.12) 100%
+  );
+}

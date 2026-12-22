@@ -257,6 +257,9 @@ function TitleBar() {
         <span className="pointer-events-none font-semibold text-xs tracking-[0.04em]">
           {text.appName}
         </span>
+        <span aria-hidden className="brand-eyebrow">
+          TRAVEL LOG
+        </span>
         {/* Under the dev server, or in a test build, so neither is taken for a release. */}
         {(import.meta.env.DEV || testBuild) && (
           <span className="pointer-events-none rounded-[6px] border border-(--warn) px-1.5 text-(--warn) text-[10px] leading-4">

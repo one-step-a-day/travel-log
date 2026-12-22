@@ -11,6 +11,7 @@ import { useCaptureStore } from "@/stores/captureStore"
 import { useSnapshotStore } from "@/stores/snapshotStore"
 import { useUpdateStore } from "@/stores/updateStore"
 import "./index.css"
+import "./brand-art.css"
 
 const root = document.getElementById("root")
 if (!root) throw new Error("index.html has no #root element")
