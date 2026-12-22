@@ -2,13 +2,19 @@
 /* Copyright (c) 2026 Capybara_sea */
 
 /*
- * Travel Log brand art layer (experiment): dresses the app in the visual
- * language of the app logo and the travel log report it generates — warm
- * parchment with a paper grain, antique gold hairlines, brown ink, four-point
- * star ornaments and a deep starry night for the dark theme. Unlayered, so it
- * wins over the theme variables and .glass rules in index.css; every rule is
- * scoped to the :root theme class or to a .brand-* class, so nothing else in
- * the app changes shape.
+ * Travel Log brand art layer (experiment), v6: Genshin's own menu language,
+ * sampled from the two reference screenshots the user supplied:
+ *   1. PC profile book — warm ivory paper (#F7F1E6), sand-gold tab bar
+ *      (#EED9AB) with cream picked pill (#FBF9F3) and taupe type (#92775D),
+ *      slate button (#5F6B7F), olive/tan bars and corner flourishes.
+ *   2. Paimon main menu — cream canvas with slate-blue tiles (#647791) and
+ *      pale-gold icons (#E9DD93) on a slate rail (#5C718D), under a starry
+ *      blue banner (#22488C / #5C9FCE).
+ * Light mode pairs the ivory book page with the slate rail and slate tiles;
+ * dark mode grows out of the starry slate banner and slate-blue tiles with
+ * warm ivory text and sand-gold accents. Unlayered, so it wins over the
+ * theme variables and .glass rules in index.css. The user's Paimon corner
+ * watermark keeps its tuned size, bleed and opacity.
  */
 
 /* ------------------------------------------------------------------------- */
@@ -16,149 +22,172 @@
 /* ------------------------------------------------------------------------- */
 
 :root {
-  --brand-paper: #f1eadb;
-  --brand-paper-hi: #fefdfa;
-  --brand-paper-lo: #f7f2e8;
-  --brand-gold: #c9ae79;
-  --brand-gold-2: #a98d57;
-  --brand-gold-deep: #8a6e3c;
-  --brand-gold-hi: #e9d9b2;
-  --brand-ink: #4e4336;
-  --brand-ink-2: #6e6a5e;
-  --brand-ink-3: #9a948a;
-  --brand-line: rgb(178 158 120 / 0.42);
-  --brand-night: #0c1526;
-  --brand-night-2: #16233d;
-  --brand-star: #ecd6a4;
   --brand-paimon: url("./assets/brand/paimon-brand.png");
   --brand-stars: url("./assets/brand/pattern-stars.svg");
-  --brand-grain: url("./assets/brand/paper.png");
+  --brand-sand: #eed9ab;
+  --brand-slate: #647791;
+  --brand-slate-btn: #5f6b7f;
+  --brand-gold-pale: #e9dd93;
+  --brand-taupe: #92775d;
+  --brand-olive: #b7ce82;
 }
 
-/* Light: parchment, ink and antique gold — the report's day palette. */
+/* Light: ivory book paper, sand-gold tabs, slate buttons and tiles. */
 :root:not(.dark),
 :root :where(.light) {
-  --background: #f1eadb;
-  --foreground: #3f3629;
-  --surface: rgb(254 252 246 / 0.86);
-  --surface-foreground: var(--foreground);
-  --surface-secondary: rgb(169 141 87 / 0.1);
-  --muted: #7b7260;
-  --default: #ede1c9;
+  --background: #f4efe5;
+  --foreground: #6b5b47;
+  --surface: #fbf9f3;
+  --surface-foreground: #6b5b47;
+  --surface-secondary: #f1ebdf;
+  --surface-tertiary: #ebe3d3;
+  --surface-hover: #f5f0e6;
+  --overlay: #fbf9f3;
+  --overlay-foreground: #6b5b47;
+  --muted: #83725b;
+  --default: #ece4d3;
+  --default-foreground: #5f5343;
   --field-background: #fffdf8;
-  --field-border: #d8c8a6;
-  --border: rgb(169 141 87 / 0.36);
-  --separator: rgb(169 141 87 / 0.22);
-  --accent: #7f6028;
-  --accent-hover: #927137;
-  --accent-active: #6a4e1c;
-  --accent-soft: #f3e8cd;
-  --accent-foreground: #fffdf6;
-  --accent-text: #7a5c1e;
-  --focus: #a98d57;
-  --ok: #3c7a58;
-  --ok-fill: #37855c;
-  --warn: #8a6410;
-  --warn-icon: #c99a2e;
-  --err: #b0453a;
-  --danger: #b0453a;
-  --danger-hover: #c05f53;
-  --danger-active: #93362d;
-  --off: #94897a;
-  --knob-off: #a89c88;
-  --info: #4a6491;
-  --on-accent: #fffdf6;
-  --on-warn: #fffdf6;
-  --overlay-glass: rgb(253 250 242 / 0.94);
-  --scrollbar-thumb: rgb(169 141 87 / 0.42);
-  --scrollbar-thumb-hover: rgb(138 110 60 / 0.62);
-  --glow-a: rgb(255 226 170 / 0.34);
-  --glow-b: rgb(201 174 121 / 0.16);
-  --pop-shadow: inset 0 1px 0 rgb(255 255 255 / 0.9), 0 14px 36px rgb(122 101 68 / 0.16);
-  --drag-shadow: 0 18px 40px rgb(122 101 68 / 0.22);
-  --seg-shadow: 0 1px 3px rgb(122 101 68 / 0.14), 0 1px 2px -1px rgb(122 101 68 / 0.12);
-  --shadow: 0 1px 2px rgb(122 101 68 / 0.1);
+  --field-foreground: #6b5b47;
+  --field-border: #d6cbb5;
+  --border: #e0d7c5;
+  --separator: #ebe4d6;
+  --segment: #fbf9f3;
+  --accent: #5f6b7f;
+  --accent-hover: #6e7c92;
+  --accent-active: #505c70;
+  --accent-soft: #ebe3d2;
+  --accent-soft-foreground: #5f6b7f;
+  --accent-foreground: #fbf9f3;
+  --accent-text: #536a8a;
+  --focus: #7b8ea8;
+  --ok: #5d8030;
+  --ok-fill: #a9c675;
+  --warn: #8e6824;
+  --warn-icon: #cfa657;
+  --err: #b84a40;
+  --danger: #b84a40;
+  --danger-hover: #c96258;
+  --danger-active: #98382f;
+  --off: #8b8375;
+  --knob-off: #a89e8c;
+  --info: #4f7099;
+  --on-accent: #fbf9f3;
+  --on-warn: #fffdf8;
+  --gold-fg: #9c7c38;
+  --gold-bg: rgb(238 217 171 / 0.42);
+  --c-mora: #9c7a34;
+  --c-primo: #4f86ad;
+  --overlay-glass: #fbf9f3;
+  --scrollbar-thumb: rgb(100 119 145 / 0.32);
+  --scrollbar-thumb-hover: rgb(100 119 145 / 0.52);
+  --glow-a: rgb(91 159 206 / 0.12);
+  --glow-b: rgb(238 217 171 / 0.25);
+  --pop-shadow: 0 12px 32px rgb(95 84 65 / 0.16);
+  --drag-shadow: 0 16px 36px rgb(95 84 65 / 0.2);
+  --seg-shadow: 0 1px 3px rgb(146 119 93 / 0.18);
+  --shadow: 0 1px 3px rgb(110 95 70 / 0.07);
+  --glass-shadow: 0 2px 8px rgb(110 95 70 / 0.06);
+  --glass-inset: inset 0 0 0 1px rgb(169 152 120 / 0.16);
+  --overlay-shadow: 0 0 0 1px #ded4c0 inset, 0 8px 24px rgb(95 84 65 / 0.14);
+  --brand-corners:
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='20' height='20' viewBox='0 0 20 20' fill='none'%3E%3Cpath d='M2.5 17.5V7.5a5 5 0 0 1 5-5h10' stroke='%23d8c298' stroke-width='1.4' stroke-linecap='round'/%3E%3Cpath d='M5.5 14V8.5a3 3 0 0 1 3-3H14' stroke='%23d8c298' stroke-opacity='.65'/%3E%3Cpath d='M5 3.4 6.6 5 5 6.6 3.4 5Z' fill='%23d8c298'/%3E%3C/svg%3E"),
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='20' height='20' viewBox='0 0 20 20' fill='none'%3E%3Cg transform='rotate(90 10 10)'%3E%3Cpath d='M2.5 17.5V7.5a5 5 0 0 1 5-5h10' stroke='%23d8c298' stroke-width='1.4' stroke-linecap='round'/%3E%3Cpath d='M5.5 14V8.5a3 3 0 0 1 3-3H14' stroke='%23d8c298' stroke-opacity='.65'/%3E%3Cpath d='M5 3.4 6.6 5 5 6.6 3.4 5Z' fill='%23d8c298'/%3E%3C/g%3E%3C/svg%3E"),
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='20' height='20' viewBox='0 0 20 20' fill='none'%3E%3Cg transform='rotate(270 10 10)'%3E%3Cpath d='M2.5 17.5V7.5a5 5 0 0 1 5-5h10' stroke='%23d8c298' stroke-width='1.4' stroke-linecap='round'/%3E%3Cpath d='M5.5 14V8.5a3 3 0 0 1 3-3H14' stroke='%23d8c298' stroke-opacity='.65'/%3E%3Cpath d='M5 3.4 6.6 5 5 6.6 3.4 5Z' fill='%23d8c298'/%3E%3C/g%3E%3C/svg%3E"),
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='20' height='20' viewBox='0 0 20 20' fill='none'%3E%3Cg transform='rotate(180 10 10)'%3E%3Cpath d='M2.5 17.5V7.5a5 5 0 0 1 5-5h10' stroke='%23d8c298' stroke-width='1.4' stroke-linecap='round'/%3E%3Cpath d='M5.5 14V8.5a3 3 0 0 1 3-3H14' stroke='%23d8c298' stroke-opacity='.65'/%3E%3Cpath d='M5 3.4 6.6 5 5 6.6 3.4 5Z' fill='%23d8c298'/%3E%3C/g%3E%3C/svg%3E");
 }
 
-/* Dark: the starry navy of the logo's journal cover, lit by gilded type. */
+/* Dark: starry slate-navy night, slate-blue tiles, ivory and sand-gold type. */
 :root.dark,
 :root :where(.dark) {
-  --background: #0d1729;
-  --foreground: #ece3d0;
-  --surface: rgb(24 36 61 / 0.66);
-  --surface-foreground: var(--foreground);
-  --surface-secondary: rgb(201 174 121 / 0.1);
-  --surface-tertiary: rgb(36 52 86 / 0.8);
-  --overlay: #16233c;
-  --overlay-foreground: var(--foreground);
-  --muted: #a79f8b;
-  --default: #24345a;
-  --default-foreground: var(--foreground);
-  --field-background: rgb(10 18 35 / 0.78);
-  --field-foreground: var(--foreground);
-  --field-border: #3d4e72;
-  --border: rgb(201 174 121 / 0.26);
-  --separator: rgb(201 174 121 / 0.15);
-  --accent: #cfa968;
-  --accent-hover: #dcba7e;
-  --accent-active: #b8924f;
-  --accent-soft: rgb(201 166 98 / 0.16);
-  --accent-soft-foreground: #ecd9ae;
-  --accent-foreground: #241b0c;
-  --accent-text: #e8cf9a;
-  --focus: #e0c184;
-  --ok: #5fb892;
-  --ok-fill: #4a9d7c;
-  --warn: #d9b77a;
-  --warn-icon: #cfa657;
-  --err: #ef8f80;
-  --danger: #a8453c;
-  --danger-hover: #bd6056;
-  --danger-active: #873630;
-  --off: #8f8b80;
-  --knob-off: #9c968a;
-  --info: #b3c4e4;
-  --on-accent: #221a0b;
-  --on-warn: #1a1408;
-  --overlay-glass: rgb(19 30 52 / 0.94);
-  --scrollbar-thumb: rgb(201 174 121 / 0.32);
-  --scrollbar-thumb-hover: rgb(201 174 121 / 0.52);
-  --glow-a: rgb(201 166 98 / 0.14);
-  --glow-b: rgb(44 70 128 / 0.42);
-  --overlay-shadow: 0 0 0 1px #3a4f7e inset, 0 8px 24px rgb(0 0 0 / 0.45);
-  --pop-shadow: inset 0 1px 0 rgb(255 255 255 / 0.06), 0 14px 36px rgb(2 6 16 / 0.55);
-  --drag-shadow: 0 18px 40px rgb(2 6 16 / 0.6);
-  --seg-shadow: 0 1px 3px rgb(0 0 0 / 0.35);
-  --shadow: 0 1px 2px rgb(0 0 0 / 0.3);
+  --background: #1b2738;
+  --foreground: #f6f1e6;
+  --surface: #28384d;
+  --surface-foreground: #f6f1e6;
+  --surface-secondary: rgb(148 172 204 / 0.11);
+  --surface-tertiary: #34485f;
+  --surface-hover: #31445b;
+  --overlay: #293a50;
+  --overlay-foreground: #f6f1e6;
+  --muted: #b3bfce;
+  --default: #364a63;
+  --default-foreground: #eef2f7;
+  --field-background: #1c293a;
+  --field-foreground: #f6f1e6;
+  --field-border: #455b78;
+  --border: rgb(166 188 216 / 0.22);
+  --separator: rgb(166 188 216 / 0.13);
+  --segment: #5b718e;
+  --accent: #647791;
+  --accent-hover: #7487a3;
+  --accent-active: #53647d;
+  --accent-soft: rgb(233 221 147 / 0.14);
+  --accent-soft-foreground: #f2e5c8;
+  --accent-foreground: #fbf9f3;
+  --accent-text: #eed9ab;
+  --focus: #d9c78e;
+  --ok: #b7ce82;
+  --ok-fill: #a8c275;
+  --warn: #eed9ab;
+  --warn-icon: #e9dd93;
+  --err: #f2998d;
+  --danger: #b4544a;
+  --danger-hover: #c96a5f;
+  --danger-active: #94423a;
+  --off: #8f9bad;
+  --knob-off: #8b99ac;
+  --info: #a9c7e8;
+  --on-accent: #fbf9f3;
+  --on-warn: #2c3542;
+  --gold-fg: #eed98e;
+  --gold-bg: rgb(233 221 147 / 0.14);
+  --c-mora: #e8c77a;
+  --c-primo: #8ec5ee;
+  --overlay-glass: #293a50;
+  --scrollbar-thumb: rgb(148 172 204 / 0.28);
+  --scrollbar-thumb-hover: rgb(148 172 204 / 0.46);
+  --glow-a: rgb(72 118 178 / 0.22);
+  --glow-b: rgb(91 159 206 / 0.12);
+  --pop-shadow: 0 14px 34px rgb(8 14 24 / 0.45);
+  --drag-shadow: 0 18px 40px rgb(8 14 24 / 0.5);
+  --seg-shadow: 0 1px 3px rgb(10 18 30 / 0.35);
+  --shadow: 0 2px 6px rgb(8 14 24 / 0.24);
+  --glass-shadow: 0 4px 14px rgb(8 14 24 / 0.22);
+  --glass-inset: inset 0 0 0 1px rgb(255 255 255 / 0.05);
+  --overlay-shadow: 0 0 0 1px #455b78 inset, 0 8px 24px rgb(8 14 24 / 0.45);
+  --brand-corners:
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='20' height='20' viewBox='0 0 20 20' fill='none'%3E%3Cpath d='M2.5 17.5V7.5a5 5 0 0 1 5-5h10' stroke='%23eed9ab' stroke-opacity='.5' stroke-width='1.4' stroke-linecap='round'/%3E%3Cpath d='M5.5 14V8.5a3 3 0 0 1 3-3H14' stroke='%23eed9ab' stroke-opacity='.32'/%3E%3Cpath d='M5 3.4 6.6 5 5 6.6 3.4 5Z' fill='%23eed9ab' fill-opacity='.5'/%3E%3C/svg%3E"),
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='20' height='20' viewBox='0 0 20 20' fill='none'%3E%3Cg transform='rotate(90 10 10)'%3E%3Cpath d='M2.5 17.5V7.5a5 5 0 0 1 5-5h10' stroke='%23eed9ab' stroke-opacity='.5' stroke-width='1.4' stroke-linecap='round'/%3E%3Cpath d='M5.5 14V8.5a3 3 0 0 1 3-3H14' stroke='%23eed9ab' stroke-opacity='.32'/%3E%3Cpath d='M5 3.4 6.6 5 5 6.6 3.4 5Z' fill='%23eed9ab' fill-opacity='.5'/%3E%3C/g%3E%3C/svg%3E"),
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='20' height='20' viewBox='0 0 20 20' fill='none'%3E%3Cg transform='rotate(270 10 10)'%3E%3Cpath d='M2.5 17.5V7.5a5 5 0 0 1 5-5h10' stroke='%23eed9ab' stroke-opacity='.5' stroke-width='1.4' stroke-linecap='round'/%3E%3Cpath d='M5.5 14V8.5a3 3 0 0 1 3-3H14' stroke='%23eed9ab' stroke-opacity='.32'/%3E%3Cpath d='M5 3.4 6.6 5 5 6.6 3.4 5Z' fill='%23eed9ab' fill-opacity='.5'/%3E%3C/g%3E%3C/svg%3E"),
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='20' height='20' viewBox='0 0 20 20' fill='none'%3E%3Cg transform='rotate(180 10 10)'%3E%3Cpath d='M2.5 17.5V7.5a5 5 0 0 1 5-5h10' stroke='%23eed9ab' stroke-opacity='.5' stroke-width='1.4' stroke-linecap='round'/%3E%3Cpath d='M5.5 14V8.5a3 3 0 0 1 3-3H14' stroke='%23eed9ab' stroke-opacity='.32'/%3E%3Cpath d='M5 3.4 6.6 5 5 6.6 3.4 5Z' fill='%23eed9ab' fill-opacity='.5'/%3E%3C/g%3E%3C/svg%3E");
 }
 
 /* ------------------------------------------------------------------------- */
-/* Canvas: paper grain, soft light, Paimon corner wash, scattered stars       */
+/* Canvas: smooth ivory paper (light) / starry slate night (dark) + Paimon    */
 /* ------------------------------------------------------------------------- */
 
 :root:not(.dark) body {
-  background-color: var(--brand-paper);
+  background-color: #f4efe5;
   background-image:
-    var(--brand-grain) repeat,
     radial-gradient(
-      1100px 520px at 50% -150px,
-      rgb(255 252 245 / 0.92) 0%,
-      rgb(255 252 245 / 0) 72%
+      1200px 620px at 50% -220px,
+      rgb(255 253 248 / 0.95) 0%,
+      rgb(255 253 248 / 0) 72%
     ),
-    linear-gradient(180deg, #efe9dc 0%, #e6ddca 100%);
+    linear-gradient(180deg, #f7f2e8 0%, #efe8da 62%, #e7dfd0 100%);
   background-attachment: fixed;
 }
 :root.dark body {
-  background-color: var(--brand-night);
+  background-color: #1b2738;
   background-image:
-    radial-gradient(1100px 560px at 85% -12%, rgb(201 166 98 / 0.17) 0%, transparent 66%),
-    radial-gradient(960px 680px at 4% 108%, rgb(46 74 134 / 0.42) 0%, transparent 70%),
-    linear-gradient(180deg, #0f1b31 0%, #0a1220 100%);
+    radial-gradient(1100px 600px at 82% -10%, rgb(72 118 178 / 0.32) 0%, transparent 68%),
+    radial-gradient(900px 620px at 8% 105%, rgb(51 115 205 / 0.14) 0%, transparent 70%),
+    linear-gradient(180deg, #202e43 0%, #182334 100%);
   background-attachment: fixed;
 }
 
-/* Paimon's official emote ("哼哼~") — one oversized, softly faded sticker
-   bleeding off the lower right corner like a printed watermark. */
+/* Paimon's official emote ("哼哼~") — oversized watermark bleeding off the
+   lower right corner, at the strength tuned with the user. */
 :root:not(.dark) body::before {
   inset: 0;
   background: var(--brand-paimon) no-repeat right -5vmin bottom -7vmin / min(88vh, 820px) auto;
@@ -172,90 +201,61 @@
   filter: drop-shadow(0 12px 28px rgb(0 0 0 / 0.24));
 }
 
-/* Light: a handful of gold stars in the top right corner only. */
+/* Sparse stars: just a hint at the top right on paper, a soft sky on night. */
 :root:not(.dark) body::after {
   inset: 0;
   background: var(--brand-stars) repeat 0 0 / auto;
-  opacity: 0.32;
+  opacity: 0.2;
   -webkit-mask-image: radial-gradient(
-    70% 80% at 100% 0%,
+    65% 70% at 100% 0%,
     black 0%,
     rgb(0 0 0 / 0.5) 42%,
     transparent 76%
   );
-  mask-image: radial-gradient(70% 80% at 100% 0%, black 0%, rgb(0 0 0 / 0.5) 42%, transparent 76%);
+  mask-image: radial-gradient(65% 70% at 100% 0%, black 0%, rgb(0 0 0 / 0.5) 42%, transparent 76%);
 }
-/* Dark: a full starfield, denser toward the lower right like a night sky. */
 :root.dark body::after {
   inset: 0;
   background: var(--brand-stars) repeat 0 0 / auto;
-  opacity: 0.46;
+  opacity: 0.34;
   -webkit-mask-image: radial-gradient(
-    95% 100% at 100% 100%,
+    95% 80% at 78% 0%,
     black 0%,
-    rgb(0 0 0 / 0.5) 44%,
-    transparent 80%
+    rgb(0 0 0 / 0.5) 45%,
+    transparent 82%
   );
-  mask-image: radial-gradient(
-    95% 100% at 100% 100%,
-    black 0%,
-    rgb(0 0 0 / 0.5) 44%,
-    transparent 80%
-  );
+  mask-image: radial-gradient(95% 80% at 78% 0%, black 0%, rgb(0 0 0 / 0.5) 45%, transparent 82%);
 }
 
-/* The logo on the home page gets a warm drop shadow instead of a flat edge. */
 .brand-logo {
-  filter: drop-shadow(0 10px 22px rgb(122 101 68 / 0.3));
+  filter: drop-shadow(0 8px 20px rgb(95 107 127 / 0.28));
 }
 :root.dark .brand-logo {
-  filter: drop-shadow(0 12px 28px rgb(0 0 0 / 0.55)) drop-shadow(0 0 18px rgb(201 166 98 / 0.18));
+  filter: drop-shadow(0 10px 24px rgb(0 0 0 / 0.45));
 }
 
 /* ------------------------------------------------------------------------- */
-/* Title bar: parchment with a gold trim, the logo seal and an eyebrow        */
+/* Title bar                                                                  */
 /* ------------------------------------------------------------------------- */
 
 :root:not(.dark) header[data-tauri-decorum-tb] {
   position: relative;
   isolation: isolate;
-  background-color: transparent;
-  background-image: linear-gradient(180deg, #fdfaf3 0%, #f3ead5 100%);
-  border-bottom-color: rgb(169 141 87 / 0.55);
-  color: var(--brand-ink);
-  box-shadow:
-    inset 0 1px 0 rgb(255 255 255 / 0.85),
-    0 1px 0 rgb(201 174 121 / 0.32),
-    0 4px 14px rgb(122 101 68 / 0.1);
+  background-color: #fbf8f1;
+  background-image: linear-gradient(180deg, #fcf9f2 0%, #f5efe2 100%);
+  border-bottom-color: #ddd2bc;
+  color: #6b5b47;
+  box-shadow: 0 1px 0 rgb(255 255 255 / 0.7);
   backdrop-filter: none;
 }
-:root:not(.dark) header[data-tauri-decorum-tb]::before {
-  content: "";
-  position: absolute;
-  inset: 0;
-  z-index: 0;
-  pointer-events: none;
-  background: var(--brand-stars) repeat 0 0 / auto;
-  opacity: 0.3;
-  -webkit-mask-image: linear-gradient(90deg, transparent 42%, black 100%);
-  mask-image: linear-gradient(90deg, transparent 42%, black 100%);
-}
-:root:not(.dark) header[data-tauri-decorum-tb] > * {
-  position: relative;
-  z-index: 1;
-}
-
 :root.dark header[data-tauri-decorum-tb] {
   position: relative;
   isolation: isolate;
-  background-color: transparent;
-  background-image: linear-gradient(92deg, #12203a 0%, #1a2b4c 55%, #22355b 100%);
-  border-bottom-color: rgb(201 174 121 / 0.55);
-  color: #eddfbb;
-  box-shadow:
-    inset 0 1px 0 rgb(255 255 255 / 0.08),
-    0 1px 0 rgb(201 174 121 / 0.22),
-    0 6px 18px rgb(0 0 0 / 0.3);
+  background-color: #2e405a;
+  background-image: linear-gradient(95deg, #2c3d55 0%, #344b6b 55%, #3d5b84 100%);
+  border-bottom-color: rgb(238 217 171 / 0.3);
+  color: #f5efe0;
+  box-shadow: 0 2px 8px rgb(10 18 30 / 0.25);
   backdrop-filter: none;
 }
 :root.dark header[data-tauri-decorum-tb]::before {
@@ -265,54 +265,52 @@
   z-index: 0;
   pointer-events: none;
   background: var(--brand-stars) repeat 0 0 / auto;
-  opacity: 0.34;
-  -webkit-mask-image: linear-gradient(90deg, transparent 30%, black 100%);
-  mask-image: linear-gradient(90deg, transparent 30%, black 100%);
+  opacity: 0.38;
+  -webkit-mask-image: linear-gradient(90deg, transparent 35%, black 100%);
+  mask-image: linear-gradient(90deg, transparent 35%, black 100%);
 }
 :root.dark header[data-tauri-decorum-tb] > * {
   position: relative;
   z-index: 1;
 }
 
-/* The app icon sits in a tiny gold ring, like the logo seal. */
+/* The app icon wears a pale-gold ring, like the avatar circle in the banner. */
 header[data-tauri-decorum-tb] img {
   width: 19px;
   height: 19px;
   border-radius: 50%;
   box-shadow:
-    0 0 0 1px rgb(169 141 87 / 0.7),
-    0 1px 3px rgb(122 101 68 / 0.3);
+    0 0 0 1.5px rgb(217 198 146 / 0.85),
+    0 1px 2px rgb(90 76 55 / 0.18);
 }
 :root.dark header[data-tauri-decorum-tb] img {
   box-shadow:
-    0 0 0 1px rgb(236 214 164 / 0.6),
-    0 1px 3px rgb(0 0 0 / 0.5);
+    0 0 0 1.5px rgb(233 221 147 / 0.75),
+    0 1px 3px rgb(0 0 0 / 0.4);
 }
 
-/* The report's eyebrow, set beside the app name: T R A V E L  L O G. */
 .brand-eyebrow {
   margin-left: 2px;
-  color: var(--brand-gold-deep);
+  color: #9b8258;
   font-size: 9px;
   font-weight: 500;
   letter-spacing: 0.3em;
   line-height: 1;
   text-transform: uppercase;
-  opacity: 0.85;
+  opacity: 0.9;
   pointer-events: none;
   user-select: none;
 }
 :root.dark .brand-eyebrow {
-  color: var(--brand-star);
-  opacity: 0.72;
+  color: #eed9ab;
+  opacity: 0.82;
 }
 
-/* Window buttons: ink on parchment, starlight on night. */
 :root:not(.dark) button.decorum-tb-btn {
-  color: #6b604d;
+  color: #6b5b47;
 }
 :root:not(.dark) button.decorum-tb-btn:hover {
-  background-color: rgb(169 141 87 / 0.16);
+  background-color: rgb(100 119 145 / 0.12);
 }
 :root:not(.dark) button#decorum-tb-close:hover {
   color: #ffffff;
@@ -320,13 +318,13 @@ header[data-tauri-decorum-tb] img {
   background-color: #c42b1c !important;
 }
 :root:not(.dark) header[data-tauri-decorum-tb] button:not(.decorum-tb-btn) {
-  color: #6b604d;
+  color: #6b5b47;
 }
 :root:not(.dark) header[data-tauri-decorum-tb] button:not(.decorum-tb-btn):hover {
-  background-color: rgb(169 141 87 / 0.16);
+  background-color: rgb(100 119 145 / 0.12);
 }
 :root.dark button.decorum-tb-btn {
-  color: #d9c596;
+  color: #ede5d2;
 }
 :root.dark button.decorum-tb-btn:hover {
   background-color: rgb(255 255 255 / 0.1);
@@ -337,212 +335,369 @@ header[data-tauri-decorum-tb] img {
   background-color: #c42b1c !important;
 }
 :root.dark header[data-tauri-decorum-tb] button:not(.decorum-tb-btn) {
-  color: #d9c596;
+  color: #ede5d2;
 }
 :root.dark header[data-tauri-decorum-tb] button:not(.decorum-tb-btn):hover {
   background-color: rgb(255 255 255 / 0.1);
 }
 
 /* ------------------------------------------------------------------------- */
-/* Side menu: parchment, gold edge, a drift of gold stars at the foot          */
+/* Side rail: the Paimon menu's slate-blue rail with pale-gold icons          */
 /* ------------------------------------------------------------------------- */
 
-:root:not(.dark) nav[aria-label] {
+nav[aria-label] {
+  --foreground: #f8f4eb;
+  --surface: rgb(255 255 255 / 0.08);
+  --surface-foreground: #f8f4eb;
+  --surface-secondary: rgb(255 255 255 / 0.1);
+  --muted: rgb(248 244 235 / 0.74);
+  --default: rgb(255 255 255 / 0.14);
+  --default-foreground: #f8f4eb;
+  --border: rgb(255 255 255 / 0.16);
+  --separator: rgb(255 255 255 / 0.12);
+  --accent: #eed9ab;
+  --accent-hover: #f5e5be;
+  --accent-active: #dcc48a;
+  --accent-foreground: #4a4335;
+  --accent-soft: rgb(238 217 171 / 0.2);
+  --accent-soft-foreground: #f7ebd0;
+  --accent-text: #eed9ab;
+  --ok: #d8ecae;
+  --warn: #f3da96;
+  --err: #ffb3a7;
+  --info: #cbe0fa;
+  --knob-off: #b9c4d0;
+  --glass-shadow: none;
+  --glass-inset: none;
   position: relative;
   isolation: isolate;
-  background-color: transparent;
-  background-image: linear-gradient(180deg, #fbf7ee 0%, #f2e9d4 100%);
-  border-right-color: rgb(169 141 87 / 0.46);
-  box-shadow: inset -1px 0 0 rgb(201 174 121 / 0.2);
+  color: #f8f4eb;
   backdrop-filter: none;
 }
-:root:not(.dark) nav[aria-label]::before {
-  content: "";
-  position: absolute;
-  inset: 0;
-  z-index: 0;
-  pointer-events: none;
-  background: var(--brand-stars) repeat 0 0 / auto;
-  opacity: 0.5;
-  -webkit-mask-image: linear-gradient(180deg, transparent 58%, black 100%);
-  mask-image: linear-gradient(180deg, transparent 58%, black 100%);
-}
-:root:not(.dark) nav[aria-label] > * {
-  position: relative;
-  z-index: 1;
+:root:not(.dark) nav[aria-label] {
+  background-color: #5c718d;
+  background-image: linear-gradient(180deg, #657b97 0%, #5b708b 55%, #526780 100%);
+  border-right-color: rgb(66 82 105 / 0.42);
+  box-shadow: inset -1px 0 0 rgb(255 255 255 / 0.1);
 }
 :root.dark nav[aria-label] {
-  position: relative;
-  isolation: isolate;
-  background-color: transparent;
-  background-image: linear-gradient(180deg, #14223c 0%, #0c1628 100%);
-  border-right-color: rgb(201 174 121 / 0.28);
-  box-shadow: inset -1px 0 0 rgb(201 174 121 / 0.08);
-  backdrop-filter: none;
+  background-color: #243348;
+  background-image: linear-gradient(180deg, #2a3b53 0%, #233248 55%, #1d2b3f 100%);
+  border-right-color: rgb(238 217 171 / 0.16);
+  box-shadow: inset -1px 0 0 rgb(255 255 255 / 0.04);
 }
-:root.dark nav[aria-label]::before {
+nav[aria-label]::before {
   content: "";
   position: absolute;
   inset: 0;
   z-index: 0;
   pointer-events: none;
   background: var(--brand-stars) repeat 0 0 / auto;
-  opacity: 0.55;
-  -webkit-mask-image: linear-gradient(180deg, transparent 58%, black 100%);
-  mask-image: linear-gradient(180deg, transparent 58%, black 100%);
+  opacity: 0.22;
+  -webkit-mask-image: linear-gradient(180deg, transparent 55%, black 100%);
+  mask-image: linear-gradient(180deg, transparent 55%, black 100%);
 }
+:root:not(.dark) nav[aria-label] > *,
 :root.dark nav[aria-label] > * {
   position: relative;
   z-index: 1;
 }
 
-/* The sliding highlight of the side menu, with a gilded bar as its marker. */
-:root:not(.dark) .mg-selection {
-  background: linear-gradient(
-    90deg,
-    rgb(201 174 121 / 0.34) 0%,
-    rgb(201 174 121 / 0.12) 70%,
-    transparent 100%
-  );
-  box-shadow: inset 0 0 0 1px rgb(169 141 87 / 0.32);
+/* Menu rows: ivory text and pale-gold icons on the slate rail; the picked
+   row is a solid cream pill (light) or a sand-gold pill (dark). */
+nav[aria-label] :where(div.contents > button) {
+  color: rgb(248 244 235 / 0.9);
 }
-:root:not(.dark) .mg-selection::before {
-  width: 3px;
-  background: linear-gradient(180deg, #e9d9b2, #a98d57);
-  box-shadow: 0 0 6px rgb(201 174 121 / 0.55);
+nav[aria-label] :where(div.contents > button) svg {
+  color: #e9dd93;
 }
-:root.dark .mg-selection {
-  background: linear-gradient(
-    90deg,
-    rgb(201 166 98 / 0.24) 0%,
-    rgb(201 166 98 / 0.08) 70%,
-    transparent 100%
-  );
-  box-shadow: inset 0 0 0 1px rgb(201 174 121 / 0.28);
+nav[aria-label] :where(div.contents > button:hover) {
+  color: #ffffff;
 }
-:root.dark .mg-selection::before {
-  width: 3px;
-  background: linear-gradient(180deg, #f3e1b6, #c9a662);
-  box-shadow: 0 0 6px rgb(201 166 98 / 0.5);
+nav[aria-label] :where(div.contents > button[aria-current="page"]) {
+  --warn: #7d6328;
+  color: #4a596e;
+  font-weight: 500;
+}
+nav[aria-label] :where(div.contents > button[aria-current="page"]) svg {
+  color: #5b6d86;
+}
+nav[aria-label] .mg-selection {
+  background-image: none;
+  border-radius: 8px;
+  box-shadow: 0 2px 6px rgb(24 36 52 / 0.2);
+}
+nav[aria-label] .mg-selection::before {
+  content: none;
+}
+:root:not(.dark) nav[aria-label] .mg-selection {
+  background-color: #fbf9f3;
+}
+:root.dark nav[aria-label] .mg-selection {
+  background-color: #eed9ab;
+}
+:root.dark nav[aria-label] :where(div.contents > button[aria-current="page"]) {
+  color: #3d4b5e;
+}
+:root.dark nav[aria-label] :where(div.contents > button[aria-current="page"]) svg {
+  color: #4e5f78;
 }
 
 /* ------------------------------------------------------------------------- */
-/* Panels, headings, primary buttons                                          */
+/* Panels, corner flourishes, overview tiles, headings                        */
 /* ------------------------------------------------------------------------- */
 
-/* Paper cards: warm white to cream, a gold hairline across the top, a thin
-   inner frame on the big panels. */
+/* Clean ivory cards with a warm sand hairline and almost no shadow. */
 :root:not(.dark) [data-page] .glass {
-  background-image:
-    linear-gradient(
-      90deg,
-      transparent 0%,
-      rgb(201 174 121 / 0.45) 18%,
-      rgb(201 174 121 / 0.85) 50%,
-      rgb(201 174 121 / 0.45) 82%,
-      transparent 100%
-    ),
-    linear-gradient(180deg, #fefdfa 0%, #f7f2e8 100%);
-  background-size:
-    100% 1px,
-    100% 100%;
-  background-position:
-    top center,
-    top center;
-  background-repeat: no-repeat;
-  border-color: rgb(178 158 120 / 0.45);
+  background-color: #fbf9f3;
+  background-image: none;
+  border-color: #e2d9c8;
+  border-radius: 12px;
   box-shadow:
-    0 14px 34px rgb(122 101 68 / 0.1),
-    0 2px 6px rgb(122 101 68 / 0.06),
-    inset 0 1px 0 #fff;
+    0 2px 8px rgb(110 95 70 / 0.06),
+    0 1px 2px rgb(110 95 70 / 0.04);
   backdrop-filter: none;
-}
-:root:not(.dark) [data-page] section.glass {
-  outline: 1px solid rgb(201 174 121 / 0.28);
-  outline-offset: -5px;
 }
 :root.dark [data-page] .glass {
-  background-image:
-    linear-gradient(
-      90deg,
-      transparent 0%,
-      rgb(201 174 121 / 0.28) 20%,
-      rgb(201 174 121 / 0.55) 50%,
-      rgb(201 174 121 / 0.28) 80%,
-      transparent 100%
-    ),
-    linear-gradient(180deg, rgb(30 45 75 / 0.84) 0%, rgb(18 29 52 / 0.86) 100%);
-  background-size:
-    100% 1px,
-    100% 100%;
-  background-position:
-    top center,
-    top center;
-  background-repeat: no-repeat;
-  border-color: rgb(201 174 121 / 0.26);
-  box-shadow:
-    0 14px 34px rgb(2 6 16 / 0.4),
-    inset 0 1px 0 rgb(255 255 255 / 0.06);
+  background-color: rgb(40 56 77 / 0.96);
+  background-image: none;
+  border-color: rgb(166 188 216 / 0.2);
+  border-radius: 12px;
+  box-shadow: 0 4px 14px rgb(8 14 24 / 0.22);
   backdrop-filter: none;
 }
+
+/* Big panels wear four small book-corner brackets, like the profile book. */
+:root:not(.dark) [data-page] section.glass {
+  outline: none;
+  background-image: var(--brand-corners);
+  background-repeat: no-repeat;
+  background-position:
+    6px 6px,
+    right 6px top 6px,
+    left 6px bottom 6px,
+    right 6px bottom 6px;
+  background-size: 20px 20px;
+}
 :root.dark [data-page] section.glass {
-  outline: 1px solid rgb(201 174 121 / 0.16);
-  outline-offset: -5px;
+  outline: none;
+  background-image: var(--brand-corners);
+  background-repeat: no-repeat;
+  background-position:
+    6px 6px,
+    right 6px top 6px,
+    left 6px bottom 6px,
+    right 6px bottom 6px;
+  background-size: 20px 20px;
 }
 
-/* Page title in the report's gilded ink: light gold down to deep bronze. */
+/* Inner boxes: warm sand tint on light, cool slate lift on dark. */
+:root:not(.dark) [data-page] .glass-inset {
+  box-shadow: inset 0 0 0 1px rgb(178 160 126 / 0.2);
+}
+:root.dark [data-page] .glass-inset {
+  box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.05);
+}
+
+/* Account card's two stat boxes and pale-gold icons (reference 1). */
+:root:not(.dark) [data-page="overview"] dl.glass-inset {
+  background-color: #f3ede1;
+  border-radius: 10px;
+}
+:root:not(.dark) [data-page="overview"] dl.glass-inset svg {
+  color: #b39245;
+}
+:root.dark [data-page="overview"] dl.glass-inset {
+  border-radius: 10px;
+}
+:root.dark [data-page="overview"] dl.glass-inset svg {
+  color: #e9dd93;
+}
+
+/* Overview's six totals become the Paimon menu's slate-blue tiles (#647791)
+   with cream type and an inner top bevel, sitting on the cream canvas. */
+:root:not(.dark) [data-page="overview"] > div > section:not(.glass) > .glass,
+:root.dark [data-page="overview"] > div > section:not(.glass) > .glass {
+  --foreground: #f8f4eb;
+  --surface-foreground: #f8f4eb;
+  --muted: #e2e8f0;
+  --ok: #dcf2b0;
+  --err: #ffb8ad;
+  color: #f8f4eb;
+  border-radius: 8px;
+  background-image: none;
+  box-shadow:
+    inset 0 1px 0 rgb(255 255 255 / 0.2),
+    inset 0 0 0 1px rgb(79 95 119 / 0.25),
+    0 2px 5px rgb(72 88 112 / 0.16);
+}
+:root:not(.dark) [data-page="overview"] > div > section:not(.glass) > .glass {
+  --surface: #647791;
+  --border: rgb(79 95 119 / 0.55);
+  --field-border: rgb(79 95 119 / 0.55);
+  background-color: #647791;
+}
+:root.dark [data-page="overview"] > div > section:not(.glass) > .glass {
+  --surface: #465c77;
+  --muted: #d7e0ec;
+  --border: rgb(148 172 204 / 0.32);
+  --field-border: rgb(148 172 204 / 0.32);
+  background-color: #465c77;
+}
+
+/* Flat, clean headings — no metallic gradient. */
 :root:not(.dark) [data-page] h1 {
-  background-image: linear-gradient(180deg, #c6a768 0%, #8a6e3c 55%, #7a6134 100%);
-  -webkit-background-clip: text;
-  background-clip: text;
-  color: transparent;
-  letter-spacing: 0.06em;
-  filter: drop-shadow(0 1px 0 rgb(255 255 255 / 0.75));
+  background-image: none;
+  color: #6b5b47;
+  letter-spacing: 0.03em;
+  filter: none;
 }
 :root.dark [data-page] h1 {
-  background-image: linear-gradient(180deg, #f6e6bb 0%, #dcbd80 55%, #c9a662 100%);
-  -webkit-background-clip: text;
-  background-clip: text;
-  color: transparent;
-  letter-spacing: 0.06em;
-  filter: drop-shadow(0 1px 2px rgb(0 0 0 / 0.45));
+  background-image: none;
+  color: #f7f0dc;
+  letter-spacing: 0.03em;
+  filter: none;
 }
 
-/* Card titles get a small four-point star in front — the report's ornament. */
 [data-page] h2 {
   position: relative;
-  padding-left: 15px;
-  letter-spacing: 0.05em;
+  padding-left: 14px;
+  letter-spacing: 0.03em;
 }
 [data-page] h2::before {
   content: "";
   position: absolute;
   left: 0;
   top: 50%;
-  width: 10px;
-  height: 10px;
+  width: 9px;
+  height: 9px;
   translate: 0 -50%;
-  background: linear-gradient(180deg, #f0e0b4 0%, #c9ae79 55%, #a98d57 100%);
+  background: #c7a75c;
   clip-path: polygon(50% 0%, 60% 40%, 100% 50%, 60% 60%, 50% 100%, 40% 60%, 0% 50%, 40% 40%);
-  filter: drop-shadow(0 1px 1px rgb(122 101 68 / 0.3));
+}
+:root.dark [data-page] h2::before {
+  background: #e9d88c;
 }
 
-/* Primary buttons: gold leaf with ink text in the light theme. */
+/* ------------------------------------------------------------------------- */
+/* Buttons, segmented tabs (sand-gold bar), chips and popovers                */
+/* ------------------------------------------------------------------------- */
+
+/* Primary buttons: the reference's slate button (#5F6B7F), flat with a
+   whisper of top light instead of gold leaf. */
 :root:not(.dark) .button--primary {
-  --button-bg: #c9a45f;
-  --button-bg-hover: #d6b473;
-  --button-bg-pressed: #b8934e;
-  --button-fg: #33250c;
+  --button-bg: #5f6b7f;
+  --button-bg-hover: #6e7c92;
+  --button-bg-pressed: #505c70;
+  --button-fg: #fbf9f3;
   box-shadow:
-    inset 0 1px 0 rgb(255 246 220 / 0.55),
-    inset 0 0 0 1px rgb(138 110 60 / 0.35),
-    0 2px 8px rgb(122 101 68 / 0.22);
+    inset 0 1px 0 rgb(255 255 255 / 0.14),
+    0 1px 3px rgb(60 70 90 / 0.18);
 }
 :root:not(.dark) .button--primary:not(.btn-own-bg)::before {
-  background-image: linear-gradient(
-    180deg,
-    rgb(255 248 228 / 0.5) 0%,
-    rgb(255 248 228 / 0) 55%,
-    rgb(120 85 30 / 0.12) 100%
-  );
+  background-image: none;
+}
+:root.dark .button--primary {
+  --button-bg: #647791;
+  --button-bg-hover: #7487a3;
+  --button-bg-pressed: #53647d;
+  --button-fg: #fbf9f3;
+  box-shadow:
+    inset 0 1px 0 rgb(255 255 255 / 0.12),
+    0 1px 3px rgb(8 14 24 / 0.28);
+}
+:root.dark .button--primary:not(.btn-own-bg)::before {
+  background-image: none;
+}
+
+/* Secondary buttons: warm sand with taupe text (light), slate with ivory. */
+:root:not(.dark) .button--secondary:not(.btn-own-bg) {
+  --button-bg: #ece3d0;
+  --button-bg-hover: #e3d8c1;
+  --button-bg-pressed: #d9cdb4;
+  --button-fg: #5f5343;
+}
+:root.dark .button--secondary:not(.btn-own-bg) {
+  --button-bg: #3a4f69;
+  --button-bg-hover: #455c78;
+  --button-bg-pressed: #30445b;
+  --button-fg: #f2e8d0;
+}
+
+:root:not(.dark) .button--outline:not(.btn-own-bg) {
+  --button-fg: #5f5343;
+}
+:root.dark .button--outline:not(.btn-own-bg) {
+  --button-fg: #f2ece0;
+}
+
+/* Segmented control: reference 1's sand-gold track (#EED9AB) with a cream
+   picked pill (#FBF9F3). ViewToggle's bordered .mg-segments keeps its own box. */
+:root:not(.dark) .mg-segments:not(.border) {
+  background-color: #eed9ab;
+  border-radius: 999px;
+  box-shadow: inset 0 0 0 1px rgb(190 158 98 / 0.24);
+}
+:root:not(.dark) .mg-segments:not(.border) > .mg-selection {
+  background-color: #fbf9f3;
+  background-image: none;
+  border-radius: 999px;
+  box-shadow:
+    0 1px 3px rgb(146 119 93 / 0.16),
+    0 0 0 1px rgb(190 158 98 / 0.38);
+}
+:root:not(.dark) .mg-segments:not(.border) button[data-item] {
+  color: #8f7b63;
+}
+:root:not(.dark) .mg-segments:not(.border) button[data-item]:not([data-picked="true"]):hover {
+  color: #7d674e;
+}
+:root:not(.dark) .mg-segments:not(.border) button[data-picked="true"] {
+  color: #8a6e52;
+}
+
+:root.dark .mg-segments:not(.border) {
+  background-color: #1c293a;
+  border-radius: 999px;
+  box-shadow: inset 0 0 0 1px rgb(238 217 171 / 0.18);
+}
+:root.dark .mg-segments:not(.border) > .mg-selection {
+  background-color: #5b718e;
+  background-image: none;
+  border-radius: 999px;
+  box-shadow:
+    inset 0 1px 0 rgb(255 255 255 / 0.12),
+    0 0 0 1px rgb(238 217 171 / 0.24);
+}
+:root.dark .mg-segments:not(.border) button[data-item] {
+  color: #b4c0d0;
+}
+:root.dark .mg-segments:not(.border) button[data-item]:not([data-picked="true"]):hover {
+  color: #f2ece0;
+}
+:root.dark .mg-segments:not(.border) button[data-picked="true"] {
+  color: #fbf5e6;
+}
+
+/* ViewToggle's picked icon thumb: a plain sand tint, no sliding bar. */
+:root:not(.dark) .mg-segments.border > .mg-selection,
+:root.dark .mg-segments.border > .mg-selection {
+  background-image: none;
+}
+.mg-segments.border > .mg-selection::before {
+  content: none;
+}
+
+/* Popovers and menus: solid paper / slate, crisp hairline. */
+:root:not(.dark) .pop {
+  background-color: #fbf9f3;
+  border-color: #ddd2bc;
+  box-shadow: var(--pop-shadow);
+  backdrop-filter: none;
+}
+:root.dark .pop {
+  background-color: #293a50;
+  border-color: rgb(238 217 171 / 0.2);
+  box-shadow: var(--pop-shadow);
+  backdrop-filter: none;
 }
