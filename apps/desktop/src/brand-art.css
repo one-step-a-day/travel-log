@@ -2,22 +2,25 @@
 /* Copyright (c) 2026 Capybara_sea */
 
 /*
- * Travel Log brand art layer (experiment), v9: the taiji pass.
+ * Travel Log brand art layer (experiment), v10: the taiji pass, widened.
  * Light is mostly warm paper and puts dark slate on its key spots (slate
  * tiles #637890, slate primary button #5F6B7F, slate rail). Dark is mostly
- * slate and now answers with the warm counterpart on exactly those spots,
- * so each side carries a piece of the other ("你中有我，我中有你"):
+ * slate and answers with the warm counterpart on the same spots so each
+ * side carries a piece of the other ("你中有我，我中有你"):
  *   - overview tiles: cream paper #F4ECE0, sand-gold rim, slate type
  *   - primary buttons: sand gold #EED9AB, dark warm type
+ *   - secondary buttons: deep warm taupe #5B5045, cream type (v10)
  *   - segmented picked pill: sand gold #EED9AB, dark warm type
- *   - rail picked pill: already sand gold #EED9AB
+ *   - title bar: amber-dusk gradient #4A4038 -> #6F5A43 -> #9C7C50 (v10)
+ *   - side rail: cream paper gradient with slate type/icons, slate picked
+ *     pill — the inverse of light's slate rail + cream pill (v10)
  * Light keeps the v8 eyedropped values (tile #637890 / rim #7C8491 / icon
  * #F4F0EC / label #E4DCD4 on #F4ECE0, sand tabs #EED9AB, olive #B7CE82,
  * rail #577794 -> #465B74, canvas #F4ECE0). Dark ground stays the v8 slate
- * family (#354152 -> #2A3442, #404D5F cards, rail #526F8A -> #40546A,
- * #40526A -> #548CBA banner, cream #F4ECDC type). Unlayered, so it wins
- * over the theme variables and .glass rules in index.css. The user's Paimon
- * corner watermark keeps its tuned size, bleed and opacity.
+ * family (#354152 -> #2A3442, #404D5F cards, #40526A -> #548CBA replaced by
+ * the warm title bar, cream #F4ECDC type). Unlayered, so it wins over the
+ * theme variables and .glass rules in index.css. The user's Paimon corner
+ * watermark keeps its tuned size, bleed and opacity.
  */
 
 /* ------------------------------------------------------------------------- */
@@ -114,8 +117,8 @@
   --overlay: #404d5f;
   --overlay-foreground: #f4ecdc;
   --muted: #c2ccd9;
-  --default: #4c5b70;
-  --default-foreground: #f4ecdc;
+  --default: #5b5045;
+  --default-foreground: #f6ecd9;
   --field-background: #28323f;
   --field-foreground: #f4ecdc;
   --field-border: #5f7088;
@@ -249,11 +252,11 @@
 :root.dark header[data-tauri-decorum-tb] {
   position: relative;
   isolation: isolate;
-  background-color: #42556c;
-  background-image: linear-gradient(95deg, #40526a 0%, #4b6c8a 55%, #548cba 100%);
-  border-bottom-color: rgb(238 217 171 / 0.28);
-  color: #f4ecdc;
-  box-shadow: 0 2px 8px rgb(16 22 32 / 0.25);
+  background-color: #6f5a43;
+  background-image: linear-gradient(95deg, #4a4038 0%, #6f5a43 55%, #9c7c50 100%);
+  border-bottom-color: rgb(238 217 171 / 0.34);
+  color: #fbf0dc;
+  box-shadow: 0 2px 8px rgb(16 12 8 / 0.3);
   backdrop-filter: none;
 }
 :root.dark header[data-tauri-decorum-tb]::before {
@@ -378,11 +381,35 @@ nav[aria-label] {
   border-right-color: rgb(56 71 92 / 0.45);
   box-shadow: inset -1px 0 0 rgb(255 255 255 / 0.08);
 }
+/* Light: the Paimon menu's slate rail with pale-gold icons. Dark is its warm
+   counterpart (taiji): cream paper rail with slate type, slate icons and a
+   slate picked pill — the exact inverse of light's slate rail + cream pill. */
 :root.dark nav[aria-label] {
-  background-color: #4a6079;
-  background-image: linear-gradient(180deg, #526f8a 0%, #49607a 55%, #40546a 100%);
-  border-right-color: rgb(238 217 171 / 0.16);
-  box-shadow: inset -1px 0 0 rgb(255 255 255 / 0.05);
+  --foreground: #46566b;
+  --surface: rgb(255 255 255 / 0.5);
+  --surface-foreground: #46566b;
+  --surface-secondary: rgb(95 107 127 / 0.12);
+  --muted: rgb(70 86 107 / 0.72);
+  --default: rgb(95 107 127 / 0.14);
+  --default-foreground: #46566b;
+  --border: rgb(95 107 127 / 0.24);
+  --separator: rgb(95 107 127 / 0.18);
+  --accent: #637890;
+  --accent-hover: #7187a1;
+  --accent-active: #556880;
+  --accent-foreground: #fbf7f0;
+  --accent-soft: rgb(99 120 144 / 0.16);
+  --accent-soft-foreground: #3b4a5e;
+  --accent-text: #4a6484;
+  --ok: #4f7a30;
+  --warn: #8e6824;
+  --err: #b0473d;
+  --info: #4f7099;
+  --knob-off: #8b8375;
+  background-color: #ece2d0;
+  background-image: linear-gradient(180deg, #f6efe3 0%, #ece2d0 55%, #e0d3bc 100%);
+  border-right-color: rgb(160 138 104 / 0.5);
+  box-shadow: inset -1px 0 0 rgb(255 255 255 / 0.5);
 }
 nav[aria-label]::before {
   content: "";
@@ -395,6 +422,10 @@ nav[aria-label]::before {
   -webkit-mask-image: linear-gradient(180deg, transparent 55%, black 100%);
   mask-image: linear-gradient(180deg, transparent 55%, black 100%);
 }
+/* The star dust is tuned for a dark rail; hide it on dark's cream rail. */
+:root.dark nav[aria-label]::before {
+  opacity: 0;
+}
 :root:not(.dark) nav[aria-label] > *,
 :root.dark nav[aria-label] > * {
   position: relative;
@@ -402,7 +433,9 @@ nav[aria-label]::before {
 }
 
 /* Menu rows: ivory text and pale-gold icons on the slate rail; the picked
-   row is a solid cream pill (light) or a sand-gold pill (dark). */
+   row is a solid cream pill (light). Dark flips it: slate rows with slate
+   icons and a cream outline on hover, the picked row a slate pill with
+   cream text — mirror of light. */
 nav[aria-label] :where(div.contents > button) {
   color: rgb(248 244 235 / 0.9);
 }
@@ -432,13 +465,25 @@ nav[aria-label] .mg-selection::before {
   background-color: #f8f4e8;
 }
 :root.dark nav[aria-label] .mg-selection {
-  background-color: #eed9ab;
+  background-color: #637890;
+  box-shadow:
+    0 2px 8px rgb(80 62 36 / 0.28),
+    inset 0 1px 0 rgb(255 255 255 / 0.16);
+}
+:root.dark nav[aria-label] :where(div.contents > button) {
+  color: #46566b;
+}
+:root.dark nav[aria-label] :where(div.contents > button) svg {
+  color: #637890;
+}
+:root.dark nav[aria-label] :where(div.contents > button:hover) {
+  color: #2c3b4d;
 }
 :root.dark nav[aria-label] :where(div.contents > button[aria-current="page"]) {
-  color: #3d4b5e;
+  color: #f8f4e8;
 }
 :root.dark nav[aria-label] :where(div.contents > button[aria-current="page"]) svg {
-  color: #4e5f78;
+  color: #f4f0ec;
 }
 
 /* ------------------------------------------------------------------------- */
@@ -620,7 +665,9 @@ nav[aria-label] .mg-selection::before {
   background-image: none;
 }
 
-/* Secondary buttons: warm sand with taupe text (light), slate with ivory. */
+/* Secondary buttons: warm sand with taupe text (light); dark answers with a
+   deeper warm taupe and cream text — the warm counterpart of light's slate
+   accents, sitting one step below the sand-gold primary. */
 :root:not(.dark) .button--secondary:not(.btn-own-bg) {
   --button-bg: #ece3d0;
   --button-bg-hover: #e3d8c1;
@@ -628,10 +675,10 @@ nav[aria-label] .mg-selection::before {
   --button-fg: #5f5343;
 }
 :root.dark .button--secondary:not(.btn-own-bg) {
-  --button-bg: #4c5b70;
-  --button-bg-hover: #586880;
-  --button-bg-pressed: #404e61;
-  --button-fg: #f4ecdc;
+  --button-bg: #5b5045;
+  --button-bg-hover: #695c4e;
+  --button-bg-pressed: #4d4439;
+  --button-fg: #f6ecd9;
 }
 
 :root:not(.dark) .button--outline:not(.btn-own-bg) {
@@ -639,6 +686,10 @@ nav[aria-label] .mg-selection::before {
 }
 :root.dark .button--outline:not(.btn-own-bg) {
   --button-fg: #f4ecdc;
+}
+/* Outline buttons: dark borrows the warm hairline for their rim. */
+:root.dark .button--outline:not(.btn-own-bg)::before {
+  border-color: rgb(238 217 171 / 0.3);
 }
 
 /* Segmented control: reference 1's sand-gold track (#EED9AB) with a cream
