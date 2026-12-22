@@ -2,9 +2,9 @@
 // Copyright (c) 2026 Capybara_sea
 
 import iconUrl from "@logo/icon.png?url"
-import { Gem, type LucideIcon, Sword } from "lucide-react"
 import { Activity, type ReactNode, useEffect, useLayoutEffect, useRef, useState } from "react"
 import navAboutIcon from "@/assets/brand/nav/nav_about.png?url"
+import navArtifactsIcon from "@/assets/brand/nav/nav_artifacts.png?url"
 import navBagstatIcon from "@/assets/brand/nav/nav_bagstat.png?url"
 import navCharactersIcon from "@/assets/brand/nav/nav_characters.png?url"
 import navCollectionIcon from "@/assets/brand/nav/nav_collection.png?url"
@@ -14,6 +14,7 @@ import navMaterialsIcon from "@/assets/brand/nav/nav_materials.png?url"
 import navOverviewIcon from "@/assets/brand/nav/nav_overview.png?url"
 import navPlannerIcon from "@/assets/brand/nav/nav_planner.png?url"
 import navSettingsIcon from "@/assets/brand/nav/nav_settings.png?url"
+import navWeaponsIcon from "@/assets/brand/nav/nav_weapons.png?url"
 import navWishesIcon from "@/assets/brand/nav/nav_wishes.png?url"
 import { RollReset } from "@/components/RollingNumber"
 import { Tag } from "@/components/Tag"
@@ -33,11 +34,14 @@ import { useUpdateStore } from "@/stores/updateStore"
 import { PAGES } from "./route"
 import { SidePanel } from "./SidePanel"
 
-// Official menu glyphs extracted from the Paimon menu screenshot, tinted by CSS mask.
-const NAV_BRAND_ICONS: Partial<Record<PageKey, string>> = {
+// Official menu glyphs extracted from the Paimon menu screenshot and the weapon /
+// artifact badges, tinted by CSS mask. All 13 items now share the same icon style.
+const NAV_BRAND_ICONS: Record<PageKey, string> = {
   home: navHomeIcon,
   overview: navOverviewIcon,
   characters: navCharactersIcon,
+  weapons: navWeaponsIcon,
+  artifacts: navArtifactsIcon,
   materials: navMaterialsIcon,
   bagstat: navBagstatIcon,
   collection: navCollectionIcon,
@@ -46,12 +50,6 @@ const NAV_BRAND_ICONS: Partial<Record<PageKey, string>> = {
   gear: navGearIcon,
   settings: navSettingsIcon,
   about: navAboutIcon,
-}
-
-// Pages with no matching glyph in the reference screenshot keep their lucide icons.
-const NAV_LUCIDE_ICONS: Partial<Record<PageKey, LucideIcon>> = {
-  weapons: Sword,
-  artifacts: Gem,
 }
 
 /** How many pages stay mounted: the current one and the last ones visited. */
@@ -185,7 +183,6 @@ function SideMenu({ page }: { page: PageKey }) {
       {PAGES.map((p, i) => {
         const active = p.key === page
         const brandIcon = NAV_BRAND_ICONS[p.key]
-        const LucideFallback = NAV_LUCIDE_ICONS[p.key]
         return (
           <div key={p.key} className="contents">
             {p.group && p.group !== PAGES[i - 1]?.group && (
@@ -209,15 +206,11 @@ function SideMenu({ page }: { page: PageKey }) {
                   : "text-muted hover:bg-default/60 hover:text-foreground",
               )}
             >
-              {brandIcon ? (
-                <span
-                  className="brand-nav-icon"
-                  style={{ WebkitMaskImage: `url(${brandIcon})`, maskImage: `url(${brandIcon})` }}
-                  aria-hidden
-                />
-              ) : (
-                LucideFallback && <LucideFallback size={17} aria-hidden />
-              )}
+              <span
+                className="brand-nav-icon"
+                style={{ WebkitMaskImage: `url(${brandIcon})`, maskImage: `url(${brandIcon})` }}
+                aria-hidden
+              />
               {p.label}
               {p.tag && (
                 <Tag small tone="warn" className="ml-auto">
