@@ -4,7 +4,7 @@
 /*
  * Travel Log brand art layer (experiment), v11: taiji, title bar fix.
  * v10's amber-dusk brown gradient title bar read muddy next to the cream
- * rail and slate canvas ("这里的颜色怎么回事"), so dark's title bar is now
+ * rail and slate canvas, so dark's title bar is now
  * cream paper like the rail and the light theme's title bar, with the light
  * theme's taupe glyphs and gold hairline. Everything else from v9/v10 holds:
  *   - overview tiles: cream paper #F4ECE0, sand-gold rim, slate type
@@ -186,7 +186,7 @@
   background-attachment: fixed;
 }
 
-/* Paimon's official emote ("哼哼~") — oversized watermark bleeding off the
+/* Paimon's official emote — oversized watermark bleeding off the
    lower right corner, at the strength tuned with the user. */
 :root:not(.dark) body::before {
   inset: 0;
@@ -585,8 +585,8 @@ nav[aria-label] :where(div.contents > button[aria-current="page"]) .brand-nav-ic
 }
 
 /* Overview's six totals: the taiji pair.
-   Light: the Paimon menu tile, eyedropped from the user's 冒险之证 close-up
-   ("到达这样的效果就行"): fill #637890, lighter 1px rim #7C8491, cream
+   Light: the Paimon menu tile, eyedropped from the user's Adventurer's
+   Handbook close-up: fill #637890, lighter 1px rim #7C8491, cream
    icon/number #F4F0EC, label #E4DCD4, on cream #EFEBE2.
    Dark: the same tile flipped to warm cream paper #F4ECE0 with a sand-gold
    rim, slate type #2F3C4C and taupe labels #7A6852 — the dark theme's own
