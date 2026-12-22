@@ -13,8 +13,14 @@ import { LabeledSelect, type SelectOption } from "@/components/LabeledSelect"
 import { NoteTip } from "@/components/NoteTip"
 import { Notice } from "@/components/Notice"
 import { SearchBox } from "@/components/SearchBox"
+import type { Account } from "@/domain/account"
 import { type BagStatGrouping, UNSORTED } from "@/domain/bagstat"
 import { MATERIAL_TABS, type MaterialTab } from "@/domain/names"
+import { buildBuckets } from "@/domain/trend"
+import { useMaterialHistory } from "@/features/materials/history"
+import { ItemTrend } from "@/features/materials/ItemTrend"
+import { MaterialCard } from "@/features/materials/MaterialCard"
+import { type MaterialRow, materialRow } from "@/features/materials/order"
 import { text } from "@/i18n"
 import { getSnapshotExport, type Snapshot } from "@/lib/backend"
 import { exportBagstatReport, installedFonts } from "@/lib/backend/report"
@@ -22,8 +28,11 @@ import { deleteSnapshots, setSnapshotKeepDays, snapshotKeepDays } from "@/lib/ba
 import { revealFile } from "@/lib/backend/wishes"
 import { formatDate, formatDateTime, formatNumber } from "@/lib/format"
 import { useBatches } from "@/lib/useBatches"
+import { useListGlide } from "@/lib/useListGlide"
+import { useNow } from "@/lib/useNow"
 import { useAccountStore } from "@/stores/accountStore"
 import { useIconStore } from "@/stores/iconStore"
+import { usePinnedMaterialsStore } from "@/stores/pinnedMaterialsStore"
 import { useSnapshotStore } from "@/stores/snapshotStore"
 import { BagStatCard } from "./BagStatCard"
 import {
@@ -54,10 +63,14 @@ import { spanOptions } from "./spanRows"
 
 /** No snapshots of the account yet; a stable empty list. */
 const NONE: never[] = []
+const NO_PINS: readonly string[] = []
+/** The days a pinned card's small line covers. */
+const SPARK_DAYS = 30
 
 const t = text.bagstat
 /** Cards already drawn are skipped when the filters change: their rows stay the same. */
 const Card = memo(BagStatCard)
+const PinnedCard = memo(MaterialCard)
 
 /** A specialty's region name, or undefined for other sections. */
 function regionName(region: string | undefined): string | undefined {
@@ -126,6 +139,33 @@ export function BagStatPage() {
     [endAccount, startAccount, onlyChanged],
   )
   const totals = useMemo(() => (rows ? bagstatTotals(rows) : undefined), [rows])
+
+  // The same per-UID follow list the materials page keeps, so pins carry over both ways.
+  const uid = end?.uid ?? null
+  const pinEntry = usePinnedMaterialsStore(s => (uid === null ? undefined : s.byUid[uid]))
+  useEffect(() => {
+    if (uid !== null) void usePinnedMaterialsStore.getState().load(uid)
+  }, [uid])
+  const pinKeys = pinEntry?.status === "ready" ? pinEntry.keys : NO_PINS
+  const pins = useMemo(
+    () => (uid === null || pinEntry?.status !== "ready" ? null : new Set(pinKeys)),
+    [uid, pinEntry?.status, pinKeys],
+  )
+  const onPin = useCallback(
+    (key: string) => {
+      if (uid !== null) usePinnedMaterialsStore.getState().toggle(uid, key)
+    },
+    [uid],
+  )
+  const [opened, setOpened] = useState<{ key: string; open: boolean }>()
+  const onOpen = useCallback((key: string) => setOpened({ key, open: true }), [])
+  const onCloseTrend = useCallback(() => {
+    setOpened(before => before && { ...before, open: false })
+  }, [])
+  const openedRow: MaterialRow | undefined = useMemo(() => {
+    if (!opened || !endAccount) return undefined
+    return materialRow(opened.key, endAccount, startAccount ?? null)
+  }, [opened, endAccount, startAccount])
 
   const [writing, setWriting] = useState(false)
   const [written, setWritten] = useState<{
@@ -288,7 +328,7 @@ export function BagStatPage() {
   }
 
   return (
-    <div className="flex flex-col gap-4.5 p-6">
+    <div className="flex min-h-full flex-col gap-4.5 p-6">
       <div className="flex flex-wrap items-baseline justify-between gap-3">
         <div className="flex flex-col">
           <h1 className="font-semibold text-[20px] leading-[1.3]">{t.title}</h1>
@@ -434,6 +474,12 @@ export function BagStatPage() {
         />
       )}
       {failed && <Notice tone="err" detail={t.generateFailed} />}
+      {pinEntry?.status === "failed" && (
+        <Notice tone="err" title={text.materials.pinsFailed} detail={pinEntry.error ?? undefined} />
+      )}
+      {pinEntry?.saveError && (
+        <Notice tone="err" title={text.materials.pinsSaveFailed} detail={pinEntry.saveError} />
+      )}
       {rows && rows.length > 0 && (
         <Toolbar
           action={
@@ -497,8 +543,26 @@ export function BagStatPage() {
         (rows.length === 0 ? (
           <EmptyState>{t.empty}</EmptyState>
         ) : (
-          <Tabbed rows={rows} onlyChanged={onlyChanged} />
+          <Tabbed rows={rows} onlyChanged={onlyChanged} pins={pins} onOpen={onOpen} onPin={onPin} />
         ))}
+      {endAccount && pinKeys.length > 0 && (
+        <PinnedFrame shown={pinKeys.join()}>
+          <Pinned
+            keys={pinKeys}
+            endAccount={endAccount}
+            startAccount={startAccount ?? null}
+            onOpen={onOpen}
+            onPin={onPin}
+          />
+        </PinnedFrame>
+      )}
+      <ItemTrend
+        row={openedRow}
+        isOpen={opened?.open === true && openedRow !== undefined}
+        onClose={onCloseTrend}
+        pinned={pins && openedRow ? pins.has(openedRow.key) : null}
+        onPin={onPin}
+      />
       <ConfirmDelete
         open={pending !== null}
         title={t.keepTitle}
@@ -625,7 +689,15 @@ function Toolbar({ action }: { action?: ReactNode }) {
 }
 
 /** The chips of the chosen classification, then the chosen block's rows. */
-function Tabbed({ rows, onlyChanged }: { rows: readonly BagStatRow[]; onlyChanged: boolean }) {
+type TabbedProps = {
+  rows: readonly BagStatRow[]
+  onlyChanged: boolean
+  pins: ReadonlySet<string> | null
+  onOpen: (key: string) => void
+  onPin: (key: string) => void
+}
+
+function Tabbed({ rows, onlyChanged, pins, onOpen, onPin }: TabbedProps) {
   const query = useAccountStore(s => s.bagstatQuery)
   const chosen = useAccountStore(s => s.bagstatGroup)
   // Counted with the chip left out: a chip shows what pressing it would
@@ -648,8 +720,77 @@ function Tabbed({ rows, onlyChanged }: { rows: readonly BagStatRow[]; onlyChange
         grouping="tabs"
         resetOn={[onlyChanged, query, chosen]}
         showDelta={onlyChanged}
+        pins={pins}
+        onOpen={onOpen}
+        onPin={onPin}
       />
     </>
+  )
+}
+
+/**
+ * Keeps the followed items at the bottom of the window, over the lists as
+ * they scroll, sliding as their count changes, as on the materials page.
+ */
+function PinnedFrame({ shown, children }: { shown: string; children: ReactNode }) {
+  const frame = useListGlide<HTMLDivElement>(shown)
+  return (
+    <div ref={frame} className="sticky bottom-3 z-10 mt-auto">
+      {children}
+    </div>
+  )
+}
+
+type PinnedProps = {
+  keys: readonly string[]
+  endAccount: Account
+  startAccount: Account | null
+  onOpen: (key: string) => void
+  onPin: (key: string) => void
+}
+
+/** The followed items, whatever chip and search are set, each with its 30-day line. */
+function Pinned({ keys, endAccount, startAccount, onOpen, onPin }: PinnedProps) {
+  const mt = text.materials
+  const history = useMaterialHistory(keys)
+  const now = useNow()
+  const trends = useMemo(() => {
+    if (history.status !== "ready") return undefined
+    return new Map(
+      [...history.points].map(([key, points]) => [
+        key,
+        buildBuckets(points, "day", SPARK_DAYS, now),
+      ]),
+    )
+  }, [history, now])
+  const rows = useMemo(
+    () => keys.map(key => materialRow(key, endAccount, startAccount)),
+    [keys, endAccount, startAccount],
+  )
+  return (
+    <section
+      data-glide
+      aria-label={mt.pinned}
+      className="glass relative flex flex-col gap-2 rounded-[16px] border border-border bg-(--overlay-glass,var(--overlay)) p-3 shadow-(--pop-shadow)"
+    >
+      <div className="flex items-baseline gap-2">
+        <h2 className="font-semibold text-[16px]">{mt.pinned}</h2>
+        <span className="text-[12px] text-muted tabular">
+          {mt.kinds(formatNumber(keys.length))}
+        </span>
+      </div>
+      <ul className="-m-1 grid max-h-[290px] grid-cols-[repeat(auto-fill,minmax(220px,1fr))] gap-2 overflow-y-auto overscroll-contain p-1 transition-[max-height] duration-450 ease-(--mg-ease-resize) motion-reduce:transition-none [@media(max-height:899px)]:max-h-[144px]">
+        {rows.map(row => (
+          <PinnedCard
+            key={row.key}
+            row={row}
+            onOpen={onOpen}
+            onPin={onPin}
+            trend={trends?.get(row.key)}
+          />
+        ))}
+      </ul>
+    </section>
   )
 }
 
@@ -686,12 +827,18 @@ function Groups({
   grouping,
   resetOn,
   showDelta,
+  pins,
+  onOpen,
+  onPin,
 }: {
   groups: readonly BagStatGroup[]
   grouping: BagStatGrouping
   resetOn: readonly unknown[]
   /** Whether a card draws its change; the page passes its own checkbox down. */
   showDelta: boolean
+  pins: ReadonlySet<string> | null
+  onOpen: (key: string) => void
+  onPin: (key: string) => void
 }) {
   const flat = useMemo(() => groups.flatMap(group => group.rows), [groups])
   // `visible` holds the rows drawn so far; `more` says another batch waits. As the artifact cards do,
@@ -716,7 +863,14 @@ function Groups({
             </div>
             <ul className="grid grid-cols-[repeat(auto-fill,minmax(200px,1fr))] gap-2.5">
               {rows.map(row => (
-                <Card key={row.key} row={row} showDelta={showDelta} />
+                <Card
+                  key={row.key}
+                  row={row}
+                  showDelta={showDelta}
+                  pinned={pins?.has(row.key) ?? null}
+                  onOpen={onOpen}
+                  onPin={onPin}
+                />
               ))}
             </ul>
           </section>

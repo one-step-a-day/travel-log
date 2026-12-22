@@ -1,9 +1,13 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Capybara_sea
 
+import { renderToStaticMarkup } from "react-dom/server"
 import { describe, expect, it } from "vitest"
+import { UNSORTED } from "@/domain/bagstat"
 import { text } from "@/i18n"
+import { BagStatCard } from "./BagStatCard"
 import { fontOptions } from "./BagStatPage"
+import type { BagStatRow } from "./compare"
 import { MOST_USED_FONT, resolveFont, SYSTEM_FONT } from "./fontUsage"
 import { spanOptions } from "./spanRows"
 
@@ -108,5 +112,48 @@ describe("the most-used font", () => {
   it("leaves concrete choices as they are", () => {
     expect(resolveFont("Arial", { Consolas: 5 }, ["Arial"])).toBe("Arial")
     expect(resolveFont(SYSTEM_FONT, { Arial: 5 }, ["Arial"])).toBe(SYSTEM_FONT)
+  })
+})
+
+describe("the bag statistics card", () => {
+  const row: BagStatRow = {
+    key: "TestItem",
+    name: "Test item",
+    rarity: 4,
+    section: UNSORTED,
+    tab: "develop",
+    start: 10,
+    end: 20,
+    delta: 10,
+  }
+  const noop = () => {}
+
+  it("opens the item's history trend from its card button", () => {
+    const html = renderToStaticMarkup(
+      <BagStatCard row={row} showDelta pinned={false} onOpen={noop} onPin={noop} />,
+    )
+    expect(html).toContain('aria-haspopup="dialog"')
+    expect(html).toContain("Test item")
+    expect(html).toContain("20")
+    expect(html).toContain("+10")
+  })
+
+  it("shows its pin state, and omits the pin when no UID keeps one", () => {
+    const pinnedHtml = renderToStaticMarkup(
+      <BagStatCard row={row} showDelta={false} pinned onOpen={noop} onPin={noop} />,
+    )
+    expect(pinnedHtml).toContain('aria-pressed="true"')
+    expect(pinnedHtml).toContain(`aria-label="${text.materials.unpin}"`)
+
+    const unpinnedHtml = renderToStaticMarkup(
+      <BagStatCard row={row} showDelta={false} pinned={false} onOpen={noop} onPin={noop} />,
+    )
+    expect(unpinnedHtml).toContain('aria-pressed="false"')
+    expect(unpinnedHtml).toContain(`aria-label="${text.materials.pin}"`)
+
+    const noPinHtml = renderToStaticMarkup(
+      <BagStatCard row={row} showDelta={false} pinned={null} onOpen={noop} onPin={noop} />,
+    )
+    expect(noPinHtml).not.toContain("aria-pressed")
   })
 })
