@@ -485,6 +485,34 @@ nav[aria-label] .mg-selection::before {
   color: #f4f0ec;
 }
 
+/* Official menu glyphs: solid silhouettes rendered through a CSS mask so the
+   same slate-rail / cream-rail / picked-pill colors apply as to the line icons. */
+nav[aria-label] .brand-nav-icon {
+  display: inline-block;
+  flex: none;
+  width: 18px;
+  height: 18px;
+  background-color: currentcolor;
+  -webkit-mask-repeat: no-repeat;
+  mask-repeat: no-repeat;
+  -webkit-mask-position: center;
+  mask-position: center;
+  -webkit-mask-size: contain;
+  mask-size: contain;
+}
+nav[aria-label] :where(div.contents > button) .brand-nav-icon {
+  color: #e9dd93;
+}
+nav[aria-label] :where(div.contents > button[aria-current="page"]) .brand-nav-icon {
+  color: #5b6d86;
+}
+:root.dark nav[aria-label] :where(div.contents > button) .brand-nav-icon {
+  color: #637890;
+}
+:root.dark nav[aria-label] :where(div.contents > button[aria-current="page"]) .brand-nav-icon {
+  color: #f4f0ec;
+}
+
 /* ------------------------------------------------------------------------- */
 /* Panels, corner flourishes, overview tiles, headings                        */
 /* ------------------------------------------------------------------------- */
