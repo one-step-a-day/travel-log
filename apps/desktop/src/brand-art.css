@@ -2,22 +2,19 @@
 /* Copyright (c) 2026 Capybara_sea */
 
 /*
- * Travel Log brand art layer (experiment), v7: exact sampled tones from the
- * official menu screenshots the user supplied (eyedropper values, no
- * re-interpretation):
- *   - Paimon main menu tile grid (the user's own crop): slate tile fill
- *     #546078 on cream canvas #F4ECE0, cream icon #F4ECDC, label #D4CCC4,
- *     tile rim #606C80 / #68707C.
- *   - Same page's rail: #577794 -> #546883 -> #465B74 with pale-gold icons
- *     #E9DD93; banner blues #325AA2 / #356BCF.
- *   - PC profile book: ivory paper #F4EFE4 / #F8F4EB, sand-gold tab bar
- *     #EED9AB with cream picked pill #F8F4E8 and taupe type #90745C /
- *     #907C5C, muted #D8C4A8, slate button #5F6B7F, olive bar #B7CE82,
- *     starry banner #424D5E -> #4B6D89 -> #5B9DCA.
- * Light mode is that palette verbatim. Dark mode is built on the same slate
- * family (hue ~216, low saturation: #2A3341 ground, #3A4556 cards, #546078
- * tiles) with the same cream #F4ECDC type and #EED9AB / #E9DD93 accents, and
- * the starry banner colours on the title bar. Unlayered, so it wins over the
+ * Travel Log brand art layer (experiment), v8: the "target tile" pass.
+ * The user sent a close-up of the Paimon menu's 冒险之证 tile and said
+ * "到达这样的效果就行", so the tile look is now eyedropped from that shot:
+ *   fill #637890, lighter 1px rim #7C8491, cream icon #F4F0EC, label #E4DCD4,
+ *   on cream #EFEBE2.
+ * Other eyedropped values kept from v7: sand-gold tab bar #EED9AB with cream
+ * picked pill #F8F4E8 and taupe type #90745C / #907C5C, slate button #5F6B7F,
+ * olive bar #B7CE82, rail #577794 -> #546883 -> #465B74, pale-gold icons
+ * #E9DD93, cream canvas #F4ECE0, starry banner #424D5E -> #4B6D89 -> #5B9DCA.
+ * Dark mode steps the same slate family up a notch towards the tile's slate
+ * (#637890): #354152 -> #2A3442 ground, #404D5F cards, #637890 tiles and
+ * primary buttons, rail #526F8A -> #40546A, banner-blue title bar, cream
+ * #F4ECDC type and #EED9AB / #E9DD93 accents. Unlayered, so it wins over the
  * theme variables and .glass rules in index.css. The user's Paimon corner
  * watermark keeps its tuned size, bleed and opacity.
  */
@@ -30,8 +27,8 @@
   --brand-paimon: url("./assets/brand/paimon-brand.png");
   --brand-stars: url("./assets/brand/pattern-stars.svg");
   --brand-sand: #eed9ab;
-  --brand-slate: #546078;
-  --brand-cream: #f4ecdc;
+  --brand-slate: #637890;
+  --brand-cream: #f4f0ec;
   --brand-slate-btn: #5f6b7f;
   --brand-gold-pale: #e9dd93;
   --brand-taupe: #92775d;
@@ -103,31 +100,30 @@
     url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='20' height='20' viewBox='0 0 20 20' fill='none'%3E%3Cg transform='rotate(180 10 10)'%3E%3Cpath d='M2.5 17.5V7.5a5 5 0 0 1 5-5h10' stroke='%23d8c298' stroke-width='1.4' stroke-linecap='round'/%3E%3Cpath d='M5.5 14V8.5a3 3 0 0 1 3-3H14' stroke='%23d8c298' stroke-opacity='.65'/%3E%3Cpath d='M5 3.4 6.6 5 5 6.6 3.4 5Z' fill='%23d8c298'/%3E%3C/g%3E%3C/svg%3E");
 }
 
-/* Dark: the same dusty slate family (hue ~216, saturation ~18%) stepped down
-   into night: #2A3341 ground, #3A4556 cards, #546078 tiles, cream type. */
+/* Dark: the tile's slate family lifted a notch towards #637890. */
 :root.dark,
 :root :where(.dark) {
-  --background: #2a3341;
+  --background: #313c4c;
   --foreground: #f4ecdc;
-  --surface: #3a4556;
+  --surface: #404d5f;
   --surface-foreground: #f4ecdc;
   --surface-secondary: rgb(244 236 220 / 0.07);
-  --surface-tertiary: #455163;
-  --surface-hover: #414d60;
-  --overlay: #3a4556;
+  --surface-tertiary: #4b5a6e;
+  --surface-hover: #485669;
+  --overlay: #404d5f;
   --overlay-foreground: #f4ecdc;
-  --muted: #b9c2d0;
-  --default: #465468;
+  --muted: #c2ccd9;
+  --default: #4c5b70;
   --default-foreground: #f4ecdc;
-  --field-background: #232b37;
+  --field-background: #28323f;
   --field-foreground: #f4ecdc;
-  --field-border: #55647c;
-  --border: rgb(216 228 242 / 0.16);
-  --separator: rgb(216 228 242 / 0.1);
-  --segment: #546078;
-  --accent: #546078;
-  --accent-hover: #62708a;
-  --accent-active: #47536a;
+  --field-border: #5f7088;
+  --border: rgb(224 235 248 / 0.17);
+  --separator: rgb(224 235 248 / 0.1);
+  --segment: #637890;
+  --accent: #637890;
+  --accent-hover: #7187a1;
+  --accent-active: #556880;
   --accent-soft: rgb(233 221 147 / 0.14);
   --accent-soft-foreground: #f2e5c8;
   --accent-foreground: #f4ecdc;
@@ -150,18 +146,18 @@
   --gold-bg: rgb(233 221 147 / 0.14);
   --c-mora: #e8c77a;
   --c-primo: #8ec5ee;
-  --overlay-glass: #3a4556;
-  --scrollbar-thumb: rgb(216 228 242 / 0.24);
-  --scrollbar-thumb-hover: rgb(216 228 242 / 0.42);
+  --overlay-glass: #404d5f;
+  --scrollbar-thumb: rgb(224 235 248 / 0.26);
+  --scrollbar-thumb-hover: rgb(224 235 248 / 0.44);
   --glow-a: rgb(91 157 202 / 0.18);
-  --glow-b: rgb(84 96 120 / 0.3);
+  --glow-b: rgb(99 120 144 / 0.3);
   --pop-shadow: 0 14px 34px rgb(16 22 32 / 0.45);
   --drag-shadow: 0 18px 40px rgb(16 22 32 / 0.5);
   --seg-shadow: 0 1px 3px rgb(16 22 32 / 0.35);
   --shadow: 0 2px 6px rgb(16 22 32 / 0.24);
   --glass-shadow: 0 4px 14px rgb(16 22 32 / 0.22);
   --glass-inset: inset 0 0 0 1px rgb(244 236 220 / 0.05);
-  --overlay-shadow: 0 0 0 1px #55647c inset, 0 8px 24px rgb(16 22 32 / 0.45);
+  --overlay-shadow: 0 0 0 1px #5f7088 inset, 0 8px 24px rgb(16 22 32 / 0.45);
   --brand-corners:
     url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='20' height='20' viewBox='0 0 20 20' fill='none'%3E%3Cpath d='M2.5 17.5V7.5a5 5 0 0 1 5-5h10' stroke='%23eed9ab' stroke-opacity='.5' stroke-width='1.4' stroke-linecap='round'/%3E%3Cpath d='M5.5 14V8.5a3 3 0 0 1 3-3H14' stroke='%23eed9ab' stroke-opacity='.32'/%3E%3Cpath d='M5 3.4 6.6 5 5 6.6 3.4 5Z' fill='%23eed9ab' fill-opacity='.5'/%3E%3C/svg%3E"),
     url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='20' height='20' viewBox='0 0 20 20' fill='none'%3E%3Cg transform='rotate(90 10 10)'%3E%3Cpath d='M2.5 17.5V7.5a5 5 0 0 1 5-5h10' stroke='%23eed9ab' stroke-opacity='.5' stroke-width='1.4' stroke-linecap='round'/%3E%3Cpath d='M5.5 14V8.5a3 3 0 0 1 3-3H14' stroke='%23eed9ab' stroke-opacity='.32'/%3E%3Cpath d='M5 3.4 6.6 5 5 6.6 3.4 5Z' fill='%23eed9ab' fill-opacity='.5'/%3E%3C/g%3E%3C/svg%3E"),
@@ -179,11 +175,11 @@
   background-attachment: fixed;
 }
 :root.dark body {
-  background-color: #2a3341;
+  background-color: #313c4c;
   background-image:
     radial-gradient(1100px 600px at 82% -10%, rgb(91 157 202 / 0.16) 0%, transparent 68%),
-    radial-gradient(900px 620px at 8% 105%, rgb(84 96 120 / 0.3) 0%, transparent 70%),
-    linear-gradient(180deg, #303b4b 0%, #262e3a 100%);
+    radial-gradient(900px 620px at 8% 105%, rgb(99 120 144 / 0.3) 0%, transparent 70%),
+    linear-gradient(180deg, #354152 0%, #2a3442 100%);
   background-attachment: fixed;
 }
 
@@ -252,8 +248,8 @@
 :root.dark header[data-tauri-decorum-tb] {
   position: relative;
   isolation: isolate;
-  background-color: #3c4959;
-  background-image: linear-gradient(95deg, #3c4959 0%, #46627d 55%, #4f86b1 100%);
+  background-color: #42556c;
+  background-image: linear-gradient(95deg, #40526a 0%, #4b6c8a 55%, #548cba 100%);
   border-bottom-color: rgb(238 217 171 / 0.28);
   color: #f4ecdc;
   box-shadow: 0 2px 8px rgb(16 22 32 / 0.25);
@@ -382,8 +378,8 @@ nav[aria-label] {
   box-shadow: inset -1px 0 0 rgb(255 255 255 / 0.08);
 }
 :root.dark nav[aria-label] {
-  background-color: #465a70;
-  background-image: linear-gradient(180deg, #4d6881 0%, #465a70 55%, #3d4f64 100%);
+  background-color: #4a6079;
+  background-image: linear-gradient(180deg, #526f8a 0%, #49607a 55%, #40546a 100%);
   border-right-color: rgb(238 217 171 / 0.16);
   box-shadow: inset -1px 0 0 rgb(255 255 255 / 0.05);
 }
@@ -460,9 +456,9 @@ nav[aria-label] .mg-selection::before {
   backdrop-filter: none;
 }
 :root.dark [data-page] .glass {
-  background-color: rgb(58 69 86 / 0.97);
+  background-color: rgb(64 77 95 / 0.97);
   background-image: none;
-  border-color: rgb(216 228 242 / 0.16);
+  border-color: rgb(224 235 248 / 0.17);
   border-radius: 12px;
   box-shadow: 0 4px 14px rgb(16 22 32 / 0.22);
   backdrop-filter: none;
@@ -515,35 +511,34 @@ nav[aria-label] .mg-selection::before {
   color: #e9dd93;
 }
 
-/* Overview's six totals become the Paimon menu's slate tiles, eyedropped
-   from the user's tile-grid crop: fill #546078 on canvas #F4ECE0, cream
-   icon #F4ECDC, soft cream label #D4CCC4, rim #606C80 / #68707C. */
+/* Overview's six totals become the Paimon menu tile, eyedropped from the
+   user's 冒险之证 close-up ("到达这样的效果就行"): fill #637890, lighter 1px
+   rim #7C8491, cream icon/number #F4F0EC, label #E4DCD4, on cream #EFEBE2. */
 :root:not(.dark) [data-page="overview"] > div > section:not(.glass) > .glass,
 :root.dark [data-page="overview"] > div > section:not(.glass) > .glass {
-  --foreground: #f4ecdc;
-  --surface-foreground: #f4ecdc;
-  --muted: #d4ccc4;
+  --foreground: #f4f0ec;
+  --surface-foreground: #f4f0ec;
+  --muted: #e4dcd4;
   --ok: #dcf2b0;
   --err: #ffb8ad;
-  color: #f4ecdc;
-  border-radius: 8px;
+  color: #f4f0ec;
+  border-radius: 6px;
   background-image: none;
   box-shadow:
-    inset 0 1px 0 rgb(255 255 255 / 0.16),
-    inset 0 0 0 1px rgb(96 108 128 / 0.85),
-    0 2px 5px rgb(72 88 112 / 0.14);
+    inset 0 0 0 1px rgb(124 132 145 / 0.9),
+    0 1px 2px rgb(72 88 112 / 0.18);
 }
 :root:not(.dark) [data-page="overview"] > div > section:not(.glass) > .glass {
-  --surface: #546078;
-  --border: rgb(96 108 128 / 0.55);
-  --field-border: rgb(96 108 128 / 0.55);
-  background-color: #546078;
+  --surface: #637890;
+  --border: rgb(124 132 145 / 0.7);
+  --field-border: rgb(124 132 145 / 0.7);
+  background-color: #637890;
 }
 :root.dark [data-page="overview"] > div > section:not(.glass) > .glass {
-  --surface: #546078;
-  --border: rgb(104 116 138 / 0.5);
-  --field-border: rgb(104 116 138 / 0.5);
-  background-color: #546078;
+  --surface: #637890;
+  --border: rgb(124 132 145 / 0.7);
+  --field-border: rgb(124 132 145 / 0.7);
+  background-color: #637890;
 }
 
 /* Flat, clean headings — no metallic gradient. */
@@ -599,10 +594,10 @@ nav[aria-label] .mg-selection::before {
   background-image: none;
 }
 :root.dark .button--primary {
-  --button-bg: #5f6b7f;
-  --button-bg-hover: #6d7b90;
-  --button-bg-pressed: #515d70;
-  --button-fg: #f4ecdc;
+  --button-bg: #637890;
+  --button-bg-hover: #7187a1;
+  --button-bg-pressed: #556880;
+  --button-fg: #f4f0ec;
   box-shadow:
     inset 0 1px 0 rgb(255 255 255 / 0.12),
     0 1px 3px rgb(16 22 32 / 0.28);
@@ -619,9 +614,9 @@ nav[aria-label] .mg-selection::before {
   --button-fg: #5f5343;
 }
 :root.dark .button--secondary:not(.btn-own-bg) {
-  --button-bg: #47556b;
-  --button-bg-hover: #53617a;
-  --button-bg-pressed: #3c4859;
+  --button-bg: #4c5b70;
+  --button-bg-hover: #586880;
+  --button-bg-pressed: #404e61;
   --button-fg: #f4ecdc;
 }
 
@@ -659,17 +654,17 @@ nav[aria-label] .mg-selection::before {
 }
 
 :root.dark .mg-segments:not(.border) {
-  background-color: #232b37;
+  background-color: #28313d;
   border-radius: 999px;
   box-shadow: inset 0 0 0 1px rgb(238 217 171 / 0.18);
 }
 :root.dark .mg-segments:not(.border) > .mg-selection {
-  background-color: #546078;
+  background-color: #637890;
   background-image: none;
   border-radius: 999px;
   box-shadow:
     inset 0 1px 0 rgb(255 255 255 / 0.14),
-    0 0 0 1px rgb(238 217 171 / 0.22);
+    0 0 0 1px rgb(124 132 145 / 0.7);
 }
 :root.dark .mg-segments:not(.border) button[data-item] {
   color: #b4bfce;
@@ -698,7 +693,7 @@ nav[aria-label] .mg-selection::before {
   backdrop-filter: none;
 }
 :root.dark .pop {
-  background-color: #3a4556;
+  background-color: #404d5f;
   border-color: rgb(238 217 171 / 0.2);
   box-shadow: var(--pop-shadow);
   backdrop-filter: none;
