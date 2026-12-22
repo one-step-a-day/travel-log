@@ -157,9 +157,8 @@
   background-attachment: fixed;
 }
 
-/* The woven Celtic triquetra of the game's iconography, tiled as a faint
-   watermark wash that is strongest in the lower right corner and fades out
-   beneath the content. */
+/* The woven Celtic triquetra crest — ribbon, centre ring, filigree frame —
+   one large watermark bleeding off the lower right corner. */
 :root:not(.dark) body::before {
   inset: 0;
   background: linear-gradient(
@@ -168,22 +167,14 @@
     rgb(169 141 87 / 0.16) 42%,
     transparent 76%
   );
-  -webkit-mask-image:
-    var(--brand-crest),
-    radial-gradient(74% 86% at 100% 100%, black 0%, rgb(0 0 0 / 0.48) 46%, transparent 82%);
-  -webkit-mask-repeat: repeat, no-repeat;
-  -webkit-mask-size:
-    224px 224px,
-    100% 100%;
-  -webkit-mask-composite: source-in;
-  mask-image:
-    var(--brand-crest),
-    radial-gradient(74% 86% at 100% 100%, black 0%, rgb(0 0 0 / 0.48) 46%, transparent 82%);
-  mask-repeat: repeat, no-repeat;
-  mask-size:
-    224px 224px,
-    100% 100%;
-  mask-composite: intersect;
+  -webkit-mask-image: var(--brand-crest);
+  -webkit-mask-repeat: no-repeat;
+  -webkit-mask-position: right -11vmin bottom -13vmin;
+  -webkit-mask-size: min(84vh, 760px) auto;
+  mask-image: var(--brand-crest);
+  mask-repeat: no-repeat;
+  mask-position: right -11vmin bottom -13vmin;
+  mask-size: min(84vh, 760px) auto;
 }
 :root.dark body::before {
   inset: 0;
@@ -193,22 +184,14 @@
     rgb(201 166 98 / 0.14) 44%,
     transparent 78%
   );
-  -webkit-mask-image:
-    var(--brand-crest),
-    radial-gradient(74% 86% at 100% 100%, black 0%, rgb(0 0 0 / 0.46) 46%, transparent 82%);
-  -webkit-mask-repeat: repeat, no-repeat;
-  -webkit-mask-size:
-    224px 224px,
-    100% 100%;
-  -webkit-mask-composite: source-in;
-  mask-image:
-    var(--brand-crest),
-    radial-gradient(74% 86% at 100% 100%, black 0%, rgb(0 0 0 / 0.46) 46%, transparent 82%);
-  mask-repeat: repeat, no-repeat;
-  mask-size:
-    224px 224px,
-    100% 100%;
-  mask-composite: intersect;
+  -webkit-mask-image: var(--brand-crest);
+  -webkit-mask-repeat: no-repeat;
+  -webkit-mask-position: right -11vmin bottom -13vmin;
+  -webkit-mask-size: min(84vh, 760px) auto;
+  mask-image: var(--brand-crest);
+  mask-repeat: no-repeat;
+  mask-position: right -11vmin bottom -13vmin;
+  mask-size: min(84vh, 760px) auto;
 }
 
 /* Light: a handful of gold stars in the top right corner only. */
