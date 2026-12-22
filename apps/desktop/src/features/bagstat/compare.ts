@@ -49,6 +49,8 @@ export type BagStatRow = {
   rarity?: number
   /** The game's type text. */
   type?: string
+  /** The type's place on the materials page, tab after tab; none without a type. */
+  typeOrder?: number
   id?: number
   /** Which section it falls in. */
   section: BagStatSection | typeof UNSORTED
@@ -173,6 +175,7 @@ export function bagstatRows(
       icon: meta.icon,
       rarity: meta.rarity,
       type: meta.type,
+      typeOrder: meta.typeOrder,
       id: meta.id,
       section: hit.section,
       tab: meta.tab,
@@ -276,6 +279,63 @@ export function bagstatGroups(
       : sectionRank(x.section) - sectionRank(y.section) ||
         regionRank(x.region) - regionRank(y.region),
   )
+}
+
+const NO_TYPE_ORDER = Number.POSITIVE_INFINITY
+
+/** A block of the page under the game's own type branch, such as `食材` or `锻造用矿石`. */
+export type BagStatBranchGroup = {
+  key: string
+  title: string
+  rows: BagStatRow[]
+  net: number
+  up: number
+  down: number
+}
+
+/**
+ * Splits rows into the game-type branches the materials page shows inside each
+ * tab (`tabGroups` in `features/materials/order.ts`), so both `all` and a single
+ * tab chip list the same branches in the same order: `typeOrder`, tab after tab,
+ * untyped rows last under `noTypeTitle`. Types sharing a display name share a
+ * block, as on the materials page.
+ *
+ * Rows inside a branch keep the order they arrived in: `bagstatRows` already put
+ * them by movement when reporting changes, else by rarity then name.
+ */
+export function bagstatBranchGroups(
+  rows: readonly BagStatRow[],
+  noTypeTitle: string,
+): BagStatBranchGroup[] {
+  const byType = new Map<string | undefined, { order: number; rows: BagStatRow[] }>()
+  for (const row of rows) {
+    const order = row.typeOrder ?? NO_TYPE_ORDER
+    const group = byType.get(row.type)
+    if (group) {
+      group.rows.push(row)
+      group.order = Math.min(group.order, order)
+    } else byType.set(row.type, { order, rows: [row] })
+  }
+  return [...byType.entries()]
+    .sort(([, a], [, b]) => a.order - b.order)
+    .map(([type, { rows: branchRows }]) => {
+      let net = 0
+      let up = 0
+      let down = 0
+      for (const row of branchRows) {
+        net += row.delta
+        if (row.delta > 0) up += 1
+        else if (row.delta < 0) down += 1
+      }
+      return {
+        key: type === undefined ? "branch:none" : `branch:${type}`,
+        title: type ?? noTypeTitle,
+        rows: branchRows,
+        net,
+        up,
+        down,
+      }
+    })
 }
 
 /** The whole report's totals. */

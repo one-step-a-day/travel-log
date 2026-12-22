@@ -7,8 +7,16 @@
 
 import { describe, expect, it } from "vitest"
 import { BAGSTAT_SECTIONS, type BagStatSection, type Region, UNSORTED } from "@/domain/bagstat"
-import { MATERIAL_TABS, type MaterialTab } from "@/domain/names"
-import { type BagStatRow, bagstatGroups, groupCounts, visibleBagstatRows } from "./compare"
+import { MATERIAL_TABS, type MaterialTab, materialData } from "@/domain/names"
+import { materialRow, tabGroups } from "@/features/materials/order"
+import { text } from "@/i18n"
+import {
+  type BagStatRow,
+  bagstatBranchGroups,
+  bagstatGroups,
+  groupCounts,
+  visibleBagstatRows,
+} from "./compare"
 
 function row(
   key: string,
@@ -133,5 +141,127 @@ describe("the two groupings over one set of rows", () => {
     ])
     // Unchanged rows are still dropped by the box, whichever chip is pressed.
     expect(visibleBagstatRows(rows, { tab: "material", onlyChanged: true })).toHaveLength(1)
+  })
+})
+
+describe("the game-type branches inside the chips", () => {
+  const branchRow = (
+    key: string,
+    type: string | undefined,
+    typeOrder: number | undefined,
+    delta = 0,
+  ): BagStatRow => ({
+    key,
+    name: key,
+    type,
+    typeOrder,
+    section: UNSORTED,
+    tab: "material",
+    start: 10,
+    end: 10 + delta,
+    delta,
+  })
+
+  it("splits by game type in the types' own order, untyped last, keeping row order inside a branch", () => {
+    const groups = bagstatBranchGroups(
+      [
+        branchRow("Untyped", undefined, undefined, 2),
+        branchRow("OreB", "Forging ore", 12, -1),
+        branchRow("FoodA", "Ingredient", 3, 4),
+        branchRow("MatA", "Monster drop", 20, 5),
+        branchRow("OreA", "Forging ore", 12, 1),
+      ],
+      "No type",
+    )
+    expect(groups.map(group => group.title)).toEqual([
+      "Ingredient",
+      "Forging ore",
+      "Monster drop",
+      "No type",
+    ])
+    expect(groups.map(group => group.rows.map(r => r.key))).toEqual([
+      ["FoodA"],
+      ["OreB", "OreA"],
+      ["MatA"],
+      ["Untyped"],
+    ])
+    expect(new Set(groups.map(group => group.key)).size).toBe(groups.length)
+  })
+
+  it("merges types sharing a display name into one block and totals their movement", () => {
+    const groups = bagstatBranchGroups(
+      [
+        branchRow("A", "Shared", 4, 5),
+        branchRow("B", "Shared", 7, -2),
+        branchRow("C", "Shared", 4, 0),
+      ],
+      "No type",
+    )
+    expect(groups).toHaveLength(1)
+    expect(groups[0]).toMatchObject({ title: "Shared", net: 3, up: 1, down: 1 })
+    expect(groups[0]?.rows.map(r => r.key)).toEqual(["A", "B", "C"])
+  })
+
+  it("lists the same branches, in the same order, as the materials page for real items", () => {
+    const keys = [
+      "IronChunk",
+      "WhiteIronChunk",
+      "SlimeCondensate",
+      "SlimeSecretions",
+      "SweetFlower",
+      "Mora",
+      "HeroWit",
+      "TeachingsOfFreedom",
+      "AWholeBunchOfUntypedKey",
+    ]
+    const held = new Map(keys.map(key => [key, 10]))
+    const matRows = keys.map(key => materialRow(key, { materials: held }, null))
+    const bagRows = keys.map(key => {
+      const meta = materialData(key)
+      return {
+        key,
+        name: meta.name,
+        type: meta.type,
+        typeOrder: meta.typeOrder,
+        section: UNSORTED,
+        tab: meta.tab,
+        start: 10,
+        end: 10,
+        delta: 0,
+      } satisfies BagStatRow
+    })
+
+    const noType = text.materials.noType
+    for (const tab of MATERIAL_TABS) {
+      const expected = tabGroups(matRows, tab)
+      const branch = bagstatBranchGroups(
+        bagRows.filter(row => row.tab === tab),
+        noType,
+      )
+      if (tab === "currency") {
+        // The materials page gives currency no heading; our branch keeps its type name.
+        expect(branch).toHaveLength(expected.length)
+        expect(branch[0]?.rows.map(r => r.key).sort()).toEqual(
+          expected[0]?.rows.map(r => r.key).sort(),
+        )
+        continue
+      }
+      expect(branch.map(group => group.title)).toEqual(expected.map(group => group.title ?? noType))
+      for (let i = 0; i < expected.length; i++) {
+        expect(branch[i]?.rows.map(r => r.key).sort()).toEqual(
+          expected[i]?.rows.map(r => r.key).sort(),
+        )
+      }
+    }
+
+    const allExpected = MATERIAL_TABS.filter(tab => tab !== "currency").flatMap(tab =>
+      tabGroups(matRows, tab).map(group => group.title ?? noType),
+    )
+    expect(
+      bagstatBranchGroups(
+        bagRows.filter(row => row.tab !== "currency"),
+        noType,
+      ).map(group => group.title),
+    ).toEqual(allExpected)
   })
 })

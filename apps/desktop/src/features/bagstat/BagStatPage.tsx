@@ -14,7 +14,6 @@ import { NoteTip } from "@/components/NoteTip"
 import { Notice } from "@/components/Notice"
 import { SearchBox } from "@/components/SearchBox"
 import type { Account } from "@/domain/account"
-import { type BagStatGrouping, UNSORTED } from "@/domain/bagstat"
 import { MATERIAL_TABS, type MaterialTab } from "@/domain/names"
 import { buildBuckets } from "@/domain/trend"
 import { useMaterialHistory } from "@/features/materials/history"
@@ -36,9 +35,9 @@ import { usePinnedMaterialsStore } from "@/stores/pinnedMaterialsStore"
 import { useSnapshotStore } from "@/stores/snapshotStore"
 import { BagStatCard } from "./BagStatCard"
 import {
-  type BagStatGroup,
+  type BagStatBranchGroup,
   type BagStatRow,
-  bagstatGroups,
+  bagstatBranchGroups,
   bagstatRows,
   bagstatTotals,
   groupCounts,
@@ -72,24 +71,10 @@ const t = text.bagstat
 const Card = memo(BagStatCard)
 const PinnedCard = memo(MaterialCard)
 
-/** A specialty's region name, or undefined for other sections. */
-function regionName(region: string | undefined): string | undefined {
-  return region === undefined ? undefined : (t.regions[region as keyof typeof t.regions] ?? region)
-}
-
-/** A group's heading: the author's tab, else the region for a specialty, else the section's name. */
-function groupTitle(group: BagStatGroup, grouping: BagStatGrouping): string {
-  if (grouping === "tabs") return text.materials.tabs[group.tab]
-  const region = regionName(group.region)
-  if (region !== undefined) return region
-  return group.section === UNSORTED
-    ? t.sections.unsorted
-    : t.sections[group.section as keyof typeof t.sections]
-}
-
 /**
- * The bag's materials by our own sections, with what they held at both ends of the
- * chosen span. Header and toolbar, the section chips, then one block per section.
+ * The bag's materials by tab chip and game-type branch, with what they held at
+ * both ends of the chosen span. Header and toolbar, the chips, then one block
+ * per type branch, as on the materials page.
  */
 export function BagStatPage() {
   const list = useAccountStore(
@@ -688,7 +673,7 @@ function Toolbar({ action }: { action?: ReactNode }) {
   )
 }
 
-/** The chips of the chosen classification, then the chosen block's rows. */
+/** The tab chips, then the game-type branches of what they keep. */
 type TabbedProps = {
   rows: readonly BagStatRow[]
   onlyChanged: boolean
@@ -711,13 +696,12 @@ function Tabbed({ rows, onlyChanged, pins, onOpen, onPin }: TabbedProps) {
     return visibleBagstatRows(rows, { onlyChanged, query, tab: picked as MaterialTab | undefined })
   }, [rows, onlyChanged, query, chosen])
   const counts = useMemo(() => groupCounts(elsewhere, "tabs"), [elsewhere])
-  const groups = useMemo(() => bagstatGroups(shown, "tabs"), [shown])
+  const groups = useMemo(() => bagstatBranchGroups(shown, text.materials.noType), [shown])
   return (
     <>
       <Chips counts={counts} />
       <Groups
         groups={groups}
-        grouping="tabs"
         resetOn={[onlyChanged, query, chosen]}
         showDelta={onlyChanged}
         pins={pins}
@@ -824,15 +808,13 @@ function Chips({ counts }: { counts: ReadonlyMap<string, number> }) {
 /** A block's rows, or a note when the filters leave none. */
 function Groups({
   groups,
-  grouping,
   resetOn,
   showDelta,
   pins,
   onOpen,
   onPin,
 }: {
-  groups: readonly BagStatGroup[]
-  grouping: BagStatGrouping
+  groups: readonly BagStatBranchGroup[]
   resetOn: readonly unknown[]
   /** Whether a card draws its change; the page passes its own checkbox down. */
   showDelta: boolean
@@ -852,7 +834,7 @@ function Groups({
         if (left <= 0) return null
         const rows = group.rows.slice(0, left)
         left -= rows.length
-        const title = groupTitle(group, grouping)
+        const title = group.title
         return (
           <section key={group.key} aria-label={title} className="flex flex-col gap-2.5">
             <div className="flex items-baseline gap-2">
