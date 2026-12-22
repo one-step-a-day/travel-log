@@ -162,14 +162,14 @@
 :root:not(.dark) body::before {
   inset: 0;
   background: var(--brand-paimon) no-repeat right -5vmin bottom -7vmin / min(88vh, 820px) auto;
-  opacity: 0.5;
-  filter: drop-shadow(0 10px 22px rgb(122 101 68 / 0.12));
+  opacity: 0.36;
+  filter: drop-shadow(0 10px 22px rgb(122 101 68 / 0.08));
 }
 :root.dark body::before {
   inset: 0;
   background: var(--brand-paimon) no-repeat right -5vmin bottom -7vmin / min(88vh, 820px) auto;
-  opacity: 0.42;
-  filter: drop-shadow(0 12px 28px rgb(0 0 0 / 0.35));
+  opacity: 0.3;
+  filter: drop-shadow(0 12px 28px rgb(0 0 0 / 0.24));
 }
 
 /* Light: a handful of gold stars in the top right corner only. */
