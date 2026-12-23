@@ -11,9 +11,16 @@
 import { REGION_ORDER } from "@/domain/bagstat"
 import { names } from "@/domain/gameData"
 import type { MaterialTab } from "@/domain/names"
-import type { BagStatRow } from "@/features/bagstat/compare"
+import { type BagStatRow, bagstatBranchGroups } from "@/features/bagstat/compare"
 import { text } from "@/i18n"
 import { day, grouped, nameTag, signed, span, stamp } from "./format"
+import {
+  encodeReportData,
+  PIN_SVG,
+  type ReportItemData,
+  type ReportLabels,
+  type ReportPayload,
+} from "./interactive"
 import { REPORT_SCRIPT } from "./script"
 import { REPORT_CARD_STYLE, REPORT_STYLE } from "./style"
 import { type Block, CAP, REPORT_TABS, TAB_BLOCKS } from "./tables"
@@ -29,6 +36,19 @@ export type ReportInput = {
   font: string
   /** Which of the eighteen page headers the report shows (1..18). */
   hero: number
+  /** Kept full exports' counts for the items, powering trends inside the HTML. */
+  history?: {
+    /** GOOD key -> `[takenAt, count]` pairs, oldest first. */
+    points: Readonly<Record<string, readonly (readonly [number, number])[]>>
+    /** How many kept full exports were read. */
+    exports: number
+    /** The oldest of those exports' time. */
+    since?: number
+  }
+  /** The app's followed keys; pins inside the report start from these. */
+  pins?: readonly string[]
+  /** Reference time for trend ranges; defaults to `end.takenAt`. */
+  now?: number
 }
 
 /** The device's own fonts, which every stack ends in. */
@@ -70,6 +90,11 @@ function badge(row: BagStatRow): string {
   return ""
 }
 
+function rarityOf(row: BagStatRow): number {
+  const r = row.rarity
+  return r !== undefined && r >= 1 && r <= 5 ? Math.round(r) : 1
+}
+
 function card(row: BagStatRow): string {
   const t = text.bagstat.report
   const up = row.delta > 0
@@ -83,12 +108,14 @@ function card(row: BagStatRow): string {
   const plate =
     key === undefined || name === null ? "" : `{{CHEF:${key}|${name}|${t.chefTitle(name)}}}`
   return (
-    `<div class="card${cls}" data-f="${up ? "up" : "down"}">` +
-    `<span class="cico">{{ICON:${row.name}|${row.icon ?? ""}}}</span>` +
+    `<div class="card tile${cls}" data-f="${up ? "up" : "down"}" data-k="${escaped(row.key)}">` +
+    `<span class="cico r${rarityOf(row)}">{{ICON:${row.name}|${row.icon ?? ""}}}${badge(row)}${plate}</span>` +
     `<div class="cmeta"><div class="cname">${escaped(row.name)}</div>` +
-    `<div class="cnum${end.length >= 9 ? " long" : ""}">${end}<i class="${up ? "up" : "down"}">${signed(row.delta)}</i>${badge(row)}</div>` +
+    `<div class="cnum${end.length >= 9 ? " long" : ""}">${end}<i class="${up ? "up" : "down"}">${signed(row.delta)}</i></div>` +
     (name === null ? "" : `<div class="cchef">${escaped(name)}</div>`) +
-    `</div>${plate}</div>`
+    `</div>` +
+    `<button type="button" class="cpin" data-pin="${escaped(row.key)}" aria-label="${t.pinCard}" title="${t.pinCard}">${PIN_SVG}</button>` +
+    `</div>`
   )
 }
 
@@ -113,9 +140,9 @@ function nations(items: readonly BagStatRow[], block: Block): string {
       const region = REGION_ORDER.find(region => text.bagstat.regions[region] === name)
       const sigil = region === undefined ? "" : `{{SIGIL:${region}|${name}}}`
       return (
-        `<h4 class="csub${region === undefined ? "" : " has-ico"}" style="--cc:${block.cc}">` +
+        `<div class="cbranch"><h4 class="csub${region === undefined ? "" : " has-ico"}" style="--cc:${block.cc}">` +
         `${sigil}${escaped(name)}<em>${t.kinds(rows.length)}</em></h4>` +
-        `<div class="cgrid">${rows.map(card).join("")}</div>`
+        `<div class="cgrid tiles">${rows.map(card).join("")}</div></div>`
       )
     })
     .join("")
@@ -131,10 +158,19 @@ function section(tab: MaterialTab, items: readonly BagStatRow[]): string {
     (block.art ? `{{ART:${block.art}|${t.art[block.art]}}}` : "") +
     `<span class="ctitle">${escaped(text.materials.tabs[tab])}</span>` +
     `<span class="ccnt">${t.kinds(items.length)}</span></div>`
-  const body =
-    tab === "specialty"
-      ? nations(sorted, block)
-      : `<div class="cgrid">${sorted.map(card).join("")}</div>`
+  let body: string
+  if (tab === "specialty") body = nations(sorted, block)
+  else if (tab === "currency") body = `<div class="cgrid tiles">${sorted.map(card).join("")}</div>`
+  else {
+    body = bagstatBranchGroups(sorted, text.materials.noType)
+      .map(
+        group =>
+          `<div class="cbranch"><h4 class="csub" style="--cc:${block.cc}">` +
+          `${escaped(group.title)}<em>${t.kinds(group.rows.length)}</em></h4>` +
+          `<div class="cgrid tiles">${group.rows.map(card).join("")}</div></div>`,
+      )
+      .join("")
+  }
   return `<section class="csec">${head}${body}</section>`
 }
 
@@ -192,8 +228,77 @@ function plaque(look: string, filter: string, label: string, count: number): str
   )
 }
 
+/** Labels and templates of the embedded script, resolved when the report is built. */
+function reportLabels(): ReportLabels {
+  const t = text.bagstat.report
+  const tt = text.trend
+  const mt = text.materials
+  return {
+    count: mt.trendCount,
+    latest: tt.latest,
+    inRange: tt.inRange,
+    maxPrefix: tt.max("\u0000").split("\u0000")[0] ?? "",
+    rangeLabel: tt.range,
+    ranges: { "7": tt.ranges[7], "30": tt.ranges[30], "90": tt.ranges[90], all: tt.ranges.all },
+    modes: { snapshot: tt.modes.snapshot, day: tt.modes.day },
+    changeDay: tt.change.day,
+    changeSnapshot: tt.change.snapshot,
+    emptyRange: tt.emptyRange,
+    empty: mt.trendEmpty,
+    pin: mt.pin,
+    unpin: mt.unpin,
+    pinned: mt.pinned,
+    close: mt.close,
+    pinsFold: t.pinsFold,
+    pinsUnfold: t.pinsUnfold,
+    kindSuffix: mt.kinds("\u0000").split("\u0000").join(""),
+    wan: text.number.units.tenThousand,
+    yi: text.number.units.hundredMillion,
+  }
+}
+
+function reportPayload(
+  changed: readonly BagStatRow[],
+  end: { takenAt: number; uid: number | null },
+  input: Pick<ReportInput, "history" | "pins" | "now">,
+): ReportPayload {
+  const items: Record<string, ReportItemData> = {}
+  for (const row of changed) {
+    items[row.key] = {
+      name: row.name,
+      rarity: rarityOf(row),
+      end: row.end,
+      delta: row.delta,
+      points: (input.history?.points[row.key] ?? []).map(
+        ([at, value]) => [at, value] as [number, number],
+      ),
+    }
+  }
+  const known = new Set(Object.keys(items))
+  const initialPins: string[] = []
+  for (const key of input.pins ?? []) {
+    if (known.has(key) && !initialPins.includes(key)) initialPins.push(key)
+  }
+  const history = input.history
+  const basis =
+    history && history.exports > 0 && history.since !== undefined
+      ? text.materials.trendBasis(grouped(history.exports), day(new Date(history.since)))
+      : ""
+  return {
+    uid: end.uid,
+    now: input.now ?? end.takenAt,
+    exports: history?.exports ?? 0,
+    basis,
+    initialPins,
+    pinSvg: PIN_SVG,
+    labels: reportLabels(),
+    items,
+  }
+}
+
 /** The report's HTML, the name it is written under and the day it ends on. */
-export function buildReport({ rows, start, end, growth, font, hero }: ReportInput) {
+export function buildReport(input: ReportInput) {
+  const { rows, start, end, growth, font, hero } = input
   const t = text.bagstat.report
   // The report's own order: by key, so a tie in a block keeps the same row
   // first whatever the page's order was.
@@ -257,12 +362,19 @@ export function buildReport({ rows, start, end, growth, font, hero }: ReportInpu
     `<p class="fhint">${t.capNote}</p>` +
     `<p class="fhint">${t.pinNote}</p></div>`
 
+  const data64 = encodeReportData(reportPayload(changed, end, input))
+  const overlays =
+    `<div class="rpt-tip" id="rpt-tip" hidden></div>` +
+    `<div class="rpt-mask" id="rpt-mask" hidden>` +
+    `<div class="rpt-dialog" role="dialog" aria-modal="true"><div id="rpt-modal-body"></div></div></div>` +
+    `<div class="rpt-dock" id="rpt-pins" hidden></div>`
   const html =
     `<!DOCTYPE html><html lang="zh-CN"><head><meta charset="utf-8">` +
     `<meta name="viewport" content="width=device-width,initial-scale=1">` +
     `<title>${t.title(date)}</title><style>${style}</style>${REPORT_CARD_STYLE}</head><body>` +
     `<div class="wrap">${topmeta}${heroBlock}${dash}<div class="cwrap">${sections.join("")}</div>${foot}</div>` +
     `<div id="top" title="${t.backToTop}">&#9650;</div>` +
+    `${overlays}<script>var RPT_DATA="${data64}";</script>` +
     `<script>${REPORT_SCRIPT}</script></body></html>`
   const tag = nameTag(start.takenAt, end.takenAt, end.uid)
   return { html, fileName: t.fileName(tag), tag }

@@ -21,7 +21,8 @@ import { ItemTrend } from "@/features/materials/ItemTrend"
 import { MaterialCard } from "@/features/materials/MaterialCard"
 import { type MaterialRow, materialRow } from "@/features/materials/order"
 import { text } from "@/i18n"
-import { getSnapshotExport, type Snapshot } from "@/lib/backend"
+import { getSnapshotExport, isHead, type Snapshot } from "@/lib/backend"
+import { getMaterialHistory } from "@/lib/backend/materials"
 import { exportBagstatReport, installedFonts } from "@/lib/backend/report"
 import { deleteSnapshots, setSnapshotKeepDays, snapshotKeepDays } from "@/lib/backend/retention"
 import { revealFile } from "@/lib/backend/wishes"
@@ -282,14 +283,36 @@ export function BagStatPage() {
     setWriting(true)
     setFailed(false)
     try {
-      const [startRaw, endRaw] = await Promise.all([
+      const changedKeys = rows.filter(r => r.delta !== 0).map(r => r.key)
+      const keptIds = list.filter(s => !isHead(s) && s.hasRaw).map(s => s.id)
+      const historyPromise =
+        keptIds.length > 0 && changedKeys.length > 0
+          ? getMaterialHistory(keptIds, changedKeys).catch(() => [])
+          : Promise.resolve([])
+      const [startRaw, endRaw, rawCounts] = await Promise.all([
         getSnapshotExport(start.id),
         getSnapshotExport(end.id),
+        historyPromise,
       ])
+      const countsRows = [...rawCounts].sort((a, b) => a.takenAt - b.takenAt || a.id - b.id)
+      const points: Record<string, [number, number][]> = {}
+      changedKeys.forEach((key, index) => {
+        points[key] = countsRows.map(r => [r.takenAt, r.counts[index] ?? 0])
+      })
       const growth = eventsBlock(startRaw, endRaw, undefined, products.expand)
       const writtenFont = resolveFont(font, fontUses, fonts)
       const hero = nextHero(loadLastHero())
-      const report = buildReport({ rows, start, end, growth, font: writtenFont, hero })
+      const report = buildReport({
+        rows,
+        start,
+        end,
+        growth,
+        font: writtenFont,
+        hero,
+        history: { points, exports: countsRows.length, since: countsRows[0]?.takenAt },
+        pins: pinKeys,
+        now: end.takenAt,
+      })
       const book = products.book ? buildBook({ rows, start, end }) : null
       const images =
         products.sections || products.preview || products.small

@@ -14,7 +14,8 @@ import type { BagStatRow } from "@/features/bagstat/compare"
 import { text } from "@/i18n"
 import { buildReport } from "./build"
 import { eventsBlock } from "./events"
-import { grouped, signed, span } from "./format"
+import { day, grouped, signed, span } from "./format"
+import { decodeReportData } from "./interactive"
 import { REPORT_CARD_STYLE, REPORT_STYLE } from "./style"
 import { buildBook } from "./xlsx"
 
@@ -1097,5 +1098,173 @@ describe("the report's stylesheet", () => {
     expect(REPORT_CARD_STYLE).toContain(".evts{")
     expect(REPORT_CARD_STYLE).toContain("inset 0 0 0 1px rgba(201,174,121,.30)")
     expect(REPORT_CARD_STYLE).toContain(".ev-i.none{visibility:hidden}")
+  })
+
+  it("fixes square tiles on narrow tracks and styles rarity backings and dialogs", () => {
+    expect(REPORT_CARD_STYLE).toContain(
+      ".cgrid.tiles{grid-template-columns:repeat(auto-fill,100px)!important",
+    )
+    expect(REPORT_CARD_STYLE).toContain(".card.tile .cico.r5")
+    expect(REPORT_CARD_STYLE).toContain(
+      "#rpt-tip[hidden],#rpt-mask[hidden],#rpt-pins[hidden]{display:none!important}",
+    )
+  })
+})
+
+describe("the report's branches, square tiles and trend payload", () => {
+  const richRows: BagStatRow[] = [
+    row("Mora", "currency", "currency", 100, 150, { icon: "UI_ItemIcon_202", rarity: 5 }),
+    row("WitHigh", "develop", "charDevelop", 10, 40, {
+      type: "角色经验素材",
+      typeOrder: 10,
+      rarity: 4,
+    }),
+    row("WitLow", "develop", "charDevelop", 5, 8, {
+      type: "角色经验素材",
+      typeOrder: 10,
+      rarity: 2,
+    }),
+    row("OreB", "develop", "weaponDevelop", 50, 20, {
+      type: "武器强化素材",
+      typeOrder: 20,
+      rarity: 3,
+    }),
+    row("OreA", "develop", "weaponDevelop", 10, 25, {
+      type: "武器强化素材",
+      typeOrder: 20,
+      rarity: 3,
+    }),
+    row("Loose", "develop", "charDevelop", 1, 4, { rarity: 3 }),
+    row("LocalSpec", "specialty", "specialty", 3, 12, { region: "liyue", rarity: 1 }),
+  ]
+  const now = end.takenAt
+  const series: [number, number][] = [
+    [at(2026, 11, 20, 9), 10],
+    [at(2026, 12, 10, 8), 40],
+  ]
+  const rich = buildReport({
+    rows: richRows,
+    start,
+    end,
+    growth: "",
+    font: "system",
+    hero: 1,
+    history: { points: { WitHigh: series }, exports: 2, since: series[0]?.[0] },
+    pins: ["WitHigh", "Unchanged", "WitHigh"],
+    now,
+  }).html
+
+  const sectionWith = (title: string) =>
+    rich
+      .split('<section class="csec">')
+      .slice(1)
+      .map(b => b.split("</section>")[0] ?? "")
+      .find(b => b.includes(`<span class="ctitle">${title}</span>`)) ?? ""
+
+  it("draws currency on one square grid without a branch heading, and development by type branch", () => {
+    const currency = sectionWith(tabs.currency)
+    expect(currency).toContain('<div class="cgrid tiles">')
+    expect(currency).not.toContain("csub")
+    expect(currency).not.toContain("cbranch")
+
+    const develop = sectionWith(tabs.develop)
+    const heads = [
+      ...develop.matchAll(/<h4 class="csub"[^>]*>([^<]+)<em>([^<]+)<\/em><\/h4>/g),
+    ].map(m => `${m[1]}|${m[2]}`)
+    expect(heads).toEqual([
+      "角色经验素材|2 种",
+      "武器强化素材|2 种",
+      `${text.materials.noType}|1 种`,
+    ])
+    expect(develop.match(/class="cbranch"/g)).toHaveLength(3)
+    expect(develop).not.toContain("<section")
+
+    // Inside a branch, rows keep the biggest movement first.
+    const witChunk = develop.split('<h4 class="csub')[1] ?? ""
+    expect(witChunk.indexOf('data-k="WitHigh"')).toBeLessThan(witChunk.indexOf('data-k="WitLow"'))
+    const oreChunk = develop.split('<h4 class="csub')[2] ?? ""
+    expect(oreChunk.indexOf('data-k="OreA"')).toBeLessThan(oreChunk.indexOf('data-k="OreB"'))
+  })
+
+  it("keeps specialty nations in their own branch wrappers with square grids", () => {
+    const specialty = sectionWith(tabs.specialty)
+    expect(specialty).toContain('<div class="cbranch"><h4 class="csub has-ico"')
+    expect(specialty).toContain('<div class="cgrid tiles">')
+    expect(specialty).not.toContain("<section")
+  })
+
+  it("never nests a section element inside a csec, which the image splitter splits on", () => {
+    for (const block of rich.match(/<section class="csec">[\s\S]*?<\/section>/g) ?? []) {
+      const inner = block.slice('<section class="csec">'.length, -"</section>".length)
+      expect(inner).not.toContain("<section")
+    }
+  })
+
+  it("draws square rarity tiles with rarity backings, badges on the icon and a pin button", () => {
+    const richCards = rich
+      .split('<div class="card')
+      .slice(1)
+      .map(c => `<div class="card${c}`)
+    const mora = richCards.find(c => c.includes('data-k="Mora"')) ?? ""
+    expect(mora).toContain('<div class="card tile" data-f="up" data-k="Mora">')
+    expect(mora).toContain(`<span class="cico r5">{{ICON:Mora|UI_ItemIcon_202}}</span>`)
+    expect(mora).toContain('class="cpin" data-pin="Mora"')
+
+    const ore = richCards.find(c => c.includes('data-k="WitHigh"')) ?? ""
+    expect(ore).toContain('<span class="cico r4">')
+    expect(ore).not.toContain("bdg")
+
+    // 满 / 预警 badges sit inside the icon frame, not the number line.
+    const { html: capped } = buildReport({
+      rows: [row("Iron", "material", "ore", 99_990, 99_999, { rarity: 1 })],
+      start,
+      end,
+      growth: "",
+      font: "system",
+      hero: 1,
+    })
+    const iron = capped.split('<div class="card').find(c => c.includes('data-k="Iron"')) ?? ""
+    const icoPart = iron.split("</span>")[0] ?? ""
+    expect(icoPart).toContain(`<em class="bdg cap">${t.full}</em>`)
+    const numInner = iron.split('<div class="cnum')[1]?.split("</div>")[0] ?? ""
+    expect(numInner).not.toContain("bdg")
+  })
+
+  it("embeds only changed items' history and filtered initial pins as clean base64", () => {
+    const m = rich.match(/<script>var RPT_DATA="([^"]+)";<\/script>/)
+    expect(m).not.toBeNull()
+    const b64 = m?.[1] ?? ""
+    expect(b64).toMatch(/^[A-Za-z0-9+/=]+$/)
+    const payload = decodeReportData(b64)
+    expect(Object.keys(payload.items).sort()).toEqual(richRows.map(r => r.key).sort())
+    expect(payload.items.WitHigh?.points).toEqual(series)
+    expect(payload.items.Mora?.points).toEqual([])
+    expect(payload.initialPins).toEqual(["WitHigh"])
+    expect(payload.basis).toBe(
+      text.materials.trendBasis(grouped(2), day(new Date(series[0]?.[0] ?? 0))),
+    )
+    expect(payload.labels.modes).toEqual({ snapshot: "快照", day: "日" })
+    expect(payload.labels.ranges["30"]).toBe("30 天")
+    expect(payload.labels.maxPrefix).toBe("最高 ")
+
+    // Every {{...}} left in the document belongs to a known backend placeholder.
+    const allowed = /^(?:PAPER|HERO:|SECBG:|ART:|SIGIL:|ICON:|CHEFCLASS:|CHEF:|BAG$|FONT$)/
+    const tokens = [...rich.matchAll(/\{\{([\s\S]*?)\}\}/g)].map(m => m[1] ?? "")
+    expect(tokens.length).toBeGreaterThan(0)
+    for (const token of tokens) expect(token).toMatch(allowed)
+
+    // Overlays and scripts sit outside .wrap and after the last tab section.
+    expect(rich.lastIndexOf("</section>")).toBeLessThan(rich.indexOf('id="rpt-mask"'))
+    expect(rich.indexOf('id="rpt-pins"')).toBeGreaterThan(rich.lastIndexOf("</section>"))
+  })
+
+  it("falls back gracefully when no history or pins are given", () => {
+    const payload = decodeReportData(
+      html.match(/<script>var RPT_DATA="([^"]+)";<\/script>/)?.[1] ?? "",
+    )
+    expect(payload.basis).toBe("")
+    expect(payload.initialPins).toEqual([])
+    expect(payload.now).toBe(end.takenAt)
+    expect(Object.keys(payload.items)).toHaveLength(9)
   })
 })

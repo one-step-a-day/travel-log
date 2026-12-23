@@ -42,8 +42,9 @@ const PAPER: [i32; 3] = [243, 238, 227];
 /// What the page needs while it is shot: no fixed background, one flat
 /// colour, and nothing sticking to the top of the window.
 const SHOT_CSS: &str = "html{overflow:hidden!important}\
-body{background-attachment:scroll!important;background-image:none!important;background-color:#F3EEE3!important}\
-thead th{position:static!important}tr.cat td{position:static!important}";
+body{background-attachment:scroll!important;background-image:none!important;background-color:#F3EEE3!important;padding-bottom:0!important}\
+thead th{position:static!important}tr.cat td{position:static!important}\
+#rpt-tip,#rpt-mask,#rpt-pins,.cpin{display:none!important}body{overflow:visible!important}";
 
 /// Where the section images and the preview went.
 pub struct Sections {
