@@ -14,7 +14,9 @@
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
-use std::time::Duration;
+use std::sync::Mutex;
+use std::sync::atomic::{AtomicU64, Ordering};
+use std::time::{Duration, Instant};
 
 use image::RgbImage;
 use image::imageops::FilterType;
@@ -72,24 +74,56 @@ fn inject(page: &str, css: &str) -> String {
     page.replacen("</head>", &format!("<style>{css}</style></head>"), 1)
 }
 
-/// Shoots the page at `scale` into `out` and reads it back. The browser's own
-/// words go to a log beside the work, which the error carries when it fails.
+static SHOT_SEQ: AtomicU64 = AtomicU64::new(1);
+static WRITE_LOCK: Mutex<()> = Mutex::new(());
+
+/// Reads a PNG only once its `IEND` trailer is written and it decodes whole;
+/// a file still being written reads as `None` and is polled again.
+fn read_finished_png(path: &Path) -> Option<RgbImage> {
+    let bytes = fs::read(path).ok()?;
+    if bytes.len() < 8 || &bytes[bytes.len() - 8..] != b"IEND\xAE\x42\x60\x82" {
+        return None;
+    }
+    image::load_from_memory_with_format(&bytes, image::ImageFormat::Png)
+        .ok()
+        .map(|image| image.to_rgb8())
+}
+
+/// Lets a browser that has just written its screenshot let go of its profile.
+fn cleanup_profile(profile: &Path) {
+    for _ in 0..12 {
+        if fs::remove_dir_all(profile).is_ok() {
+            return;
+        }
+        std::thread::sleep(Duration::from_millis(250));
+    }
+}
+
+/// Shoots the page at `scale` and returns the picture once its PNG is whole
+/// on disk. The browser's own words go to a per-shot log beside the work.
+///
+/// An elevated app cannot trust the browser handle it spawned to exit when
+/// the picture is done: Edge hands the job to a non-elevated browser and the
+/// launcher exits with 0 right away, with the file following seconds later.
+/// Each shot therefore gets its own output file and profile and waits on a
+/// complete PNG, never on that first exit.
 fn shoot(
     browser: &Path,
     work: &Path,
-    profile: &Path,
     page: &Path,
     height: u32,
     scale: u32,
-    out: &Path,
 ) -> Result<RgbImage, ReportError> {
+    let seq = SHOT_SEQ.fetch_add(1, Ordering::Relaxed);
+    let out = work.join(format!("_shot_{seq}.png"));
+    let profile = work.join(format!("profile-{seq}"));
+    let log_path = work.join(format!("_shot_{seq}.log"));
     let url = format!("file:///{}", page.display().to_string().replace('\\', "/"));
-    let log_path = work.join("_shot.log");
     let log = fs::File::create(&log_path).map_err(|err| ReportError::Save(err.to_string()))?;
     let errors = log
         .try_clone()
         .map_err(|err| ReportError::Save(err.to_string()))?;
-    let status = Command::new(browser)
+    let mut child = Command::new(browser)
         .args([
             "--headless=new",
             "--disable-gpu",
@@ -112,31 +146,39 @@ fn shoot(
         // the browser and makes it leave at once, without a picture and
         // without a word.
         .env_remove("__COMPAT_LAYER")
-        .status();
-    let status = match status {
-        Ok(status) => status,
-        Err(err) => {
-            return Err(ReportError::Save(format!(
-                "the browser at {} did not start: {err}",
-                browser.display()
-            )));
-        }
-    };
-    if !status.success() {
-        return Err(ReportError::Save(format!(
-            "the browser exited with {status}: {}",
-            tail(&log_path)
-        )));
-    }
-    image::open(out)
-        .map(|image| image.to_rgb8())
+        .spawn()
         .map_err(|err| {
             ReportError::Save(format!(
-                "the browser wrote no picture at {} ({err}): {}",
-                out.display(),
-                tail(&log_path)
+                "the browser at {} did not start: {err}",
+                browser.display()
             ))
-        })
+        })?;
+    let deadline = Instant::now() + Duration::from_secs(120);
+    loop {
+        if let Some(image) = read_finished_png(&out) {
+            let _ = fs::remove_file(&out);
+            drop(child);
+            cleanup_profile(&profile);
+            let _ = fs::remove_file(&log_path);
+            return Ok(image);
+        }
+        if let Ok(Some(status)) = child.try_wait()
+            && !status.success()
+        {
+            let message = format!("the browser exited with {status}: {}", tail(&log_path));
+            cleanup_profile(&profile);
+            return Err(ReportError::Save(message));
+        }
+        if Instant::now() >= deadline {
+            break;
+        }
+        std::thread::sleep(Duration::from_millis(120));
+    }
+    cleanup_profile(&profile);
+    Err(ReportError::Save(format!(
+        "the browser did not write a finished picture in time: {}",
+        tail(&log_path)
+    )))
 }
 
 /// The last words of the browser's log, on one line.
@@ -247,15 +289,7 @@ fn tiled(browser: &Path, page: &Path, logic_h: u32, work: &Path) -> Result<RgbIm
         let css = format!("body{{margin-top:-{offset}px!important}}");
         fs::write(&slice, inject(&source, &css))
             .map_err(|err| ReportError::Save(err.to_string()))?;
-        let image = shoot(
-            browser,
-            work,
-            &work.join("profile"),
-            &slice,
-            seg + 20,
-            SCALE,
-            &work.join("_shot_seg.png"),
-        )?;
+        let image = shoot(browser, work, &slice, seg + 20, SCALE)?;
         let k = image.width() as f64 / WIDTH as f64;
         // The window is a little taller than the slice, so only its first rows
         // are taken: the rest would overlap the next slice.
@@ -284,30 +318,10 @@ fn full_width(browser: &Path, page: &Path, work: &Path) -> Result<RgbImage, Repo
     let patched = work.join("_shot_patched.html");
     fs::write(&patched, inject(&source, SHOT_CSS))
         .map_err(|err| ReportError::Save(err.to_string()))?;
-    // A browser that leaves without writing is tried once more with a profile
-    // of its own, which the one before cannot have left locked.
-    let probe = work.join("_fw_probe.png");
-    let probe_image = shoot(
-        browser,
-        work,
-        &work.join("profile"),
-        &patched,
-        20_000,
-        1,
-        &probe,
-    )
-    .or_else(|first| {
+    // A shot that fails is tried once more on a fresh profile of its own.
+    let probe_image = shoot(browser, work, &patched, 20_000, 1).or_else(|first| {
         std::thread::sleep(Duration::from_millis(1_500));
-        shoot(
-            browser,
-            work,
-            &work.join("profile-again"),
-            &patched,
-            20_000,
-            1,
-            &probe,
-        )
-        .map_err(|second| {
+        shoot(browser, work, &patched, 20_000, 1).map_err(|second| {
             let ReportError::Save(first) = first;
             let ReportError::Save(second) = second;
             ReportError::Save(format!("{first}; and again: {second}"))
@@ -319,15 +333,7 @@ fn full_width(browser: &Path, page: &Path, work: &Path) -> Result<RgbImage, Repo
     let top = top.saturating_sub(MARGIN);
     let pixels = (logic_h as u64 + 20) * SCALE as u64 * (WIDTH as u64 * SCALE as u64);
     let full = if pixels <= PIXEL_CAP {
-        shoot(
-            browser,
-            work,
-            &work.join("profile"),
-            &patched,
-            logic_h + 20,
-            SCALE,
-            &work.join("_fw_raw.png"),
-        )?
+        shoot(browser, work, &patched, logic_h + 20, SCALE)?
     } else {
         tiled(browser, &patched, logic_h, work)?
     };
@@ -597,6 +603,9 @@ pub fn write(
     small: bool,
     work_root: &Path,
 ) -> Result<Sections, ReportError> {
+    // Two runs of this process must not share a work folder or shoot over
+    // each other, even when a caller invokes the command twice.
+    let _guard = WRITE_LOCK.lock().unwrap_or_else(|err| err.into_inner());
     let browser = browser()
         .ok_or_else(|| ReportError::Save("no Edge or Chrome to shoot the page with".to_owned()))?;
     let page = fs::read_to_string(html).map_err(|err| ReportError::Save(err.to_string()))?;
@@ -734,6 +743,27 @@ mod tests {
         let _ = fs::remove_dir_all(&dir);
         fs::create_dir_all(&dir).expect("the directory is made");
         dir
+    }
+
+    #[test]
+    fn a_partially_written_png_is_not_read_as_a_shot() {
+        let dir = tmp("partial_png");
+        let _ = fs::create_dir_all(&dir);
+        let png = dir.join("shot.png");
+        let pixels = RgbImage::from_pixel(4, 4, image::Rgb([10, 20, 30]));
+        let mut bytes = Vec::new();
+        image::DynamicImage::ImageRgb8(pixels)
+            .write_to(
+                &mut std::io::Cursor::new(&mut bytes),
+                image::ImageFormat::Png,
+            )
+            .unwrap();
+        fs::write(&png, &bytes[..bytes.len() - 12]).unwrap();
+        assert!(read_finished_png(&png).is_none());
+        fs::write(&png, &bytes).unwrap();
+        let read = read_finished_png(&png).expect("whole png");
+        assert_eq!(read.dimensions(), (4, 4));
+        let _ = fs::remove_dir_all(&dir);
     }
 
     #[test]
