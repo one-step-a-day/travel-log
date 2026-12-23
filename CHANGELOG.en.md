@@ -8,6 +8,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.1.4] - 2026-12-24
+
 ### Fixed
 
 - Fixed missing or intermittent travel log section and preview images when the app runs elevated on Windows: under administrator elevation Edge's launcher process exits at once and hands the screenshot to another non-elevated process that writes the file seconds later, while the exporter read the image right after the launcher exited (sometimes picking up an earlier shot's file). Each shot now uses its own temporary output and profile folder and waits until the PNG is completely written and decodes cleanly (up to 120 seconds), removing temporary files afterwards and serializing report runs in the same process.
@@ -915,7 +917,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - About page with help and feedback, acknowledgments and third-party
   licenses.
 
-[unreleased]: https://github.com/one-step-a-day/travel-log/compare/v1.1.3...HEAD
+[unreleased]: https://github.com/one-step-a-day/travel-log/compare/v1.1.4...HEAD
+[1.1.4]: https://github.com/one-step-a-day/travel-log/compare/v1.1.3...v1.1.4
 [1.1.3]: https://github.com/one-step-a-day/travel-log/compare/v1.1.2...v1.1.3
 [1.1.2]: https://github.com/one-step-a-day/travel-log/compare/v1.1.1...v1.1.2
 [1.1.1]: https://github.com/one-step-a-day/travel-log/compare/v1.1.0...v1.1.1
