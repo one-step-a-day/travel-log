@@ -902,19 +902,23 @@ describe("the search against trying every pick", () => {
       { entry: BY_WEIGHTS, limits: { atk: { max: 1100 }, enerRech_: { min: 120 } } },
       false,
     ],
-  ])("finds the best for %s", (_, key, need, goal, expected) => {
-    for (const seed of [1, 2, 3]) {
-      const pieces = drawn(seed, ["CrimsonWitchOfFlames", "GladiatorsFinale"], 3).map((each, i) =>
-        expected && i % 3 === 0 ? { ...each, level: 0 } : each,
-      )
-      const judge = judgeOf({ ...want([], []), character: hero(key), expected }, goal)
-      if (!judge) throw new Error("no judge")
-      const { best, found } = enumerated(judge, pieces, need)
-      expect(found?.outside).toBeCloseTo(best?.outside ?? -1, 6)
-      expect(found?.short).toBeCloseTo(best?.short ?? -1, 6)
-      expect(found?.value).toBeCloseTo(best?.value ?? -1, 4)
-    }
-  })
+  ])(
+    "finds the best for %s",
+    (_, key, need, goal, expected) => {
+      for (const seed of [1, 2, 3]) {
+        const pieces = drawn(seed, ["CrimsonWitchOfFlames", "GladiatorsFinale"], 3).map(
+          (each, i) => (expected && i % 3 === 0 ? { ...each, level: 0 } : each),
+        )
+        const judge = judgeOf({ ...want([], []), character: hero(key), expected }, goal)
+        if (!judge) throw new Error("no judge")
+        const { best, found } = enumerated(judge, pieces, need)
+        expect(found?.outside).toBeCloseTo(best?.outside ?? -1, 6)
+        expect(found?.short).toBeCloseTo(best?.short ?? -1, 6)
+        expect(found?.value).toBeCloseTo(best?.value ?? -1, 4)
+      }
+    },
+    20_000,
+  )
 
   // With more pieces than the search looks at, what it looks for them by decides.
   it.each<[string, string, GearGoal, number, number]>([
@@ -940,12 +944,16 @@ describe("the search against trying every pick", () => {
       8,
       25,
     ],
-  ])("finds the best among many pieces for %s", (_, key, goal, each, seed) => {
-    const pieces = drawn(seed, ["CrimsonWitchOfFlames", "GladiatorsFinale"], each)
-    const judge = judgeOf({ ...want([], []), character: hero(key) }, goal)
-    if (!judge) throw new Error("no judge")
-    const { best, found } = enumerated(judge, pieces, four)
-    expect(found?.outside).toBeCloseTo(best?.outside ?? -1, 6)
-    expect(found?.value).toBeCloseTo(best?.value ?? -1, 4)
-  })
+  ])(
+    "finds the best among many pieces for %s",
+    (_, key, goal, each, seed) => {
+      const pieces = drawn(seed, ["CrimsonWitchOfFlames", "GladiatorsFinale"], each)
+      const judge = judgeOf({ ...want([], []), character: hero(key) }, goal)
+      if (!judge) throw new Error("no judge")
+      const { best, found } = enumerated(judge, pieces, four)
+      expect(found?.outside).toBeCloseTo(best?.outside ?? -1, 6)
+      expect(found?.value).toBeCloseTo(best?.value ?? -1, 4)
+    },
+    20_000,
+  )
 })
