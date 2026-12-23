@@ -90,9 +90,8 @@ export function BagStatPage() {
   const endId = useAccountStore(s => s.bagstatEndId)
   const daily = useAccountStore(s => s.bagstatDaily)
 
-  // Read here rather than only inside the panels below: the box decides both what
-  // a card draws and the order a block is built in, and the rows are built before
-  // either panel exists.
+  // Passed down so the chip counts and the list filter by the same box; the box
+  // only narrows the list, never the order rows stand in or a tile's change.
   const onlyChanged = useAccountStore(s => s.bagstatOnlyChanged)
 
   // Icons still downloading ahead: a report written now would miss the ones not in yet.
@@ -119,10 +118,8 @@ export function BagStatPage() {
 
   const rows = useMemo(
     () =>
-      endAccount
-        ? bagstatRows(endAccount, startAccount ?? null, { byChange: onlyChanged, grouping: "tabs" })
-        : undefined,
-    [endAccount, startAccount, onlyChanged],
+      endAccount ? bagstatRows(endAccount, startAccount ?? null, { grouping: "tabs" }) : undefined,
+    [endAccount, startAccount],
   )
   const totals = useMemo(() => (rows ? bagstatTotals(rows) : undefined), [rows])
 
@@ -719,14 +716,18 @@ function Tabbed({ rows, onlyChanged, pins, onOpen, onPin }: TabbedProps) {
     return visibleBagstatRows(rows, { onlyChanged, query, tab: picked as MaterialTab | undefined })
   }, [rows, onlyChanged, query, chosen])
   const counts = useMemo(() => groupCounts(elsewhere, "tabs"), [elsewhere])
-  const groups = useMemo(() => bagstatBranchGroups(shown, text.materials.noType), [shown])
+  // Branches and tiles inside them read as on the materials page: game type
+  // order, then rarity and name, with currency in one untitled block.
+  const groups = useMemo(
+    () => bagstatBranchGroups(shown, text.materials.noType, { bagOrder: true }),
+    [shown],
+  )
   return (
     <>
       <Chips counts={counts} />
       <Groups
         groups={groups}
         resetOn={[onlyChanged, query, chosen]}
-        showDelta={onlyChanged}
         pins={pins}
         onOpen={onOpen}
         onPin={onPin}
@@ -828,19 +829,16 @@ function Chips({ counts }: { counts: ReadonlyMap<string, number> }) {
   )
 }
 
-/** A block's rows, or a note when the filters leave none. */
+/** A block's rows as square tiles like the materials page's, or a note when the filters leave none. */
 function Groups({
   groups,
   resetOn,
-  showDelta,
   pins,
   onOpen,
   onPin,
 }: {
   groups: readonly BagStatBranchGroup[]
   resetOn: readonly unknown[]
-  /** Whether a card draws its change; the page passes its own checkbox down. */
-  showDelta: boolean
   pins: ReadonlySet<string> | null
   onOpen: (key: string) => void
   onPin: (key: string) => void
@@ -859,19 +857,24 @@ function Groups({
         left -= rows.length
         const title = group.title
         return (
-          <section key={group.key} aria-label={title} className="flex flex-col gap-2.5">
-            <div className="flex items-baseline gap-2">
-              <h2 className="font-semibold text-[15px]">{title}</h2>
-              <span className="text-[12px] text-muted tabular">
-                {t.kinds(formatNumber(group.rows.length))}
-              </span>
-            </div>
-            <ul className="grid grid-cols-[repeat(auto-fill,minmax(200px,1fr))] gap-2.5">
+          <section
+            key={group.key}
+            aria-label={title ?? text.materials.tabs.currency}
+            className="flex flex-col gap-2"
+          >
+            {title !== undefined && (
+              <div className="flex items-baseline gap-2">
+                <h2 className="font-semibold text-[16px]">{title}</h2>
+                <span className="text-[12px] text-muted tabular">
+                  {t.kinds(formatNumber(group.rows.length))}
+                </span>
+              </div>
+            )}
+            <ul className="grid grid-cols-[repeat(auto-fill,80px)] gap-2">
               {rows.map(row => (
                 <Card
                   key={row.key}
                   row={row}
-                  showDelta={showDelta}
                   pinned={pins?.has(row.key) ?? null}
                   onOpen={onOpen}
                   onPin={onPin}

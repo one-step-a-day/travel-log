@@ -15,7 +15,6 @@ import {
   bagstatRows,
   bagstatTotals,
   groupCounts,
-  showsDelta,
   visibleBagstatRows,
 } from "./compare"
 
@@ -204,24 +203,14 @@ describe.skipIf(!runnable)("the bag statistics page over the real snapshots", ()
     }
   })
 
-  it("draws a change on a card only when the page was asked for changes", () => {
-    // 全部 must be the bag itself: every item with the count it holds. The user
-    // caught +100 / -14 mixed into that plain list, because a change was drawn
-    // regardless of the box. Two separate conditions keep it out.
-    const rows = bagstatRows(asHeld(last), asHeld(first))
-    const moved = rows.find(row => row.delta !== 0)
-    const still = rows.find(row => row.delta === 0)
-    if (!moved || !still) throw new Error("the fixture must hold a moved and a still row")
-    // Box clear: no figure, whatever the row did.
-    expect(showsDelta(moved, false)).toBe(false)
-    // Box ticked: a moved row draws its figure …
-    expect(showsDelta(moved, true)).toBe(true)
-    // … and one that did not move has nothing to draw.
-    expect(showsDelta(still, true)).toBe(false)
-    // 仅显示有变化 already drops unchanged rows, so under the box every card shown
-    // carries a figure: the two views never disagree about what is on screen.
-    const changed = visibleBagstatRows(rows, { onlyChanged: true })
+  it("only filters unchanged rows when onlyChanged is set, keeping every row's delta on it", () => {
+    // The checkbox narrows the list; it does not strip a row's change from the
+    // tiles, which draw a non-zero change whichever way the box is set.
+    const all = bagstatRows(asHeld(last), asHeld(first))
+    const changed = visibleBagstatRows(all, { onlyChanged: true })
     expect(changed.length).toBeGreaterThan(0)
-    expect(changed.every(row => showsDelta(row, true))).toBe(true)
+    expect(changed.every(row => row.delta !== 0)).toBe(true)
+    expect(all.some(row => row.delta === 0)).toBe(true)
+    expect(visibleBagstatRows(all, { onlyChanged: false })).toHaveLength(all.length)
   })
 })

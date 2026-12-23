@@ -18,7 +18,7 @@ import { text } from "@/i18n"
 import { cn } from "@/lib/cn"
 import { formatNumber, signedDelta } from "@/lib/format"
 import { useNow } from "@/lib/useNow"
-import { type BagStatRow, showsDelta } from "./compare"
+import type { BagStatRow } from "./compare"
 
 const mt = text.materials
 /** How long a tip stays open before it reads, and the days its line covers. */
@@ -27,7 +27,6 @@ const TIP_DAYS = 30
 
 type Props = {
   row: BagStatRow
-  showDelta: boolean
   /** Null when the account has no UID, whose pins could not be kept. */
   pinned: boolean | null
   /** Opens the item's history trend. */
@@ -41,22 +40,20 @@ function spanRowOf(row: BagStatRow): MaterialRow {
 }
 
 /**
- * One material: its icon, name and the count it holds, opening its history
- * trend when pressed, showing the last 30 days on hover, with a pin on hover.
- *
- * The change is drawn only when the page is asked for changes. With the box
- * clear the page is a plain inventory — what is in the bag — and a `+100` on
- * every card would be comparing against nothing the reader asked about. With
- * the box ticked the page is a change report and the figure is the point.
+ * One material drawn as a square tile like the materials page's: its icon on
+ * its rarity's colors, then its name, then the count it holds at the span's end
+ * with the span's change beside it whenever it moved, whichever way the
+ * only-changed box is set. Opens its history trend when pressed, shows the
+ * last 30 days on hover, with a pin on hover that stays on a pinned one.
  */
-export function BagStatCard({ row, showDelta, pinned, onOpen, onPin }: Props) {
+export function BagStatCard({ row, pinned, onOpen, onPin }: Props) {
   const { key, name, icon, rarity, end, delta } = row
   const tipRow = useMemo(() => spanRowOf(row), [row])
   const tip = useTip<HTMLButtonElement>(<CardTip tipRow={tipRow} />, "w-[240px] gap-2 py-2")
   return (
     <li
       data-glide
-      className="group relative min-w-0 [contain-intrinsic-size:auto_64px] [content-visibility:auto]"
+      className="group relative min-w-0 [contain-intrinsic-size:auto_118px] [content-visibility:auto]"
     >
       <button
         type="button"
@@ -64,41 +61,41 @@ export function BagStatCard({ row, showDelta, pinned, onOpen, onPin }: Props) {
         {...tip.props}
         onClick={() => onOpen(key)}
         className={cn(
-          "glass flex size-full min-w-0 items-center gap-3 rounded-[12px] border border-border bg-surface px-3 py-2.5",
+          "flex w-full flex-col items-center gap-0.5 rounded-[12px] border border-transparent p-1",
           CARD_CLICK,
+          "focus-visible:-outline-offset-2",
         )}
       >
-        <span aria-hidden className="contents">
+        <span aria-hidden className="w-full">
           <GameIcon
             icon={icon}
             label={name}
-            className={cn("size-10 rounded-[10px] text-[16px]", iconTone(rarity))}
+            className={cn("aspect-square w-full rounded-[8px] text-[20px]", iconTone(rarity))}
           />
         </span>
-        <div className="flex min-w-0 flex-1 flex-col pr-6">
-          <span className="line-clamp-2 text-[13px] leading-snug">{name}</span>
-          <span className="tabular flex flex-wrap items-baseline gap-x-2 whitespace-nowrap">
-            <span className="font-semibold text-[16px]">{formatNumber(end)}</span>
-            {showsDelta(row, showDelta) && (
-              <Delta signed={signedDelta(delta)} className="text-[12px]" />
-            )}
-          </span>
-        </div>
+        <span className="w-full truncate text-center text-[11px] text-muted">{name}</span>
+        <span className="tabular flex max-w-full flex-wrap items-baseline justify-center gap-x-1 whitespace-nowrap leading-5">
+          <span className="font-semibold text-[13px]">{formatNumber(end)}</span>
+          {delta !== 0 && <Delta signed={signedDelta(delta)} className="text-[11px]" />}
+        </span>
         {tip.bubble}
       </button>
       {pinned !== null && (
         <PinButton
           pinned={pinned}
           onPress={() => onPin(key)}
-          className="top-1.5 right-1.5"
-          tone="text-foreground"
+          className="top-[5px] right-[5px]"
+          tone={cn(
+            "drop-shadow-[0_1px_1px_rgb(0_0_0/0.6)] [--button-bg-hover:transparent] [--button-bg-pressed:transparent]",
+            pinned ? "text-white" : "text-white/85 hover:text-white",
+          )}
         />
       )}
     </li>
   )
 }
 
-/** Mounted only while the tip is open, so sweeping the pointer over cards reads none of them. */
+/** Mounted only while the tip is open, so sweeping the pointer over tiles reads none of them. */
 function CardTip({ tipRow }: { tipRow: MaterialRow }) {
   const keys = useMemo(() => [tipRow.key], [tipRow.key])
   const history = useMaterialHistory(keys, READ_AFTER_MS)

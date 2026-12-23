@@ -35,6 +35,7 @@ import {
   type MaterialTab,
   materialData,
 } from "@/domain/names"
+import { byRarityThenName } from "@/features/materials/order"
 
 /** A snapshot's least info needed to compare. */
 export type Held = Pick<Account, "materials">
@@ -286,7 +287,8 @@ const NO_TYPE_ORDER = Number.POSITIVE_INFINITY
 /** A block of the page under the game's own type branch, such as `食材` or `锻造用矿石`. */
 export type BagStatBranchGroup = {
   key: string
-  title: string
+  /** The branch's heading; currency has none, forming one untitled block as on the materials page. */
+  title: string | undefined
   rows: BagStatRow[]
   net: number
   up: number
@@ -297,28 +299,55 @@ export type BagStatBranchGroup = {
  * Splits rows into the game-type branches the materials page shows inside each
  * tab (`tabGroups` in `features/materials/order.ts`), so both `all` and a single
  * tab chip list the same branches in the same order: `typeOrder`, tab after tab,
- * untyped rows last under `noTypeTitle`. Types sharing a display name share a
- * block, as on the materials page.
+ * untyped rows last under `noTypeTitle`, and currency together in one untitled
+ * block. Types sharing a display name share a block, as on the materials page.
  *
- * Rows inside a branch keep the order they arrived in: `bagstatRows` already put
- * them by movement when reporting changes, else by rarity then name.
+ * Non-currency branches keep their rows in arrival order unless `bagOrder` asks
+ * for rarity then name (the materials page's tile order). Currency's one block
+ * always reads as `tabGroups` makes it: its types in `typeOrder`, each type's
+ * rows by rarity then name, concatenated under no heading.
  */
 export function bagstatBranchGroups(
   rows: readonly BagStatRow[],
   noTypeTitle: string,
+  options: { bagOrder?: boolean } = {},
 ): BagStatBranchGroup[] {
+  const bagOrder = options.bagOrder === true
   const byType = new Map<string | undefined, { order: number; rows: BagStatRow[] }>()
+  const currencyByType = new Map<string | undefined, { order: number; rows: BagStatRow[] }>()
   for (const row of rows) {
     const order = row.typeOrder ?? NO_TYPE_ORDER
-    const group = byType.get(row.type)
+    const by = row.tab === "currency" ? currencyByType : byType
+    const group = by.get(row.type)
     if (group) {
       group.rows.push(row)
       group.order = Math.min(group.order, order)
-    } else byType.set(row.type, { order, rows: [row] })
+    } else by.set(row.type, { order, rows: [row] })
   }
-  return [...byType.entries()]
-    .sort(([, a], [, b]) => a.order - b.order)
-    .map(([type, { rows: branchRows }]) => {
+  const branches: {
+    key: string
+    title: string | undefined
+    order: number
+    rows: BagStatRow[]
+  }[] = [...byType.entries()].map(([type, { order, rows: branchRows }]) => ({
+    key: type === undefined ? "branch:none" : `branch:${type}`,
+    title: type ?? noTypeTitle,
+    order,
+    rows: bagOrder ? [...branchRows].sort(byRarityThenName) : branchRows,
+  }))
+  const currencyTypes = [...currencyByType.values()].sort((a, b) => a.order - b.order)
+  const firstCurrency = currencyTypes[0]
+  if (firstCurrency !== undefined) {
+    branches.push({
+      key: "branch:currency",
+      title: undefined,
+      order: firstCurrency.order,
+      rows: currencyTypes.flatMap(({ rows: bucket }) => [...bucket].sort(byRarityThenName)),
+    })
+  }
+  return branches
+    .sort((a, b) => a.order - b.order)
+    .map(({ key, title, rows: branchRows }) => {
       let net = 0
       let up = 0
       let down = 0
@@ -327,14 +356,7 @@ export function bagstatBranchGroups(
         if (row.delta > 0) up += 1
         else if (row.delta < 0) down += 1
       }
-      return {
-        key: type === undefined ? "branch:none" : `branch:${type}`,
-        title: type ?? noTypeTitle,
-        rows: branchRows,
-        net,
-        up,
-        down,
-      }
+      return { key, title, rows: branchRows, net, up, down }
     })
 }
 
@@ -382,18 +404,6 @@ export function visibleBagstatRows(
     if (query !== "" && !row.name.toLowerCase().includes(query)) return false
     return true
   })
-}
-
-/**
- * Whether a card draws its change.
- *
- * The page shows two things and they must not be mixed: with 仅显示有变化 clear
- * it lists the bag — what is held — and a `+100` beside a count compares against
- * nothing the reader asked about; with the box ticked it reports changes and the
- * figure is the point. A row that did not move has no figure to draw either way.
- */
-export function showsDelta(row: BagStatRow, showDelta: boolean): boolean {
-  return showDelta && row.delta !== 0
 }
 
 /** How many rows each block has, for the chip's count. */

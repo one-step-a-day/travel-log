@@ -65,6 +65,14 @@ export function tabCounts(rows: readonly MaterialRow[]): Map<MaterialTab, number
   return counts
 }
 
+/** Rarity highest first, then name: the order tiles have inside a block on the materials page. */
+export function byRarityThenName(
+  a: { name: string; rarity?: number },
+  b: { name: string; rarity?: number },
+): number {
+  return (b.rarity ?? 0) - (a.rarity ?? 0) || collator.compare(a.name, b.name)
+}
+
 /** A block of the page; only the currency tab's one block has no heading. */
 export type MaterialGroup = { title?: string; rows: MaterialRow[] }
 
@@ -88,9 +96,7 @@ export function tabGroups(rows: readonly MaterialRow[], tab: MaterialTab): Mater
   }
   const groups = [...byType.values()]
     .sort((a, b) => a.order - b.order)
-    .map(({ rows }) =>
-      rows.sort((a, b) => (b.rarity ?? 0) - (a.rarity ?? 0) || collator.compare(a.name, b.name)),
-    )
+    .map(({ rows }) => rows.sort(byRarityThenName))
   if (tab === "currency") return groups.length > 0 ? [{ rows: groups.flat() }] : []
   return groups.map(rows => ({ title: rows[0]?.type ?? text.materials.noType, rows }))
 }

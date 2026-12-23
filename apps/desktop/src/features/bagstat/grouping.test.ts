@@ -202,7 +202,36 @@ describe("the game-type branches inside the chips", () => {
     expect(groups[0]?.rows.map(r => r.key)).toEqual(["A", "B", "C"])
   })
 
-  it("lists the same branches, in the same order, as the materials page for real items", () => {
+  it("gathers currency into one untitled block in its tab's place, ordered like the bag's currency", () => {
+    const currencyRow = (
+      key: string,
+      type: string,
+      typeOrder: number,
+      rarity: number,
+      delta: number,
+    ): BagStatRow => ({
+      ...branchRow(key, type, typeOrder, delta),
+      tab: "currency",
+      rarity,
+    })
+    const groups = bagstatBranchGroups(
+      [
+        currencyRow("RareLow", "Rare currency", 9, 3, 1),
+        branchRow("Ore", "Forging ore", 12, -2),
+        currencyRow("Common", "Common currency", 8, 3, 100),
+        currencyRow("RareHigh", "Rare currency", 9, 5, -5),
+        branchRow("Wit", "Character EXP", 0, 1),
+      ],
+      "No type",
+      { bagOrder: true },
+    )
+    expect(groups.map(group => group.title)).toEqual(["Character EXP", undefined, "Forging ore"])
+    expect(new Set(groups.map(group => group.key)).size).toBe(3)
+    expect(groups[1]?.rows.map(r => r.key)).toEqual(["Common", "RareHigh", "RareLow"])
+    expect(groups[1]).toMatchObject({ net: 96, up: 2, down: 1 })
+  })
+
+  it("matches the materials page's branches and row order for every tab and for all", () => {
     const keys = [
       "IronChunk",
       "WhiteIronChunk",
@@ -210,58 +239,57 @@ describe("the game-type branches inside the chips", () => {
       "SlimeSecretions",
       "SweetFlower",
       "Mora",
+      "Primogem",
+      "IntertwinedFate",
       "HeroWit",
       "TeachingsOfFreedom",
       "AWholeBunchOfUntypedKey",
     ]
-    const held = new Map(keys.map(key => [key, 10]))
-    const matRows = keys.map(key => materialRow(key, { materials: held }, null))
-    const bagRows = keys.map(key => {
-      const meta = materialData(key)
+    // Counts differ so a movement sort and the bag's rarity-then-name order disagree.
+    const now = new Map(keys.map((key, i) => [key, 100 + i * 7]))
+    const before = new Map(keys.map((key, i) => [key, 100 + ((i * 13) % 29)]))
+    const matRows = keys.map(key => materialRow(key, { materials: now }, { materials: before }))
+    const bagRows: BagStatRow[] = matRows.map(row => {
+      const meta = materialData(row.key)
       return {
-        key,
-        name: meta.name,
+        key: row.key,
+        name: row.name,
+        rarity: meta.rarity,
         type: meta.type,
         typeOrder: meta.typeOrder,
         section: UNSORTED,
         tab: meta.tab,
         start: 10,
-        end: 10,
-        delta: 0,
-      } satisfies BagStatRow
+        end: row.count,
+        delta: row.change ?? 0,
+      }
     })
+    // Arriving in movement order, as rows built for changes do; bagOrder still
+    // has to lay them out exactly as the bag's page does.
+    const arriving = [...bagRows].sort((a, b) => b.delta - a.delta)
 
     const noType = text.materials.noType
     for (const tab of MATERIAL_TABS) {
-      const expected = tabGroups(matRows, tab)
-      const branch = bagstatBranchGroups(
-        bagRows.filter(row => row.tab === tab),
-        noType,
+      const expected = tabGroups(
+        matRows.filter(row => row.change !== 0),
+        tab,
       )
-      if (tab === "currency") {
-        // The materials page gives currency no heading; our branch keeps its type name.
-        expect(branch).toHaveLength(expected.length)
-        expect(branch[0]?.rows.map(r => r.key).sort()).toEqual(
-          expected[0]?.rows.map(r => r.key).sort(),
-        )
-        continue
-      }
-      expect(branch.map(group => group.title)).toEqual(expected.map(group => group.title ?? noType))
+      const branch = bagstatBranchGroups(
+        arriving.filter(row => row.tab === tab && row.delta !== 0),
+        noType,
+        { bagOrder: true },
+      )
+      expect(branch.map(group => group.title)).toEqual(expected.map(group => group.title))
       for (let i = 0; i < expected.length; i++) {
-        expect(branch[i]?.rows.map(r => r.key).sort()).toEqual(
-          expected[i]?.rows.map(r => r.key).sort(),
-        )
+        expect(branch[i]?.rows.map(r => r.key)).toEqual(expected[i]?.rows.map(r => r.key))
       }
     }
 
-    const allExpected = MATERIAL_TABS.filter(tab => tab !== "currency").flatMap(tab =>
-      tabGroups(matRows, tab).map(group => group.title ?? noType),
+    const expectedAll = MATERIAL_TABS.flatMap(tab => tabGroups(matRows, tab))
+    const branchAll = bagstatBranchGroups(arriving, noType, { bagOrder: true })
+    expect(branchAll.map(group => group.title)).toEqual(expectedAll.map(group => group.title))
+    expect(branchAll.map(group => group.rows.map(r => r.key))).toEqual(
+      expectedAll.map(group => group.rows.map(r => r.key)),
     )
-    expect(
-      bagstatBranchGroups(
-        bagRows.filter(row => row.tab !== "currency"),
-        noType,
-      ).map(group => group.title),
-    ).toEqual(allExpected)
   })
 })

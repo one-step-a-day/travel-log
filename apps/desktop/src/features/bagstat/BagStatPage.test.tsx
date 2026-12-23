@@ -128,31 +128,45 @@ describe("the bag statistics card", () => {
   }
   const noop = () => {}
 
-  it("opens the item's history trend from its card button", () => {
+  it("draws a square tile with the name under the icon and the span's change beside the count", () => {
     const html = renderToStaticMarkup(
-      <BagStatCard row={row} showDelta pinned={false} onOpen={noop} onPin={noop} />,
+      <BagStatCard row={row} pinned={false} onOpen={noop} onPin={noop} />,
     )
     expect(html).toContain('aria-haspopup="dialog"')
-    expect(html).toContain("Test item")
+    expect(html).toContain("aspect-square")
+    expect(html.indexOf("aspect-square")).toBeLessThan(html.indexOf("Test item"))
     expect(html).toContain("20")
     expect(html).toContain("+10")
   })
 
+  it("draws a change whenever one happened and leaves a still row's count alone", () => {
+    const still = renderToStaticMarkup(
+      <BagStatCard
+        row={{ ...row, start: 20, delta: 0 }}
+        pinned={false}
+        onOpen={noop}
+        onPin={noop}
+      />,
+    )
+    expect(still).not.toContain("+")
+    expect(still).toContain("20")
+  })
+
   it("shows its pin state, and omits the pin when no UID keeps one", () => {
     const pinnedHtml = renderToStaticMarkup(
-      <BagStatCard row={row} showDelta={false} pinned onOpen={noop} onPin={noop} />,
+      <BagStatCard row={row} pinned onOpen={noop} onPin={noop} />,
     )
     expect(pinnedHtml).toContain('aria-pressed="true"')
     expect(pinnedHtml).toContain(`aria-label="${text.materials.unpin}"`)
 
     const unpinnedHtml = renderToStaticMarkup(
-      <BagStatCard row={row} showDelta={false} pinned={false} onOpen={noop} onPin={noop} />,
+      <BagStatCard row={row} pinned={false} onOpen={noop} onPin={noop} />,
     )
     expect(unpinnedHtml).toContain('aria-pressed="false"')
     expect(unpinnedHtml).toContain(`aria-label="${text.materials.pin}"`)
 
     const noPinHtml = renderToStaticMarkup(
-      <BagStatCard row={row} showDelta={false} pinned={null} onOpen={noop} onPin={noop} />,
+      <BagStatCard row={row} pinned={null} onOpen={noop} onPin={noop} />,
     )
     expect(noPinHtml).not.toContain("aria-pressed")
   })

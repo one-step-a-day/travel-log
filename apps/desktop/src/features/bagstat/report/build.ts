@@ -166,7 +166,7 @@ function section(tab: MaterialTab, items: readonly BagStatRow[]): string {
       .map(
         group =>
           `<div class="cbranch"><h4 class="csub" style="--cc:${block.cc}">` +
-          `${escaped(group.title)}<em>${t.kinds(group.rows.length)}</em></h4>` +
+          `${escaped(group.title ?? text.materials.noType)}<em>${t.kinds(group.rows.length)}</em></h4>` +
           `<div class="cgrid tiles">${group.rows.map(card).join("")}</div></div>`,
       )
       .join("")
