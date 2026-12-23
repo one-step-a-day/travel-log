@@ -231,6 +231,49 @@ describe("the game-type branches inside the chips", () => {
     expect(groups[1]).toMatchObject({ net: 96, up: 2, down: 1 })
   })
 
+  it("pulls speciality dishes into their own branch right after regular dishes, ordered by rarity then name under bagOrder", () => {
+    const foodRow = (
+      key: string,
+      section: BagStatSection,
+      type: string,
+      typeOrder: number,
+      rarity: number,
+      delta: number,
+    ): BagStatRow => ({
+      ...branchRow(key, type, typeOrder, delta),
+      section,
+      tab: "food",
+      rarity,
+    })
+    const arriving = [
+      foodRow("PotA", "item", "Potion", 26, 3, 1),
+      foodRow("ChefLow", "chefDish", "Food", 25, 4, 2),
+      foodRow("PlainLow", "dish", "Food", 25, 4, 5),
+      foodRow("ChefHigh", "chefDish", "Food", 25, 5, -1),
+      foodRow("PlainHigh", "dish", "Food", 25, 5, 3),
+    ]
+    const kept = bagstatBranchGroups(arriving, "No type")
+    expect(kept.map(group => group.title)).toEqual([
+      "Food",
+      text.bagstat.sections.chefDish,
+      "Potion",
+    ])
+    expect(kept.map(group => group.rows.map(r => r.key))).toEqual([
+      ["PlainLow", "PlainHigh"],
+      ["ChefLow", "ChefHigh"],
+      ["PotA"],
+    ])
+    expect(kept[1]).toMatchObject({ net: 1, up: 1, down: 1 })
+    expect(new Set(kept.map(group => group.key)).size).toBe(kept.length)
+
+    const bagOrder = bagstatBranchGroups(arriving, "No type", { bagOrder: true })
+    expect(bagOrder.map(group => group.rows.map(r => r.key))).toEqual([
+      ["PlainHigh", "PlainLow"],
+      ["ChefHigh", "ChefLow"],
+      ["PotA"],
+    ])
+  })
+
   it("matches the materials page's branches and row order for every tab and for all", () => {
     const keys = [
       "IronChunk",

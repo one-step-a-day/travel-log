@@ -1186,6 +1186,49 @@ describe("the report's branches, square tiles and trend payload", () => {
     expect(oreChunk.indexOf('data-k="OreA"')).toBeLessThan(oreChunk.indexOf('data-k="OreB"'))
   })
 
+  it("gives speciality dishes their own branch in the food section, keeping movement order inside", () => {
+    const foodHtml = buildReport({
+      rows: [
+        row("PotionA", "food", "item", 5, 8, { type: "Potion", typeOrder: 26, rarity: 3 }),
+        row("ChefB", "food", "chefDish", 1, 6, {
+          type: "Food",
+          typeOrder: 25,
+          rarity: 4,
+          chef: "Xiangling",
+        }),
+        row("DishB", "food", "dish", 1, 4, { type: "Food", typeOrder: 25, rarity: 4 }),
+        row("ChefA", "food", "chefDish", 10, 12, {
+          type: "Food",
+          typeOrder: 25,
+          rarity: 5,
+          chef: "Xiangling",
+        }),
+      ],
+      start,
+      end,
+      growth: "",
+      font: "system",
+      hero: 1,
+    }).html
+    const food =
+      foodHtml
+        .split('<section class="csec">')
+        .slice(1)
+        .map(b => b.split("</section>")[0] ?? "")
+        .find(b => b.includes(`<span class="ctitle">${tabs.food}</span>`)) ?? ""
+    const heads = [...food.matchAll(/<h4 class="csub"[^>]*>([^<]+)<em>([^<]+)<\/em><\/h4>/g)].map(
+      m => `${m[1]}|${m[2]}`,
+    )
+    expect(heads).toEqual([
+      `Food|${text.bagstat.report.kinds(1)}`,
+      `${text.bagstat.sections.chefDish}|${text.bagstat.report.kinds(2)}`,
+      `Potion|${text.bagstat.report.kinds(1)}`,
+    ])
+    expect(food.match(/class="cbranch"/g)).toHaveLength(3)
+    const chefChunk = food.split('<h4 class="csub')[2] ?? ""
+    expect(chefChunk.indexOf('data-k="ChefB"')).toBeLessThan(chefChunk.indexOf('data-k="ChefA"'))
+  })
+
   it("keeps specialty nations in their own branch wrappers with square grids", () => {
     const specialty = sectionWith(tabs.specialty)
     expect(specialty).toContain('<div class="cbranch"><h4 class="csub has-ico"')

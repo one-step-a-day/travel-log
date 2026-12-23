@@ -36,6 +36,7 @@ import {
   materialData,
 } from "@/domain/names"
 import { byRarityThenName } from "@/features/materials/order"
+import { text } from "@/i18n"
 
 /** A snapshot's least info needed to compare. */
 export type Held = Pick<Account, "materials">
@@ -302,6 +303,11 @@ export type BagStatBranchGroup = {
  * untyped rows last under `noTypeTitle`, and currency together in one untitled
  * block. Types sharing a display name share a block, as on the materials page.
  *
+ * Character speciality dishes (`chefDish` section) share the game's plain dish
+ * type with ordinary dishes, so they are pulled out into one branch of their own
+ * (`text.bagstat.sections.chefDish`) sitting right after that dish type and before
+ * the next type (such as potions). On the page and in the HTML report alike.
+ *
  * Non-currency branches keep their rows in arrival order unless `bagOrder` asks
  * for rarity then name (the materials page's tile order). Currency's one block
  * always reads as `tabGroups` makes it: its types in `typeOrder`, each type's
@@ -315,8 +321,18 @@ export function bagstatBranchGroups(
   const bagOrder = options.bagOrder === true
   const byType = new Map<string | undefined, { order: number; rows: BagStatRow[] }>()
   const currencyByType = new Map<string | undefined, { order: number; rows: BagStatRow[] }>()
+  let chef: { order: number; rows: BagStatRow[] } | undefined
   for (const row of rows) {
     const order = row.typeOrder ?? NO_TYPE_ORDER
+    if (row.tab !== "currency" && row.section === "chefDish") {
+      // Half a step after the plain dish type so speciality dishes follow it directly.
+      const chefOrder = order + 0.5
+      if (chef) {
+        chef.rows.push(row)
+        chef.order = Math.min(chef.order, chefOrder)
+      } else chef = { order: chefOrder, rows: [row] }
+      continue
+    }
     const by = row.tab === "currency" ? currencyByType : byType
     const group = by.get(row.type)
     if (group) {
@@ -335,6 +351,14 @@ export function bagstatBranchGroups(
     order,
     rows: bagOrder ? [...branchRows].sort(byRarityThenName) : branchRows,
   }))
+  if (chef !== undefined) {
+    branches.push({
+      key: "branch:chefDish",
+      title: text.bagstat.sections.chefDish,
+      order: chef.order,
+      rows: bagOrder ? [...chef.rows].sort(byRarityThenName) : chef.rows,
+    })
+  }
   const currencyTypes = [...currencyByType.values()].sort((a, b) => a.order - b.order)
   const firstCurrency = currencyTypes[0]
   if (firstCurrency !== undefined) {

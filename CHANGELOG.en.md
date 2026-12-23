@@ -16,7 +16,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
-- The travel log page now matches the bag page's branches and order: grouped by in-game item type, sorted by rarity then pinyin within each branch, with "Only changed" filtering without reordering; items use the same 80 px tiles as the bag with a permanent `+N/-N` badge, and currencies form one untitled block. The HTML report's tiles and branches follow this look too, while keeping change-size ordering.
+- The travel log page now matches the bag page's branches and order: grouped by in-game item type, sorted by rarity then pinyin within each branch, with "Only changed" filtering without reordering; items use the same 80 px tiles as the bag with a permanent `+N/-N` badge, and currencies form one untitled block. The HTML report's tiles and branches follow this look too, while keeping change-size ordering. Inside the food group, character speciality dishes now form their own sub-branch right after ordinary dishes and before potions, on both the travel log page and the HTML report.
 - The UI palette and decorative styling revert to stock Moongazer; theme-skin experiments do not continue on main.
 
 ### Fixed
