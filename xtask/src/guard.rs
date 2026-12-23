@@ -54,8 +54,6 @@ const ASSET_DIRS: &[&str] = &[
     "apps/desktop/src-tauri/report-assets/",
     // Fork delta: the report's item icons, packed into the exe.
     "apps/desktop/src-tauri/report-icons/",
-    // Fork delta: the brand art layer's paper grain, crest and star tile.
-    "apps/desktop/src/assets/brand/",
 ];
 /// Where CJK text may appear: the Chinese README (and the English one, for the
 /// link to it) and the Chinese changelog, both the default `.md` files, the
@@ -920,25 +918,6 @@ mod tests {
                 .iter()
                 .any(|problem| problem.contains("image or font"))
         );
-    }
-
-    /// Fork delta: the brand art folder takes the layer's own paper grain,
-    /// Paimon emote and star tile; images elsewhere in the source tree stay refused.
-    #[test]
-    fn the_brand_art_folder_takes_its_own_assets() {
-        assert_eq!(
-            forbidden_path("apps/desktop/src/assets/brand/paimon-brand.png"),
-            None
-        );
-        assert_eq!(
-            forbidden_path("apps/desktop/src/assets/brand/pattern-stars.svg"),
-            None
-        );
-        assert_eq!(
-            forbidden_path("apps/desktop/src/assets/brand/paper.png"),
-            None
-        );
-        assert!(forbidden_path("apps/desktop/src/brand/paimon-brand.png").is_some());
     }
 
     #[test]
