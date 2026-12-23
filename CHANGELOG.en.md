@@ -8,6 +8,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.1.3] - 2026-12-24
+
 ### Added
 
 - Merged upstream 0.8.3 (including 0.8.2): the Optimizer (beta) is reworked (a new "Solo" tab opened by default, build cards with an editor pane, "Potential" folded into base pieces, and team results grouped into recommended swaps / trade-offs / no change); character details link to Miyoushe and HoYoLAB guides; Radiant Spincrystal map markers and default builds now update online from Moongazer's public service. Also brings in upstream 0.8.2's fixes for in-game equipping and artifact lock state (upstream warns: if you used "Equip in game", lock/unlock or "Find in the Inventory", check whether your weapons were unlocked and check artifact locks — 0.8.2 does not restore locks already changed).
@@ -909,7 +911,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - About page with help and feedback, acknowledgments and third-party
   licenses.
 
-[unreleased]: https://github.com/one-step-a-day/travel-log/compare/v1.1.2...HEAD
+[unreleased]: https://github.com/one-step-a-day/travel-log/compare/v1.1.3...HEAD
+[1.1.3]: https://github.com/one-step-a-day/travel-log/compare/v1.1.2...v1.1.3
 [1.1.2]: https://github.com/one-step-a-day/travel-log/compare/v1.1.1...v1.1.2
 [1.1.1]: https://github.com/one-step-a-day/travel-log/compare/v1.1.0...v1.1.1
 [1.1.0]: https://github.com/one-step-a-day/travel-log/compare/v1.0.2...v1.1.0

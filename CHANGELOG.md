@@ -6,6 +6,8 @@
 
 ## [Unreleased]
 
+## [1.1.3] - 2026-12-24
+
 ### 新增
 
 - 合并上游 0.8.3（含 0.8.2）：配装（实验性）整体重构（新增默认打开的「单人」页签，改为方案卡片与编辑区，「评估」更名「潜力」并入「胚子」，多人按建议更换 / 需要取舍 / 无需更换分组）；角色详情新增米游社与 HoYoLAB 攻略入口；旋曜玉帛地图点位与默认配装方案改为从望月公共服务在线获取。同时并入上游 0.8.2 的游戏内换装与圣遗物锁定状态修复（上游提醒：此前用过「在游戏中换上 / 加锁 / 解锁 / 定位」的玩家请检查武器是否被解锁、圣遗物锁定状态是否如预期，0.8.2 不会自动恢复已被改变的锁定状态）。
@@ -780,7 +782,8 @@
 - 设置页、明暗主题、界面动效；游戏图标在第一次显示时下载。
 - 关于页：帮助与反馈、致谢和第三方许可。
 
-[unreleased]: https://github.com/one-step-a-day/travel-log/compare/v1.1.2...HEAD
+[unreleased]: https://github.com/one-step-a-day/travel-log/compare/v1.1.3...HEAD
+[1.1.3]: https://github.com/one-step-a-day/travel-log/compare/v1.1.2...v1.1.3
 [1.1.2]: https://github.com/one-step-a-day/travel-log/compare/v1.1.1...v1.1.2
 [1.1.1]: https://github.com/one-step-a-day/travel-log/compare/v1.1.0...v1.1.1
 [1.1.0]: https://github.com/one-step-a-day/travel-log/compare/v1.0.2...v1.1.0
