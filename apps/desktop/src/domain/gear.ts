@@ -10,8 +10,9 @@
 
 import { WEIGHTED } from "./artifactMark"
 import type { Weights } from "./artifactMarkCharacters"
+import { elementOf } from "./builds"
 import { builds as data } from "./gameBuilds"
-import type { Artifact, SlotKey } from "./good"
+import type { Artifact, Character, SlotKey } from "./good"
 
 export const MAIN_SLOTS = ["sands", "goblet", "circlet"] as const
 export type MainSlot = (typeof MAIN_SLOTS)[number]
@@ -35,6 +36,8 @@ export type GearBuild = {
 
 /** Picks pieces by stat weights instead of an entry. */
 export const BY_WEIGHTS = "weights"
+/** The points of a roll of a stat with full weight, for BY_WEIGHTS. */
+export const ROLL_POINTS = 100
 
 /** The panel's stats a build can set a range for; `elemental` is DMG of the character's element. */
 export const LIMIT_STATS = [
@@ -66,16 +69,47 @@ export const limitTop = (stat: LimitStat) =>
         ? 999
         : 9999
 
-type Preset = {
+export type Preset = {
   id: string
   set: string
   mains: Record<MainSlot, string[]>
   entry?: string
   erFloor?: number
+  /** Where constellations change that, the fewest first. */
+  erFloorAt?: { constellation: number; erFloor?: number }[]
   weights: Weights
   role?: string
 }
-const presets: Record<string, Preset[]> = data.gearPresets
+/** The default builds by character key. */
+export type Presets = {
+  /** The hash of their content. */
+  version: string
+  updatedAt: string
+  byCharacter: Record<string, Preset[]>
+}
+/** Those this version came with. */
+export const BUNDLED_PRESETS: Presets = {
+  ...data.gearPresetsSource,
+  byCharacter: data.gearPresets,
+}
+let presets = BUNDLED_PRESETS
+let byId = presetsById(presets)
+
+/** The default builds gone by. */
+export const currentPresets = () => presets
+
+/** Goes by other default builds. The gear worker has its own copy of these, told with each question. */
+export function setPresets(next: Presets) {
+  if (next.version === presets.version) return
+  presets = next
+  byId = presetsById(next)
+}
+
+function presetsById({ byCharacter }: Presets) {
+  return new Map(
+    Object.values(byCharacter).flatMap(list => list.map(preset => [preset.id, preset] as const)),
+  )
+}
 
 const ELEMENT_DMG = [
   "pyro_dmg_",
@@ -103,7 +137,7 @@ export const TIER_COUNT = 5
 
 export type GearData = {
   /**
-   * By character key. A character with no list here has GGArtifact's builds for it; a list,
+   * By character key. A character with no list here has the default builds for it; a list,
    * even an empty one, takes their place.
    */
   builds: Record<string, GearBuild[]>
@@ -121,22 +155,19 @@ export type GearData = {
 }
 export const EMPTY_GEAR: GearData = { builds: {}, picked: {}, weights: {}, tiers: [], kept: [] }
 
-/** GGArtifact's builds for the character, in its order; none for one it has no build for. */
+/** The default builds for the character, in their order; none for one it has no build for. */
 export function presetBuilds(characterKey: string): GearBuild[] {
   return presetsOf(characterKey).map(({ id, set, mains }) => ({ id, name: "", sets: [set], mains }))
 }
 
 const presetsOf = (characterKey: string) =>
-  Object.hasOwn(presets, characterKey) ? (presets[characterKey] ?? []) : []
+  Object.hasOwn(presets.byCharacter, characterKey) ? (presets.byCharacter[characterKey] ?? []) : []
 
 /** What tells a default build apart from another of the character's with the same set. */
 export function presetRole({ id, sets }: Pick<GearBuild, "id" | "sets">): string | undefined {
   const preset = byId.get(id)
   return sets.length === 1 && sets[0] === preset?.set ? preset?.role : undefined
 }
-const byId = new Map(
-  Object.values(presets).flatMap(list => list.map(preset => [preset.id, preset] as const)),
-)
 
 /** What a build's pieces are compared by, with the defaults it follows filled in. */
 export type GearGoal = {
@@ -148,6 +179,8 @@ export type GearGoal = {
   limits?: Limits
   /** The default build's least Energy Recharge: come as close to as the pieces allow. */
   erFloor?: number
+  /** The constellation that floor is for; none for one that is the same at any. */
+  floorFrom?: number
   /** The default build's stat weights, for BY_WEIGHTS. */
   weights?: Weights
 }
@@ -156,16 +189,22 @@ export type GearGoal = {
  * What a build's pieces are compared by. What it leaves out is the default build's it was made
  * from, or the one's with the same set; none for a character without one.
  */
-export function goalOf(characterKey: string, build: GearBuild | undefined): GearGoal {
+export function goalOf(
+  { key, constellation }: Pick<Character, "key" | "constellation">,
+  build: GearBuild | undefined,
+): GearGoal {
   if (!build) return {}
-  const defaults = presetsOf(characterKey)
+  const defaults = presetsOf(key)
   const same = ({ set }: Preset) => build.sets.length > 0 && build.sets.every(key => key === set)
   const preset = defaults.find(each => each.id === build.id && same(each)) ?? defaults.find(same)
+  const reached = preset?.erFloorAt?.findLast(each => each.constellation <= constellation)
+  const erFloor = defaultFloor(build.limits?.enerRech_, (reached ?? preset)?.erFloor)
   return {
     entry: build.entry ?? preset?.entry,
     fallback: preset?.entry,
     limits: build.limits,
-    erFloor: defaultFloor(build.limits?.enerRech_, preset?.erFloor),
+    erFloor,
+    floorFrom: erFloor === undefined ? undefined : reached?.constellation,
     weights: preset?.weights,
   }
 }
@@ -186,7 +225,7 @@ export function rangesOf({ limits = {}, erFloor }: Pick<GearGoal, "limits" | "er
 /** Whether a range has room for something. */
 export const isRange = ({ min, max }: Limit) => !min || max === undefined || min <= max
 
-/** The character's builds: the player's when saved, else GGArtifact's. */
+/** The character's builds: the player's when saved, else the default ones. */
 export function buildsOf(gear: GearData, characterKey: string): readonly GearBuild[] {
   return Object.hasOwn(gear.builds, characterKey)
     ? (gear.builds[characterKey] ?? [])
@@ -226,6 +265,25 @@ export function buildNeed({ sets, mains }: GearBuild): GearNeed {
     ],
     mains,
   }
+}
+
+/**
+ * The goblet worn that a build asks for and its number cannot tell the worth of: DMG of an element
+ * not the character's own, which some characters' attacks turn into.
+ */
+export function unratedGoblet(
+  characterKey: string,
+  worn: readonly Artifact[],
+  build: Pick<GearBuild, "mains"> | undefined,
+): Artifact | undefined {
+  return worn.find(
+    ({ slotKey, mainStatKey: main }) =>
+      slotKey === "goblet" &&
+      main.endsWith("_dmg_") &&
+      main !== "physical_dmg_" &&
+      main !== `${elementOf(characterKey)}_dmg_` &&
+      build?.mains.goblet.includes(main),
+  )
 }
 
 /** The set effects the worn pieces give, to be kept: four pieces of a set, or two. */

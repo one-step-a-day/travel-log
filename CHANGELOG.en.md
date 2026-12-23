@@ -8,6 +8,21 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- Merged upstream 0.8.3 (including 0.8.2): the Optimizer (beta) is reworked (a new "Solo" tab opened by default, build cards with an editor pane, "Potential" folded into base pieces, and team results grouped into recommended swaps / trade-offs / no change); character details link to Miyoushe and HoYoLAB guides; Radiant Spincrystal map markers and default builds now update online from Moongazer's public service. Also brings in upstream 0.8.2's fixes for in-game equipping and artifact lock state (upstream warns: if you used "Equip in game", lock/unlock or "Find in the Inventory", check whether your weapons were unlocked and check artifact locks — 0.8.2 does not restore locks already changed).
+- The travel log page gains item pins (a pinned group at the top) and item count trends drawn from the snapshots that still keep full data; tiles in the HTML report start from the app's pinned list, and inside the report you can pin / unpin and switch the trend range between 7, 30, 90 days and all kept snapshots.
+- Settings gains a separate "Interface font" choice (app default, system font, or any installed font) that changes only UI text, leaving the travel log report font untouched.
+
+### Changed
+
+- The travel log page now matches the bag page's branches and order: grouped by in-game item type, sorted by rarity then pinyin within each branch, with "Only changed" filtering without reordering; items use the same 80 px tiles as the bag with a permanent `+N/-N` badge, and currencies form one untitled block. The HTML report's tiles and branches follow this look too, while keeping change-size ordering.
+- The UI palette and decorative styling revert to stock Moongazer; theme-skin experiments do not continue on main.
+
+### Fixed
+
+- Single-weight interface fonts such as HYWenHei 85W no longer get synthetically bolded, keeping heavy text crisp.
+
 ## [1.1.2] - 2026-12-22
 
 ### Added
@@ -82,6 +97,33 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Chef dishes now cover every character's speciality, built from the game's recipes (127 dishes, including Escoffier's four event dishes) instead of 38 hand-kept names; every character's dish carries their sticker (120 characters; Aloy, Anastasya and Danica have no official stickers and use their avatars).
 - Item names that put a space before the middle dot (such as the Lucky Latte dish) now find their bundled icon instead of falling back to the plain cached one.
 - A single-weight font such as HYWenHei 85W is no longer synthetically bolded in reports.
+
+## [0.8.3] - 2026-12-23
+
+### Added
+
+- Character details now link to guides on Miyoushe and HoYoLAB.
+
+### Changed
+
+- Some data now updates online, without waiting for a new Moongazer version.
+- Reworked the Optimizer (beta).
+
+### Fixed
+
+- In the Optimizer, artifacts worn by a character that is not changed along with the others could go to someone else.
+
+## [0.8.2] - 2026-12-22
+
+### Fixed
+
+- If you have equipped gear in the game through Moongazer, check whether your weapons have been unlocked!
+- If you have equipped gear in the game through Moongazer, check whether your weapons have been unlocked!
+- If you have equipped gear in the game through Moongazer, check whether your weapons have been unlocked!
+- If you have locked or unlocked artifacts in the game through Moongazer, or used "Find in the Inventory", check their locks too. This version does not restore locks that were already changed.
+- Fixed a lock possibly being left changed when equipping or locating artifacts in the game was interrupted.
+- Fixed equipping and locking artifacts in the game stopping on some PCs because no answer from the game was read in time.
+- The Luckin Coffee collab dish now says how to get it.
 
 ## [0.8.1] - 2026-12-21
 
@@ -873,6 +915,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 [1.0.2]: https://github.com/one-step-a-day/travel-log/compare/v1.0.1...v1.0.2
 [1.0.1]: https://github.com/one-step-a-day/travel-log/compare/v1.0.0...v1.0.1
 [1.0.0]: https://github.com/one-step-a-day/travel-log/compare/v0.7.1...v1.0.0
+[0.8.3]: https://github.com/Moongazer-Project/Moongazer/compare/v0.8.2...v0.8.3
+[0.8.2]: https://github.com/Moongazer-Project/Moongazer/compare/v0.8.1...v0.8.2
 [0.8.1]: https://github.com/Moongazer-Project/Moongazer/compare/v0.8.0...v0.8.1
 [0.8.0]: https://github.com/Moongazer-Project/Moongazer/compare/v0.7.1...v0.8.0
 [0.7.1]: https://github.com/Moongazer-Project/Moongazer/compare/v0.7.0...v0.7.1

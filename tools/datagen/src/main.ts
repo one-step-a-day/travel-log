@@ -13,6 +13,7 @@
 // Those with text are written in English too, under en/, with the same entries.
 // `--update` first moves the pins to the latest commits.
 
+import { createHash } from "node:crypto"
 import { mkdir, readFile, writeFile } from "node:fs/promises"
 import { dirname, join, relative } from "node:path"
 import { buildActivities } from "./activities.ts"
@@ -28,7 +29,7 @@ import {
 } from "./agdItems.ts"
 import { buildProfiles, textMap } from "./animeGameData.ts"
 import { buildArcana } from "./arcana.ts"
-import { type Builds, buildBuilds } from "./builds.ts"
+import { type Builds, buildBuilds, type GearPreset } from "./builds.ts"
 import { buildCollection } from "./collection.ts"
 import { buildCooking } from "./cooking.ts"
 import { damageEntries } from "./damageEntries.ts"
@@ -37,7 +38,6 @@ import { latestCommit } from "./download.ts"
 import { buildDrops } from "./drops.ts"
 import { buildFishing } from "./fishing.ts"
 import { buildFurnishings } from "./furnishing.ts"
-import { buildGearPresets } from "./ggartifact.ts"
 import {
   cities,
   offerings,
@@ -52,7 +52,6 @@ import { buildOverview, type Overview } from "./overview.ts"
 import { buildPlanner, type Planner } from "./planner.ts"
 import { buildQuests } from "./quests.ts"
 import { visionNames } from "./snap.ts"
-import { spincrystalMarkers } from "./spincrystalMarkers.ts"
 import { buildTables, type Tables } from "./tables.ts"
 import { gameVersion } from "./versions.ts"
 import { buildUgcItems, buildWishes, idsByName } from "./wishes.ts"
@@ -64,11 +63,16 @@ type Sources = {
   /** With the game version it holds, where its commit message named one. */
   animeGameData: Source & { version?: string }
   miaoPlugin: Source
-  ggArtifact: Source
+  /**
+   * What gearPresets.json was copied from the public Moongazer-Metadata repository as: the hash
+   * its server names it by, and the time of the commit there.
+   */
+  gearPresets: { version: string; updatedAt: string }
 }
 
 const ROOT = join(import.meta.dirname, "..", "..", "..")
 const SOURCES = join(import.meta.dirname, "..", "sources.json")
+const GEAR_PRESETS = join(import.meta.dirname, "..", "gearPresets.json")
 const OUTPUT = join(ROOT, "apps", "desktop", "src", "generated")
 // A much smaller table means an upstream format change, not a smaller game.
 const MINIMUM: Record<keyof Tables, number> = {
@@ -89,7 +93,6 @@ const BUILDS_MINIMUM: Record<keyof Builds | "elements" | "markRules" | "gearPres
   setBonuses: 30,
   weaponBonuses: 30,
   characterBonuses: 5,
-  burstCosts: 100,
   elements: 100,
   markRules: 100,
   gearPresets: 100,
@@ -146,7 +149,6 @@ const pins = [
   sources.genshinOptimizer,
   sources.animeGameData,
   sources.miaoPlugin,
-  sources.ggArtifact,
 ]
 for (const source of pins) {
   if (!/^[0-9a-f]{40}$/.test(source.commit)) throw new Error(`bad commit for ${source.repo}`)
@@ -196,12 +198,12 @@ const builds = {
     }),
   ),
   markRules,
-  gearPresets: await buildGearPresets(
-    sources.ggArtifact,
-    Object.keys(gameBuilds.characterStats),
-    Object.keys(zhItems.tables.artifactSets),
-    { burstCosts: gameBuilds.burstCosts, markRules },
-  ),
+  gearPresets: JSON.parse(await readFile(GEAR_PRESETS, "utf8")) as Record<string, GearPreset[]>,
+  gearPresetsSource: sources.gearPresets,
+}
+const presetsHash = createHash("sha256").update(sortedJson(builds.gearPresets)).digest("hex")
+if (presetsHash !== builds.gearPresetsSource.version) {
+  throw new Error(`gearPresets.json is ${presetsHash}: update its version and time in sources.json`)
 }
 const nameByKey = (table: Record<string, { name: string }>) =>
   new Map(Object.entries(table).map(([key, entry]) => [key, entry.name]))
@@ -216,7 +218,10 @@ if (damageRules.titles.size < DAMAGE_RULES_MINIMUM) {
   throw new Error(`only ${damageRules.titles.size} characters with damage rules`)
 }
 for (const [key, list] of Object.entries(builds.gearPresets)) {
-  for (const { id, entry } of list) {
+  if (!(key in gameBuilds.characterStats)) throw new Error(`default builds for unknown ${key}`)
+  for (const { id, set, entry } of list) {
+    if (!(set in zhItems.tables.artifactSets))
+      throw new Error(`${id} of ${key} wears unknown ${set}`)
     if (entry && entry !== "weights" && !damageRules.titles.get(key)?.includes(entry)) {
       throw new Error(`${id} of ${key} goes by an entry miao-plugin does not have: ${entry}`)
     }
@@ -286,7 +291,7 @@ const localized = async (
   }
   const manual = (texts: Record<string, string>) =>
     Object.fromEntries(Object.entries(texts).map(([id, text]) => [id, g.manual(text)]))
-  const output: [string, string, object][] = [
+  return [
     [
       join(dir, "names.json"),
       count(tables, MINIMUM),
@@ -342,19 +347,6 @@ const localized = async (
       },
     ],
   ]
-  // The same file serves both languages. Always replace it, even on a build without a map.
-  if (language === "CHS") {
-    const markers = await spincrystalMarkers(
-      collection.spincrystals,
-      process.env.MOONGAZER_SPINCRYSTAL_INPUT,
-    )
-    output.push([
-      join(dir, "spincrystalMarkers.json"),
-      `${Object.keys(markers).length} spincrystals with map locations`,
-      markers,
-    ])
-  }
-  return output
 }
 
 const en = inEnglish(zh)
@@ -405,12 +397,15 @@ function count(output: object, minimum: Record<string, number>): string {
 }
 
 async function write(file: string, counts: string, value: object): Promise<void> {
-  const json = `${JSON.stringify(value, (_key, item: unknown) =>
+  await writeText(file, counts, `${sortedJson(value)}\n`)
+}
+
+function sortedJson(value: object): string {
+  return JSON.stringify(value, (_key, item: unknown) =>
     typeof item === "object" && item !== null && !Array.isArray(item)
       ? Object.fromEntries(Object.entries(item).sort(([a], [b]) => (a < b ? -1 : 1)))
       : item,
-  )}\n`
-  await writeText(file, counts, json)
+  )
 }
 
 async function writeText(file: string, counts: string, content: string): Promise<void> {

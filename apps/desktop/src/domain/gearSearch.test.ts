@@ -24,7 +24,7 @@ import {
   type Sum,
   setsOf,
 } from "./gearJudge"
-import { bestGear, type Geared, gearFor, type Scale, suggestGear } from "./gearSearch"
+import { bestGear, type Geared, gearFor, goalBuild, type Scale, suggestGear } from "./gearSearch"
 import { type Artifact, type Character, SLOTS, type SlotKey, type Substat } from "./good"
 
 /** A piece whose crit rate is its score. */
@@ -232,7 +232,7 @@ describe("suggestGear", () => {
     const need = { sets: [{ key: "ObsidianCodex", count: 4 }], mains: {} }
     const full = suggestGear(wanted, need, {})
     expect(full?.picks?.[4]?.mainStatKey).toBe("critDMG_")
-    expect(full?.next?.overflow).toBeGreaterThan(0)
+    expect(full?.next?.critRate).toBeGreaterThan(100)
     // By stat weights, what CRIT Rate goes past the cap counts for nothing either.
     const weighed = suggestGear(wanted, need, { entry: BY_WEIGHTS })
     expect(weighed?.picks?.[4]?.mainStatKey).toBe("critDMG_")
@@ -270,7 +270,6 @@ describe("suggestGear", () => {
     expect(never?.picks).toEqual(charged)
     // 40% missing, in rolls of 5.5%.
     expect(never?.next?.short).toBeCloseTo(40 / 5.5)
-    expect(never?.next?.furthest).toBe("enerRech_")
     expect(never?.closest).toBeUndefined()
     // The same amount entered: what is worn stays, and the closest is told of.
     const worn = five("NoblesseOblige", LOW, "Arlecchino")
@@ -327,7 +326,7 @@ describe("suggestGear", () => {
       { key: "critRate_", value: 3 },
     ])
     const wanted = { ...want([], [...plain, ...better]), character: hero("Iansan") }
-    const entry = goalOf("Iansan", presetBuilds("Iansan")[0]).entry
+    const entry = goalOf(hero("Iansan"), presetBuilds("Iansan")[0]).entry
     expect(entry).toBeDefined()
     expect(suggestGear(wanted, NO_NEED, { entry })?.picks).toEqual(better)
   })
@@ -347,7 +346,7 @@ describe("suggestGear", () => {
     )
     const healing = { ...at(five("GladiatorsFinale", []), 4), mainStatKey: "heal_" }
     const wanted = { ...want([], [...attack, ...circlets, healing]), character: hero("Iansan") }
-    const { entry } = goalOf("Iansan", presetBuilds("Iansan")[0])
+    const { entry } = goalOf(hero("Iansan"), presetBuilds("Iansan")[0])
     const found = suggestGear(wanted, NO_NEED, { entry, limits: { heal_: { min: 17 } } })
     expect(found?.closest).toBeUndefined()
     expect(found?.picks?.[4]).toBe(healing)
@@ -446,7 +445,7 @@ describe("gearFor", () => {
   describe("a loss for the Energy Recharge asked for", () => {
     const [preset] = presetBuilds("Xiangling")
     const set = preset?.sets[0] ?? ""
-    const { erFloor = 0 } = goalOf("Xiangling", preset)
+    const { erFloor = 0 } = goalOf(hero("Xiangling"), preset)
     const charge = (value: number) => ({ key: "enerRech_", value })
     const worn = five(set, [...CRIT, charge(4)], "Xiangling")
     const charged = five(set, [charge(20)])
@@ -538,8 +537,6 @@ describe("gearFor", () => {
 
   it("advises no lower number for what the player did not ask for", () => {
     const keys = ["HuTao", "Ganyu", "Bennett", "Thoma", "Citlali", "KaedeharaKazuha", "Furina"]
-    const number = (reading: Geared["next"]) =>
-      reading?.kind === BY_WEIGHTS ? reading.score : (reading?.value ?? -1)
     for (const [seed, key] of keys.entries()) {
       const own = presetBuilds(key)
       const names = [...new Set(own.flatMap(each => each.sets)), "Berserker"]
@@ -549,15 +546,137 @@ describe("gearFor", () => {
       )
       const wanted = { ...want(worn, []), pool: pieces, character: hero(key) }
       const geared = gearFor(wanted, own, undefined)
-      const lower = number(geared?.next) < number(geared?.now) * (1 - 1e-9)
+      const lower = (geared?.next?.value ?? -1) < (geared?.now.value ?? -1) * (1 - 1e-9)
       expect(geared?.unadvised).toBe(lower)
     }
   })
 
-  it("does not try another build when the pieces cannot make up the one asked for", () => {
-    const pool = five("GladiatorsFinale", LOW)
-    const geared = gearFor(want([], pool), [build("t", ["ThunderingFury"]), ...builds], undefined)
-    expect(geared).toMatchObject({ by: ANY, short: true })
+  describe("where the pieces cannot make up the first build", () => {
+    const missing = build("t", ["ThunderingFury"])
+
+    it("goes by the next one they can make up", () => {
+      // Another set does more, but the second build is a way to play the character too.
+      const pool = [...five("BloodstainedChivalry", LOW), ...five("NoblesseOblige", CRIT)]
+      const second = { ...build("b", ["BloodstainedChivalry"]), entry: BY_WEIGHTS }
+      const own = [missing, build("g", ["GladiatorsFinale"]), second]
+      const geared = gearFor(want([], pool), own, undefined)
+      expect(geared).toMatchObject({ by: "b", short: true, unadvised: false })
+      expect(geared?.next?.kind).toBe(BY_WEIGHTS)
+      expect(sets(geared)).toEqual({ BloodstainedChivalry: 4, NoblesseOblige: 1 })
+      expect(goalBuild(own, undefined, "b")).toBe(second)
+    })
+
+    it("takes any set where they make up none", () => {
+      const pool = five("NoblesseOblige", LOW)
+      expect(gearFor(want([], pool), [missing, ...builds], undefined)).toMatchObject({
+        by: ANY,
+        short: true,
+      })
+    })
+
+    it("tries no other for one the player picked", () => {
+      const pool = five("GladiatorsFinale", LOW)
+      const own = [build("g", ["GladiatorsFinale"]), missing]
+      expect(gearFor(want([], pool), own, "t")).toMatchObject({ by: ANY, short: true })
+    })
+
+    it("passes over one that does worse than what is worn", () => {
+      const worn = five("NoblesseOblige", CRIT, "Arlecchino")
+      const rich = five("BloodstainedChivalry", [...CRIT, { key: "atk_", value: 10 }])
+      const own = [missing, ...builds]
+      const wanted = want(worn, [...five("GladiatorsFinale", LOW), ...rich])
+      expect(gearFor(wanted, own, undefined)).toMatchObject({ by: "b", unadvised: false })
+      const poor = want(worn, five("GladiatorsFinale", LOW))
+      expect(gearFor(poor, own, undefined)).toMatchObject({ by: ANY, picks: worn })
+    })
+
+    it("passes over one whose ranges they do not come inside of", () => {
+      const pool = [...five("GladiatorsFinale", LOW), ...five("BloodstainedChivalry", LOW)]
+      const far = { ...build("g", ["GladiatorsFinale"]), limits: { eleMas: { min: 900 } } }
+      const own = [missing, far, build("b", ["BloodstainedChivalry"])]
+      expect(gearFor(want([], pool), own, undefined)).toMatchObject({ by: "b", short: true })
+    })
+  })
+
+  describe("the sets worn, where the default's are not advised", () => {
+    const own = [build("b", ["BloodstainedChivalry"])]
+    const worn = five("GladiatorsFinale", MID, "Arlecchino")
+    const loss = five("BloodstainedChivalry", LOW)
+    const [flower, plume] = five("GladiatorsFinale", CRIT)
+    if (!flower || !plume) throw new Error("no pieces")
+
+    it("tells what they come to with better pieces, as picking CURRENT does", () => {
+      const wanted = want(worn, [...loss, flower, plume])
+      const geared = gearFor(wanted, own, undefined)
+      expect(geared?.unadvised).toBe(true)
+      const current = gearFor(wanted, own, CURRENT)
+      expect(current?.picks).toEqual([flower, plume, ...worn.slice(2)])
+      expect(geared?.keeping).toEqual({ now: current?.now, next: current?.next, swaps: 2 })
+      expect(current?.keeping).toBeUndefined()
+    })
+
+    it("tells nothing where that is no better, or no set is worn", () => {
+      const same = gearFor(want(worn, loss), own, undefined)
+      expect(same?.unadvised).toBe(true)
+      expect(same?.keeping).toBeUndefined()
+      const names = ["GladiatorsFinale", "Berserker", "Gambler", "Instructor", "Scholar"]
+      const mixed = names.map((name, slot) => at(five(name, CRIT, "Arlecchino"), slot))
+      const better = { ...flower, substats: [...CRIT, { key: "atk_", value: 10 }] }
+      const none = gearFor(want(mixed, [...loss, better]), own, undefined)
+      expect(none?.unadvised).toBe(true)
+      expect(none?.keeping).toBeUndefined()
+    })
+  })
+
+  describe("a goblet of another element", () => {
+    const goblet = (mainStatKey: string, substats: Substat[], location = "") => ({
+      ...at(five("GladiatorsFinale", substats, location), 3),
+      mainStatKey,
+    })
+    const own = (...mains: string[]) => {
+      const { mains: all, ...rest } = build("g", ["GladiatorsFinale"])
+      return [{ ...rest, mains: { ...all, goblet: mains } }]
+    }
+    const hydro = goblet("hydro_dmg_", LOW, "Arlecchino")
+    const worn = five("GladiatorsFinale", LOW, "Arlecchino").with(3, hydro)
+    const pyro = goblet("pyro_dmg_", CRIT)
+
+    it("stays where the build has it, whatever else there is", () => {
+      const geared = gearFor(want(worn, [pyro]), own("pyro_dmg_", "hydro_dmg_"), undefined)
+      expect(geared?.picks?.[3]).toBe(hydro)
+      expect(geared?.unrated).toBe(true)
+      // The rest is picked as ever.
+      const flower = at(five("GladiatorsFinale", CRIT), 0)
+      const more = gearFor(want(worn, [pyro, flower]), own("pyro_dmg_", "hydro_dmg_"), undefined)
+      expect(more?.picks).toEqual([flower, ...worn.slice(1)])
+    })
+
+    it("goes where the build does not have it", () => {
+      const geared = gearFor(want(worn, [pyro]), own("pyro_dmg_"), undefined)
+      expect(geared?.picks?.[3]).toBe(pyro)
+      expect(geared?.unrated).toBe(false)
+    })
+
+    it("goes where the build cannot be made up with it, or another took it", () => {
+      const rest = five("NoblesseOblige", LOW, "Arlecchino").with(3, hydro)
+      const mixed = { ...hydro, setKey: "NoblesseOblige" }
+      const pool = [...five("GladiatorsFinale", LOW).slice(0, 3), pyro]
+      const wanted = want(rest.with(3, mixed), pool)
+      const geared = gearFor(wanted, own("pyro_dmg_", "hydro_dmg_"), undefined)
+      expect(geared).toMatchObject({ by: "g", short: false, unrated: false })
+      const taken = { ...want(worn, [pyro]), pool: [...worn.toSpliced(3, 1), pyro] }
+      const other = gearFor(taken, own("pyro_dmg_", "hydro_dmg_"), undefined)
+      expect(other?.picks?.[3]).toBe(pyro)
+      expect(other?.unrated).toBe(false)
+    })
+
+    it("counts for no more in the bag than its other stats", () => {
+      const wearing = five("GladiatorsFinale", LOW, "Arlecchino")
+      const spare = goblet("hydro_dmg_", LOW)
+      const geared = gearFor(want(wearing, [spare]), own("pyro_dmg_", "hydro_dmg_"), undefined)
+      expect(geared?.picks).toEqual(wearing)
+      expect(geared?.unrated).toBe(false)
+    })
   })
 
   it("keeps to the goal of the build picked when its sets cannot be made up", () => {

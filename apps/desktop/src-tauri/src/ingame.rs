@@ -9,6 +9,8 @@
 //! elevated, so the app has to as well (see `elevation`).
 
 mod equip;
+#[cfg(test)]
+mod fake_locks;
 mod layout;
 mod lock;
 mod screen;
@@ -26,7 +28,7 @@ use crate::capture::service::{AutoSync, GAME_PROCESSES, GameEvent, Phase};
 use crate::win::input::{self, GameWindow};
 use equip::{Fitting, Listed, Outfit, Piece};
 use layout::{Bag, Wardrobe};
-use lock::{Failed, Failure, Game, Key, Stop, Target};
+use lock::{Changed, Failed, Failure, Game, Key, Reply, Stop, Target};
 use screen::{Panels, Screen, Shapes, Shown};
 
 /// Progress: a guid done, as text (guids pass 2^53).
@@ -95,8 +97,24 @@ pub enum IngameError {
 struct Finished {
     /// `null` when every target is done.
     failure: Option<&'static str>,
-    /// The weapon or artifact whose lock may be left changed, as text.
+    /// Whether a lock may be left changed.
+    unsure: bool,
+    /// The weapon or artifact it is of, as text; `null` when not known.
     changed: Option<String>,
+}
+
+impl Finished {
+    fn new(failed: Option<(&'static str, Changed)>) -> Self {
+        let changed = failed.map_or(Changed::Nothing, |(_, changed)| changed);
+        Self {
+            failure: failed.map(|(failure, _)| failure),
+            unsure: changed != Changed::Nothing,
+            changed: match changed {
+                Changed::Known(guid) => Some(guid.to_string()),
+                Changed::Nothing | Changed::Unknown => None,
+            },
+        }
+    }
 }
 
 fn parse_guid(text: &str) -> Result<u64, IngameError> {
@@ -153,16 +171,11 @@ pub fn ingame_lock(
             // The run ends once its changes are in Moongazer's data, not
             // only in the game's.
             app.state::<AutoSync>().save_changes(SAVE_WAIT);
-            let finished = match result {
-                Ok(()) => Finished {
-                    failure: None,
-                    changed: None,
-                },
-                Err(failed) => Finished {
-                    failure: Some(failure_kind(&failed.failure)),
-                    changed: failed.changed.map(|guid| guid.to_string()),
-                },
-            };
+            let finished = Finished::new(
+                result
+                    .err()
+                    .map(|failed| (failure_kind(&failed.failure), failed.changed)),
+            );
             release(&app);
             let _ = app.emit(FINISHED_EVENT, finished);
         })
@@ -321,16 +334,11 @@ pub fn ingame_equip(
             );
             crate::background::show_main(&app);
             app.state::<AutoSync>().save_changes(SAVE_WAIT);
-            let finished = match result {
-                Ok(()) => Finished {
-                    failure: None,
-                    changed: None,
-                },
-                Err(failed) => Finished {
-                    failure: Some(equip_failure_kind(&failed.failure)),
-                    changed: failed.changed.map(|guid| guid.to_string()),
-                },
-            };
+            let finished = Finished::new(
+                result
+                    .err()
+                    .map(|failed| (equip_failure_kind(&failed.failure), failed.changed)),
+            );
             release(&app);
             let _ = app.emit(EQUIP_FINISHED_EVENT, finished);
         })
@@ -494,6 +502,37 @@ impl RealGame<'_> {
         Ok(())
     }
 
+    /// The next event `pick` takes, within `wait`; those before it are
+    /// dropped. How long a reply took is logged: it depends on the PC's way
+    /// of capturing.
+    fn next_event<T>(
+        &mut self,
+        wait: Duration,
+        pick: impl Fn(GameEvent) -> Option<T>,
+    ) -> Result<Option<T>, Stop> {
+        let start = Instant::now();
+        loop {
+            self.check()?;
+            let left = wait.saturating_sub(start.elapsed());
+            if left.is_zero() {
+                return Ok(None);
+            }
+            match self.events.recv_timeout(left.min(TICK)) {
+                Ok(event) => {
+                    if let Some(picked) = pick(event) {
+                        tracing::info!(
+                            waited_ms = start.elapsed().as_millis(),
+                            "in-game actions: a reply read"
+                        );
+                        return Ok(Some(picked));
+                    }
+                }
+                Err(RecvTimeoutError::Timeout) => {}
+                Err(RecvTimeoutError::Disconnected) => return Ok(None),
+            }
+        }
+    }
+
     /// Puts the mouse at a point given as fractions of the client area.
     fn point_at(&mut self, at: (f64, f64)) -> Result<(), Stop> {
         self.check()?;
@@ -551,20 +590,19 @@ impl Game for RealGame<'_> {
         Ok(())
     }
 
-    fn next_lock(&mut self, wait: Duration) -> Result<Option<(u64, bool)>, Stop> {
-        let until = Instant::now() + wait;
-        loop {
-            self.check()?;
-            let left = until.saturating_duration_since(Instant::now());
-            if left.is_zero() {
-                return Ok(None);
-            }
-            match self.events.recv_timeout(left.min(TICK)) {
-                Ok(GameEvent::Locked { guid, locked }) => return Ok(Some((guid, locked))),
-                Ok(GameEvent::Equipped { .. }) | Err(RecvTimeoutError::Timeout) => {}
-                Err(RecvTimeoutError::Disconnected) => return Ok(None),
-            }
-        }
+    fn next_lock(&mut self, wait: Duration) -> Result<Option<Reply>, Stop> {
+        self.next_event(wait, |event| match event {
+            GameEvent::Locked {
+                guid,
+                locked,
+                repeat,
+            } => Some(Reply {
+                guid,
+                locked,
+                repeat,
+            }),
+            GameEvent::Equipped { .. } => None,
+        })
     }
 
     fn pause(&mut self, wait: Duration) -> Result<(), Stop> {
@@ -638,19 +676,10 @@ impl Game for RealGame<'_> {
 
 impl Fitting for RealGame<'_> {
     fn next_equip(&mut self, wait: Duration) -> Result<Option<Vec<u64>>, Stop> {
-        let until = Instant::now() + wait;
-        loop {
-            self.check()?;
-            let left = until.saturating_duration_since(Instant::now());
-            if left.is_zero() {
-                return Ok(None);
-            }
-            match self.events.recv_timeout(left.min(TICK)) {
-                Ok(GameEvent::Equipped { guids }) => return Ok(Some(guids)),
-                Ok(GameEvent::Locked { .. }) | Err(RecvTimeoutError::Timeout) => {}
-                Err(RecvTimeoutError::Disconnected) => return Ok(None),
-            }
-        }
+        self.next_event(wait, |event| match event {
+            GameEvent::Equipped { guids } => Some(guids),
+            GameEvent::Locked { .. } => None,
+        })
     }
 
     fn panels(&mut self) -> Result<Panels, Stop> {

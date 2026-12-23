@@ -2,7 +2,7 @@
 // Copyright (c) 2026 Capybara_sea
 
 import { describe, expect, it } from "vitest"
-import { type Battle, battleOf, entryNamed, type Panel } from "./damage"
+import { type Battle, battleOf, entryNamed, type Panel, resistance } from "./damage"
 import { builds as data } from "./gameBuilds"
 import { BY_WEIGHTS, goalOf, presetBuilds } from "./gear"
 import type { Character } from "./good"
@@ -41,6 +41,19 @@ const nth = (battle: Battle | undefined, index: number, panel = PANEL) => {
 }
 
 describe("battleOf", () => {
+  it("tells the stats a number is worked out with", () => {
+    const battle = battleOf(hero("HuTao", 1), weapon("StaffOfHoma"), [["CrimsonWitchOfFlames", 4]])
+    const outcome = nth(battle, 1)
+    const fought = outcome?.fought?.()
+    // Her skill turns HP into ATK, and the set adds Pyro DMG for it.
+    expect(fought?.hp).toBe(PANEL.hp.total)
+    expect(fought?.atk).toBeGreaterThan(PANEL.atk.total)
+    expect(fought?.elemental).toBeGreaterThan(PANEL.dmg)
+    expect(fought?.critRate_).toBe(outcome?.critRate)
+    expect(fought?.critDMG_).toBeGreaterThanOrEqual(PANEL.critDamage)
+    expect(fought?.enerRech_).toBe(PANEL.recharge)
+  })
+
   // What miao-plugin's own code (e7fa3fe) gives for the same entry on the same panel.
   it.each([
     [
@@ -150,13 +163,19 @@ describe("battleOf", () => {
       [0, 1, 2, 4, 6].flatMap(constellation => {
         const entries = battleOf(hero(key, constellation), undefined, [])?.entries ?? []
         return presetBuilds(key).flatMap(build => {
-          const { entry } = goalOf(key, build)
+          const { entry } = goalOf({ key, constellation }, build)
           const there = !entry || entry === BY_WEIGHTS || entryNamed(entries, entry)
           return there ? [] : [`${build.id} of ${key} at ${constellation}`]
         })
       }),
     )
     expect(missing).toEqual([])
+  })
+
+  it("lowers damage by the enemy's RES as the game does", () => {
+    expect([-20, 0, 10, 74].map(resistance)).toEqual([1.1, 1, 0.9, 0.26])
+    expect(resistance(75)).toBeCloseTo(1 / 4)
+    expect(resistance(100)).toBeCloseTo(1 / 5)
   })
 
   it("has nothing for a character without entries", () => {

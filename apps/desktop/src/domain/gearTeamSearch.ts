@@ -8,11 +8,24 @@
  */
 
 import { battleOf } from "./damage"
-import { buildNeed, buildsOf, CURRENT, type GearData, goalOf } from "./gear"
-import { gearFor, suggestGear } from "./gearSearch"
+import {
+  BY_WEIGHTS,
+  buildNeed,
+  buildsOf,
+  CURRENT,
+  type GearBuild,
+  type GearData,
+  type GearGoal,
+  goalOf,
+  LIMIT_STATS,
+} from "./gear"
+import { type Bearer, judgeOf, readPieces, usefulStats } from "./gearJudge"
+import { gearFor, goalBuild, suggestGear } from "./gearSearch"
 import {
   gearable,
+  groupOf,
   lineUp,
+  losesPieces,
   type MemberGear,
   type Source,
   scoredPieces,
@@ -21,8 +34,30 @@ import {
 } from "./gearTeam"
 import type { Artifact } from "./good"
 
-/** The characters of `lineUp`, each with its best pieces of those still there. */
+/**
+ * The characters of `lineUp`, each with its best pieces of those still there. One left to choose is
+ * not changed along with everyone, so no one is to take what it wears. That it has to choose only
+ * shows at its turn: where someone before it took a piece of it, all pick again without its pieces.
+ */
 export function teamGear(account: Source, gear: GearData, options: TeamOptions): Team {
+  const held = new Set<string>()
+  while (true) {
+    const team = pickInTurn(account, gear, options, held)
+    const robbed = team.members.filter(
+      member => !member.kept && groupOf(member) === "choose" && losesPieces(member, team.givenTo),
+    )
+    if (robbed.length === 0) return team
+    for (const { character } of robbed) held.add(character.key)
+  }
+}
+
+/** Everyone picking once, no one the pieces of a character held before it has picked itself. */
+function pickInTurn(
+  account: Source,
+  gear: GearData,
+  options: TeamOptions,
+  held: ReadonlySet<string>,
+): Team {
   const { members: listed, bench } = lineUp(account, gear, options)
   const taken = new Set<Artifact>()
   const givenTo = new Map<Artifact, string>()
@@ -33,8 +68,11 @@ export function teamGear(account: Source, gear: GearData, options: TeamOptions):
     }
   }
   for (const { character, worn, kept } of listed) if (kept) give(worn, character.key)
+  const holding = new Set(
+    listed.flatMap(({ character, worn }) => (held.has(character.key) ? worn : [])),
+  )
   const members = listed.flatMap((each): MemberGear[] => {
-    const { character, wielder, weapon, worn, weights, kept, scored } = each
+    const { character, wielder, worn, kept } = each
     const { key } = character
     const others = kept
       ? []
@@ -42,25 +80,60 @@ export function teamGear(account: Source, gear: GearData, options: TeamOptions):
           artifact =>
             artifact.location !== wielder &&
             !taken.has(artifact) &&
+            !holding.has(artifact) &&
             (options.fromOthers || artifact.location === ""),
         )
     const pool = [...worn.filter(artifact => kept || !taken.has(artifact)), ...others]
-    const wanted = { ...bearerOf(account, each, options.expected), pool }
-    const picked = Object.hasOwn(gear.picked, key) ? gear.picked[key] : undefined
-    const geared = gearFor(wanted, buildsOf(gear, key), kept ? CURRENT : picked)
-    if (!geared) return []
+    const by = kept ? CURRENT : pickedOf(gear, key)
+    const member = gearOne(account, gear, each, pool, by, options)
+    if (!member) return []
+    if (kept) return [member]
+    for (const artifact of worn) holding.delete(artifact)
     // Not to be put on with the rest, so what is worn stays with the character, for no one to take.
-    if (!kept) give(geared.unadvised ? worn : (geared.picks ?? []), key)
-    const picks =
-      geared.picks && scoredPieces(character, weapon, geared.picks, weights, options.expected)
-    return [{ ...geared, character, kept, worn: scored, picks }]
+    const stays = member.unadvised || (options.fromOthers && groupOf(member) === "choose")
+    const picks = (member.picks ?? []).map(pick => pick.artifact)
+    give(stays ? worn.filter(artifact => !taken.has(artifact)) : picks, key)
+    return [member]
   })
   return { members, bench, givenTo }
 }
 
-type Each = ReturnType<typeof gearable>[number]
+export type Each = ReturnType<typeof gearable>[number]
 
-function bearerOf(
+/** The way the player picked to gear a character by, if any. */
+export const pickedOf = (gear: GearData, key: string) =>
+  Object.hasOwn(gear.picked, key) ? gear.picked[key] : undefined
+
+/** One character with its best pieces of a pool, geared by `by`. */
+export function gearOne(
+  account: Source,
+  gear: GearData,
+  each: Each,
+  pool: readonly Artifact[],
+  by: string | undefined,
+  { expected }: Pick<TeamOptions, "expected">,
+): MemberGear | undefined {
+  const { character, weapon, worn, weights } = each
+  const { key } = character
+  const bearer = bearerOf(account, each, expected)
+  const builds = buildsOf(gear, key)
+  const geared = gearFor({ ...bearer, pool }, builds, by)
+  if (!geared) return undefined
+  const goal = goalOf(character, goalBuild(builds, by, geared.by))
+  const judge = geared.now.kind === BY_WEIGHTS ? undefined : judgeOf(bearer, goal)
+  const scored = (pieces: readonly Artifact[]) =>
+    scoredPieces(character, weapon, pieces, weights, expected)
+  return {
+    ...geared,
+    character,
+    kept: gear.kept.includes(key),
+    worn: scored(worn),
+    picks: geared.picks && scored(geared.picks),
+    useful: judge ? usefulStats(judge, geared.picks ?? worn, goal) : [...LIMIT_STATS],
+  }
+}
+
+export function bearerOf(
   account: Source,
   { character, weapon, weights, worn, wielder }: Each,
   expected: boolean,
@@ -81,6 +154,21 @@ export type BuildGoal = {
   entry: string
   /** The CRIT Rate on the panel that battle fills up to 100; none for an entry that cannot crit. */
   autoCap?: number
+  /** The same for frozen enemies, for a build of four of Blizzard Strayer; none where it is 0. */
+  frozenCap?: number
+}
+
+/** What four pieces of Blizzard Strayer add to CRIT Rate against frozen enemies. */
+const FROZEN_CRIT = 40
+
+const freezes = (build: GearBuild) =>
+  buildNeed(build).sets.some(({ key, count }) => key === "BlizzardStrayer" && count === 4)
+
+/** From no pieces at all: entries count from none to half of what the set adds. */
+function frozenCapOf(bearer: Bearer, goal: GearGoal) {
+  const judge = judgeOf(bearer, goal)
+  const bare = judge && readPieces(judge, []).autoCap
+  return bare === undefined ? undefined : Math.max(0, Math.round(bare) - FROZEN_CRIT) || undefined
 }
 
 /** What a character's builds go by, with the pieces no one else wears. */
@@ -96,12 +184,13 @@ export function buildGoals(
   const pool = account.artifacts.filter(({ location }) => location === "" || location === wielder)
   const wanted = { ...bearerOf(account, each, expected), pool }
   const builds = buildsOf(gear, characterKey).flatMap(build => {
-    const goal = goalOf(characterKey, build)
+    const goal = goalOf(character, build)
     const found = suggestGear(wanted, buildNeed(build), goal, true)
     const reading = found?.closest ?? found?.next ?? found?.now
     if (!reading) return []
     const { entry, autoCap } = reading
-    return [[build.id, { entry, autoCap }] as const]
+    const frozenCap = freezes(build) ? frozenCapOf(wanted, goal) : undefined
+    return [[build.id, { entry, autoCap, frozenCap }] as const]
   })
   const entries = battleOf(character, weapon, [])?.entries ?? []
   return { entries: entries.map(({ title }) => title), builds: Object.fromEntries(builds) }

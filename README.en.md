@@ -86,6 +86,7 @@ What the "view details" button opens:
 - Unofficial tool; use at your own risk.
 - Auto sync needs administrator rights, only reads Genshin's network traffic, never sends data to the game or modifies game files.
 - Account data (snapshots, wishes) stays in the local data folder and is not uploaded.
+- Radiant Spincrystal map markers, character guide links and default artifact builds are fetched online from Moongazer's public service (`api.moongazer.group`) without sending account data; app updates are still checked only against this repository's Releases.
 - Reports are local files; fonts render only when the PC opening the report has them installed.
 
 ## Download and installation
