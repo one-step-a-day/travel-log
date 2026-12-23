@@ -9,7 +9,8 @@
  * theme's taupe glyphs and gold hairline. Everything else from v9/v10 holds:
  *   - overview tiles: cream paper #F4ECE0, sand-gold rim, slate type
  *   - primary buttons: sand gold #EED9AB, dark warm type
- *   - secondary / tertiary buttons: deep warm taupe #5B5045, cream type
+ *   - secondary / tertiary buttons: slate lift #46566A with sand-gold #EED9AB
+ *     type (v12.8; the v10 warm taupe #5B5045 read muddy on the slate canvas)
  *   - outline buttons: sand-gold hairline
  *   - segmented picked pill: sand gold #EED9AB, dark warm type
  *   - side rail: cream paper gradient with slate type/icons, slate picked
@@ -116,7 +117,8 @@
   --overlay: #404d5f;
   --overlay-foreground: #f4ecdc;
   --muted: #c2ccd9;
-  --default: #5b5045;
+  --default: #46566a;
+  --default-hover: #526479;
   --default-foreground: #f6ecd9;
   --field-background: #28323f;
   --field-foreground: #f4ecdc;
@@ -693,8 +695,8 @@ nav[aria-label] :where(div.contents > button[aria-current="page"]) .brand-nav-ic
 }
 
 /* Secondary buttons: warm sand with taupe text (light); dark answers with a
-   deeper warm taupe and cream text — the warm counterpart of light's slate
-   accents, sitting one step below the sand-gold primary. */
+   lifted slate #46566A and sand-gold #EED9AB type — the warm accent moves to
+   the type (like the title bar) instead of a muddy brown fill. */
 :root:not(.dark) .button--secondary:not(.btn-own-bg) {
   --button-bg: #ece3d0;
   --button-bg-hover: #e3d8c1;
@@ -702,10 +704,18 @@ nav[aria-label] :where(div.contents > button[aria-current="page"]) .brand-nav-ic
   --button-fg: #5f5343;
 }
 :root.dark .button--secondary:not(.btn-own-bg) {
-  --button-bg: #5b5045;
-  --button-bg-hover: #695c4e;
-  --button-bg-pressed: #4d4439;
-  --button-fg: #f6ecd9;
+  --button-bg: #46566a;
+  --button-bg-hover: #526479;
+  --button-bg-pressed: #3d4b5c;
+  --button-fg: #eed9ab;
+}
+
+/* Tertiary buttons (管理 / 设置 / 添加武器 …, 挑战历史 …) take their fill from
+   --default: the same slate lift, with the same sand-gold type in dark. */
+:root.dark .button--tertiary:not(.btn-own-bg) {
+  --button-fg: #eed9ab;
+  --button-bg-hover: #526479;
+  --button-bg-pressed: #3d4b5c;
 }
 
 :root:not(.dark) .button--outline:not(.btn-own-bg) {
