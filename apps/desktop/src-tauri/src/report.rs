@@ -59,9 +59,9 @@ pub struct Written {
     pub book_path: Option<String>,
     /// Why the workbook was not written, when one was asked for.
     pub book_error: Option<String>,
-    /// The folder of pictures, when any were asked for and written.
+    /// The folder pictures were written into, when at least one was written.
     pub images_path: Option<String>,
-    /// Why the pictures were not written, when any were asked for.
+    /// Set when some or all of the pictures failed; the detail goes to the log.
     pub images_error: Option<String>,
 }
 
@@ -146,8 +146,24 @@ fn write_all(
                 work_root,
             ) {
                 Ok(done) => {
-                    tracing::info!(pictures = done.files.len(), dir = %done.dir.display(), "section images written");
-                    (Some(done.dir.display().to_string()), None)
+                    if done.files.is_empty() {
+                        tracing::warn!(errors = ?done.errors, "no pictures were written");
+                        let why = if done.errors.is_empty() {
+                            "no pictures were asked for".to_owned()
+                        } else {
+                            done.errors.join("; ")
+                        };
+                        (None, Some(why))
+                    } else if done.errors.is_empty() {
+                        tracing::info!(pictures = done.files.len(), dir = %done.dir.display(), "section images written");
+                        (Some(done.dir.display().to_string()), None)
+                    } else {
+                        tracing::warn!(errors = ?done.errors, dir = %done.dir.display(), "some pictures were not written");
+                        (
+                            Some(done.dir.display().to_string()),
+                            Some(done.errors.join("; ")),
+                        )
+                    }
                 }
                 Err(ReportError::Save(message)) => {
                     tracing::warn!(error = %message, "the pictures were not written");

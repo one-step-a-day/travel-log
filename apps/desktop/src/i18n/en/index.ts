@@ -1068,6 +1068,7 @@ export const en: Text = {
     generate: "Write your travel journal!",
     generating: "Writing…",
     generated: "Your travel journal is written",
+    partialGenerated: "Some products were not written",
     showInFolder: "Show in folder",
     missingIcons: (count: number) => `${count} items have no icon`,
     /** While icons are still downloading ahead: what a report written now would miss. */
@@ -1123,6 +1124,7 @@ export const en: Text = {
       wantExpand: "完全展开",
       bookFailed: "表格没生成",
       imagesFailed: "图片没生成",
+      imagesPartFailed: "部分图片没生成（已生成的在上面目录里）",
       up: "增加",
       down: "减少",
       from: "起始",

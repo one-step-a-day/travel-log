@@ -451,20 +451,19 @@ export function BagStatPage() {
       )}
       {written && (
         <Notice
-          tone="ok"
-          title={t.generated}
+          tone={written.bookError || written.imagesError ? "warn" : "ok"}
+          title={written.bookError || written.imagesError ? t.partialGenerated : t.generated}
           detail={[
             written.path,
             ...(written.bookPath
               ? [written.bookPath]
               : written.bookError
-                ? [`${t.report.bookFailed} (${written.bookError})`]
+                ? [t.report.bookFailed]
                 : []),
-            ...(written.imagesPath
-              ? [written.imagesPath]
-              : written.imagesError
-                ? [`${t.report.imagesFailed} (${written.imagesError})`]
-                : []),
+            ...(written.imagesPath ? [written.imagesPath] : []),
+            ...(written.imagesError
+              ? [written.imagesPath ? t.report.imagesPartFailed : t.report.imagesFailed]
+              : []),
             ...(written.missingIcons > 0 ? [t.missingIcons(written.missingIcons)] : []),
           ].join(" · ")}
           actions={

@@ -22,6 +22,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Fixed
 
 - Single-weight interface fonts such as HYWenHei 85W no longer get synthetically bolded, keeping heavy text crisp.
+- Fixed four travel log image-export issues: on very long pages the small full-page image could miss its 10 MB limit (it now has more size rungs plus a shrinking fallback); a failure of the small image no longer blocks the full preview, and section, small and full images are now written independently with partial files removed on failure; images wider or taller than JPEG's 65,535 px limit are refused and candidates scaled down proportionally instead of being silently truncated; when only some products fail to write, the page now shows a yellow partial-success warning and the folder holding the images that did succeed, instead of a green "generated" banner or raw English errors.
 
 ## [1.1.2] - 2026-12-22
 

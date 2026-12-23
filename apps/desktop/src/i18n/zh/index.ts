@@ -1020,6 +1020,7 @@ export const zh = {
     generate: "生成你的旅行日志!",
     generating: "正在生成…",
     generated: "旅行日志已生成",
+    partialGenerated: "部分产物没生成",
     showInFolder: "在文件夹中显示",
     missingIcons: (count: number) => `有 ${count} 种物品没有图标`,
     /** While icons are still downloading ahead: what a report written now would miss. */
@@ -1075,6 +1076,7 @@ export const zh = {
       wantExpand: "完全展开",
       bookFailed: "表格没生成",
       imagesFailed: "图片没生成",
+      imagesPartFailed: "部分图片没生成（已生成的在上面目录里）",
       up: "增加",
       down: "减少",
       from: "起始",

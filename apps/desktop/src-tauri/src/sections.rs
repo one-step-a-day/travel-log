@@ -50,6 +50,8 @@ thead th{position:static!important}tr.cat td{position:static!important}\
 pub struct Sections {
     pub dir: PathBuf,
     pub files: Vec<PathBuf>,
+    /// What was asked for and did not get written, for the log and the page.
+    pub errors: Vec<String>,
 }
 
 /// A browser that can shoot a page headless: Edge, then Chrome.
@@ -341,14 +343,24 @@ fn full_width(browser: &Path, page: &Path, work: &Path) -> Result<RgbImage, Repo
     )
 }
 
-/// Writes the image as JPEG at `quality`, with the chroma sampling the
-/// report's preview needs: 4:4:4 keeps the fine gold lines sharp.
-fn write_jpeg(
+/// The largest width or height a JPEG's header can hold.
+const JPEG_MAX_DIM: u32 = 65_535;
+
+/// Encodes `image` as JPEG into memory, with the chroma sampling the report's
+/// preview needs: 4:4:4 keeps the fine gold lines sharp. Anything over what a
+/// JPEG header can hold is refused rather than wrapping to a short strip.
+fn encode_jpeg(
     image: &RgbImage,
-    path: &Path,
     quality: u8,
     sampling: SamplingFactor,
-) -> Result<(), ReportError> {
+) -> Result<Vec<u8>, ReportError> {
+    if image.width() > JPEG_MAX_DIM || image.height() > JPEG_MAX_DIM {
+        return Err(ReportError::Save(format!(
+            "the picture is {}x{}, over what JPEG can hold",
+            image.width(),
+            image.height()
+        )));
+    }
     let mut out = Vec::new();
     let mut encoder = Encoder::new(&mut out, quality);
     encoder.set_sampling_factor(sampling);
@@ -361,16 +373,39 @@ fn write_jpeg(
             ColorType::Rgb,
         )
         .map_err(|err| ReportError::Save(err.to_string()))?;
-    fs::write(path, out).map_err(|err| ReportError::Save(err.to_string()))
+    Ok(out)
 }
 
-/// The image at `width`, its height kept in proportion.
-fn scaled(image: &RgbImage, width: u32) -> RgbImage {
-    if width >= image.width() {
-        return image.clone();
+/// The size a candidate of `width` is encoded at: `width` at most, in
+/// proportion, and never taller or wider than JPEG's header can hold.
+fn target_size(image: &RgbImage, width: u32) -> (u32, u32) {
+    let orig_w = u64::from(image.width()).max(1);
+    let orig_h = u64::from(image.height()).max(1);
+    let cap_w = u64::from(JPEG_MAX_DIM).min(orig_w);
+    let cap_h = u64::from(JPEG_MAX_DIM).min(orig_h);
+    let w = u64::from(width)
+        .min(cap_w)
+        .min(orig_w * cap_h / orig_h)
+        .max(1);
+    let h = ((orig_h * w) / orig_w).max(1).min(cap_h);
+    (w as u32, h as u32)
+}
+
+/// Encodes one candidate at `width`, without copying the image when it is
+/// already the right size. Triangle is several times faster than Lanczos3 on
+/// the huge canvases a long report makes, and sharp enough for a preview.
+fn encode_candidate(
+    image: &RgbImage,
+    width: u32,
+    quality: u8,
+    sampling: SamplingFactor,
+) -> Result<Vec<u8>, ReportError> {
+    let (w, h) = target_size(image, width);
+    if w == image.width() && h == image.height() {
+        return encode_jpeg(image, quality, sampling);
     }
-    let height = (image.height() as f64 * width as f64 / image.width() as f64).round() as u32;
-    image::imageops::resize(image, width, height.max(1), FilterType::Lanczos3)
+    let resized = image::imageops::resize(image, w, h, FilterType::Triangle);
+    encode_jpeg(&resized, quality, sampling)
 }
 
 fn size_of(path: &Path) -> u64 {
@@ -379,72 +414,138 @@ fn size_of(path: &Path) -> u64 {
         .unwrap_or(u64::MAX)
 }
 
+/// Runs a ladder of (width, quality) candidates and writes only the first
+/// whose file fits `cap`, so a failed run never leaves an oversized file
+/// behind. When the ladder is not small enough — a very long page — it keeps
+/// shrinking from smaller widths until one fits.
+fn write_under_cap(
+    image: &RgbImage,
+    path: &Path,
+    candidates: &[(u32, u8)],
+    cap: u64,
+    sampling: SamplingFactor,
+) -> Result<PathBuf, ReportError> {
+    for &(width, quality) in candidates {
+        let bytes = encode_candidate(image, width, quality, sampling)?;
+        if u64::try_from(bytes.len()).unwrap_or(u64::MAX) <= cap {
+            fs::write(path, &bytes).map_err(|err| ReportError::Save(err.to_string()))?;
+            return Ok(path.to_path_buf());
+        }
+    }
+    let mut width = (u64::from(image.width()) * 2 / 5).clamp(600, 1800) as u32;
+    let mut quality: u8 = 80;
+    for _ in 0..18 {
+        let bytes = encode_candidate(image, width, quality, sampling)?;
+        if u64::try_from(bytes.len()).unwrap_or(u64::MAX) <= cap {
+            fs::write(path, &bytes).map_err(|err| ReportError::Save(err.to_string()))?;
+            return Ok(path.to_path_buf());
+        }
+        width = ((f64::from(width) * 0.82).round() as u32).max(160);
+        quality = quality.saturating_sub(3).max(62);
+    }
+    Err(ReportError::Save(
+        "the preview is over its size limit even at its smallest".to_owned(),
+    ))
+}
+
 /// Writes the whole-page preview: PNG while it fits the limit, then JPEG at
 /// lower quality, then narrower, until it does.
-fn write_preview(image: &RgbImage, dir: &Path, stem: &str) -> Result<PathBuf, ReportError> {
+fn write_preview_capped(
+    image: &RgbImage,
+    dir: &Path,
+    stem: &str,
+    cap: u64,
+) -> Result<PathBuf, ReportError> {
     let png = dir.join(format!("{stem}.png"));
     image
         .save(&png)
         .map_err(|err| ReportError::Save(err.to_string()))?;
-    if size_of(&png) <= PREVIEW_CAP {
+    if size_of(&png) <= cap {
         return Ok(png);
     }
     fs::remove_file(&png).map_err(|err| ReportError::Save(err.to_string()))?;
     let jpg = dir.join(format!("{stem}.jpg"));
-    for (width, quality) in [
-        (image.width(), 92),
-        (image.width(), 90),
-        (3000, 92),
-        (2800, 92),
-        (2600, 92),
-        (2400, 90),
-    ] {
-        if width > image.width() {
-            continue;
-        }
-        write_jpeg(
-            &scaled(image, width),
-            &jpg,
-            quality,
-            SamplingFactor::R_4_4_4,
-        )?;
-        if size_of(&jpg) <= PREVIEW_CAP {
-            return Ok(jpg);
-        }
-    }
-    Err(ReportError::Save(
-        "the preview is over the size limit even at its smallest".to_owned(),
-    ))
+    let full = image.width();
+    write_under_cap(
+        image,
+        &jpg,
+        &[
+            (full, 92),
+            (full, 90),
+            (3000, 92),
+            (2800, 92),
+            (2600, 92),
+            (2400, 90),
+            (2000, 88),
+            (1600, 84),
+        ],
+        cap,
+        SamplingFactor::R_4_4_4,
+    )
 }
 
-/// Writes the small copy of the whole page, for a chat: under ten megabytes,
+/// Writes the small copy of the whole page, for a chat: under its size limit,
 /// and allowed the 4:2:2 chroma sampling the big preview must not have.
-fn write_small(image: &RgbImage, dir: &Path, stem: &str) -> Result<PathBuf, ReportError> {
+fn write_small_capped(
+    image: &RgbImage,
+    dir: &Path,
+    stem: &str,
+    cap: u64,
+) -> Result<PathBuf, ReportError> {
     let jpg = dir.join(format!("{stem}_小.jpg"));
-    for (width, quality) in [
-        (image.width(), 92),
-        (image.width(), 88),
-        (3000, 93),
-        (2700, 94),
-        (2400, 93),
-        (2100, 92),
-    ] {
-        if width > image.width() {
-            continue;
-        }
-        write_jpeg(
-            &scaled(image, width),
-            &jpg,
-            quality,
-            SamplingFactor::R_4_2_2,
-        )?;
-        if size_of(&jpg) <= SMALL_CAP {
-            return Ok(jpg);
+    let full = image.width();
+    write_under_cap(
+        image,
+        &jpg,
+        &[
+            (full, 92),
+            (full, 88),
+            (3000, 93),
+            (2700, 94),
+            (2400, 93),
+            (2100, 92),
+            (1800, 90),
+            (1500, 86),
+            (1200, 82),
+        ],
+        cap,
+        SamplingFactor::R_4_2_2,
+    )
+}
+
+/// Writes the small copy and the big preview independently, so a small copy
+/// that will not fit never costs the big preview. Returns the files written
+/// and what failed; an encoding failure leaves no partial file behind.
+fn write_overview_products(
+    image: &RgbImage,
+    dir: &Path,
+    stem: &str,
+    small: bool,
+    preview: bool,
+    small_cap: u64,
+    preview_cap: u64,
+) -> (Vec<PathBuf>, Vec<String>) {
+    let mut files = Vec::new();
+    let mut errors = Vec::new();
+    if small {
+        match write_small_capped(image, dir, stem, small_cap) {
+            Ok(path) => files.push(path),
+            Err(ReportError::Save(message)) => {
+                tracing::warn!(error = %message, "the small preview was not written");
+                errors.push("全图小".to_owned());
+            }
         }
     }
-    Err(ReportError::Save(
-        "the small preview is over the size limit even at its smallest".to_owned(),
-    ))
+    if preview {
+        match write_preview_capped(image, dir, stem, preview_cap) {
+            Ok(path) => files.push(path),
+            Err(ReportError::Save(message)) => {
+                tracing::warn!(error = %message, "the preview was not written");
+                errors.push("全图".to_owned());
+            }
+        }
+    }
+    (files, errors)
 }
 
 /// The page's sections, with the text before the first and after the last.
@@ -517,6 +618,7 @@ pub fn write(
     let done = render(
         &browser, &work, html, head, &blocks, tail, dir, stem, sections, preview, small,
     );
+    let done = Ok(done);
     // A browser may still be shutting down; give it a moment before the
     // folder goes, and leave it to the next run when it will not.
     for _ in 0..5 {
@@ -542,8 +644,9 @@ fn render(
     sections: bool,
     preview: bool,
     small: bool,
-) -> Result<Sections, ReportError> {
+) -> Sections {
     let mut files = Vec::new();
+    let mut errors = Vec::new();
     for (index, block) in blocks.iter().enumerate() {
         if !sections {
             break;
@@ -558,29 +661,64 @@ fn render(
         if index != blocks.len() {
             hide.push_str(".foot{display:none!important}");
         }
-        let page = work.join(format!("secc_{index}.html"));
-        let cut = inject(&format!("{head}{block}{tail}"), &hide);
-        fs::write(&page, cut).map_err(|err| ReportError::Save(err.to_string()))?;
-        let image = full_width(browser, &page, work)?;
         let file = dir.join(format!("{index}_{}.png", label_of(block, index)));
-        image
-            .save(&file)
-            .map_err(|err| ReportError::Save(err.to_string()))?;
-        files.push(file);
+        let shot = (|| -> Result<PathBuf, ReportError> {
+            let page = work.join(format!("secc_{index}.html"));
+            let cut = inject(&format!("{head}{block}{tail}"), &hide);
+            fs::write(&page, cut).map_err(|err| ReportError::Save(err.to_string()))?;
+            let image = full_width(browser, &page, work)?;
+            image
+                .save(&file)
+                .map_err(|err| ReportError::Save(err.to_string()))?;
+            Ok(file.clone())
+        })();
+        match shot {
+            Ok(written) => files.push(written),
+            Err(ReportError::Save(message)) => {
+                tracing::warn!(index, error = %message, "a section image was not written");
+                let _ = fs::remove_file(&file);
+                errors.push(format!("第 {index} 段图片"));
+            }
+        }
     }
     if preview || small {
-        let whole = full_width(browser, html, work)?;
-        if small {
-            files.push(write_small(&whole, dir, stem)?);
-        }
-        if preview {
-            files.push(write_preview(&whole, dir, stem)?);
+        match full_width(browser, html, work) {
+            Ok(whole) => {
+                let (overview_files, overview_errors) = write_overview_products(
+                    &whole,
+                    dir,
+                    stem,
+                    small,
+                    preview,
+                    SMALL_CAP,
+                    PREVIEW_CAP,
+                );
+                files.extend(overview_files);
+                errors.extend(overview_errors);
+            }
+            Err(ReportError::Save(message)) => {
+                tracing::warn!(error = %message, "the whole page could not be shot");
+                errors.extend(overview_names(small, preview));
+            }
         }
     }
-    Ok(Sections {
+    Sections {
         dir: dir.to_path_buf(),
         files,
-    })
+        errors,
+    }
+}
+
+/// Names of the overview products that were asked for.
+fn overview_names(small: bool, preview: bool) -> Vec<String> {
+    let mut names = Vec::new();
+    if small {
+        names.push("全图小".to_owned());
+    }
+    if preview {
+        names.push("全图".to_owned());
+    }
+    names
 }
 
 #[cfg(test)]
@@ -639,7 +777,8 @@ mod tests {
             *pixel = image::Rgb([state as u8, (state >> 8) as u8, (state >> 16) as u8]);
         }
         let dir = tmp("preview");
-        let file = write_preview(&image, &dir, "preview").expect("the preview is written");
+        let file = write_preview_capped(&image, &dir, "preview", PREVIEW_CAP)
+            .expect("the preview is written");
         assert!(file.extension().is_some_and(|ext| ext == "jpg"));
         assert!(fs::metadata(&file).expect("the file is there").len() <= PREVIEW_CAP);
         let _ = fs::remove_dir_all(&dir);
@@ -656,7 +795,8 @@ mod tests {
             *pixel = image::Rgb([state as u8, (state >> 8) as u8, (state >> 16) as u8]);
         }
         let dir = tmp("small");
-        let file = write_small(&image, &dir, "preview").expect("the small preview is written");
+        let file = write_small_capped(&image, &dir, "preview", SMALL_CAP)
+            .expect("the small preview is written");
         assert!(file.ends_with("preview_小.jpg"));
         assert!(size_of(&file) <= SMALL_CAP);
         let _ = fs::remove_dir_all(&dir);
@@ -704,6 +844,96 @@ mod tests {
             );
             assert!(image.height() > 0);
         }
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    /// A deterministic noise image, which compresses badly like a busy page.
+    fn noise_image(w: u32, h: u32) -> RgbImage {
+        let mut image = RgbImage::new(w, h);
+        let mut state = 0x2545_F491_4F6C_DD1Du64;
+        for pixel in image.pixels_mut() {
+            state ^= state << 13;
+            state ^= state >> 7;
+            state ^= state << 17;
+            *pixel = image::Rgb([state as u8, (state >> 8) as u8, (state >> 16) as u8]);
+        }
+        image
+    }
+
+    /// Reads a JPEG's frame dimensions out of its SOF marker, without decoding it.
+    fn jpeg_size(path: &Path) -> (u32, u32) {
+        let data = fs::read(path).expect("the JPEG reads");
+        let mut at = 0;
+        while at + 7 < data.len() {
+            if data[at] == 0xFF
+                && matches!(
+                    data[at + 1],
+                    0xC0..=0xC3 | 0xC5..=0xC7 | 0xC9..=0xCB | 0xCD..=0xCF
+                )
+            {
+                let h = u32::from(u16::from_be_bytes([data[at + 5], data[at + 6]]));
+                let w = u32::from(u16::from_be_bytes([data[at + 7], data[at + 8]]));
+                return (w, h);
+            }
+            at += 1;
+        }
+        panic!("no JPEG frame header in {}", path.display());
+    }
+
+    /// A height over what a JPEG header holds is refused outright, never
+    /// wrapped into a short strip that reports success.
+    #[test]
+    fn a_jpeg_over_its_header_limit_is_refused() {
+        let image = RgbImage::from_pixel(200, JPEG_MAX_DIM + 10, image::Rgb([20, 40, 60]));
+        assert!(encode_jpeg(&image, 90, SamplingFactor::R_4_4_4).is_err());
+        let (w, h) = target_size(&image, image.width());
+        assert!(h <= JPEG_MAX_DIM, "{h}");
+        assert!(w < image.width());
+        let dir = tmp("tall-jpeg");
+        let out = dir.join("tall.jpg");
+        write_under_cap(
+            &image,
+            &out,
+            &[(image.width(), 92)],
+            50_000_000,
+            SamplingFactor::R_4_4_4,
+        )
+        .expect("the JPEG writes");
+        let (enc_w, enc_h) = jpeg_size(&out);
+        assert_eq!((enc_w, enc_h), (w, h));
+        assert!(
+            enc_h > JPEG_MAX_DIM - 1000,
+            "the full height is kept: {enc_h}"
+        );
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    /// When the small copy cannot fit its cap, the big preview is still
+    /// written, the failure is named, and no partial or oversized file stays.
+    #[test]
+    fn a_failed_small_preview_never_costs_the_preview() {
+        let image = noise_image(900, 700);
+        let dir = tmp("partial-overview");
+        let (files, errors) = write_overview_products(&image, &dir, "stem", true, true, 1, 500_000);
+        assert_eq!(files.len(), 1, "{files:?} {errors:?}");
+        assert!(files[0].ends_with("stem.jpg"));
+        assert_eq!(errors, vec!["全图小".to_owned()]);
+        assert!(!dir.join("stem_小.jpg").exists());
+        assert!(!dir.join("stem.png").exists());
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    /// A ladder whose rungs are all over the cap shrinks further until one fits.
+    #[test]
+    fn the_small_ladder_shrinks_until_it_fits() {
+        let image = noise_image(1400, 1400);
+        let dir = tmp("shrinking-small");
+        let cap = 300_000;
+        let file = write_small_capped(&image, &dir, "stem", cap).expect("the small preview fits");
+        assert!(file.exists());
+        assert!(size_of(&file) <= cap, "{} bytes", size_of(&file));
+        let (w, h) = jpeg_size(&file);
+        assert!(w < image.width() && h < image.height(), "{w}x{h}");
         let _ = fs::remove_dir_all(&dir);
     }
 }
