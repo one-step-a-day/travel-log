@@ -2,12 +2,19 @@
 /* Copyright (c) 2026 Capybara_sea */
 
 /*
- * Travel Log brand art layer (experiment), v12.13: whole-namecard scenes.
- * v12.13 shows both namecards whole: no feathering, no cropping, the full
- * 840x400 art sits as a quiet postcard in the lower right of the canvas.
- * Light mode uses "Achievement: Qihua" (lavender-blue sky, golden swords,
- * pale blossoms), dark mode uses "Achievement: The End" (night-blue sky,
- * pale flowers). origin-emblem and paimon-brand stay in assets as fallbacks.
+ * Travel Log brand art layer (experiment), v12.14: flush namecard bloom.
+ * v12.14 pins both namecards flush to the lower right corner (right 0
+ * bottom 0) and scales them up from there toward the upper left (width
+ * min(58vw, 860px), about 32% wider than v12.13). Opacity drops to 0.30 on
+ * light (multiply blend into the paper) and 0.42 on dark, drop shadows are
+ * gone, and a CSS mask sized to the card box fades only its outer left and
+ * top rims so the art dissolves softly into the canvas instead of showing
+ * hard edges. Light mode uses "Achievement: Qihua", dark "Achievement:
+ * The End". origin-emblem and paimon-brand stay in assets as fallbacks.
+ *
+ * v12.13 showed both namecards whole with rounded corners and drop shadows,
+ * inset 3vmin from the corner; v12.14 keeps the full 840x400 art unclipped
+ * at the corner and softens its fade.
  *
  * v12.12 paired the two official namecard scenes by theme and feathered their
  * left and top edges so they bloomed out of the corner; v12.13 drops the
@@ -42,6 +49,8 @@
 :root {
   --brand-scene-day: url("./assets/brand/namecard-qihua-brand.png");
   --brand-scene-night: url("./assets/brand/namecard-achievement-end-brand.png");
+  --brand-scene-w: min(58vw, 860px);
+  --brand-scene-h: calc(var(--brand-scene-w) * 400 / 840);
   --brand-stars: url("./assets/brand/pattern-stars.svg");
   --brand-sand: #eed9ab;
   --brand-slate: #637890;
@@ -209,21 +218,36 @@
   background-attachment: fixed;
 }
 
-/* Day / night namecards shown whole, anchored inside the lower right corner
-   with a soft shadow. Light: "Achievement: Qihua" (lavender sky, golden
-   swords, pale blossoms). Dark: "Achievement: The End" (night-blue sky, pale
-   flowers). Kept quiet so tiles stay the focus. */
+/* Day / night namecards anchored flush to the lower right corner and scaled
+   up toward the upper left. Only the outer left and top rims fade (sized to
+   the card box, not the viewport) so the whole composition stays legible
+   without hard sticker edges. Light uses multiply on paper for Qihua;
+   Dark: "Achievement: The End" (night-blue sky, pale flowers). */
 :root:not(.dark) body::before {
   inset: 0;
-  background: var(--brand-scene-day) no-repeat right 3vmin bottom 3vmin / min(44vw, 680px) auto;
-  opacity: 0.42;
-  filter: drop-shadow(0 10px 24px rgb(95 84 65 / 0.18));
+  background: var(--brand-scene-day) no-repeat right bottom / var(--brand-scene-w) auto;
+  opacity: 0.3;
+  mix-blend-mode: multiply;
+  mask-image:
+    linear-gradient(90deg, transparent 0%, black 24%),
+    linear-gradient(180deg, transparent 0%, black 30%);
+  mask-size: var(--brand-scene-w) var(--brand-scene-h);
+  mask-position: right bottom;
+  mask-repeat: no-repeat;
+  mask-composite: intersect;
 }
 :root.dark body::before {
   inset: 0;
-  background: var(--brand-scene-night) no-repeat right 3vmin bottom 3vmin / min(44vw, 680px) auto;
-  opacity: 0.58;
-  filter: drop-shadow(0 12px 28px rgb(16 22 32 / 0.45));
+  background: var(--brand-scene-night) no-repeat right bottom / var(--brand-scene-w) auto;
+  opacity: 0.42;
+  mix-blend-mode: normal;
+  mask-image:
+    linear-gradient(90deg, transparent 0%, black 22%),
+    linear-gradient(180deg, transparent 0%, black 26%);
+  mask-size: var(--brand-scene-w) var(--brand-scene-h);
+  mask-position: right bottom;
+  mask-repeat: no-repeat;
+  mask-composite: intersect;
 }
 
 /* Sparse stars: just a hint at the top right on paper, a soft sky on night. */
