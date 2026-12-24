@@ -2,14 +2,16 @@
 /* Copyright (c) 2026 Capybara_sea */
 
 /*
- * Travel Log brand art layer (experiment), v12.12: day / night namecard wash.
- * v12.12 pairs two official namecard scenes by theme: light mode uses
- * "Achievement: Qihua" (lavender-blue sky, golden swords, pale blossoms) and
- * dark mode keeps "Achievement: The End" (night-blue sky, pale flowers). Both
- * PNGs are feathered to alpha 0 along the left and top edges, so the art
- * blooms out of the lower right canvas corner, and are kept quiet so tiles
- * stay the focus. origin-emblem and paimon-brand stay in assets as fallbacks.
+ * Travel Log brand art layer (experiment), v12.13: whole-namecard scenes.
+ * v12.13 shows both namecards whole: no feathering, no cropping, the full
+ * 840x400 art sits as a quiet postcard in the lower right of the canvas.
+ * Light mode uses "Achievement: Qihua" (lavender-blue sky, golden swords,
+ * pale blossoms), dark mode uses "Achievement: The End" (night-blue sky,
+ * pale flowers). origin-emblem and paimon-brand stay in assets as fallbacks.
  *
+ * v12.12 paired the two official namecard scenes by theme and feathered their
+ * left and top edges so they bloomed out of the corner; v12.13 drops the
+ * feathering and the crop because only a fragment of each card was visible.
  * v12.11 first swapped the v12.10 Origin emblem watermark for the corner
  * scene cut from "Achievement: The End". v12.10 had tried the Origin card-back
  * emblem cut (three stars, triquetra seal, rings and pendant) as an oversized
@@ -207,20 +209,21 @@
   background-attachment: fixed;
 }
 
-/* Day / night namecard scenes, feathered at their left and top edges in the
-   PNGs so they bloom out of the lower right corner. Light: "Achievement:
-   Qihua" (lavender sky, golden swords, pale blossoms). Dark: "Achievement:
-   The End" (night-blue sky, pale flowers). Kept quiet so tiles stay the focus. */
+/* Day / night namecards shown whole, anchored inside the lower right corner
+   with a soft shadow. Light: "Achievement: Qihua" (lavender sky, golden
+   swords, pale blossoms). Dark: "Achievement: The End" (night-blue sky, pale
+   flowers). Kept quiet so tiles stay the focus. */
 :root:not(.dark) body::before {
   inset: 0;
-  background: var(--brand-scene-day) no-repeat right -6vmin bottom -10vmin / auto min(72vh, 640px);
-  opacity: 0.2;
+  background: var(--brand-scene-day) no-repeat right 3vmin bottom 3vmin / min(44vw, 680px) auto;
+  opacity: 0.42;
+  filter: drop-shadow(0 10px 24px rgb(95 84 65 / 0.18));
 }
 :root.dark body::before {
   inset: 0;
-  background:
-    var(--brand-scene-night) no-repeat right -7vmin bottom -12vmin / auto min(64vh, 580px);
-  opacity: 0.34;
+  background: var(--brand-scene-night) no-repeat right 3vmin bottom 3vmin / min(44vw, 680px) auto;
+  opacity: 0.58;
+  filter: drop-shadow(0 12px 28px rgb(16 22 32 / 0.45));
 }
 
 /* Sparse stars: just a hint at the top right on paper, a soft sky on night. */
