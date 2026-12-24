@@ -2,12 +2,16 @@
 /* Copyright (c) 2026 Capybara_sea */
 
 /*
- * Travel Log brand art layer (experiment), v12.10: Origin emblem watermark.
- * v12.10 replaces the Paimon emote watermark with the emblem cut from the
- * official Origin card back (three stars, triquetra seal, rings and pendant),
- * still bleeding off the lower right corner. The whole card read as a heavy
- * dark slab on light paper, so only the emblem is cut out as a transparent
- * PNG and recoloured sand-gold. paimon-brand.png stays in assets as a fallback.
+ * Travel Log brand art layer (experiment), v12.11: namecard scene wash.
+ * v12.11 swaps the v12.10 Origin emblem watermark for a corner scene cut from
+ * the official "Achievement: The End" namecard (night-blue sky, swirling stars
+ * and pale flowers). Its left and top edges are feathered to alpha 0 in the PNG
+ * (1680x800), so the picture blooms out of the lower right canvas corner and
+ * is kept quiet so tiles stay the focus. The emblem cut (origin-emblem) and
+ * paimon-brand.png stay in assets as fallbacks.
+ *
+ * v12.10 tried the Origin card-back emblem cut (three stars, triquetra seal,
+ * rings and pendant) as an oversized sand-gold watermark; it read too heavy.
  *
  * v12.9 readability pass. WorkBuddy's 2026-12-24 review of v12.8 found
  * body/muted text, field rims and the rail's top gradient under WCAG AA, the
@@ -24,7 +28,7 @@
  * Everything from v12.8 still holds: slate secondary buttons with sand-gold
  * type in dark, slate title-bar starry banner, cream paper rail in dark, and
  * the corner watermark's subtle bleed. The v12.9 pass left that watermark's
- * size, bleed and opacity untouched; v12.10 is the only pass that swaps it.
+ * size, bleed and opacity untouched; v12.10 and v12.11 swap the artwork.
  */
 
 /* ------------------------------------------------------------------------- */
@@ -32,7 +36,7 @@
 /* ------------------------------------------------------------------------- */
 
 :root {
-  --brand-watermark: url("./assets/brand/origin-emblem-brand.png");
+  --brand-scene: url("./assets/brand/namecard-achievement-end-brand.png");
   --brand-stars: url("./assets/brand/pattern-stars.svg");
   --brand-sand: #eed9ab;
   --brand-slate: #637890;
@@ -200,18 +204,18 @@
   background-attachment: fixed;
 }
 
-/* Origin card-back emblem (three stars, triquetra seal, rings and pendant) —
-   oversized watermark bleeding off the lower right corner. Height-driven size
-   keeps it crisp and clips the pendant tip at the viewport edge. */
+/* Official "Achievement: The End" namecard: a night-blue sky with pale flowers,
+   feathered at its left and top edges in the PNG so it blooms out of the lower
+   right corner. Kept quiet so the tiles stay the focus. */
 :root:not(.dark) body::before {
   inset: 0;
-  background: var(--brand-watermark) no-repeat right -5vmin bottom -8vmin / auto min(90vh, 820px);
-  opacity: 0.4;
+  background: var(--brand-scene) no-repeat right -6vmin bottom -10vmin / auto min(72vh, 640px);
+  opacity: 0.22;
 }
 :root.dark body::before {
   inset: 0;
-  background: var(--brand-watermark) no-repeat right -5vmin bottom -8vmin / auto min(90vh, 820px);
-  opacity: 0.36;
+  background: var(--brand-scene) no-repeat right -7vmin bottom -12vmin / auto min(64vh, 580px);
+  opacity: 0.34;
 }
 
 /* Sparse stars: just a hint at the top right on paper, a soft sky on night. */
