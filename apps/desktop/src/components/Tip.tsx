@@ -16,7 +16,7 @@ import { createPortal } from "react-dom"
 import { cn } from "@/lib/cn"
 import { motionAllowed } from "@/lib/motion"
 
-const OPEN_DELAY_MS = 400
+const OPEN_DELAY_MS = 150
 /** A bubble's way out (controls.css). */
 const LEAVE_MS = 450
 /** After a tip starts to close, the next one opens at once for this long. */
@@ -66,11 +66,18 @@ function isCut(element: HTMLElement | null) {
  * With `click`, a press on the element pins the bubble to it until the
  * element is pressed again, Escape is hit or anything else is pressed.
  * `whenCut` opens it only while the element cuts its text short.
+ * `side` sets the bubble beside the element (right, else left, else below)
+ * rather than over what is under the pointer: dense tile grids read it without
+ * the tip covering the tile it describes.
  */
 export function useTip<E extends HTMLElement = HTMLElement>(
   content: ReactNode,
   bubbleClassName = TEXT_BUBBLE,
-  { click = false, whenCut = false }: { click?: boolean; whenCut?: boolean } = {},
+  {
+    click = false,
+    whenCut = false,
+    side = false,
+  }: { click?: boolean; whenCut?: boolean; side?: boolean } = {},
 ) {
   const [phase, setPhase] = useState<"closed" | "open" | "leaving">("closed")
   const anchor = useRef<E>(null)
@@ -154,7 +161,7 @@ export function useTip<E extends HTMLElement = HTMLElement>(
     "data-tip": "",
     onPointerEnter: (event: React.PointerEvent) => {
       if (event.pointerType === "touch") return
-      if (!pinned.current) setByPointer(true)
+      if (!pinned.current) setByPointer(!side)
       track(event)
       show(false)
     },
@@ -190,7 +197,8 @@ export function useTip<E extends HTMLElement = HTMLElement>(
       <Bubble
         anchor={anchor}
         className={bubbleClassName}
-        follow={byPointer}
+        follow={byPointer && !side}
+        side={side}
         leaving={phase === "leaving"}
         onClose={hide}
       >
@@ -232,19 +240,60 @@ type BubbleProps = {
   className: string
   /** By the pointer, following it; else by the anchor. */
   follow: boolean
+  /** Beside the anchor (right, else left, else below), never over it. */
+  side?: boolean
   /** Closing: it shrinks and fades out, then goes. */
   leaving: boolean
   onClose: () => void
   children: ReactNode
 }
 
-function Bubble({ anchor, className, follow, leaving, onClose, children }: BubbleProps) {
+function Bubble({
+  anchor,
+  className,
+  follow,
+  side = false,
+  leaving,
+  onClose,
+  children,
+}: BubbleProps) {
   const box = useRef<HTMLDivElement>(null)
   // Below the pointer or the trigger, or above it when only that fits, or as low as the window
   // lets it when neither does, over it; placed before paint.
   const place = useCallback(() => {
     const element = box.current
     if (!element) return
+    if (side) {
+      const rect = anchor.current?.getBoundingClientRect()
+      if (!rect) return
+      const width = element.offsetWidth
+      const height = element.offsetHeight
+      const right = rect.right + GAP
+      const left = rect.left - GAP - width
+      const fitsRight = right + width <= innerWidth - MARGIN
+      const fitsLeft = left >= MARGIN
+      const centered = Math.max(
+        MARGIN,
+        Math.min(rect.top + rect.height / 2 - height / 2, innerHeight - height - MARGIN),
+      )
+      if (fitsRight) {
+        element.style.left = `${right}px`
+        element.style.top = `${centered}px`
+        element.style.transformOrigin = "left center"
+      } else if (fitsLeft) {
+        element.style.left = `${left}px`
+        element.style.top = `${centered}px`
+        element.style.transformOrigin = "right center"
+      } else {
+        const below = rect.bottom + GAP
+        const above = rect.top - GAP - height
+        const top = below + height <= innerHeight - MARGIN ? below : Math.max(MARGIN, above)
+        element.style.left = `${Math.max(MARGIN, Math.min(rect.left, innerWidth - width - MARGIN))}px`
+        element.style.top = `${top}px`
+        element.style.transformOrigin = `${below + height <= innerHeight - MARGIN ? "left top" : "left bottom"}`
+      }
+      return
+    }
     let at: { left: number; top: number; bottom: number } | undefined
     if (follow) {
       at = { left: pointer.x, top: pointer.y, bottom: pointer.y + CURSOR - GAP }
@@ -268,7 +317,7 @@ function Bubble({ anchor, className, follow, leaving, onClose, children }: Bubbl
     // It grows from where it points: the pointer, or the trigger's corner.
     const x = follow ? `${at.left - left}px` : "left"
     element.style.transformOrigin = `${x} ${!fitsBelow && above >= MARGIN ? "bottom" : "top"}`
-  }, [anchor, follow])
+  }, [anchor, follow, side])
   useLayoutEffect(place, [place])
   // Moved without opening again, once a frame; still on the way out.
   useEffect(() => {

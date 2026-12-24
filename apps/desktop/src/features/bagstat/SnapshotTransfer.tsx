@@ -78,15 +78,10 @@ export function SnapshotTransfer({ readable, startId, endId, onNotice }: Props) 
 
   return (
     <>
-      <Button variant="secondary" size="sm" isDisabled={readable.length === 0} onPress={openExport}>
+      <Button variant="secondary" isDisabled={readable.length === 0} onPress={openExport}>
         {t.exportSnapshots}
       </Button>
-      <Button
-        variant="secondary"
-        size="sm"
-        isDisabled={scanning}
-        onPress={() => void startImport()}
-      >
+      <Button variant="secondary" isDisabled={scanning} onPress={() => void startImport()}>
         {scanning ? t.scanning : t.importSnapshots}
       </Button>
       <NoteTip note={t.importNote} />

@@ -58,7 +58,12 @@ class Box {
   }
 }
 
-type Probe = Mount & { content: ReactNode; click?: boolean; tip: ReturnType<typeof useTip> }
+type Probe = Mount & {
+  content: ReactNode
+  click?: boolean
+  side?: boolean
+  tip: ReturnType<typeof useTip>
+}
 
 type Handlers = {
   ref: { current: unknown }
@@ -88,18 +93,19 @@ function Probed(probe: Probe) {
   const before = hooks.current
   hooks.current = probe
   probe.at = 0
-  probe.tip = useTip(probe.content, undefined, { click: probe.click })
+  probe.tip = useTip(probe.content, undefined, { click: probe.click, side: probe.side })
   hooks.current = before
 }
 
 /** useTip in a component, rendered again whenever its state changes. */
-function mount(content: ReactNode, click = false) {
+function mount(content: ReactNode, click = false, side = false) {
   const probe: Probe = {
     slots: [],
     at: 0,
     render: () => Probed(probe),
     content,
     click,
+    side,
     tip: { props: {}, bubble: null },
   }
   probe.render()
@@ -143,7 +149,7 @@ describe("useTip", () => {
     const probe = mount("Name")
     const on = spread(probe, new Box(null, false))
     on.onPointerEnter(MOUSE)
-    vi.advanceTimersByTime(399)
+    vi.advanceTimersByTime(149)
     expect(bubbleOf(probe)).toBe("none")
     vi.advanceTimersByTime(1)
     expect(bubbleOf(probe)).toBe("open")
@@ -165,10 +171,20 @@ describe("useTip", () => {
     // Left before the delay, it never opens.
     vi.advanceTimersByTime(1000)
     on.onPointerEnter(MOUSE)
-    vi.advanceTimersByTime(200)
+    vi.advanceTimersByTime(100)
     on.onPointerLeave()
     vi.advanceTimersByTime(400)
     expect(bubbleOf(probe)).toBe("none")
+  })
+
+  it("keeps a side tip beside the element, not following the pointer", () => {
+    const probe = mount("Name", false, true)
+    const on = spread(probe, new Box(null, false))
+    on.onPointerEnter(MOUSE)
+    vi.advanceTimersByTime(150)
+    expect(bubbleOf(probe)).toBe("open")
+    expect(follows(probe)).toBe(false)
+    on.onPointerLeave()
   })
 
   it("still goes when it is closed again on its way out", () => {

@@ -186,7 +186,7 @@ function SideMenu({ page }: { page: PageKey }) {
         return (
           <div key={p.key} className="contents">
             {p.group && p.group !== PAGES[i - 1]?.group && (
-              <span className="px-3 pt-3 pb-1 text-[11px] text-muted tracking-[0.08em]">
+              <span className="px-3 pt-3 pb-1 text-[12px] text-muted tracking-[0.08em]">
                 {p.group}
               </span>
             )}
@@ -213,7 +213,7 @@ function SideMenu({ page }: { page: PageKey }) {
               />
               {p.label}
               {p.tag && (
-                <Tag small tone="warn" className="ml-auto">
+                <Tag small tone="warn" className="brand-nav-tag ml-auto">
                   {p.tag}
                 </Tag>
               )}
@@ -245,6 +245,29 @@ function TitleBar() {
     document.title = title
     void setWindowTitle(title)
   }, [testBuild])
+  // v12.9: decorum's three window buttons carry no names; label them for screen readers,
+  // including if decorum appends them after this bar mounts.
+  useEffect(() => {
+    const header = document.querySelector("header[data-tauri-decorum-tb]")
+    if (!header) return
+    const label = () => {
+      const names: [string, string][] = [
+        ["decorum-tb-minimize", text.windowMinimize],
+        ["decorum-tb-maximize", text.windowMaximize],
+        ["decorum-tb-close", text.windowClose],
+      ]
+      for (const [id, name] of names) {
+        const button = document.getElementById(id)
+        if (!button) continue
+        if (!button.getAttribute("aria-label")) button.setAttribute("aria-label", name)
+        if (!button.getAttribute("title")) button.setAttribute("title", name)
+      }
+    }
+    label()
+    const observer = new MutationObserver(label)
+    observer.observe(header, { childList: true })
+    return () => observer.disconnect()
+  }, [])
   return (
     <header
       data-tauri-decorum-tb=""

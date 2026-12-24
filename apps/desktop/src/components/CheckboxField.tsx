@@ -11,6 +11,8 @@ type Props = {
   disabled?: boolean
   /** 36 high in a toolbar; "s" is 28, for a card's header. */
   size?: "md" | "s"
+  /** "field" wears the bordered toolbar field; "plain" is a quiet inline box (default-value switches). */
+  variant?: "field" | "plain"
 }
 
 /**
@@ -18,16 +20,26 @@ type Props = {
  * toolbars' "only unequipped": the field takes the accent when checked. The
  * native input is only visually hidden, so it still reads and works as one.
  */
-export function CheckboxField({ checked, label, onChange, disabled = false, size = "md" }: Props) {
+export function CheckboxField({
+  checked,
+  label,
+  onChange,
+  disabled = false,
+  size = "md",
+  variant = "field",
+}: Props) {
+  const plain = variant === "plain"
   return (
     <label
       className={cn(
         "group relative flex select-none items-center gap-2 rounded-[8px] border pr-3 pl-2.5 text-[13px] transition-colors duration-150 ease-(--ease-out-soft) has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-(--focus) has-[:focus-visible]:outline-offset-2 motion-reduce:transition-none",
         disabled ? "cursor-default" : "cursor-pointer",
         size === "s" ? "h-7" : "h-9",
-        checked
-          ? "border-accent bg-(--accent-soft)"
-          : "border-(--field-border) bg-(--field-background)",
+        plain
+          ? "border-transparent bg-transparent px-1"
+          : checked
+            ? "border-accent bg-(--accent-soft)"
+            : "border-(--field-border) bg-(--field-background)",
       )}
     >
       <input

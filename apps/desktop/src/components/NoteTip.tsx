@@ -20,7 +20,8 @@ export function NoteTip({ note, className }: Props) {
       type="button"
       aria-label={typeof note === "string" ? note : undefined}
       className={cn(
-        "flex flex-none cursor-help items-center rounded-full text-muted transition-colors duration-150 hover:text-foreground focus-visible:outline-2 focus-visible:outline-(--focus) focus-visible:outline-offset-2 motion-reduce:transition-none",
+        // 24px hit target around the 16px glyph; the negative margin keeps the toolbar row compact.
+        "-m-1 size-6 flex-none cursor-help items-center justify-center rounded-full text-muted transition-colors duration-150 hover:text-foreground focus-visible:outline-2 focus-visible:outline-(--focus) focus-visible:outline-offset-2 motion-reduce:transition-none",
         className,
       )}
       {...props}

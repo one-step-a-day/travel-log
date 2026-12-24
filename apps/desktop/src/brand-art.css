@@ -2,25 +2,21 @@
 /* Copyright (c) 2026 Capybara_sea */
 
 /*
- * Travel Log brand art layer (experiment), v11: taiji, title bar fix.
- * v10's amber-dusk brown gradient title bar read muddy next to the cream
- * rail and slate canvas, so dark's title bar is now
- * cream paper like the rail and the light theme's title bar, with the light
- * theme's taupe glyphs and gold hairline. Everything else from v9/v10 holds:
- *   - overview tiles: cream paper #F4ECE0, sand-gold rim, slate type
- *   - primary buttons: sand gold #EED9AB, dark warm type
- *   - secondary / tertiary buttons: slate lift #46566A with sand-gold #EED9AB
- *     type (v12.8; the v10 warm taupe #5B5045 read muddy on the slate canvas)
- *   - outline buttons: sand-gold hairline
- *   - segmented picked pill: sand gold #EED9AB, dark warm type
- *   - side rail: cream paper gradient with slate type/icons, slate picked
- *     pill — the inverse of light's slate rail + cream pill
- * Light keeps the v8 eyedropped values (tile #637890 / rim #7C8491 / icon
- * #F4F0EC / label #E4DCD4 on #F4ECE0, sand tabs #EED9AB, olive #B7CE82,
- * rail #577794 -> #465B74, canvas #F4ECE0). Dark ground stays the v8 slate
- * family (#354152 -> #2A3442, #404D5F cards, cream #F4ECDC type). Unlayered,
- * so it wins over the theme variables and .glass rules in index.css. The
- * user's Paimon corner watermark keeps its tuned size, bleed and opacity.
+ * Travel Log brand art layer (experiment), v12.9: readability pass.
+ * WorkBuddy's 2026-12-24 review of v12.8 found body/muted text, field rims and
+ * the rail's top gradient under WCAG AA, the 11px tile names sitting on the
+ * Paimon watermark, and the bagstat page's controls reading as an ungrouped
+ * flat row. v12.9 raises those tokens without changing the palette's hues:
+ *   - light type #76634a, muted #7b684d, ok #527528, err #9a352c,
+ *     accent-text #4c6484, heading #7f644c; field rim #99845f (3.08 canvas)
+ *   - dark field rim #8ea3c1, card hairline .26, picked rail pill #55687f
+ *   - rail top #4e6c88 with .94 rows / .96 captions, eyebrow #7d663f at 10px
+ *   - tile captions sit on a paper wash (0.9 cream / slate) so the Paimon
+ *     watermark still shows through the page but never behind 12px labels
+ *   - .bag-group rows, strong secondary rim, primary CTA; tile labels 12px
+ * Everything from v12.8 still holds: slate secondary buttons with sand-gold
+ * type in dark, slate title-bar starry banner, cream paper rail in dark, and
+ * the user's Paimon corner watermark (size, bleed, opacity untouched).
  */
 
 /* ------------------------------------------------------------------------- */
@@ -43,20 +39,20 @@
 :root:not(.dark),
 :root :where(.light) {
   --background: #f4ece0;
-  --foreground: #7e6b50;
+  --foreground: #76634a;
   --surface: #f9f5ec;
-  --surface-foreground: #7e6b50;
-  --surface-secondary: #f1e8d9;
+  --surface-foreground: #76634a;
+  --surface-secondary: #f4ecdf;
   --surface-tertiary: #ebe1cf;
   --surface-hover: #f4ede0;
   --overlay: #faf7f0;
-  --overlay-foreground: #7e6b50;
-  --muted: #8f7b60;
+  --overlay-foreground: #76634a;
+  --muted: #7b684d;
   --default: #ece3d1;
   --default-foreground: #5f5343;
   --field-background: #fcf9f3;
-  --field-foreground: #7e6b50;
-  --field-border: #d8ccb4;
+  --field-foreground: #76634a;
+  --field-border: #99845f;
   --border: #e4dac5;
   --separator: #ece3d2;
   --segment: #fbf8f0;
@@ -66,13 +62,13 @@
   --accent-soft: #ece3d1;
   --accent-soft-foreground: #5f6b7f;
   --accent-foreground: #f8f4eb;
-  --accent-text: #536a8a;
+  --accent-text: #4c6484;
   --focus: #7b8ea8;
-  --ok: #5d8030;
+  --ok: #527528;
   --ok-fill: #b7ce82;
   --warn: #8e6824;
   --warn-icon: #cfa657;
-  --err: #b84a40;
+  --err: #9a352c;
   --danger: #b84a40;
   --danger-hover: #c96258;
   --danger-active: #98382f;
@@ -102,6 +98,10 @@
     url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='20' height='20' viewBox='0 0 20 20' fill='none'%3E%3Cg transform='rotate(90 10 10)'%3E%3Cpath d='M2.5 17.5V7.5a5 5 0 0 1 5-5h10' stroke='%23d8c298' stroke-width='1.4' stroke-linecap='round'/%3E%3Cpath d='M5.5 14V8.5a3 3 0 0 1 3-3H14' stroke='%23d8c298' stroke-opacity='.65'/%3E%3Cpath d='M5 3.4 6.6 5 5 6.6 3.4 5Z' fill='%23d8c298'/%3E%3C/g%3E%3C/svg%3E"),
     url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='20' height='20' viewBox='0 0 20 20' fill='none'%3E%3Cg transform='rotate(270 10 10)'%3E%3Cpath d='M2.5 17.5V7.5a5 5 0 0 1 5-5h10' stroke='%23d8c298' stroke-width='1.4' stroke-linecap='round'/%3E%3Cpath d='M5.5 14V8.5a3 3 0 0 1 3-3H14' stroke='%23d8c298' stroke-opacity='.65'/%3E%3Cpath d='M5 3.4 6.6 5 5 6.6 3.4 5Z' fill='%23d8c298'/%3E%3C/g%3E%3C/svg%3E"),
     url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='20' height='20' viewBox='0 0 20 20' fill='none'%3E%3Cg transform='rotate(180 10 10)'%3E%3Cpath d='M2.5 17.5V7.5a5 5 0 0 1 5-5h10' stroke='%23d8c298' stroke-width='1.4' stroke-linecap='round'/%3E%3Cpath d='M5.5 14V8.5a3 3 0 0 1 3-3H14' stroke='%23d8c298' stroke-opacity='.65'/%3E%3Cpath d='M5 3.4 6.6 5 5 6.6 3.4 5Z' fill='%23d8c298'/%3E%3C/g%3E%3C/svg%3E");
+  --brand-heading: #7f644c;
+  --brand-tile-wash: rgb(249 245 236 / 0.9);
+  --brand-group-label: #7a6128;
+  --brand-rule: #85704b;
 }
 
 /* Dark: the tile's slate family lifted a notch towards #637890. */
@@ -122,8 +122,8 @@
   --default-foreground: #f6ecd9;
   --field-background: #28323f;
   --field-foreground: #f4ecdc;
-  --field-border: #5f7088;
-  --border: rgb(224 235 248 / 0.17);
+  --field-border: #8ea3c1;
+  --border: rgb(224 235 248 / 0.26);
   --separator: rgb(224 235 248 / 0.1);
   --segment: #637890;
   --accent: #637890;
@@ -168,6 +168,10 @@
     url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='20' height='20' viewBox='0 0 20 20' fill='none'%3E%3Cg transform='rotate(90 10 10)'%3E%3Cpath d='M2.5 17.5V7.5a5 5 0 0 1 5-5h10' stroke='%23eed9ab' stroke-opacity='.5' stroke-width='1.4' stroke-linecap='round'/%3E%3Cpath d='M5.5 14V8.5a3 3 0 0 1 3-3H14' stroke='%23eed9ab' stroke-opacity='.32'/%3E%3Cpath d='M5 3.4 6.6 5 5 6.6 3.4 5Z' fill='%23eed9ab' fill-opacity='.5'/%3E%3C/g%3E%3C/svg%3E"),
     url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='20' height='20' viewBox='0 0 20 20' fill='none'%3E%3Cg transform='rotate(270 10 10)'%3E%3Cpath d='M2.5 17.5V7.5a5 5 0 0 1 5-5h10' stroke='%23eed9ab' stroke-opacity='.5' stroke-width='1.4' stroke-linecap='round'/%3E%3Cpath d='M5.5 14V8.5a3 3 0 0 1 3-3H14' stroke='%23eed9ab' stroke-opacity='.32'/%3E%3Cpath d='M5 3.4 6.6 5 5 6.6 3.4 5Z' fill='%23eed9ab' fill-opacity='.5'/%3E%3C/g%3E%3C/svg%3E"),
     url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='20' height='20' viewBox='0 0 20 20' fill='none'%3E%3Cg transform='rotate(180 10 10)'%3E%3Cpath d='M2.5 17.5V7.5a5 5 0 0 1 5-5h10' stroke='%23eed9ab' stroke-opacity='.5' stroke-width='1.4' stroke-linecap='round'/%3E%3Cpath d='M5.5 14V8.5a3 3 0 0 1 3-3H14' stroke='%23eed9ab' stroke-opacity='.32'/%3E%3Cpath d='M5 3.4 6.6 5 5 6.6 3.4 5Z' fill='%23eed9ab' fill-opacity='.5'/%3E%3C/g%3E%3C/svg%3E");
+  --brand-heading: #f4ecdc;
+  --brand-tile-wash: rgb(49 60 76 / 0.9);
+  --brand-group-label: #eed98e;
+  --brand-rule: rgb(238 217 171 / 0.5);
 }
 
 /* ------------------------------------------------------------------------- */
@@ -293,13 +297,13 @@ header[data-tauri-decorum-tb] img {
 
 .brand-eyebrow {
   margin-left: 2px;
-  color: #9b8258;
-  font-size: 9px;
+  color: #7d663f;
+  font-size: 10px;
   font-weight: 500;
   letter-spacing: 0.3em;
   line-height: 1;
   text-transform: uppercase;
-  opacity: 0.9;
+  opacity: 0.95;
   pointer-events: none;
   user-select: none;
 }
@@ -352,7 +356,7 @@ nav[aria-label] {
   --surface: rgb(255 255 255 / 0.08);
   --surface-foreground: #f8f4eb;
   --surface-secondary: rgb(255 255 255 / 0.1);
-  --muted: rgb(248 244 235 / 0.74);
+  --muted: #f8f4eb;
   --default: rgb(255 255 255 / 0.14);
   --default-foreground: #f8f4eb;
   --border: rgb(255 255 255 / 0.16);
@@ -377,9 +381,9 @@ nav[aria-label] {
   backdrop-filter: none;
 }
 :root:not(.dark) nav[aria-label] {
-  background-color: #526882;
-  background-image: linear-gradient(180deg, #577794 0%, #546883 55%, #465b74 100%);
-  border-right-color: rgb(56 71 92 / 0.45);
+  background-color: #48607b;
+  background-image: linear-gradient(180deg, #4e6c88 0%, #48607b 55%, #3d5067 100%);
+  border-right-color: rgb(44 58 78 / 0.5);
   box-shadow: inset -1px 0 0 rgb(255 255 255 / 0.08);
 }
 /* Light: the Paimon menu's slate rail with pale-gold icons. Dark is its warm
@@ -390,7 +394,7 @@ nav[aria-label] {
   --surface: rgb(255 255 255 / 0.5);
   --surface-foreground: #46566b;
   --surface-secondary: rgb(95 107 127 / 0.12);
-  --muted: rgb(70 86 107 / 0.72);
+  --muted: #3f4f63;
   --default: rgb(95 107 127 / 0.14);
   --default-foreground: #46566b;
   --border: rgb(95 107 127 / 0.24);
@@ -438,7 +442,7 @@ nav[aria-label]::before {
    icons and a cream outline on hover, the picked row a slate pill with
    cream text — mirror of light. */
 nav[aria-label] :where(div.contents > button) {
-  color: rgb(248 244 235 / 0.9);
+  color: rgb(248 244 235 / 0.94);
 }
 nav[aria-label] :where(div.contents > button) svg {
   color: #e9dd93;
@@ -466,7 +470,7 @@ nav[aria-label] .mg-selection::before {
   background-color: #f8f4e8;
 }
 :root.dark nav[aria-label] .mg-selection {
-  background-color: #637890;
+  background-color: #55687f;
   box-shadow:
     0 2px 8px rgb(80 62 36 / 0.28),
     inset 0 1px 0 rgb(255 255 255 / 0.16);
@@ -533,7 +537,7 @@ nav[aria-label] :where(div.contents > button[aria-current="page"]) .brand-nav-ic
 :root.dark [data-page] .glass {
   background-color: rgb(64 77 95 / 0.97);
   background-image: none;
-  border-color: rgb(224 235 248 / 0.17);
+  border-color: rgb(224 235 248 / 0.26);
   border-radius: 12px;
   box-shadow: 0 4px 14px rgb(16 22 32 / 0.22);
   backdrop-filter: none;
@@ -631,7 +635,7 @@ nav[aria-label] :where(div.contents > button[aria-current="page"]) .brand-nav-ic
 /* Flat, clean headings — no metallic gradient. */
 :root:not(.dark) [data-page] h1 {
   background-image: none;
-  color: #90745c;
+  color: var(--brand-heading);
   letter-spacing: 0.03em;
   filter: none;
 }
@@ -702,6 +706,8 @@ nav[aria-label] :where(div.contents > button[aria-current="page"]) .brand-nav-ic
   --button-bg-hover: #e3d8c1;
   --button-bg-pressed: #d9cdb4;
   --button-fg: #5f5343;
+  /* v12.9: a warm rim so the fill reads as a control on the cream canvas (3.73 on fill). */
+  box-shadow: inset 0 0 0 1px var(--brand-rule);
 }
 :root.dark .button--secondary:not(.btn-own-bg) {
   --button-bg: #46566a;
@@ -710,7 +716,13 @@ nav[aria-label] :where(div.contents > button[aria-current="page"]) .brand-nav-ic
   --button-fg: #eed9ab;
 }
 
-/* Tertiary buttons (管理 / 设置 / 添加武器 …, 挑战历史 …) take their fill from
+/* Soft danger buttons (delete saved records): a red rim names the boundary
+   without the loud solid fill of a modal's final confirm. */
+.button--danger-soft:not(.btn-own-bg) {
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--err) 85%, transparent);
+}
+
+/* Tertiary buttons (Manage / Settings / Add weapon ..., challenge history ...) take their fill from
    --default: the same slate lift, with the same sand-gold type in dark. */
 :root.dark .button--tertiary:not(.btn-own-bg) {
   --button-fg: #eed9ab;
@@ -724,9 +736,13 @@ nav[aria-label] :where(div.contents > button[aria-current="page"]) .brand-nav-ic
 :root.dark .button--outline:not(.btn-own-bg) {
   --button-fg: #f4ecdc;
 }
-/* Outline buttons: dark borrows the warm hairline for their rim. */
+/* Outline buttons: a 3:1 rim in both themes (WCAG 1.4.11). Light used to
+   inherit the 1.18 card hairline; dark's sand rim was 1.6 on slate. */
+:root:not(.dark) .button--outline:not(.btn-own-bg)::before {
+  border-color: #99845f;
+}
 :root.dark .button--outline:not(.btn-own-bg)::before {
-  border-color: rgb(238 217 171 / 0.3);
+  border-color: rgb(238 217 171 / 0.62);
 }
 
 /* Segmented control: reference 1's sand-gold track (#EED9AB) with a cream
@@ -801,4 +817,128 @@ nav[aria-label] :where(div.contents > button[aria-current="page"]) .brand-nav-ic
   border-color: rgb(238 217 171 / 0.2);
   box-shadow: var(--pop-shadow);
   backdrop-filter: none;
+}
+
+/* ------------------------------------------------------------------------- */
+/* v12.9: control sheet, tile caption wash, rail tag                          */
+/* ------------------------------------------------------------------------- */
+
+/* The rail's "experimental" tag as a solid pill: sand on slate (light),
+   slate on cream (dark) — the same inverse pair as the picked rail pill. */
+.brand-nav-tag {
+  background-color: #eed9ab;
+  color: #2f3c4c;
+  --warn: #2f3c4c;
+}
+:root.dark .brand-nav-tag {
+  background-color: #55687f;
+  color: #f8f4e8;
+  --warn: #f8f4e8;
+}
+
+/* The bagstat page's controls are a small sheet: each row names its group in
+   a narrow left column and keeps its controls on one line where they fit. */
+.bag-controls {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.bag-group {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.bag-group + .bag-group {
+  padding-top: 10px;
+  border-top: 1px solid var(--separator);
+}
+.bag-group-label {
+  flex: none;
+  width: 5.4em;
+  padding-top: 10px;
+  color: var(--brand-group-label);
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.1em;
+  line-height: 1.2;
+  white-space: nowrap;
+}
+.bag-group-body {
+  display: flex;
+  flex: 1 1 0;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+  min-width: 0;
+}
+.bag-fieldset {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.bag-inline-label {
+  color: var(--muted);
+  font-size: 12px;
+  letter-spacing: 0.04em;
+}
+.bag-group-danger {
+  display: inline-flex;
+  align-items: center;
+  margin-inline-start: auto;
+  padding-inline-start: 12px;
+  border-inline-start: 1px solid var(--separator);
+}
+
+/* The journal output is written on every run: a static pill with a drawn tick,
+   not a greyed-out checkbox that invites a click. */
+.bag-included {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  height: 36px;
+  padding: 0 10px;
+  border: 1px solid var(--field-border);
+  border-radius: 8px;
+  background-color: var(--surface-secondary);
+  color: var(--foreground);
+  font-size: 13px;
+  line-height: 1;
+}
+.bag-included-note {
+  color: var(--muted);
+  font-size: 11px;
+  letter-spacing: 0.04em;
+}
+
+/* Tile captions sit on a 0.9 paper wash: invisible on the bare canvas, but it
+   veils the Paimon watermark behind 12px labels so they stay above 4.5:1. */
+.bag-tile-meta {
+  display: flex;
+  width: 100%;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  padding: 3px 3px 4px;
+  border-radius: 8px;
+  background-color: var(--brand-tile-wash);
+}
+
+/* Sticky filter bar: chips + shown count stay in reach down the long list. */
+.bag-filter-bar {
+  position: sticky;
+  top: 0;
+  z-index: 20;
+  margin: -4px -24px 0;
+  padding: 8px 24px 6px;
+  background-color: color-mix(in srgb, var(--background) 92%, transparent);
+  backdrop-filter: blur(4px);
 }

@@ -22,7 +22,7 @@ import type { BagStatRow } from "./compare"
 
 const mt = text.materials
 /** How long a tip stays open before it reads, and the days its line covers. */
-const READ_AFTER_MS = 300
+const READ_AFTER_MS = 150
 const TIP_DAYS = 30
 
 type Props = {
@@ -49,11 +49,13 @@ function spanRowOf(row: BagStatRow): MaterialRow {
 export function BagStatCard({ row, pinned, onOpen, onPin }: Props) {
   const { key, name, icon, rarity, end, delta } = row
   const tipRow = useMemo(() => spanRowOf(row), [row])
-  const tip = useTip<HTMLButtonElement>(<CardTip tipRow={tipRow} />, "w-[240px] gap-2 py-2")
+  const tip = useTip<HTMLButtonElement>(<CardTip tipRow={tipRow} />, "w-[240px] gap-2 py-2", {
+    side: true,
+  })
   return (
     <li
       data-glide
-      className="group relative min-w-0 [contain-intrinsic-size:auto_118px] [content-visibility:auto]"
+      className="group relative min-w-0 [contain-intrinsic-size:auto_150px] [content-visibility:auto]"
     >
       <button
         type="button"
@@ -73,10 +75,17 @@ export function BagStatCard({ row, pinned, onOpen, onPin }: Props) {
             className={cn("aspect-square w-full rounded-[8px] text-[20px]", iconTone(rarity))}
           />
         </span>
-        <span className="w-full truncate text-center text-[11px] text-muted">{name}</span>
-        <span className="tabular flex max-w-full flex-wrap items-baseline justify-center gap-x-1 whitespace-nowrap leading-5">
-          <span className="font-semibold text-[13px]">{formatNumber(end)}</span>
-          {delta !== 0 && <Delta signed={signedDelta(delta)} className="text-[11px]" />}
+        {/* Captions on a paper wash (v12.9): the Paimon watermark never sits under 12px type. */}
+        <span className="bag-tile-meta">
+          <span className="flex min-h-[32px] w-full items-center justify-center">
+            <span className="line-clamp-2 w-full break-words text-center text-[12px] text-foreground leading-[1.3]">
+              {name}
+            </span>
+          </span>
+          <span className="tabular flex max-w-full flex-wrap items-baseline justify-center gap-x-1 whitespace-nowrap">
+            <span className="font-semibold text-[13px]">{formatNumber(end)}</span>
+            {delta !== 0 && <Delta signed={signedDelta(delta)} className="text-[12px]" />}
+          </span>
         </span>
         {tip.bubble}
       </button>
@@ -86,8 +95,9 @@ export function BagStatCard({ row, pinned, onOpen, onPin }: Props) {
           onPress={() => onPin(key)}
           className="top-[5px] right-[5px]"
           tone={cn(
-            "drop-shadow-[0_1px_1px_rgb(0_0_0/0.6)] [--button-bg-hover:transparent] [--button-bg-pressed:transparent]",
-            pinned ? "text-white" : "text-white/85 hover:text-white",
+            // A slate scrim keeps the pin readable on any rarity colour without touching the icon art.
+            "[--button-bg:rgb(23_32_44/0.46)] [--button-bg-hover:rgb(23_32_44/0.68)] [--button-bg-pressed:rgb(23_32_44/0.78)]",
+            pinned ? "text-white" : "text-white/90 hover:text-white",
           )}
         />
       )}
