@@ -564,8 +564,9 @@ export function BagStatPage() {
                   onChange={pick("expand")}
                 />
               </fieldset>
-              {/* Kept together so a wrap never leaves the note icon orphaned on its own row. */}
-              <span className="inline-flex items-center gap-0.5">
+              {/* Kept together so a wrap never leaves the note icon orphaned on its own row.
+                  gap-3 leaves the same 8px the row gap leaves beside NoteTip's 24px hit box. */}
+              <span className="inline-flex items-center gap-3">
                 <LabeledSelect
                   label={t.report.font}
                   value={font}
