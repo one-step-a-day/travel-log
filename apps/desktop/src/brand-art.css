@@ -2,21 +2,29 @@
 /* Copyright (c) 2026 Capybara_sea */
 
 /*
- * Travel Log brand art layer (experiment), v12.9: readability pass.
- * WorkBuddy's 2026-12-24 review of v12.8 found body/muted text, field rims and
- * the rail's top gradient under WCAG AA, the 11px tile names sitting on the
- * Paimon watermark, and the bagstat page's controls reading as an ungrouped
- * flat row. v12.9 raises those tokens without changing the palette's hues:
+ * Travel Log brand art layer (experiment), v12.10: Origin emblem watermark.
+ * v12.10 replaces the Paimon emote watermark with the emblem cut from the
+ * official Origin card back (three stars, triquetra seal, rings and pendant),
+ * still bleeding off the lower right corner. The whole card read as a heavy
+ * dark slab on light paper, so only the emblem is cut out as a transparent
+ * PNG and recoloured sand-gold. paimon-brand.png stays in assets as a fallback.
+ *
+ * v12.9 readability pass. WorkBuddy's 2026-12-24 review of v12.8 found
+ * body/muted text, field rims and the rail's top gradient under WCAG AA, the
+ * 11px tile names sitting on the corner watermark, and the bagstat page's
+ * controls reading as an ungrouped flat row. v12.9 raised those tokens without
+ * changing the palette's hues:
  *   - light type #76634a, muted #7b684d, ok #527528, err #9a352c,
  *     accent-text #4c6484, heading #7f644c; field rim #99845f (3.08 canvas)
  *   - dark field rim #8ea3c1, card hairline .26, picked rail pill #55687f
  *   - rail top #4e6c88 with .94 rows / .96 captions, eyebrow #7d663f at 10px
- *   - tile captions sit on a paper wash (0.9 cream / slate) so the Paimon
+ *   - tile captions sit on a paper wash (0.9 cream / slate) so the corner
  *     watermark still shows through the page but never behind 12px labels
  *   - .bag-group rows, strong secondary rim, primary CTA; tile labels 12px
  * Everything from v12.8 still holds: slate secondary buttons with sand-gold
  * type in dark, slate title-bar starry banner, cream paper rail in dark, and
- * the user's Paimon corner watermark (size, bleed, opacity untouched).
+ * the corner watermark's subtle bleed. The v12.9 pass left that watermark's
+ * size, bleed and opacity untouched; v12.10 is the only pass that swaps it.
  */
 
 /* ------------------------------------------------------------------------- */
@@ -24,7 +32,7 @@
 /* ------------------------------------------------------------------------- */
 
 :root {
-  --brand-paimon: url("./assets/brand/paimon-brand.png");
+  --brand-watermark: url("./assets/brand/origin-emblem-brand.png");
   --brand-stars: url("./assets/brand/pattern-stars.svg");
   --brand-sand: #eed9ab;
   --brand-slate: #637890;
@@ -175,7 +183,7 @@
 }
 
 /* ------------------------------------------------------------------------- */
-/* Canvas: smooth ivory paper (light) / starry slate night (dark) + Paimon    */
+/* Canvas: smooth ivory paper (light) / starry slate night (dark) + watermark  */
 /* ------------------------------------------------------------------------- */
 
 :root:not(.dark) body {
@@ -192,19 +200,18 @@
   background-attachment: fixed;
 }
 
-/* Paimon's official emote — oversized watermark bleeding off the
-   lower right corner, at the strength tuned with the user. */
+/* Origin card-back emblem (three stars, triquetra seal, rings and pendant) —
+   oversized watermark bleeding off the lower right corner. Height-driven size
+   keeps it crisp and clips the pendant tip at the viewport edge. */
 :root:not(.dark) body::before {
   inset: 0;
-  background: var(--brand-paimon) no-repeat right -5vmin bottom -7vmin / min(88vh, 820px) auto;
-  opacity: 0.36;
-  filter: drop-shadow(0 10px 22px rgb(122 101 68 / 0.08));
+  background: var(--brand-watermark) no-repeat right -5vmin bottom -8vmin / auto min(90vh, 820px);
+  opacity: 0.4;
 }
 :root.dark body::before {
   inset: 0;
-  background: var(--brand-paimon) no-repeat right -5vmin bottom -7vmin / min(88vh, 820px) auto;
-  opacity: 0.3;
-  filter: drop-shadow(0 12px 28px rgb(0 0 0 / 0.24));
+  background: var(--brand-watermark) no-repeat right -5vmin bottom -8vmin / auto min(90vh, 820px);
+  opacity: 0.36;
 }
 
 /* Sparse stars: just a hint at the top right on paper, a soft sky on night. */
@@ -920,7 +927,7 @@ nav[aria-label] :where(div.contents > button[aria-current="page"]) .brand-nav-ic
 }
 
 /* Tile captions sit on a 0.9 paper wash: invisible on the bare canvas, but it
-   veils the Paimon watermark behind 12px labels so they stay above 4.5:1. */
+   veils the corner watermark behind 12px labels so they stay above 4.5:1. */
 .bag-tile-meta {
   display: flex;
   width: 100%;
