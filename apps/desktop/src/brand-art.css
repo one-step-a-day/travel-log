@@ -2,19 +2,21 @@
 /* Copyright (c) 2026 Capybara_sea */
 
 /*
- * Travel Log brand art layer (experiment), v12.14: flush namecard bloom.
- * v12.14 pins both namecards flush to the lower right corner (right 0
- * bottom 0) and scales them up from there toward the upper left (width
- * min(58vw, 860px), about 32% wider than v12.13). Opacity drops to 0.30 on
- * light (multiply blend into the paper) and 0.42 on dark, drop shadows are
- * gone, and a CSS mask sized to the card box fades only its outer left and
- * top rims so the art dissolves softly into the canvas instead of showing
- * hard edges. Light mode uses "Achievement: Qihua", dark "Achievement:
- * The End". origin-emblem and paimon-brand stay in assets as fallbacks.
+ * Travel Log brand art layer (experiment), v12.15: fainter, larger bloom.
+ * v12.15 keeps both namecards flush to the lower right corner (right 0
+ * bottom 0) and scales them further up toward the upper left (width
+ * min(70vw, 1060px), up from min(58vw, 860px) in v12.14). Opacity drops to
+ * 0.22 on light (multiply blend into paper) and 0.29 on dark (normal), and
+ * the mask sized to the card box fades the outer left and top rims; the top
+ * fade holds 0 up to 13% then ramps to 52% so the enlarged card never peeks
+ * out from behind the semi-transparent sticky filter bar with a hard cut.
+ * Light mode uses "Achievement: Qihua", dark "Achievement: The End".
+ * origin-emblem and paimon-brand stay in assets as fallbacks.
  *
- * v12.13 showed both namecards whole with rounded corners and drop shadows,
- * inset 3vmin from the corner; v12.14 keeps the full 840x400 art unclipped
- * at the corner and softens its fade.
+ * v12.14 pinned both namecards flush to the lower right corner and scaled
+ * them up from there toward the upper left with drop shadows removed and a
+ * card-box-sized outer rim mask. v12.13 had shown both namecards whole with
+ * rounded corners and drop shadows, inset 3vmin from the corner.
  *
  * v12.12 paired the two official namecard scenes by theme and feathered their
  * left and top edges so they bloomed out of the corner; v12.13 drops the
@@ -49,7 +51,7 @@
 :root {
   --brand-scene-day: url("./assets/brand/namecard-qihua-brand.png");
   --brand-scene-night: url("./assets/brand/namecard-achievement-end-brand.png");
-  --brand-scene-w: min(58vw, 860px);
+  --brand-scene-w: min(70vw, 1060px);
   --brand-scene-h: calc(var(--brand-scene-w) * 400 / 840);
   --brand-stars: url("./assets/brand/pattern-stars.svg");
   --brand-sand: #eed9ab;
@@ -219,18 +221,19 @@
 }
 
 /* Day / night namecards anchored flush to the lower right corner and scaled
-   up toward the upper left. Only the outer left and top rims fade (sized to
-   the card box, not the viewport) so the whole composition stays legible
-   without hard sticker edges. Light uses multiply on paper for Qihua;
-   Dark: "Achievement: The End" (night-blue sky, pale flowers). */
+   up toward the upper left (v12.15: larger and fainter than v12.14). Only the
+   outer left and top rims fade (mask sized to the card box, not the viewport);
+   the top mask stays 0 for the first 13% so the card never shows a hard cut
+   under the semi-transparent sticky filter bar. Light uses multiply on paper
+   for "Achievement: Qihua"; dark uses normal for "Achievement: The End". */
 :root:not(.dark) body::before {
   inset: 0;
   background: var(--brand-scene-day) no-repeat right bottom / var(--brand-scene-w) auto;
-  opacity: 0.3;
+  opacity: 0.22;
   mix-blend-mode: multiply;
   mask-image:
-    linear-gradient(90deg, transparent 0%, black 24%),
-    linear-gradient(180deg, transparent 0%, black 30%);
+    linear-gradient(90deg, transparent 0%, black 28%),
+    linear-gradient(180deg, transparent 0%, transparent 13%, black 52%);
   mask-size: var(--brand-scene-w) var(--brand-scene-h);
   mask-position: right bottom;
   mask-repeat: no-repeat;
@@ -239,11 +242,11 @@
 :root.dark body::before {
   inset: 0;
   background: var(--brand-scene-night) no-repeat right bottom / var(--brand-scene-w) auto;
-  opacity: 0.42;
+  opacity: 0.29;
   mix-blend-mode: normal;
   mask-image:
-    linear-gradient(90deg, transparent 0%, black 22%),
-    linear-gradient(180deg, transparent 0%, black 26%);
+    linear-gradient(90deg, transparent 0%, black 27%),
+    linear-gradient(180deg, transparent 0%, transparent 13%, black 52%);
   mask-size: var(--brand-scene-w) var(--brand-scene-h);
   mask-position: right bottom;
   mask-repeat: no-repeat;
