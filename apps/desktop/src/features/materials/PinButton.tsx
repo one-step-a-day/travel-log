@@ -14,7 +14,7 @@ type Props = {
   onPress: () => void
   /** Where it sits on its card. */
   className: string
-  /** Its colors, pinned or not; one not pinned shows on the card's hover or focus only. */
+  /** Its colors, pinned or not; one not pinned stays visible at 70% so it is discoverable. */
   tone: string
 }
 
@@ -29,10 +29,10 @@ export function PinButton({ pinned, onPress, className, tone }: Props) {
         aria-pressed={pinned}
         onPress={onPress}
         className={cn(
-          "btn-s min-w-0 transition-opacity",
+          "btn-s min-w-0 rounded-full transition-opacity",
           tone,
           !pinned &&
-            "opacity-0 focus-visible:opacity-100 group-hover:opacity-100 data-[focus-visible=true]:opacity-100",
+            "opacity-70 group-hover:opacity-100 focus-visible:opacity-100 data-[focus-visible=true]:opacity-100",
         )}
       >
         {/* Sized by class: the button sets its icons to 16 px. */}

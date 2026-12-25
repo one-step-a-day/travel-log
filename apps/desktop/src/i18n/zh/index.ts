@@ -92,6 +92,9 @@ export const zh = {
   appNameLatin: "Travel Log",
   devBuild: "开发版",
   testBuild: "测试版",
+  windowMinimize: "最小化",
+  windowMaximize: "最大化",
+  windowClose: "关闭",
   /** A failure and its reason, joined by the language's colon. */
   withReason: (prefix: string, reason: string) => `${prefix}：${reason}`,
   nav: {
@@ -1126,6 +1129,22 @@ export const zh = {
     snapshotPrefix: "旅行日志快照_",
     onlyChanged: "仅显示有变化",
     search: "搜索物品",
+    /** Control-sheet captions: each row of the page's controls names its group. */
+    groupRange: "数据范围",
+    groupData: "数据管理",
+    groupOutput: "生成与输出",
+    /** Where the page's numbers come from, in the subtitle under the heading. */
+    sourceLocal: "数据来自本地快照",
+    /** How many items pass the current filters, out of all items in the span. */
+    showing: (shown: string, total: string) => `当前显示 ${shown} / ${total} 种`,
+    /** The filters that are on, read back beside the shown count while scrolling. */
+    filterEcho: (labels: string) => `已筛选：${labels}`,
+    filterSearch: (query: string) => `搜索：${query}`,
+    backToTop: "回到顶部",
+    /** The next batch of tiles is being added to the list. */
+    loadingMore: "正在加载更多…",
+    /** A group that is still filling in: tiles loaded so far out of its total. */
+    loadedOf: (shown: string, total: string) => `已加载 ${shown} / ${total} 种`,
     bySection: "统计分段",
     all: "全部",
     kinds: (n: string) => `${n} 种`,
@@ -1213,6 +1232,10 @@ export const zh = {
       previewName: (tag: string) => `旅行日志_${tag}_预览`,
       /** What a run writes; the page itself is always written. */
       wantPage: "旅行日志",
+      /** The group of outputs written beside the always-included travel log. */
+      generateGroup: "同时生成",
+      /** Beside the travel log's static pill: it is written on every run. */
+      alwaysIncluded: "必含",
       wantBook: "表格",
       wantSections: "分类段图",
       wantPreview: "全图",

@@ -5,7 +5,7 @@
 import { Button } from "@heroui/react"
 import { memo, type ReactNode, useCallback, useEffect, useMemo, useState } from "react"
 import { Bar } from "@/components/Bar"
-import { CheckboxField } from "@/components/CheckboxField"
+import { CheckboxField, TickBox } from "@/components/CheckboxField"
 import { ConfirmDelete } from "@/components/ConfirmDelete"
 import { EmptyState } from "@/components/EmptyState"
 import { FilterChip } from "@/components/FilterChip"
@@ -26,7 +26,9 @@ import { getMaterialHistory } from "@/lib/backend/materials"
 import { exportBagstatReport, installedFonts } from "@/lib/backend/report"
 import { deleteSnapshots, setSnapshotKeepDays, snapshotKeepDays } from "@/lib/backend/retention"
 import { revealFile } from "@/lib/backend/wishes"
-import { formatDate, formatDateTime, formatNumber } from "@/lib/format"
+import { cn } from "@/lib/cn"
+import { formatDate, formatNumber, formatTime } from "@/lib/format"
+import { motionAllowed } from "@/lib/motion"
 import { useBatches } from "@/lib/useBatches"
 import { useListGlide } from "@/lib/useListGlide"
 import { useNow } from "@/lib/useNow"
@@ -59,7 +61,7 @@ import { buildBook } from "./report/xlsx"
 import { daysOf, expiredIds, idsBetween, KEEP_DAYS } from "./retention"
 import { SnapshotTransfer, type TransferNotice } from "./SnapshotTransfer"
 import { pickSpan } from "./span"
-import { spanOptions } from "./spanRows"
+import { dayHeading, spanOptions } from "./spanRows"
 
 /** No snapshots of the account yet; a stable empty list. */
 const NONE: never[] = []
@@ -93,6 +95,7 @@ export function BagStatPage() {
   // Passed down so the chip counts and the list filter by the same box; the box
   // only narrows the list, never the order rows stand in or a tile's change.
   const onlyChanged = useAccountStore(s => s.bagstatOnlyChanged)
+  const query = useAccountStore(s => s.bagstatQuery)
 
   // Icons still downloading ahead: a report written now would miss the ones not in yet.
   const prefetchOn = useIconStore(s => s.prefetch)
@@ -332,91 +335,30 @@ export function BagStatPage() {
     }
   }
 
+  const spanLine = end
+    ? start
+      ? t.span(
+          `${dayHeading(start.takenAt)} ${formatTime(start.takenAt)}`,
+          `${dayHeading(end.takenAt)} ${formatTime(end.takenAt)}`,
+        )
+      : t.along(`${dayHeading(end.takenAt)} ${formatTime(end.takenAt)}`)
+    : undefined
+
   return (
     <div className="flex min-h-full flex-col gap-4.5 p-6">
-      <div className="flex flex-wrap items-baseline justify-between gap-3">
-        <div className="flex flex-col">
-          <h1 className="font-semibold text-[20px] leading-[1.3]">{t.title}</h1>
-          {rows && totals && end && (
-            <span className="text-[12px] text-muted tabular">
-              {[
-                t.summary(formatNumber(totals.kinds)),
-                t.changed(formatNumber(totals.changed)),
-                start
-                  ? t.span(formatDateTime(start.takenAt), formatDateTime(end.takenAt))
-                  : t.along(formatDateTime(end.takenAt)),
-              ].join(" · ")}
-            </span>
-          )}
-        </div>
-        <div className="flex flex-wrap items-center gap-3">
-          {readable.length > 1 && (
-            <>
-              <Span end={end} start={start} readable={readable} />
-              <CheckboxField
-                checked={daily}
-                label={t.dailyFirst}
-                onChange={next => useAccountStore.setState({ bagstatDaily: next })}
-              />
-            </>
-          )}
-          <LabeledSelect
-            label={t.keepDays}
-            value={keepDays === null ? "" : String(keepDays)}
-            options={keepOptions}
-            isDisabled={busy}
-            onChange={value => void chooseKeep(value)}
-          />
-          {keepDays !== null && <NoteTip note={t.keepNote(keepDays)} />}
-          <Button
-            variant="secondary"
-            size="sm"
-            isDisabled={busy || dayOptions.length === 0}
-            onPress={openRange}
-          >
-            {t.deleteRecords}
-          </Button>
-          <SnapshotTransfer
-            readable={readable}
-            startId={start?.id}
-            endId={end?.id}
-            onNotice={setTransfer}
-          />
-        </div>
+      <div className="flex flex-col gap-1">
+        <h1 className="font-semibold text-[20px] leading-[1.3]">{t.title}</h1>
+        {rows && totals && end && (
+          <span className="text-[12px] text-muted tabular">
+            {[
+              t.summary(formatNumber(totals.kinds)),
+              t.changed(formatNumber(totals.changed)),
+              ...(spanLine ? [spanLine] : []),
+              t.sourceLocal,
+            ].join(" · ")}
+          </span>
+        )}
       </div>
-      {rangeOpen && (
-        <div className="flex flex-wrap items-center gap-3">
-          <LabeledSelect
-            label={t.rangeFrom}
-            value={from === null ? "" : String(from)}
-            options={dayOptions}
-            onChange={value => setFrom(Number(value))}
-          />
-          <LabeledSelect
-            label={t.rangeTo}
-            value={to === null ? "" : String(to)}
-            options={dayOptions}
-            onChange={value => setTo(Number(value))}
-          />
-          <span className="text-[12px] text-muted tabular">{t.rangeCount(rangeCount)}</span>
-          <Button
-            variant="danger"
-            size="sm"
-            isDisabled={busy || rangeCount === 0}
-            onPress={askRange}
-          >
-            {t.deleteRecords}
-          </Button>
-          <Button
-            variant="tertiary"
-            size="sm"
-            isDisabled={busy}
-            onPress={() => setRangeOpen(false)}
-          >
-            {text.confirmDelete.cancel}
-          </Button>
-        </div>
-      )}
       {iconsDownloading && (
         <Notice
           tone="info"
@@ -484,25 +426,117 @@ export function BagStatPage() {
       {pinEntry?.saveError && (
         <Notice tone="err" title={text.materials.pinsSaveFailed} detail={pinEntry.saveError} />
       )}
-      {rows && rows.length > 0 && (
-        <Toolbar
-          action={
-            start ? (
-              <div className="flex flex-wrap items-center gap-2">
-                <Button
-                  variant="secondary"
-                  size="sm"
-                  isDisabled={writing}
-                  onPress={() => void write()}
-                >
-                  {writing ? t.generating : t.generate}
-                </Button>
+      <div className="bag-controls">
+        <fieldset className="bag-group">
+          <legend className="sr-only">{t.groupRange}</legend>
+          <span aria-hidden className="bag-group-label">
+            {t.groupRange}
+          </span>
+          <div className="bag-group-body">
+            {readable.length > 1 && (
+              <>
+                <Span end={end} start={start} readable={readable} />
                 <CheckboxField
-                  checked
-                  disabled
-                  label={t.report.wantPage}
-                  onChange={() => undefined}
+                  variant="plain"
+                  checked={daily}
+                  label={t.dailyFirst}
+                  onChange={next => useAccountStore.setState({ bagstatDaily: next })}
                 />
+              </>
+            )}
+            <LabeledSelect
+              label={t.keepDays}
+              value={keepDays === null ? "" : String(keepDays)}
+              options={keepOptions}
+              isDisabled={busy}
+              onChange={value => void chooseKeep(value)}
+            />
+            {keepDays !== null && <NoteTip note={t.keepNote(keepDays)} />}
+          </div>
+        </fieldset>
+        {rangeOpen && (
+          <div className="bag-group">
+            <span aria-hidden className="bag-group-label" />
+            <div className="bag-group-body">
+              <LabeledSelect
+                label={t.rangeFrom}
+                value={from === null ? "" : String(from)}
+                options={dayOptions}
+                onChange={value => setFrom(Number(value))}
+              />
+              <LabeledSelect
+                label={t.rangeTo}
+                value={to === null ? "" : String(to)}
+                options={dayOptions}
+                onChange={value => setTo(Number(value))}
+              />
+              <span className="text-[12px] text-muted tabular">{t.rangeCount(rangeCount)}</span>
+              <Button variant="danger" isDisabled={busy || rangeCount === 0} onPress={askRange}>
+                {t.deleteRecords}
+              </Button>
+              <Button variant="tertiary" isDisabled={busy} onPress={() => setRangeOpen(false)}>
+                {text.confirmDelete.cancel}
+              </Button>
+            </div>
+          </div>
+        )}
+        <fieldset className="bag-group">
+          <legend className="sr-only">{t.groupData}</legend>
+          <span aria-hidden className="bag-group-label">
+            {t.groupData}
+          </span>
+          <div className="bag-group-body">
+            {rows && rows.length > 0 && (
+              <>
+                <CheckboxField
+                  checked={onlyChanged}
+                  label={t.onlyChanged}
+                  onChange={next => useAccountStore.setState({ bagstatOnlyChanged: next })}
+                />
+                <SearchBox
+                  value={query}
+                  label={t.search}
+                  onChange={next => useAccountStore.setState({ bagstatQuery: next })}
+                />
+              </>
+            )}
+            <SnapshotTransfer
+              readable={readable}
+              startId={start?.id}
+              endId={end?.id}
+              onNotice={setTransfer}
+            />
+            <span className="bag-group-danger">
+              <Button
+                variant="danger-soft"
+                isDisabled={busy || dayOptions.length === 0}
+                onPress={openRange}
+              >
+                {t.deleteRecords}
+              </Button>
+            </span>
+          </div>
+        </fieldset>
+        {rows && rows.length > 0 && start && (
+          <fieldset className="bag-group">
+            <legend className="sr-only">{t.groupOutput}</legend>
+            <span aria-hidden className="bag-group-label">
+              {t.groupOutput}
+            </span>
+            <div className="bag-group-body">
+              <Button variant="primary" isDisabled={writing} onPress={() => void write()}>
+                {writing ? t.generating : t.generate}
+              </Button>
+              <fieldset className="bag-fieldset">
+                <legend className="sr-only">{t.report.generateGroup}</legend>
+                <span aria-hidden className="bag-inline-label">
+                  {t.report.generateGroup}
+                </span>
+                <span className="bag-included">
+                  <TickBox checked />
+                  {t.report.wantPage}
+                  <span className="bag-included-note">{t.report.alwaysIncluded}</span>
+                </span>
                 <CheckboxField
                   checked={products.book}
                   label={t.report.wantBook}
@@ -528,6 +562,10 @@ export function BagStatPage() {
                   label={t.report.wantExpand}
                   onChange={pick("expand")}
                 />
+              </fieldset>
+              {/* Kept together so a wrap never leaves the note icon orphaned on its own row.
+                  gap-3 leaves the same 8px the row gap leaves beside NoteTip's 24px hit box. */}
+              <span className="inline-flex items-center gap-3">
                 <LabeledSelect
                   label={t.report.font}
                   value={font}
@@ -538,11 +576,11 @@ export function BagStatPage() {
                   onChange={value => useAccountStore.setState({ bagstatFont: value })}
                 />
                 <NoteTip note={t.desktopNote} />
-              </div>
-            ) : undefined
-          }
-        />
-      )}
+              </span>
+            </div>
+          </fieldset>
+        )}
+      </div>
       {rows &&
         (rows.length === 0 ? (
           <EmptyState>{t.empty}</EmptyState>
@@ -671,28 +709,7 @@ export function fontOptions(
   ]
 }
 
-/** "Only changed", the classification box, the search box and the page's own button. */
-function Toolbar({ action }: { action?: ReactNode }) {
-  const onlyChanged = useAccountStore(s => s.bagstatOnlyChanged)
-  const query = useAccountStore(s => s.bagstatQuery)
-  return (
-    <div className="flex flex-wrap items-center gap-3">
-      <CheckboxField
-        checked={onlyChanged}
-        label={t.onlyChanged}
-        onChange={next => useAccountStore.setState({ bagstatOnlyChanged: next })}
-      />
-      <SearchBox
-        value={query}
-        label={t.search}
-        onChange={next => useAccountStore.setState({ bagstatQuery: next })}
-      />
-      {action}
-    </div>
-  )
-}
-
-/** The tab chips, then the game-type branches of what they keep. */
+/** The tab chips and the active filters, then the game-type branches of what they keep. */
 type TabbedProps = {
   rows: readonly BagStatRow[]
   onlyChanged: boolean
@@ -721,9 +738,34 @@ function Tabbed({ rows, onlyChanged, pins, onOpen, onPin }: TabbedProps) {
     () => bagstatBranchGroups(shown, text.materials.noType, { bagOrder: true }),
     [shown],
   )
+  const active = [
+    onlyChanged ? t.onlyChanged : null,
+    query ? t.filterSearch(query) : null,
+    chosen === "all" ? null : text.materials.tabs[chosen as MaterialTab],
+  ].filter((label): label is string => label !== null)
+  const toTop = () => {
+    const page = document.querySelector('section[data-page="bagstat"]')
+    page?.scrollTo({ top: 0, behavior: motionAllowed() ? "smooth" : "auto" })
+  }
   return (
     <>
-      <Chips counts={counts} />
+      {/* Stays at the top while the long tile list scrolls: chips, shown count, filters on. */}
+      <div className="bag-filter-bar flex flex-col gap-2">
+        <Chips counts={counts} />
+        <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1 text-[12px] text-muted tabular">
+          <span>
+            {t.showing(formatNumber(shown.length), formatNumber(rows.length))}
+            {active.length > 0 && ` · ${t.filterEcho(active.join(" · "))}`}
+          </span>
+          <button
+            type="button"
+            onClick={toTop}
+            className="cursor-pointer rounded-[6px] text-[12px] text-(--accent-text) underline-offset-2 hover:underline focus-visible:outline-2 focus-visible:outline-(--focus) focus-visible:outline-offset-2"
+          >
+            {t.backToTop}
+          </button>
+        </div>
+      </div>
       <Groups
         groups={groups}
         resetOn={[onlyChanged, query, chosen]}
@@ -812,18 +854,28 @@ function Chips({ counts }: { counts: ReadonlyMap<string, number> }) {
       >
         {t.all}
       </FilterChip>
-      {MATERIAL_TABS.map(option => (
-        <FilterChip
-          key={option}
-          pressed={chosen === option}
-          onPress={() => useAccountStore.setState({ bagstatGroup: option })}
-        >
-          {text.materials.tabs[option]}
-          <span className="font-normal text-[12px] text-muted tabular">
-            {formatNumber(counts.get(option) ?? 0)}
-          </span>
-        </FilterChip>
-      ))}
+      {MATERIAL_TABS.map(option => {
+        const count = counts.get(option) ?? 0
+        const active = chosen === option
+        return (
+          <FilterChip
+            key={option}
+            pressed={active}
+            disabled={count === 0 && !active}
+            onPress={() => useAccountStore.setState({ bagstatGroup: option })}
+          >
+            {text.materials.tabs[option]}
+            <span
+              className={cn(
+                "font-normal text-[12px] tabular",
+                active ? "text-(--accent-foreground)" : "text-muted",
+              )}
+            >
+              {formatNumber(count)}
+            </span>
+          </FilterChip>
+        )
+      })}
     </fieldset>
   )
 }
@@ -855,6 +907,7 @@ function Groups({
         const rows = group.rows.slice(0, left)
         left -= rows.length
         const title = group.title
+        const partial = rows.length < group.rows.length
         return (
           <section
             key={group.key}
@@ -865,11 +918,13 @@ function Groups({
               <div className="flex items-baseline gap-2">
                 <h2 className="font-semibold text-[16px]">{title}</h2>
                 <span className="text-[12px] text-muted tabular">
-                  {t.kinds(formatNumber(group.rows.length))}
+                  {partial
+                    ? t.loadedOf(formatNumber(rows.length), formatNumber(group.rows.length))
+                    : t.kinds(formatNumber(group.rows.length))}
                 </span>
               </div>
             )}
-            <ul className="grid grid-cols-[repeat(auto-fill,80px)] gap-2">
+            <ul className="grid grid-cols-[repeat(auto-fill,96px)] gap-2">
               {rows.map(row => (
                 <Card
                   key={row.key}
@@ -883,7 +938,15 @@ function Groups({
           </section>
         )
       })}
-      {more && <div ref={sentinel} aria-hidden className="h-px" />}
+      {more && (
+        <div
+          ref={sentinel}
+          role="status"
+          className="flex justify-center py-2 text-[12px] text-muted"
+        >
+          {t.loadingMore}
+        </div>
+      )}
     </>
   )
 }

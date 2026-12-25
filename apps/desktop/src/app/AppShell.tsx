@@ -2,22 +2,20 @@
 // Copyright (c) 2026 Capybara_sea
 
 import iconUrl from "@logo/icon.png?url"
-import {
-  Backpack,
-  ClipboardList,
-  Gem,
-  House,
-  Info,
-  LayoutDashboard,
-  Library,
-  Package,
-  Settings,
-  Shirt,
-  Sparkles,
-  Sword,
-  Users,
-} from "lucide-react"
 import { Activity, type ReactNode, useEffect, useLayoutEffect, useRef, useState } from "react"
+import navAboutIcon from "@/assets/brand/nav/nav_about.png?url"
+import navArtifactsIcon from "@/assets/brand/nav/nav_artifacts.png?url"
+import navBagstatIcon from "@/assets/brand/nav/nav_bagstat.png?url"
+import navCharactersIcon from "@/assets/brand/nav/nav_characters.png?url"
+import navCollectionIcon from "@/assets/brand/nav/nav_collection.png?url"
+import navGearIcon from "@/assets/brand/nav/nav_gear.png?url"
+import navHomeIcon from "@/assets/brand/nav/nav_home.png?url"
+import navMaterialsIcon from "@/assets/brand/nav/nav_materials.png?url"
+import navOverviewIcon from "@/assets/brand/nav/nav_overview.png?url"
+import navPlannerIcon from "@/assets/brand/nav/nav_planner.png?url"
+import navSettingsIcon from "@/assets/brand/nav/nav_settings.png?url"
+import navWeaponsIcon from "@/assets/brand/nav/nav_weapons.png?url"
+import navWishesIcon from "@/assets/brand/nav/nav_wishes.png?url"
 import { RollReset } from "@/components/RollingNumber"
 import { Tag } from "@/components/Tag"
 import { GameLaunchButton } from "@/features/launcher/GameLaunchButton"
@@ -36,21 +34,23 @@ import { useUpdateStore } from "@/stores/updateStore"
 import { PAGES } from "./route"
 import { SidePanel } from "./SidePanel"
 
-const NAV_ICONS = {
-  home: House,
-  overview: LayoutDashboard,
-  characters: Users,
-  weapons: Sword,
-  artifacts: Gem,
-  materials: Backpack,
-  bagstat: Package,
-  collection: Library,
-  wishes: Sparkles,
-  planner: ClipboardList,
-  gear: Shirt,
-  settings: Settings,
-  about: Info,
-} as const
+// Official menu glyphs extracted from the Paimon menu screenshot and the weapon /
+// artifact badges, tinted by CSS mask. All 13 items now share the same icon style.
+const NAV_BRAND_ICONS: Record<PageKey, string> = {
+  home: navHomeIcon,
+  overview: navOverviewIcon,
+  characters: navCharactersIcon,
+  weapons: navWeaponsIcon,
+  artifacts: navArtifactsIcon,
+  materials: navMaterialsIcon,
+  bagstat: navBagstatIcon,
+  collection: navCollectionIcon,
+  wishes: navWishesIcon,
+  planner: navPlannerIcon,
+  gear: navGearIcon,
+  settings: navSettingsIcon,
+  about: navAboutIcon,
+}
 
 /** How many pages stay mounted: the current one and the last ones visited. */
 const KEEP_PAGES = 3
@@ -182,11 +182,11 @@ function SideMenu({ page }: { page: PageKey }) {
       )}
       {PAGES.map((p, i) => {
         const active = p.key === page
-        const Icon = NAV_ICONS[p.key]
+        const brandIcon = NAV_BRAND_ICONS[p.key]
         return (
           <div key={p.key} className="contents">
             {p.group && p.group !== PAGES[i - 1]?.group && (
-              <span className="px-3 pt-3 pb-1 text-[11px] text-muted tracking-[0.08em]">
+              <span className="px-3 pt-3 pb-1 text-[12px] text-muted tracking-[0.08em]">
                 {p.group}
               </span>
             )}
@@ -206,10 +206,14 @@ function SideMenu({ page }: { page: PageKey }) {
                   : "text-muted hover:bg-default/60 hover:text-foreground",
               )}
             >
-              <Icon size={17} aria-hidden />
+              <span
+                className="brand-nav-icon"
+                style={{ WebkitMaskImage: `url(${brandIcon})`, maskImage: `url(${brandIcon})` }}
+                aria-hidden
+              />
               {p.label}
               {p.tag && (
-                <Tag small tone="warn" className="ml-auto">
+                <Tag small tone="warn" className="brand-nav-tag ml-auto">
                   {p.tag}
                 </Tag>
               )}
@@ -241,6 +245,29 @@ function TitleBar() {
     document.title = title
     void setWindowTitle(title)
   }, [testBuild])
+  // v12.9: decorum's three window buttons carry no names; label them for screen readers,
+  // including if decorum appends them after this bar mounts.
+  useEffect(() => {
+    const header = document.querySelector("header[data-tauri-decorum-tb]")
+    if (!header) return
+    const label = () => {
+      const names: [string, string][] = [
+        ["decorum-tb-minimize", text.windowMinimize],
+        ["decorum-tb-maximize", text.windowMaximize],
+        ["decorum-tb-close", text.windowClose],
+      ]
+      for (const [id, name] of names) {
+        const button = document.getElementById(id)
+        if (!button) continue
+        if (!button.getAttribute("aria-label")) button.setAttribute("aria-label", name)
+        if (!button.getAttribute("title")) button.setAttribute("title", name)
+      }
+    }
+    label()
+    const observer = new MutationObserver(label)
+    observer.observe(header, { childList: true })
+    return () => observer.disconnect()
+  }, [])
   return (
     <header
       data-tauri-decorum-tb=""
@@ -256,6 +283,9 @@ function TitleBar() {
         />
         <span className="pointer-events-none font-semibold text-xs tracking-[0.04em]">
           {text.appName}
+        </span>
+        <span aria-hidden className="brand-eyebrow">
+          TRAVEL LOG
         </span>
         {/* Under the dev server, or in a test build, so neither is taken for a release. */}
         {(import.meta.env.DEV || testBuild) && (
