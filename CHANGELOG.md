@@ -6,6 +6,8 @@
 
 ## [Unreleased]
 
+## [1.1.5] - 2026-12-25
+
 ### 新增
 
 - 合并上游 0.8.4：配装（实验性）新增「队伍」「整理」页签与「潜力」列表（列出值得强化的圣遗物），方案可勾选多套圣遗物套装并可固定某件圣遗物，重新整理了全部角色的默认配装方案（之前选过其他默认方案的需重新选择一次）；圣遗物可标记保留或废弃，右键菜单可在游戏中加锁、加星标和定位；祈愿的分享截图可复制到剪贴板。移除从第三方工具数据库导入数据、云端恢复祈愿记录与总览的「挑战历史」；修复部分电脑自动同步读取失败时反复提示重新进入游戏（现建议改用 Npcap）、游戏内定位/加锁/换装时星标可能丢失及遇到祝圣之霜制作的圣遗物时停下等若干问题。
@@ -815,7 +817,8 @@
 - 设置页、明暗主题、界面动效；游戏图标在第一次显示时下载。
 - 关于页：帮助与反馈、致谢和第三方许可。
 
-[unreleased]: https://github.com/one-step-a-day/travel-log/compare/v1.1.4...HEAD
+[unreleased]: https://github.com/one-step-a-day/travel-log/compare/v1.1.5...HEAD
+[1.1.5]: https://github.com/one-step-a-day/travel-log/compare/v1.1.4...v1.1.5
 [1.1.4]: https://github.com/one-step-a-day/travel-log/compare/v1.1.3...v1.1.4
 [1.1.3]: https://github.com/one-step-a-day/travel-log/compare/v1.1.2...v1.1.3
 [1.1.2]: https://github.com/one-step-a-day/travel-log/compare/v1.1.1...v1.1.2

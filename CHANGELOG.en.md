@@ -8,6 +8,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.1.5] - 2026-12-25
+
 ### Added
 
 - Merged upstream 0.8.4: the Optimizer (beta) gains Party and Tidy up tabs plus a Potential list of artifacts worth leveling, builds can list several artifact sets and pin a particular artifact, and default builds for every character were reworked (pick again if you had chosen another default build); artifacts can be marked keep or discard and right-clicked to lock, star or find in the game; wish share screenshots can be copied to the clipboard. Removed importing from a third-party tool's database, restoring wishes from the cloud and the overview's challenge history; fixed auto sync repeatedly asking to re-enter the game on some PCs (it now suggests Npcap), stars lost while finding, locking or equipping artifacts in the game, and stopping at artifacts made with a Sanctifying Elixir, among other Optimizer fixes.
@@ -944,7 +946,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - About page with help and feedback, acknowledgments and third-party
   licenses.
 
-[unreleased]: https://github.com/one-step-a-day/travel-log/compare/v1.1.4...HEAD
+[unreleased]: https://github.com/one-step-a-day/travel-log/compare/v1.1.5...HEAD
+[1.1.5]: https://github.com/one-step-a-day/travel-log/compare/v1.1.4...v1.1.5
 [1.1.4]: https://github.com/one-step-a-day/travel-log/compare/v1.1.3...v1.1.4
 [1.1.3]: https://github.com/one-step-a-day/travel-log/compare/v1.1.2...v1.1.3
 [1.1.2]: https://github.com/one-step-a-day/travel-log/compare/v1.1.1...v1.1.2
