@@ -3,10 +3,11 @@
 
 import { Button } from "@heroui/react"
 import { PencilLine } from "lucide-react"
-import { useMemo } from "react"
+import { useMemo, useState } from "react"
+import { ConfirmDelete } from "@/components/ConfirmDelete"
 import { Tip } from "@/components/Tip"
 import { wielderKey } from "@/domain/builds"
-import { buildsOf, type GearBuild, type GearData } from "@/domain/gear"
+import { buildsOf, presetBuilds } from "@/domain/gear"
 import { suggestedFive } from "@/domain/gearTeam"
 import { type Artifact, type Character, SLOTS } from "@/domain/good"
 import { statShort } from "@/domain/names"
@@ -19,7 +20,7 @@ import { BuildEditor } from "./BuildEditor"
 import { CharacterTab } from "./CharacterTab"
 import { PieceIcon } from "./Face"
 import { byName, setName } from "./names"
-import { isCustom, pickBuild, pickedBy } from "./picking"
+import { changeBuild, isCustom, pickBuild, pickedBy, withBuilds } from "./picking"
 import type { RailMark } from "./Rail"
 import { MatchNotes } from "./Readings"
 import { SoloVerdict } from "./SoloVerdict"
@@ -34,8 +35,10 @@ const STATUSES = [{ id: "own", label: CUSTOM, icon: <PencilLine size={14} /> }]
 const OWN: RailMark = {
   status: "own",
   by: 0,
+  // `relative` keeps the hidden text in its row: placed by the panel, it would not scroll with the
+  // list, and would make the page as tall as the list is long.
   mark: (
-    <span className="flex-none text-muted">
+    <span className="relative flex-none text-muted">
       <PencilLine aria-hidden size={14} />
       <span className="sr-only">{CUSTOM}</span>
     </span>
@@ -65,17 +68,13 @@ export function BuildsView(props: GearProps) {
       characterKeys={keys}
       statuses={STATUSES}
       marks={marks}
-      render={character => <Builds key={character.key} {...props} character={character} />}
+      render={character => (
+        // One per account's character: a confirmation left open is never answered for another's.
+        <Builds key={`${props.owner} ${character.key}`} {...props} character={character} />
+      )}
     />
   )
 }
-
-/** Changes the character's builds; its first change makes the default ones the player's own. */
-const withBuilds = (
-  data: GearData,
-  key: string,
-  next: (list: readonly GearBuild[]) => GearBuild[],
-): GearData => ({ ...data, builds: { ...data.builds, [key]: next(buildsOf(data, key)) } })
 
 function Builds(props: GearProps & { character: Character }) {
   const { account, gear, character } = props
@@ -83,6 +82,10 @@ function Builds(props: GearProps & { character: Character }) {
   const goals = useBuildGoals(account, gear, key)
   const { solo } = useSolo(props, key)
   const { change } = useGearStore.getState()
+  // The build asked about is the one deleted, whichever is in use when the answer comes; what
+  // kind it is stays in the dialog while that fades out.
+  const [asking, setAsking] = useState({ open: false, id: "", restorable: false })
+  const [restoring, setRestoring] = useState(false)
   const builds = buildsOf(gear, key)
   const by = pickedBy(gear, key)
   const used = builds.find(({ id }) => id === by)
@@ -137,15 +140,13 @@ function Builds(props: GearProps & { character: Character }) {
           unused={builds.length === 0 ? t.none : t.fixed(byName(by, builds))}
           goals={goals}
           worn={worn}
-          onChange={next =>
-            change(data =>
-              withBuilds(data, key, list => list.map(each => (each.id === next.id ? next : each))),
-            )
-          }
-          onDelete={() =>
-            change(data => withBuilds(data, key, list => list.filter(({ id }) => id !== by)))
-          }
-          onRestore={Object.hasOwn(gear.builds, key) ? restore : undefined}
+          found={member && five}
+          onChange={next => changeBuild(key, next)}
+          onDelete={() => {
+            const restorable = presetBuilds(key).some(({ id }) => id === by)
+            setAsking({ open: true, id: by, restorable })
+          }}
+          onRestore={Object.hasOwn(gear.builds, key) ? () => setRestoring(true) : undefined}
         />
         {member && (
           <StatsCompare
@@ -157,6 +158,28 @@ function Builds(props: GearProps & { character: Character }) {
           />
         )}
       </div>
+      <ConfirmDelete
+        open={asking.open}
+        title={t.deleteTitle}
+        onAnswer={yes => {
+          setAsking({ ...asking, open: false })
+          if (!yes || !asking.open) return
+          change(data => withBuilds(data, key, list => list.filter(({ id }) => id !== asking.id)))
+        }}
+      >
+        {asking.restorable ? t.deleteRestorable : t.deleteBody}
+      </ConfirmDelete>
+      <ConfirmDelete
+        open={restoring}
+        title={t.restoreTitle}
+        action={t.restore}
+        onAnswer={yes => {
+          setRestoring(false)
+          if (yes && restoring) restore()
+        }}
+      >
+        {t.restoreBody}
+      </ConfirmDelete>
     </>
   )
 }

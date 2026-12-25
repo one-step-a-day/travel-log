@@ -15,7 +15,6 @@ import {
   spincrystalPage,
 } from "./collection"
 import { faq } from "./faq"
-import { hutao } from "./hutao"
 import { ingame } from "./ingame"
 import { planner } from "./planner"
 import { reminders } from "./reminders"
@@ -469,7 +468,6 @@ export const en: Text = {
   upgrade,
   welcome,
   wishes,
-  hutao,
   faq,
   collections: {
     title: "Collection",
@@ -692,8 +690,10 @@ export const en: Text = {
     views: {
       solo: "One character",
       team: "Everyone",
+      party: "Party",
       builds: "Builds",
-      value: "Potential",
+      seeds: "Potential",
+      tidy: "Tidy up",
     },
     loadFailed: "Could not read the builds",
     saveFailed: "Could not save the builds",
@@ -714,7 +714,10 @@ export const en: Text = {
     roles: { damage: "DPS", support: "Support", recharge: "Energy Recharge" },
     byWeights: "Stat weights",
     four: (set: string) => `${set}, 4-piece`,
+    fourOf: (sets: number) => `4-piece, any of ${sets} sets`,
     twoTwo: (first: string, second: string) => `${first} + ${second}`,
+    twoOf: (set: string) => `${set}, 2-piece`,
+    twoTwoOf: (sets: number) => `2 + 2, any two of ${sets} sets`,
     wearing: "Equipped",
     rail: {
       list: "Characters",
@@ -725,7 +728,12 @@ export const en: Text = {
       star: (stars: number) => `${stars}-star`,
       clear: "Clear",
       none: "No characters match",
-      statuses: { change: "Can improve", choose: "Needs a choice", own: "Customized" },
+      statuses: {
+        change: "Can improve",
+        choose: "Needs a choice",
+        own: "Customized",
+        seeds: "Has candidates",
+      },
     },
     stats: {
       title: "Stats compared",
@@ -753,8 +761,8 @@ export const en: Text = {
       backTip: "Compared with putting only this one back to the equipped one",
       open: "Options",
       close: "Close",
-      candidates: (number: string) =>
-        `Options that match the build, with their ${number} against the suggested one`,
+      candidates: (number: string, isPinned: boolean) =>
+        `Options that match the build, with their ${number} against the ${isPinned ? "pinned" : "suggested"} one`,
       noCandidates: "No other artifact matches the build",
       others: "Higher or equipped, but not matching the build",
       best: "Suggested",
@@ -765,6 +773,19 @@ export const en: Text = {
       offRange: "Outside the stat ranges",
       unrated: "Not rated",
       unratedTip: "This element's DMG Bonus is not counted",
+    },
+    pins: {
+      pinOf: (slot: string) => `Pin ${slot}`,
+      pinTip: "Always kept for this character, while the other slots are picked as usual",
+      unpin: "Unpin",
+      on: "Pinned",
+      some: "Has pinned artifacts",
+      gone: (slot: string) =>
+        `The pinned ${slot} is not in this snapshot, so the pin has no effect.`,
+      ownKept: (slot: string) =>
+        `This character is kept as is, so the pinned ${slot} is not put on for now.`,
+      othersKept: (slot: string, name: string) =>
+        `The pinned ${slot} is on ${name}, who is kept as is, so it is not taken for now.`,
     },
     choice: {
       label: "Choice",
@@ -778,6 +799,8 @@ export const en: Text = {
         `Energy Recharge is ${now}, below the recommended ${least}.`,
       mends: (next: string, amount: string, number: string) =>
         ` Raising it to ${next} lowers ${number} by ${amount}.`,
+      forPins: (number: string, amount: string) =>
+        `Keeping the pinned artifacts lowers ${number} by ${amount}.`,
       forSets: (sets: string, number: string, amount: string) =>
         `Making up ${sets} lowers ${number} by ${amount}.`,
       forLimits: (number: string, amount: string) =>
@@ -816,12 +839,13 @@ export const en: Text = {
       recharge: (rates: string) => `ER ${rates}`,
       sets: (n: number) => `Set · ${n} new`,
       chosen: "By the chosen build",
+      pinned: "With pinned artifacts",
       ceded: "Artifacts go to others",
       cededLine: (number: string, amount: string) =>
-        `Some artifacts go to characters that pick earlier, which lowers ${number} by ${amount}.`,
+        `Some artifacts go to other characters, which lowers ${number} by ${amount}.`,
       keptLine: "This character's artifacts stay, and no one takes them.",
       alone: (amount: string) =>
-        `Geared alone, it would do ${amount} more. Those artifacts go to characters that pick earlier.`,
+        `Geared alone, it would do ${amount} more. Those artifacts go to other characters.`,
       toSolo: "View in One character",
       options: "Options",
       optionsLabel: "Optimizer options",
@@ -833,10 +857,12 @@ export const en: Text = {
       change: (n: number) => `${n} new`,
       build: "Build",
       editBuilds: "Edit builds",
-      short: "The artifacts cannot make up a build's sets, so any set was allowed.",
-      shortKept: "The artifacts cannot make up a build's sets, so the equipped ones were kept.",
-      shortOther: (sets: string, by: string) =>
-        `The artifacts cannot make up "${sets}", so they were picked by "${by}".`,
+      short: (byPins: boolean) =>
+        `${byPins ? "With the pinned ones, the" : "The"} artifacts cannot make up a build's sets, so any set was allowed.`,
+      shortKept: (byPins: boolean, rest: boolean) =>
+        `${byPins ? "With the pinned ones, the" : "The"} artifacts cannot make up a build's sets, so the ${rest ? "other " : ""}equipped ones were kept.`,
+      shortOther: (sets: string, by: string, byPins: boolean) =>
+        `${byPins ? "With the pinned ones, the" : "The"} artifacts cannot make up "${sets}", so they were picked by "${by}".`,
       kinds: {
         damage: "DMG",
         heal: "Healing",
@@ -845,8 +871,8 @@ export const en: Text = {
         weights: "Effective rolls",
       },
       noMatch: "No match",
-      noMatchLine: (closest: readonly string[]) =>
-        `No combination is within the stat ranges, so the equipped artifacts are kept. The closest has ${new Intl.ListFormat("en").format(closest)}.`,
+      noMatchLine: (closest: readonly string[], byPins: boolean, rest: boolean) =>
+        `No combination${byPins ? " with the pinned artifacts" : ""} is within the stat ranges, so the ${rest ? "other " : ""}equipped artifacts are kept. The closest has ${new Intl.ListFormat("en").format(closest)}.`,
       belowMin: (stat: string, amount: string, min: string) => `${stat} ${amount} (minimum ${min})`,
       aboveMax: (stat: string, amount: string, max: string) => `${stat} ${amount} (maximum ${max})`,
       working: "Optimizing artifacts",
@@ -858,6 +884,39 @@ export const en: Text = {
       remove: "Remove from the list",
       none: "No character has artifacts equipped.",
     },
+    party: {
+      create: "New party",
+      saved: "Saved",
+      game: "In-game parties",
+      inGame: "In-game party",
+      current: "In use",
+      slotName: (slot: number) => `Party ${slot}`,
+      nameOf: (main: string) => `${main}'s party`,
+      name: "Party name",
+      rename: "Rename the party",
+      delete: "Delete party",
+      deleteTitle: "Delete this party?",
+      deleteBody: "This cannot be undone.",
+      none: "No parties yet. Create one, or log in to the game with Travel Log's auto sync to read the parties saved in the game.",
+      few: "Pick at least two characters.",
+      level: (constellation: number, level: number) => `C${constellation} · Lv. ${level}`,
+      main: "Main DPS",
+      mainTip: "Set as the main DPS, whose number comes first when artifacts are shared out.",
+      add: "Add character",
+      replace: (name: string) => `Replace ${name}`,
+      remove: (name: string) => `Remove ${name}`,
+      removeTip: "Remove",
+      buildOf: (name: string) => `Build of ${name}`,
+      alone: (amount: string) => `${amount} vs. geared alone`,
+      aloneRecharge: (amount: string) => `${amount} ER vs. geared alone`,
+      aloneBuild: "Meets the build geared alone",
+      aloneSame: "Same as geared alone",
+      order: "Picking order",
+      rest: "The others vs. geared alone, in total:",
+      noLoss: "no loss",
+      behindMain: (amount: string) => ` (${amount} if the main DPS picked first)`,
+      once: "The effect does not stack",
+    },
     priority: {
       line: "Characters pick their artifacts tier by tier from the top, and from left to right within a tier. Drag a character into a tier to rank it, or select it and use the arrow keys. Unranked characters pick last.",
       tier: (tier: number) => `T${tier}`,
@@ -865,6 +924,9 @@ export const en: Text = {
       other: "Other",
       idle: "An unranked character with no artifacts equipped is left out. Put it in a tier to add it.",
       idleTip: (name: string) => `${name} (no artifacts equipped)`,
+      showUnowned: "Show characters not owned",
+      unownedTip: (name: string) => `${name} (not owned)`,
+      unownedNote: "Characters not owned only keep their place and are not geared.",
       face: (name: string, place: string) => `${name}, ${place}`,
     },
     builds: {
@@ -878,14 +940,32 @@ export const en: Text = {
       editor: "Edit build",
       fixed: (by: string) => `${by} is in use. Select a build to edit it.`,
       restore: "Restore defaults",
+      restoreTitle: "Restore the default builds?",
+      restoreBody:
+        "The builds you added for this character and your changes to its default builds will be deleted. This cannot be undone.",
       delete: "Delete build",
+      deleteTitle: "Delete this build?",
+      deleteBody: "This cannot be undone.",
+      deleteRestorable:
+        '"Restore defaults" brings it back, and resets this character\'s other builds.',
       name: "Name",
       namePlaceholder: "Named by its sets when empty",
       sets: "Sets",
       modeLabel: "Set combination",
       modes: { any: "Any", four: "4-piece", two: "2 + 2" },
-      first: "Set",
-      second: "Second set",
+      pick: "Choose sets",
+      search: "Search sets",
+      noSet: "No sets match",
+      picked: "Selected",
+      kinds: "Categories",
+      allSets: "All",
+      elementSets: "Elemental DMG Bonus",
+      otherSets: "Other",
+      setCount: (sets: number) => (sets === 1 ? "1 set" : `${sets} sets`),
+      anyOne: "Any one",
+      ways: (n: string) => `${n} combinations`,
+      restFree: "Other pieces free",
+      result: "Result",
       anyMain: "Any",
       otherElements: "Other elements…",
       owned: (n: string) => `${n} owned`,
@@ -912,8 +992,82 @@ export const en: Text = {
       customWeights: "Custom weights",
       weightOf: (stat: string) => `Weight of ${stat}`,
     },
+    seeds: {
+      line: "Unleveled 5-star artifacts that may beat the suggested ones at max level.",
+      least: "Minimum chance",
+      hint: "Chance: how likely the artifact, at max level, is to do more by the build when it replaces one of the five suggested on the One character tab. Average gain: how much more it then does. Suggested artifacts below max level count by the average result of leveling.",
+      chance: "Chance",
+      gain: "Average gain",
+      gainRolls: "Rolls gained",
+      exp: "EXP",
+      otherBuild: (by: string) =>
+        `The chosen build cannot be met, so these are compared with the five suggested by "${by}".`,
+      incomplete:
+        "This character does not have five artifacts to compare with. Gear it on the One character tab first.",
+      current: "Current",
+      currentTip: (set: string) => `Suggested now: ${set}`,
+      count: (n: number) => `${n} ${n === 1 ? "candidate" : "candidates"}`,
+      none: "No candidates",
+      more: (n: string) => `${n} more not listed`,
+      below: (n: string) => `${n} below the minimum chance`,
+      stop: "Stop leveling",
+      together: "Change together",
+      togetherTip:
+        "The chance on its own is below the minimum: it does more once leveled and changed along with other candidates. The average gain is that of the whole set.",
+      locked: "Locked",
+      unlocked: "Not locked",
+    },
+    marks: {
+      tools: "Marks",
+      keep: "Keep",
+      drop: "Discard",
+      keepTip: "Mark to keep",
+      dropTip: "Mark to discard",
+      unkeep: "Unmark as kept",
+      undrop: "Unmark as discarded",
+      kept: "Marked to keep",
+      dropped: "Marked to discard",
+    },
+    tidy: {
+      line: "Finds the 5-star artifacts worth keeping. The score is the highest among the characters counted; unleveled artifacts count by the average result of leveling.",
+      keepGrade: "Keep grade",
+      atLeast: (grade: string) => `${grade} and up`,
+      lock: (n: number) => `Lock ${n} in game`,
+      unlock: (n: number) => `Unlock ${n} in game`,
+      working: (done: string, total: string) => `Calculating ${done} / ${total}`,
+      legend: {
+        worn: "Equipped",
+        star: "Starred in game",
+        used: "Used in builds",
+        chance: "Chance to be worth using or reach the grade",
+        lock: "To lock",
+      },
+      byGroup: "Filter by suggestion",
+      groups: {
+        lock: "To lock",
+        unlock: "To unlock",
+        drop: "To discard",
+        feed: "Fodder",
+        all: "All",
+      },
+      none: {
+        lock: "No artifacts to lock",
+        unlock: "No artifacts to unlock",
+        drop: "No artifacts marked to discard",
+        feed: "No artifacts to use as fodder",
+        all: "No 5-star artifacts",
+      },
+      list: "Artifacts to tidy up",
+      worn: (name: string) => `Equipped: ${name}`,
+      star: "Starred in game",
+      used: (names: string[]) => `Used in builds: ${names.join(", ")}`,
+      seed: (name: string, chance: string) => `Worth leveling for ${name}: ${chance} chance`,
+      seedTogether: (name: string) => `Worth leveling for ${name}, along with other artifacts`,
+      grade: (grade: string, name?: string) => `Grade ${grade}${name ? ` (${name})` : ""}`,
+      reach: (grade: string, chance: string, name?: string) =>
+        `${chance} chance to reach ${grade} at max level${name ? ` (${name})` : ""}`,
+    },
     value: {
-      line: "An artifact's value is its score at max level for the selected character it suits best. Unleveled artifacts count by the average result of leveling.",
       bySlot: "Filter by slot",
       all: "All",
       set: "Set",
@@ -926,12 +1080,11 @@ export const en: Text = {
       valuedFor: "Characters",
       everyone: "All",
       valuedForCount: (n: number) => `${n} selected`,
-      valuedForLabel: "Characters to value artifacts for",
+      valuedForLabel: "Characters to keep artifacts for",
       valuedForLine:
-        "Values artifacts for the selected characters only; for all when none is selected.",
+        "Potential and grades go by the selected characters only; by all when none is selected.",
       searchCharacter: "Search characters",
       noCharacter: "No characters match",
-      list: "Artifacts by potential",
       inSet: "Build",
       inSetTip: "One of this character's builds uses this set",
       detail: "Value for each character",
@@ -1397,7 +1550,7 @@ export const en: Text = {
   confirmDelete: {
     cancel: "Cancel",
     delete: "Delete",
-    deleteIn: (seconds: number) => `Delete (${seconds})`,
+    countdown: (action: string, seconds: number) => `${action} (${seconds})`,
   },
   sync: {
     title: "Auto sync",
@@ -1435,6 +1588,7 @@ export const en: Text = {
       waitingLogin: ["Game started", "Waiting to enter Teyvat"],
       relogin: ["This login was not read", "Return to the title screen and enter again"],
       outdated: ["Login data has not been read yet", "Click to see why"],
+      useNpcap: ["Almost no game data received", "Click to see why"],
       look: "Click to view",
       entered: "Entered Teyvat",
       reading: "Reading account data",
@@ -1485,6 +1639,8 @@ export const en: Text = {
       updateFailed: "The update failed to install and auto sync stopped. You can turn it on again.",
       npcapMissing:
         "The reading method is Npcap, but it is not installed. Install it in Settings, or choose another method.",
+      useNpcap:
+        "The default reading method does not work on this PC, and the fallback received almost no game data. If you have already entered Teyvat, change the reading method to Npcap in Settings, then return to the title screen and enter again.",
     },
     leftOut: {
       characters: (n: number) => `${n} ${plural(n, "character", "characters")}`,
@@ -1882,6 +2038,7 @@ export const en: Text = {
     syncRelogin: "Log in to the game again",
     syncOutdated: "Travel Log needs an update",
     syncNoLogin: "Login data has not been read yet",
+    syncUseNpcap: "Almost no game data received",
     syncReview: "A snapshot needs review",
     syncReviewBody: (when: string) =>
       `The snapshot auto sync saved at ${when} has fewer items than the previous one. Keep or delete it on Overview.`,

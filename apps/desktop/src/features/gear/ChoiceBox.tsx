@@ -3,7 +3,7 @@
 
 import { Button } from "@heroui/react"
 import { Segmented } from "@/components/Segmented"
-import { CURRENT, type GearBuild } from "@/domain/gear"
+import { buildNeed, CURRENT, type GearBuild, piecesOf, wornWay } from "@/domain/gear"
 import { changeBy, type Keeping, type MemberGear, mendsRecharge } from "@/domain/gearTeam"
 import { text } from "@/i18n"
 import { cn } from "@/lib/cn"
@@ -20,6 +20,8 @@ type BoxProps = Props & {
   keptLine: string
   /** Why the number drops, where that is not for the build. */
   reason?: string
+  /** Gears the character by the sets it wears; none to have it so everywhere. */
+  onKeepSets?: () => void
 }
 
 /**
@@ -47,7 +49,7 @@ export function KeepChoice({ member, builds, isBest }: Props & { isBest?: boolea
  * Why the pieces suggested lower the number and by how much, with the choice, and what the sets worn
  * would do instead; none when they do not.
  */
-export function ChoiceBox({ keptLine, reason: given, ...props }: BoxProps) {
+export function ChoiceBox({ keptLine, reason: given, onKeepSets, ...props }: BoxProps) {
   const { character, kept, keeping, erFloor } = props.member
   const reason = kept ? undefined : (given ?? reasonOf(props))
   if (!reason && !kept) return null
@@ -66,7 +68,7 @@ export function ChoiceBox({ keptLine, reason: given, ...props }: BoxProps) {
           <Button
             variant="tertiary"
             className="btn-s"
-            onPress={() => pickBuild(character.key, CURRENT)}
+            onPress={onKeepSets ?? (() => pickBuild(character.key, CURRENT))}
           >
             {t.keepSets}
           </Button>
@@ -99,11 +101,12 @@ function KeepingLine({ keeping, erFloor }: { keeping: Keeping; erFloor?: number 
 }
 
 function reasonOf({ member, builds }: Props) {
-  const { now, next, erFloor, by } = member
+  const { now, next, erFloor, by, picks = [] } = member
   const price = priceOf(member, builds)
   if (!price || !next) return undefined
   const size = sizeText(next.kind, changeBy(now, next) ?? 0)
   const number = kindName(next.kind)
+  if (price === "pins") return t.forPins(number, size)
   if (price === "recharge" && erFloor !== undefined) {
     const [from, to] = [now, next].map(({ stats }) => stats.enerRech_)
     const least = { min: erFloor }
@@ -115,6 +118,14 @@ function reasonOf({ member, builds }: Props) {
     return below + t.mends(whole("enerRech_", to ?? 0, least), size, number)
   }
   const build = builds.find(({ id }) => id === by)
-  if (price === "sets" && build) return t.forSets(setsName(build.sets), number, size)
+  if (price === "sets" && build) {
+    // Of a build with sets to pick from, those the pieces come to.
+    const way = wornWay(
+      picks.map(({ artifact }) => artifact),
+      buildNeed(build),
+    )
+    const made = way?.length ? { sets: way.map(({ key }) => key), pieces: piecesOf(build) } : build
+    return t.forSets(setsName(made), number, size)
+  }
   return price === "limits" ? t.forLimits(number, size) : t.forMains(number, size)
 }

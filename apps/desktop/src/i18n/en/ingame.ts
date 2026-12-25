@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Capybara_sea
 
-/** Running as administrator, and applying gear and locking artifacts in the game. */
+/** Running as administrator, and applying gear, locking and starring artifacts in the game. */
 
 import type { Text } from "@/i18n"
 
@@ -34,13 +34,15 @@ export const ingame: Text["ingame"] = {
   lock: {
     title: (lock: boolean, n: number) =>
       `${lock ? "Lock" : "Unlock"} ${n} ${n === 1 ? "artifact" : "artifacts"} in the game`,
+    titleOne: (lock: boolean, piece: string) =>
+      `${lock ? "Lock" : "Unlock"} "${piece}" in the game`,
     risk: "This feature operates the game by simulating mouse clicks and key presses. Travel Log does not change the game's files or memory, but that does not mean there is no risk. Whether to use it is your decision, and the risk is yours.",
     acknowledge: "I understand, continue",
     before: "Before you start:",
     steps: [
       "The game's window is 16:9, with HDR off.",
       "Auto sync is on and you are in the game world.",
-      'Once started, Travel Log switches to the game, opens the Artifacts tab of the Inventory and turns on "Show 5-star artifacts in order of acquisition". Let go of the mouse and leave it alone. Right-click or press Esc to stop at any time.',
+      'Once started, Travel Log switches to the game, opens the Artifacts tab of the Inventory and turns on "Show 5-star artifacts in order of acquisition". If the game explains locks or stars in a dialog, it ticks the box not to show it again and closes it. Let go of the mouse and leave it alone. Right-click or press Esc to stop at any time.',
     ],
     needElevation: "Travel Log has to run as administrator to send clicks to the game.",
     restart: "Restart as administrator",
@@ -74,8 +76,13 @@ export const ingame: Text["ingame"] = {
     } as Record<string, string>,
     changed: (piece: string) =>
       `The lock of "${piece}" may have been changed along the way; check it in the game.`,
+    changedStar: (piece: string) =>
+      `"${piece}" was starred; its star or lock may not have been put back. Check it in the game.`,
     changedUnknown:
-      "The lock of the artifact selected at that moment may have changed; check it in the game.",
+      "The lock or star of the artifact selected at that moment may have changed; check it in the game.",
+    starsLost: (n: number, names: string) =>
+      `${n} of these ${n === 1 ? "is" : "are"} starred, and unlocking removes the star in the game: ${names}.`,
+    separator: ", ",
     startErrors: {
       notReading: "Turn on auto sync and enter the game world first.",
       busy: "Another action is running.",
@@ -87,9 +94,25 @@ export const ingame: Text["ingame"] = {
     label: (piece: string) => `Find "${piece}" in the Inventory`,
     title: (piece: string) => `Find "${piece}" in the Inventory`,
     check:
-      "To make sure the right one is selected, Travel Log clicks its lock and clicks it back; the lock ends as it was.",
+      "To make sure the right one is selected, Travel Log clicks its lock and clicks it back; the lock ends as it was. If the artifact is starred, it clicks the star back on too.",
     running: "Finding it in the game",
     done: "The artifact is selected in the Inventory.",
+  },
+  piece: { menu: "Artifact actions", ingame: "In the game" },
+  star: {
+    add: "Star in game",
+    remove: "Unstar in game",
+    addTitle: (piece: string) => `Star "${piece}" in the game`,
+    removeTitle: (piece: string) => `Unstar "${piece}" in the game`,
+    addNote: "Starring it locks it in the game too.",
+    removeNote: "Unstarring it leaves its lock as it is.",
+    addCheck: "To make sure the right one is selected, Travel Log first clicks its lock.",
+    removeCheck:
+      "To make sure the right one is selected, Travel Log first clicks its lock and clicks it back.",
+    added: "The artifact is starred in the game.",
+    removed: "The artifact is no longer starred in the game.",
+    changed: (piece: string) =>
+      `The lock or star of "${piece}" may have changed; check it in the game.`,
   },
   equip: {
     button: "Equip in the game",
@@ -108,7 +131,7 @@ export const ingame: Text["ingame"] = {
       "The game's window is 16:9, with HDR off.",
       "Auto sync is on and you are in the game world.",
       "In the game, stand in the open world with no menu open, and not in a dialogue, a fight or a cutscene.",
-      "Once started, Travel Log switches to the game, finds the character on the character screen by filtering for its element and weapon, turns off the artifact list's set filter and resets its sort to the default, then finds each artifact by its place and equips it. To tell which character or artifact it is looking at, it clicks the lock and clicks it back. Let go of the mouse and leave it alone. Right-click or press Esc to stop at any time.",
+      "Once started, Travel Log switches to the game, finds the character on the character screen by filtering for its element and weapon, turns off the artifact list's set filter and resets its sort to the default, then finds each artifact by its place and equips it. To tell which character or artifact it is looking at, it clicks the lock and clicks it back, then clicks the star back on if the artifact is starred. If the game explains locks or stars in a dialog, it ticks the box not to show it again and closes it. Let go of the mouse and leave it alone. Right-click or press Esc to stop at any time.",
     ],
     running: (done: number, total: number) => `Equipped: ${done} / ${total}`,
     doneAll: (n: number) => `Equipped: ${n}.`,
@@ -124,7 +147,7 @@ export const ingame: Text["ingame"] = {
       notGrid: "Could not open the character screen's filter, so it stopped.",
       filtered: "Could not turn off the artifact list's set filter, so it stopped.",
       notSorted: "Could not reset the artifact list's sort, so it stopped.",
-      noReply: "The game did not answer a click on a lock, so it stopped.",
+      noReply: "The game did not answer a click, so it stopped.",
       unexpected: "The game's answer was not the one expected, so it stopped.",
       unknown:
         "The artifact list holds an artifact Travel Log has not read yet, so it stopped. Try again once auto sync has caught up.",
@@ -135,22 +158,9 @@ export const ingame: Text["ingame"] = {
       notPutOn: "The game did not confirm the artifact equipped, so it stopped.",
     } as Record<string, string>,
     changedUnknown:
-      "The lock of the weapon or artifact selected at that moment may have changed; check it in the game.",
+      "The lock or star of the weapon or artifact selected at that moment may have changed; check it in the game.",
     noData:
       "This snapshot lacks the IDs auto sync writes, so nothing can be equipped in the game. Turn on auto sync and try again.",
-  },
-  suggest: {
-    open: "Lock suggestions",
-    title: "Lock suggestions",
-    line: "Suggested by value, the highest to the characters selected; 5-star artifacts only. Equipped and starred artifacts are never suggested for unlocking. Untick the ones you do not want, then apply the rest in the game.",
-    threshold: "Keep",
-    atLeast: (grade: string) => `${grade} and up`,
-    lockHead: (picked: number, total: number) => `To lock · ${picked} / ${total} selected`,
-    unlockHead: (picked: number, total: number) => `To unlock · ${picked} / ${total} selected`,
-    none: "None",
-    lock: (n: number) => `Lock ${n} in game`,
-    unlock: (n: number) => `Unlock ${n} in game`,
-    close: "Close",
   },
   picker: {
     bar: "Lock or unlock in the game",

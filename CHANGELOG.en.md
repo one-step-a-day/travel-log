@@ -8,6 +8,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- Merged upstream 0.8.4: the Optimizer (beta) gains Party and Tidy up tabs plus a Potential list of artifacts worth leveling, builds can list several artifact sets and pin a particular artifact, and default builds for every character were reworked (pick again if you had chosen another default build); artifacts can be marked keep or discard and right-clicked to lock, star or find in the game; wish share screenshots can be copied to the clipboard. Removed importing from a third-party tool's database, restoring wishes from the cloud and the overview's challenge history; fixed auto sync repeatedly asking to re-enter the game on some PCs (it now suggests Npcap), stars lost while finding, locking or equipping artifacts in the game, and stopping at artifacts made with a Sanctifying Elixir, among other Optimizer fixes.
+
 ## [1.1.4] - 2026-12-24
 
 ### Fixed
@@ -106,6 +110,29 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Chef dishes now cover every character's speciality, built from the game's recipes (127 dishes, including Escoffier's four event dishes) instead of 38 hand-kept names; every character's dish carries their sticker (120 characters; Aloy, Anastasya and Danica have no official stickers and use their avatars).
 - Item names that put a space before the middle dot (such as the Lucky Latte dish) now find their bundled icon instead of falling back to the plain cached one.
 - A single-weight font such as HYWenHei 85W is no longer synthetically bolded in reports.
+
+## [0.8.4] - 2026-12-24
+
+### Added
+
+- The wish share screenshot can be copied to the clipboard.
+- The Optimizer (beta) has Party and Tidy up tabs; right-click an artifact to lock, star or find it in the game.
+
+### Changed
+
+- A build in the Optimizer (beta) can list several artifact sets, and the Potential tab now lists the artifacts worth leveling.
+- Reworked the default builds of every character in the Optimizer; if you had picked another of the default builds, please pick it again.
+
+### Removed
+
+- Removed importing from a third-party tool's database, restoring wishes from the cloud, and the challenge history on the overview; wish records and planner goals already imported stay.
+
+### Fixed
+
+- On some PCs where the default reading method does not work, auto sync kept asking to enter the game again; it now suggests Npcap.
+- Finding, locking and equipping artifacts in the game could remove their stars, and stopped at artifacts made with a Sanctifying Elixir.
+- Fixed several display and calculation problems in the Optimizer.
+
 
 ## [0.8.3] - 2026-12-23
 
@@ -926,6 +953,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 [1.0.2]: https://github.com/one-step-a-day/travel-log/compare/v1.0.1...v1.0.2
 [1.0.1]: https://github.com/one-step-a-day/travel-log/compare/v1.0.0...v1.0.1
 [1.0.0]: https://github.com/one-step-a-day/travel-log/compare/v0.7.1...v1.0.0
+[0.8.4]: https://github.com/Moongazer-Project/Moongazer/compare/v0.8.3...v0.8.4
 [0.8.3]: https://github.com/Moongazer-Project/Moongazer/compare/v0.8.2...v0.8.3
 [0.8.2]: https://github.com/Moongazer-Project/Moongazer/compare/v0.8.1...v0.8.2
 [0.8.1]: https://github.com/Moongazer-Project/Moongazer/compare/v0.8.0...v0.8.1

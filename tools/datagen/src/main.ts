@@ -73,6 +73,7 @@ type Sources = {
 const ROOT = join(import.meta.dirname, "..", "..", "..")
 const SOURCES = join(import.meta.dirname, "..", "sources.json")
 const GEAR_PRESETS = join(import.meta.dirname, "..", "gearPresets.json")
+const PRESET_TAGS = new Set(["damage", "support", "on-field", "off-field"])
 const OUTPUT = join(ROOT, "apps", "desktop", "src", "generated")
 // A much smaller table means an upstream format change, not a smaller game.
 const MINIMUM: Record<keyof Tables, number> = {
@@ -85,6 +86,7 @@ const MINIMUM: Record<keyof Tables, number> = {
 const BUILDS_MINIMUM: Record<keyof Builds | "elements" | "markRules" | "gearPresets", number> = {
   talentBoosts: 100,
   mainStats: 5,
+  artifactExp: 5,
   substatRolls: 5,
   characterStats: 100,
   characterCurves: 4,
@@ -219,9 +221,18 @@ if (damageRules.titles.size < DAMAGE_RULES_MINIMUM) {
 }
 for (const [key, list] of Object.entries(builds.gearPresets)) {
   if (!(key in gameBuilds.characterStats)) throw new Error(`default builds for unknown ${key}`)
-  for (const { id, set, entry } of list) {
-    if (!(set in zhItems.tables.artifactSets))
-      throw new Error(`${id} of ${key} wears unknown ${set}`)
+  for (const { id, set, sets, pieces, entry, tags = [] } of list) {
+    const unknown = tags.find(tag => !PRESET_TAGS.has(tag))
+    if (unknown !== undefined) throw new Error(`${id} of ${key} has unknown tag ${unknown}`)
+    // Both or neither, as every reader of the file takes them.
+    if (sets !== undefined || pieces !== undefined) {
+      const whole = Array.isArray(sets) && sets.length > 1 && new Set(sets).size === sets.length
+      if (!whole || (pieces !== 2 && pieces !== 4)) {
+        throw new Error(`${id} of ${key} needs two different sets or more and 2 or 4 pieces`)
+      }
+    }
+    const worn = (sets ?? [set]).find(one => !Object.hasOwn(zhItems.tables.artifactSets, one))
+    if (worn !== undefined) throw new Error(`${id} of ${key} wears unknown ${worn}`)
     if (entry && entry !== "weights" && !damageRules.titles.get(key)?.includes(entry)) {
       throw new Error(`${id} of ${key} goes by an entry miao-plugin does not have: ${entry}`)
     }

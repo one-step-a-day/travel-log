@@ -6,31 +6,28 @@ import { Filter, LocateFixed } from "lucide-react"
 import { useMemo } from "react"
 import { ArtifactScore } from "@/components/ArtifactScore"
 import { ArtifactSubstats } from "@/components/ArtifactSubstats"
+import { FilterChip } from "@/components/FilterChip"
 import { gradeTone } from "@/components/gradeTone"
 import { Panel } from "@/components/Panel"
 import { ScoreBullet } from "@/components/ScoreBullet"
 import { ScoreChange } from "@/components/ScoreChange"
-import { Tag } from "@/components/Tag"
+import { Tag, tagClass } from "@/components/Tag"
 import { Tip } from "@/components/Tip"
 import { GRADE_NAMES, gradeOf } from "@/domain/artifactMark"
 import { chanceAbove, type PieceValue, pieceValue } from "@/domain/artifactValue"
 import { formatStat, mainStatValue } from "@/domain/builds"
-import { bagOrder, lockable } from "@/domain/ingame"
+import { lockable } from "@/domain/ingame"
 import { lookup, statShort } from "@/domain/names"
 import { text } from "@/i18n"
 import { cn } from "@/lib/cn"
 import { WINDOWS } from "@/lib/platform"
 import { useGearViewStore } from "@/stores/gearViewStore"
-import { useIngameStore } from "@/stores/ingameStore"
+import { askPiece } from "@/stores/ingameStore"
 import { Face, PieceIcon } from "./Face"
-import { WearerName } from "./ValueCard"
-import {
-  chanceText,
-  countedWearers,
-  type ValuedRow,
-  type ValuedWearer,
-  type ValueTable,
-} from "./values"
+import { MARKS, pressMark } from "./PieceTools"
+import { LockState, ReasonMark, reasonText } from "./Reason"
+import type { TidyRow } from "./useTidy"
+import { chanceText, countedWearers, type ValuedWearer, type ValueTable } from "./values"
 
 const t = text.gear.value
 /** The grades whose characters are drawn one by one; those below are only counted. */
@@ -52,21 +49,27 @@ type Line = {
 
 type Props = {
   table: ValueTable
-  row: ValuedRow
+  tidy: TidyRow
+  /** The grade kept from. */
+  grade: string
   /** The account's, for finding the artifact in the game; none when the snapshot does not say. */
   uid: number | null
+  /** Called before a mark, which may take the piece out of the list. */
+  onMark: () => void
 }
 
 /**
- * One artifact's value to every character counted: the characters by the grade it would have
- * on them, as their icons, those it would improve ringed, then the ones it suits best with
- * their figures against the piece each wears.
+ * Why an artifact is kept or not, and its value to every character counted: the characters by the
+ * grade it would have on them, as their icons, those it would improve ringed, then the ones it
+ * suits best with their figures against the piece each wears.
  */
-export function ValuePanel({ table, row, uid }: Props) {
+export function ValuePanel({ table, tidy, grade, uid, onMark }: Props) {
   const valuedFor = useGearViewStore(s => s.valuedFor)
-  const { artifact, setName, upgrades } = row
+  const { showSimilar } = useGearViewStore.getState()
+  const { artifact, setName, upgrades } = tidy.ranked.row
   const { slotKey, mainStatKey, setKey, rarity, level, location } = artifact
   const levelling = upgrades > 0
+  const all = useMemo(() => table.rows.map(row => row.artifact), [table])
   const lines = useMemo(
     () =>
       countedWearers(table, valuedFor)
@@ -96,16 +99,8 @@ export function ValuePanel({ table, row, uid }: Props) {
   })).filter(band => band.lines.length > 0)
   const rest = lines.length - bands.reduce((sum, band) => sum + band.lines.length, 0)
   const main = mainStatValue(rarity, mainStatKey, level)
-  const similar = () => {
-    const { setSlot, setSet, setMain, setLevels, setEquip } = useGearViewStore.getState()
-    setSlot(slotKey)
-    setSet(setKey)
-    setMain(mainStatKey)
-    setLevels("all")
-    setEquip("all")
-  }
   return (
-    <Panel className="gap-3">
+    <Panel className="gap-3 min-[900px]:max-h-[calc(100vh-66px)]">
       <div className="flex items-center gap-3">
         <PieceIcon artifact={artifact} className="size-12 text-[16px]" />
         <div className="flex min-w-0 flex-1 flex-col">
@@ -123,49 +118,77 @@ export function ValuePanel({ table, row, uid }: Props) {
               : text.artifacts.unequipped}
           </span>
         </div>
+        <LockState isLocked={artifact.lock} change={tidy.change} />
       </div>
       <ArtifactSubstats artifact={artifact} short />
       <div className="flex flex-col gap-2 border-(--separator) border-t pt-3">
-        <div className="flex flex-wrap items-baseline justify-between gap-x-3">
-          <h3 className="font-semibold text-[13px]">{t.detail}</h3>
-          <span className="flex items-center gap-1.5 text-[12px] text-muted">
-            <span className="size-2.5 rounded-full border-2 border-(--ok)" />
-            {t.better}
-          </span>
+        <div className="flex items-start gap-2 text-[12px]">
+          <ReasonMark {...tidy} grade={grade} />
+          <span className="min-w-0 text-muted leading-5">{reasonText(tidy.reason, grade)}</span>
         </div>
-        <ul className="flex flex-col gap-1.5">
-          {bands.map(({ grade, lines }) => (
-            <li key={grade} className="flex items-start gap-2">
-              <span
-                className={cn(
-                  "w-9 flex-none pt-1.5 font-semibold text-[12px] leading-[1.4]",
-                  gradeTone(grade),
-                )}
+        {lockable(artifact) && (
+          <div className="flex gap-1.5">
+            {MARKS.map(({ mark, icon: Icon, label }) => (
+              <FilterChip
+                key={mark}
+                size="sm"
+                pressed={tidy.mark === mark}
+                onPress={() => {
+                  onMark()
+                  pressMark(all, artifact, mark)
+                }}
               >
-                {grade}
-              </span>
-              <span className="flex min-w-0 flex-1 flex-wrap gap-1 rounded-[8px] bg-surface-secondary p-1">
-                {lines.map(line => (
-                  <Mark key={line.wearer.character.key} line={line} />
-                ))}
-              </span>
-            </li>
-          ))}
-        </ul>
-        {rest > 0 && <span className="text-[12px] text-muted">{t.rest("C", rest)}</span>}
+                <Icon aria-hidden size={14} />
+                {label}
+              </FilterChip>
+            ))}
+          </div>
+        )}
       </div>
-      <div className="flex flex-col gap-2 border-(--separator) border-t pt-3">
-        <h3 className="font-semibold text-[13px]">{t.top}</h3>
-        <ul className="flex flex-col gap-2 text-[12px]">
-          {lines.slice(0, LISTED).map(line => (
-            <Listed key={line.wearer.character.key} line={line} setKey={setKey} />
-          ))}
-        </ul>
-        <span className="text-[12px] text-muted">{t.mark}</span>
+      {/* The buttons below stay in view in a low window. */}
+      <div className="-mx-5 flex min-h-0 flex-col gap-3 overflow-y-auto px-5">
+        <div className="flex flex-col gap-2 border-(--separator) border-t pt-3">
+          <div className="flex flex-wrap items-baseline justify-between gap-x-3">
+            <h3 className="font-semibold text-[13px]">{t.detail}</h3>
+            <span className="flex items-center gap-1.5 text-[12px] text-muted">
+              <span className="size-2.5 rounded-full border-2 border-(--ok)" />
+              {t.better}
+            </span>
+          </div>
+          <ul className="flex flex-col gap-1.5">
+            {bands.map(({ grade, lines }) => (
+              <li key={grade} className="flex items-start gap-2">
+                <span
+                  className={cn(
+                    "w-9 flex-none pt-1.5 font-semibold text-[12px] leading-[1.4]",
+                    gradeTone(grade),
+                  )}
+                >
+                  {grade}
+                </span>
+                <span className="flex min-w-0 flex-1 flex-wrap gap-1 rounded-[8px] bg-surface-secondary p-1">
+                  {lines.map(line => (
+                    <Mark key={line.wearer.character.key} line={line} />
+                  ))}
+                </span>
+              </li>
+            ))}
+          </ul>
+          {rest > 0 && <span className="text-[12px] text-muted">{t.rest("C", rest)}</span>}
+        </div>
+        <div className="flex flex-col gap-2 border-(--separator) border-t pt-3">
+          <h3 className="font-semibold text-[13px]">{t.top}</h3>
+          <ul className="flex flex-col gap-2 text-[12px]">
+            {lines.slice(0, LISTED).map(line => (
+              <Listed key={line.wearer.character.key} line={line} setKey={setKey} />
+            ))}
+          </ul>
+          <span className="text-[12px] text-muted">{t.mark}</span>
+        </div>
       </div>
       <div className="flex flex-wrap gap-2">
         <Tip content={t.similarTip} className="flex">
-          <Button variant="tertiary" size="sm" onPress={similar}>
+          <Button variant="tertiary" size="sm" onPress={() => showSimilar(artifact)}>
             <Filter aria-hidden size={14} />
             {t.similar}
           </Button>
@@ -174,18 +197,7 @@ export function ValuePanel({ table, row, uid }: Props) {
           <Button
             variant="tertiary"
             size="sm"
-            onPress={() => {
-              const { guid, lock } = artifact
-              const all = table.rows.map(row => row.artifact)
-              useIngameStore.getState().ask({
-                uid,
-                lock,
-                order: bagOrder(all),
-                total: all.length,
-                targets: [{ guid, lock: null }],
-                locate: true,
-              })
-            }}
+            onPress={() => askPiece(uid, all, { guid: artifact.guid, lock: null })}
           >
             <LocateFixed aria-hidden size={14} />
             {text.ingame.locate.button}
@@ -198,6 +210,22 @@ export function ValuePanel({ table, row, uid }: Props) {
 
 const improves = ({ value, worn, wearing }: Line) =>
   !wearing && (worn === undefined || value.score - worn >= SOME)
+
+/** A character's name with a tag when the piece is of a set its builds wear. */
+function WearerName({ wearer, setKey }: { wearer: ValuedWearer; setKey: string }) {
+  return (
+    <span className="flex min-w-0 flex-1 items-center gap-1.5">
+      <Tip whenCut content={wearer.name} className="min-w-0 truncate">
+        {wearer.name}
+      </Tip>
+      {wearer.sets.has(setKey) && (
+        <Tip content={t.inSetTip} className={tagClass({ tone: "accent" })}>
+          {t.inSet}
+        </Tip>
+      )}
+    </span>
+  )
+}
 
 /** A character's icon in its grade's row, ringed when the piece would improve on what it wears. */
 function Mark({ line }: { line: Line }) {

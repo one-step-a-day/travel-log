@@ -2,16 +2,19 @@
 // Copyright (c) 2026 Capybara_sea
 
 /**
- * The artifact builds a player keeps for a character: the sets, and the main stats sands, goblet
- * and circlet may have. With them, saved per account: the build each character is geared by, the
- * player's own stat weights, the tiers characters are ranked in to pick their pieces, and the
- * characters whose pieces stay as they are.
+ * The artifact builds a player keeps for a character: the sets to pick from, and the main stats
+ * sands, goblet and circlet may have. With them, saved per account: the build each character is
+ * geared by, the player's own stat weights, the tiers characters are ranked in to pick their
+ * pieces, the pieces pinned to a character, the characters whose pieces stay as they are, and the
+ * player's parties.
  */
 
 import { WEIGHTED } from "./artifactMark"
 import type { Weights } from "./artifactMarkCharacters"
-import { elementOf } from "./builds"
+import { elementOf, wielderKey } from "./builds"
 import { builds as data } from "./gameBuilds"
+import { type Marks, parseMarks } from "./gearMarks"
+import { type Pins, parsePins } from "./gearPins"
 import type { Artifact, Character, SlotKey } from "./good"
 
 export const MAIN_SLOTS = ["sands", "goblet", "circlet"] as const
@@ -21,8 +24,13 @@ export type GearBuild = {
   id: string
   /** The player's name for it; empty for a build named by its sets. */
   name: string
-  /** One set for four pieces, two for two and two; none for any. */
+  /** The sets to pick from; none for any. */
   sets: string[]
+  /**
+   * How they are worn: 4 for four pieces of any one of them, 2 for two pieces each of any two. One
+   * saved without it wears a single set as four pieces and two sets as two and two.
+   */
+  pieces?: 4 | 2
   /** The main stats each slot may have; none for any. */
   mains: Record<MainSlot, string[]>
   /**
@@ -69,9 +77,17 @@ export const limitTop = (stat: LimitStat) =>
         ? 999
         : 9999
 
+/** What a default build is for: what it does, then where the character stands. */
+export const PRESET_TAGS = ["damage", "support", "on-field", "off-field"]
 export type Preset = {
   id: string
+  /** The set worn as four pieces. Not looked at with `sets`, where it may name no set. */
   set: string
+  /** The sets to pick from and how they are worn, as a build's; both are there or neither. */
+  sets?: string[]
+  pieces?: number
+  /** Of PRESET_TAGS; none where the data does not say. */
+  tags?: string[]
   mains: Record<MainSlot, string[]>
   entry?: string
   erFloor?: number
@@ -135,6 +151,21 @@ export const ANY = "any"
 /** How many tiers characters can be ranked in. */
 export const TIER_COUNT = 5
 
+/** How many characters a party has at most. */
+export const PARTY_SIZE = 4
+/** A party the player saved: who is in it and how each is geared there. */
+export type Party = {
+  id: string
+  /** Empty for a party named by its characters. */
+  name: string
+  /** One to four character keys, in the order shown. */
+  members: string[]
+  /** The member whose damage comes first; none to go by the tiers. */
+  main?: string
+  /** By character key: a build's id, CURRENT or ANY, where that is not how it is geared elsewhere. */
+  builds: Record<string, string>
+}
+
 export type GearData = {
   /**
    * By character key. A character with no list here has the default builds for it; a list,
@@ -152,21 +183,50 @@ export type GearData = {
   tiers: string[][]
   /** The characters whose pieces stay as they are. */
   kept: string[]
+  pins: Pins
+  parties: Party[]
+  marks: Marks
 }
-export const EMPTY_GEAR: GearData = { builds: {}, picked: {}, weights: {}, tiers: [], kept: [] }
+export const EMPTY_GEAR: GearData = {
+  builds: {},
+  picked: {},
+  weights: {},
+  tiers: [],
+  kept: [],
+  pins: {},
+  parties: [],
+  marks: {},
+}
 
 /** The default builds for the character, in their order; none for one it has no build for. */
 export function presetBuilds(characterKey: string): GearBuild[] {
-  return presetsOf(characterKey).map(({ id, set, mains }) => ({ id, name: "", sets: [set], mains }))
+  return presetsOf(characterKey).map(preset => {
+    const { id, mains } = preset
+    return { id, name: "", ...wearOf(preset), mains }
+  })
 }
+
+type Wear = Pick<GearBuild, "sets" | "pieces">
+
+/** How a build's sets are worn, by their number where it does not say. */
+export const piecesOf = ({ sets, pieces }: Wear): 4 | 2 =>
+  pieces ?? (new Set(sets).size > 1 ? 2 : 4)
+
+/** A default build's sets and how they are worn. */
+const wearOf = ({ set, sets, pieces }: Preset): Required<Wear> =>
+  sets ? { sets, pieces: pieces === 2 ? 2 : 4 } : { sets: [set], pieces: 4 }
+
+const sameWear = (one: Wear, other: Wear) =>
+  piecesOf(one) === piecesOf(other) &&
+  [...new Set(one.sets)].sort().join() === [...new Set(other.sets)].sort().join()
 
 const presetsOf = (characterKey: string) =>
   Object.hasOwn(presets.byCharacter, characterKey) ? (presets.byCharacter[characterKey] ?? []) : []
 
-/** What tells a default build apart from another of the character's with the same set. */
-export function presetRole({ id, sets }: Pick<GearBuild, "id" | "sets">): string | undefined {
-  const preset = byId.get(id)
-  return sets.length === 1 && sets[0] === preset?.set ? preset?.role : undefined
+/** What tells a default build apart from another of the character's with the same sets. */
+export function presetRole(build: Pick<GearBuild, "id" | "sets" | "pieces">): string | undefined {
+  const preset = byId.get(build.id)
+  return preset && sameWear(build, wearOf(preset)) ? preset.role : undefined
 }
 
 /** What a build's pieces are compared by, with the defaults it follows filled in. */
@@ -183,20 +243,27 @@ export type GearGoal = {
   floorFrom?: number
   /** The default build's stat weights, for BY_WEIGHTS. */
   weights?: Weights
+  /** Whether the default build is for damage or support; none when it does not say. */
+  purpose?: string
 }
 
 /**
- * What a build's pieces are compared by. What it leaves out is the default build's it was made
- * from, or the one's with the same set; none for a character without one.
+ * What a build's pieces are compared by. What it leaves out is a default build's that has one of
+ * its sets: the one it was made from, else the first that wears its sets as many pieces each, else
+ * the first of them; none for a character without one.
  */
 export function goalOf(
   { key, constellation }: Pick<Character, "key" | "constellation">,
   build: GearBuild | undefined,
 ): GearGoal {
   if (!build) return {}
-  const defaults = presetsOf(key)
-  const same = ({ set }: Preset) => build.sets.length > 0 && build.sets.every(key => key === set)
-  const preset = defaults.find(each => each.id === build.id && same(each)) ?? defaults.find(same)
+  const alike = presetsOf(key).filter(each =>
+    wearOf(each).sets.some(set => build.sets.includes(set)),
+  )
+  const preset =
+    alike.find(each => each.id === build.id) ??
+    alike.find(each => wearOf(each).pieces === piecesOf(build)) ??
+    alike[0]
   const reached = preset?.erFloorAt?.findLast(each => each.constellation <= constellation)
   const erFloor = defaultFloor(build.limits?.enerRech_, (reached ?? preset)?.erFloor)
   return {
@@ -206,6 +273,7 @@ export function goalOf(
     erFloor,
     floorFrom: erFloor === undefined ? undefined : reached?.constellation,
     weights: preset?.weights,
+    purpose: preset?.tags?.find(tag => tag === "damage" || tag === "support"),
   }
 }
 
@@ -240,10 +308,13 @@ export function weightsOf(
   return Object.hasOwn(gear.weights, characterKey) ? gear.weights[characterKey] : undefined
 }
 
+/** Sets with how many pieces of each are worn at least: 4, or 2 and 2; none for any pieces. */
+export type SetNeed = readonly { key: string; count: number }[]
+
 /** What a build asks of the five pieces. */
 export type GearNeed = {
-  /** Sets with how many pieces of each are worn at least: 4, or 2 and 2. */
-  sets: readonly { key: string; count: number }[]
+  /** The ways to wear sets, any one of which will do, in the order they are tried. */
+  ways: readonly SetNeed[]
   /**
    * The main stats a slot should have; a slot left out, or with none, may have any. A slot with
    * no piece of these takes one of another main stat.
@@ -251,20 +322,23 @@ export type GearNeed = {
   mains: Partial<Record<SlotKey, readonly string[]>>
 }
 
-export const NO_NEED: GearNeed = { sets: [], mains: {} }
+export const NO_NEED: GearNeed = { ways: [[]], mains: {} }
 
-export function buildNeed({ sets, mains }: GearBuild): GearNeed {
-  const [first, second] = sets
-  if (!first) return { sets: [], mains }
-  // The same set twice is that set worn as four.
-  if (!second || second === first) return { sets: [{ key: first, count: 4 }], mains }
-  return {
-    sets: [
-      { key: first, count: 2 },
-      { key: second, count: 2 },
-    ],
-    mains,
-  }
+/**
+ * Four pieces of any one of a build's sets, or two pieces each of any two of them: with a single
+ * set to pick two pieces from, two of it and any others. By set key, so that the same sets give
+ * the same pieces whatever order they were picked in.
+ */
+export function buildNeed(build: GearBuild): GearNeed {
+  const { mains } = build
+  const keys = [...new Set(build.sets)].sort()
+  if (keys.length === 0) return { ways: [[]], mains }
+  if (piecesOf(build) === 4) return { ways: keys.map(key => [{ key, count: 4 }]), mains }
+  const two = (key: string) => ({ key, count: 2 })
+  const pairs = keys.flatMap((first, at) =>
+    keys.slice(at + 1).map(second => [two(first), two(second)]),
+  )
+  return { ways: pairs.length > 0 ? pairs : [keys.map(two)], mains }
 }
 
 /**
@@ -293,20 +367,56 @@ export function wornNeed(worn: readonly Artifact[]): GearNeed {
   const sets = [...counts].flatMap(([key, count]) =>
     count >= 2 ? [{ key, count: count >= 4 ? 4 : 2 }] : [],
   )
-  return { sets, mains: {} }
+  return { ways: [sets], mains: {} }
 }
 
-/** Whether the pieces give every set effect the need asks for. */
-export function wearsSets(worn: readonly Artifact[], need: GearNeed) {
-  return need.sets.every(
-    ({ key, count }) => worn.filter(artifact => artifact.setKey === key).length >= count,
+/** The way of the need the pieces are worn in: the first whose set effects they all give. */
+export function wornWay(worn: readonly Artifact[], need: GearNeed): SetNeed | undefined {
+  return need.ways.find(way =>
+    way.every(({ key, count }) => worn.filter(artifact => artifact.setKey === key).length >= count),
   )
 }
+
+/** Whether the pieces give every set effect one way of the need asks for. */
+export const wearsSets = (worn: readonly Artifact[], need: GearNeed) =>
+  wornWay(worn, need) !== undefined
 
 const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === "object" && value !== null && !Array.isArray(value)
 const strings = (value: unknown) =>
   Array.isArray(value) ? value.filter(item => typeof item === "string") : []
+/** By character key: a build's id, CURRENT or ANY. */
+function parsePicked(saved: unknown) {
+  const picked: Record<string, string> = {}
+  for (const [key, value] of Object.entries(isRecord(saved) ? saved : {})) {
+    if (typeof value === "string") picked[key] = value
+  }
+  return picked
+}
+
+function parseParties(saved: unknown): Party[] {
+  const ids = new Set<string>()
+  return (Array.isArray(saved) ? saved : []).flatMap((item): Party[] => {
+    if (!isRecord(item) || typeof item.id !== "string" || ids.has(item.id)) return []
+    // A character is in a party once, and so is the Traveler, whatever the element.
+    const members = strings(item.members)
+      .filter(
+        (key, at, all) => all.findIndex(other => wielderKey(other) === wielderKey(key)) === at,
+      )
+      .slice(0, PARTY_SIZE)
+    if (members.length === 0) return []
+    ids.add(item.id)
+    return [
+      {
+        id: item.id,
+        name: typeof item.name === "string" ? item.name : "",
+        members,
+        ...(typeof item.main === "string" && members.includes(item.main) && { main: item.main }),
+        builds: parsePicked(item.builds),
+      },
+    ]
+  })
+}
 
 function parseLimits(saved: Record<string, unknown>): Limits {
   const limits: Limits = {}
@@ -322,6 +432,16 @@ function parseLimits(saved: Record<string, unknown>): Limits {
   return limits
 }
 
+/**
+ * A saved build's sets and how they are worn. One saved before sets could be many has up to two
+ * and does not say: a single set is worn as four pieces, two as two and two.
+ */
+function parseWear({ sets: saved, pieces }: Record<string, unknown>): Wear {
+  const said = pieces === 4 || pieces === 2 ? pieces : undefined
+  const sets = [...new Set(said ? strings(saved) : strings(saved).slice(0, 2))]
+  return sets.length === 0 ? { sets } : { sets, pieces: said ?? piecesOf({ sets }) }
+}
+
 /** The saved builds; anything malformed is dropped rather than failing the rest. */
 export function parseGear(saved: unknown): GearData {
   if (!isRecord(saved)) return EMPTY_GEAR
@@ -335,7 +455,7 @@ export function parseGear(saved: unknown): GearData {
         {
           id: item.id,
           name: typeof item.name === "string" ? item.name : "",
-          sets: strings(item.sets).slice(0, 2),
+          ...parseWear(item),
           mains: {
             sands: strings(mains.sands),
             goblet: strings(mains.goblet),
@@ -346,10 +466,6 @@ export function parseGear(saved: unknown): GearData {
         },
       ]
     })
-  }
-  const picked: Record<string, string> = {}
-  for (const [key, value] of Object.entries(isRecord(saved.picked) ? saved.picked : {})) {
-    if (typeof value === "string") picked[key] = value
   }
   const weights: Record<string, Weights> = {}
   for (const [key, value] of Object.entries(isRecord(saved.weights) ? saved.weights : {})) {
@@ -370,5 +486,14 @@ export function parseGear(saved: unknown): GearData {
       return true
     }),
   )
-  return { builds, picked, weights, tiers, kept: strings(saved.kept) }
+  return {
+    builds,
+    picked: parsePicked(saved.picked),
+    weights,
+    tiers,
+    kept: strings(saved.kept),
+    pins: parsePins(saved.pins),
+    parties: parseParties(saved.parties),
+    marks: parseMarks(saved.marks),
+  }
 }

@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Capybara_sea
 
-/** 以管理员身份运行，以及在游戏里应用配装、批量加锁解锁。 */
+/** 以管理员身份运行，以及在游戏里应用配装、加锁解锁、加星标。 */
 
 export const ingame = {
   settings: {
@@ -29,13 +29,15 @@ export const ingame = {
   },
   lock: {
     title: (lock: boolean, n: number) => `在游戏中${lock ? "加锁" : "解锁"} ${n} 件圣遗物`,
+    titleOne: (lock: boolean, piece: string) =>
+      lock ? `在游戏中为“${piece}”加锁` : `在游戏中解锁“${piece}”`,
     risk: "此功能会模拟鼠标点击和按键来操作游戏。旅行日志不修改游戏文件和内存，但这不代表没有风险。是否使用由你决定，风险由你自行承担。",
     acknowledge: "我已了解，继续",
     before: "开始前请确认：",
     steps: [
       "原神窗口为 16:9，且未开启 HDR。",
       "已开启自动同步，并在游戏中进入世界。",
-      "开始后旅行日志会切换到游戏，自动打开背包的圣遗物页并开启“按获得时间顺序展示5星圣遗物”。请松开鼠标，不要移动。按鼠标右键或 Esc 可随时停止。",
+      "开始后旅行日志会切换到游戏，自动打开背包的圣遗物页并开启“按获得时间顺序展示5星圣遗物”。游戏弹出锁定或星标的说明时，会勾选“不再提示”并关闭。请松开鼠标，不要移动。按鼠标右键或 Esc 可随时停止。",
     ],
     needElevation: "需以管理员身份运行旅行日志，才能向原神发送点击。",
     restart: "以管理员身份重新启动",
@@ -62,7 +64,12 @@ export const ingame = {
       notFound: "未在预期位置找到圣遗物，已停止。请等自动同步更新后重试。",
     } as Record<string, string>,
     changed: (piece: string) => `“${piece}”的锁定状态可能被临时改动，请在游戏中检查。`,
-    changedUnknown: "当时选中的圣遗物的锁定状态可能已改变，请在游戏中检查。",
+    changedStar: (piece: string) =>
+      `“${piece}”原来带有星标，星标或锁定状态可能未恢复，请在游戏中检查。`,
+    changedUnknown: "当时选中的圣遗物的锁定状态或星标可能已改变，请在游戏中检查。",
+    starsLost: (n: number, names: string) =>
+      `其中 ${n} 件带有星标，解锁后游戏会同时取消星标：${names}。`,
+    separator: "、",
     startErrors: {
       notReading: "请先开启自动同步，并在游戏中进入世界。",
       busy: "已有操作正在进行。",
@@ -73,9 +80,24 @@ export const ingame = {
     button: "在游戏背包中定位",
     label: (piece: string) => `在游戏背包中定位“${piece}”`,
     title: (piece: string) => `在游戏背包中定位“${piece}”`,
-    check: "为确认选中的是这件，旅行日志会点一下锁再点回去，锁定状态不变。",
+    check:
+      "为确认选中的是这件，旅行日志会点一下锁再点回去，锁定状态不变；带有星标的，会再点回星标。",
     running: "正在游戏中定位",
     done: "已在背包中选中这件圣遗物。",
+  },
+  piece: { menu: "圣遗物操作", ingame: "在游戏中操作" },
+  star: {
+    add: "在游戏中加星标",
+    remove: "在游戏中取消星标",
+    addTitle: (piece: string) => `在游戏中为“${piece}”加星标`,
+    removeTitle: (piece: string) => `在游戏中取消“${piece}”的星标`,
+    addNote: "加星标后，游戏会同时锁定这件圣遗物。",
+    removeNote: "取消星标不影响锁定状态。",
+    addCheck: "为确认选中的是这件，旅行日志会先点一下锁。",
+    removeCheck: "为确认选中的是这件，旅行日志会先点一下锁再点回去。",
+    added: "已在游戏中为这件圣遗物加上星标。",
+    removed: "已在游戏中取消这件圣遗物的星标。",
+    changed: (piece: string) => `“${piece}”的锁定状态或星标可能已改变，请在游戏中检查。`,
   },
   equip: {
     button: "在游戏中换上",
@@ -92,7 +114,7 @@ export const ingame = {
       "原神窗口为 16:9，且未开启 HDR。",
       "已开启自动同步，并在游戏中进入世界。",
       "在游戏中停在大世界，不打开任何菜单，也不在对话、战斗或过场动画中。",
-      "开始后旅行日志会切换到游戏，在角色界面按元素和武器筛选找到角色，再关闭圣遗物列表的套装筛选、把排序重置为默认，按位置找到并换上。确认是哪个角色、哪一件时，会点击锁定按钮后再点回。请松开鼠标，不要移动。按鼠标右键或 Esc 可随时停止。",
+      "开始后旅行日志会切换到游戏，在角色界面按元素和武器筛选找到角色，再关闭圣遗物列表的套装筛选、把排序重置为默认，按位置找到并换上。确认是哪个角色、哪一件时，会点击锁定按钮后再点回；带有星标的，会再点回星标。游戏弹出锁定或星标的说明时，会勾选“不再提示”并关闭。请松开鼠标，不要移动。按鼠标右键或 Esc 可随时停止。",
     ],
     running: (done: number, total: number) => `已换上 ${done} / ${total} 件`,
     doneAll: (n: number) => `已换上 ${n} 件。`,
@@ -107,7 +129,7 @@ export const ingame = {
       notGrid: "未能打开角色界面的筛选，已停止。",
       filtered: "未能关闭圣遗物列表的套装筛选，已停止。",
       notSorted: "未能重置圣遗物列表的排序，已停止。",
-      noReply: "点击锁定按钮后未收到游戏的回应，已停止。",
+      noReply: "点击后未收到游戏的回应，已停止。",
       unexpected: "游戏的回应与预期不符，已停止。",
       unknown: "圣遗物列表中有旅行日志尚未读取到的圣遗物，已停止。请等自动同步更新后重试。",
       characterNotFound: "未在角色界面中找到该角色，已停止。",
@@ -115,21 +137,8 @@ export const ingame = {
       notFound: "未在圣遗物列表中找到要换上的圣遗物，已停止。请等自动同步更新后重试。",
       notPutOn: "换上后未收到游戏的确认，已停止。",
     } as Record<string, string>,
-    changedUnknown: "当时选中的武器或圣遗物的锁定状态可能已改变，请在游戏中检查。",
+    changedUnknown: "当时选中的武器或圣遗物的锁定状态或星标可能已改变，请在游戏中检查。",
     noData: "此快照不含自动同步写入的编号，无法在游戏中换上。请开启自动同步后重试。",
-  },
-  suggest: {
-    open: "锁定建议",
-    title: "锁定建议",
-    line: "按价值给出建议，价值取所选角色中最高的一个，仅含五星圣遗物。已装备或带星标的不建议解锁。可取消勾选不需要的，再在游戏中执行。",
-    threshold: "保留门槛",
-    atLeast: (grade: string) => `${grade} 及以上`,
-    lockHead: (picked: number, total: number) => `建议加锁 · 已选 ${picked} / ${total} 件`,
-    unlockHead: (picked: number, total: number) => `可解锁 · 已选 ${picked} / ${total} 件`,
-    none: "暂无",
-    lock: (n: number) => `在游戏中加锁 ${n} 件`,
-    unlock: (n: number) => `在游戏中解锁 ${n} 件`,
-    close: "关闭",
   },
   picker: {
     bar: "在游戏中加锁或解锁",

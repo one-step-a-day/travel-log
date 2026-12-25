@@ -92,7 +92,7 @@ pub enum Failure {
     NotCharacters,
     /// Its grid or the grid's filter did not open.
     NotGrid,
-    /// No reply came to a click on a lock.
+    /// No reply came to a click on a lock or a star.
     NoReply,
     /// A reply named something else than the click should have.
     Unexpected,
@@ -152,6 +152,8 @@ pub fn run(
     outfit: &Outfit,
     mut done: impl FnMut(u64),
 ) -> Result<(), Failed> {
+    // One left open from before.
+    lock::close_hint(game)?;
     open_characters(game)?;
     find_character(game, wardrobe, outfit)?;
     game.click(wardrobe.artifact_page)?;
@@ -214,10 +216,12 @@ fn open_characters(game: &mut impl Fitting) -> Result<(), Failed> {
     }
 }
 
-/// Clicks the lock at `at` and back: the game names the weapon or piece.
-fn name_at(game: &mut impl Game, at: (f64, f64)) -> Result<u64, Failed> {
+/// Clicks the lock at `at` and back: the game names the weapon or piece. A
+/// piece's star, which that takes, is put back by the button at `star`.
+fn name_at(game: &mut impl Game, at: (f64, f64), star: Option<(f64, f64)>) -> Result<u64, Failed> {
     let reply = lock::click_lock(game, at, REPLY_WAIT)?;
-    let (guid, _) = lock::restore(game, at, reply)?;
+    let (guid, _) = lock::restore(game, at, star, reply)?;
+    lock::settle_hint(game)?;
     Ok(guid)
 }
 
@@ -267,7 +271,7 @@ fn find_character(
     for card in order {
         game.click(wardrobe.card(card))?;
         game.pause(CARD_WAIT)?;
-        let weapon = name_at(game, wardrobe.grid_lock)?;
+        let weapon = name_at(game, wardrobe.grid_lock, None)?;
         tracing::info!(
             card,
             guess,
@@ -416,7 +420,7 @@ fn put_on(game: &mut impl Fitting, wardrobe: &Wardrobe, piece: &Piece) -> Result
         let at = scroll.show(game, cell)?;
         game.click(at)?;
         game.pause(SELECT_WAIT)?;
-        let guid = name_at(game, wardrobe.piece_lock)?;
+        let guid = name_at(game, wardrobe.piece_lock, Some(wardrobe.piece_star))?;
         let found = place.get(&guid).copied();
         tracing::info!(
             slot = piece.slot,

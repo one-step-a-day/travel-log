@@ -18,20 +18,24 @@ import {
   wornNeed,
 } from "./gear"
 import { better, type Judge, judgeOf, type Reading, readPieces } from "./gearJudge"
+import { heldPins } from "./gearPins"
 import { goalBuild } from "./gearSearch"
 import type { Candidate, SoloGear, SoloMark, SoloOptions, SoloSlot } from "./gearSolo"
 import {
+  bearerOf,
   changeBy,
+  type Each,
   gearable,
   groupOf,
   improves,
   type MemberGear,
+  pickedOf,
   type Source,
   scoredPieces,
   suggestedFive,
   withPiece,
 } from "./gearTeam"
-import { bearerOf, type Each, gearOne, pickedOf } from "./gearTeamSearch"
+import { gearOne } from "./gearTeamSearch"
 import { type Artifact, SLOTS, type SlotKey } from "./good"
 
 /** The candidates shown for a slot: those that fit the build, and those that do not. */
@@ -44,17 +48,44 @@ const WORTH_LENDING = 0.5
 
 /**
  * One character with its best pieces of those no one wears and its own, and with `lend` of those
- * others wear that are not kept as they are.
+ * others wear that are not kept as they are; none pinned to another, those pinned to it wherever they
+ * are.
  */
-function alone(account: Source, gear: GearData, each: Each, { lend, expected }: SoloOptions) {
+export function alone(
+  account: Source,
+  gear: GearData,
+  held: ReturnType<typeof heldPins>,
+  each: Each,
+  { lend, expected }: SoloOptions,
+) {
   const { character, wielder, worn } = each
   const kept = new Set(gear.kept.map(wielderKey))
-  const others = account.artifacts.filter(
-    ({ location }) => location !== wielder && (location === "" || (lend && !kept.has(location))),
-  )
+  const pins = kept.has(wielder) ? [] : (held.get(wielder) ?? [])
+  const pinned = new Set([...held.values()].flat())
+  const others = account.artifacts.filter(artifact => {
+    const { location } = artifact
+    if (location === wielder) return false
+    if (pinned.has(artifact)) return pins.includes(artifact)
+    return location === "" || (lend && !kept.has(location))
+  })
   const pool = [...worn, ...others]
   const by = pickedOf(gear, character.key)
-  return { pool, member: gearOne(account, gear, each, pool, by, { expected }) }
+  return { pool, member: gearOne(account, gear, each, { pool, pins }, by, { expected }) }
+}
+
+/** What the pieces of a character geared alone are compared by, and what they are to make up. */
+export function basisOf(
+  account: Source,
+  gear: GearData,
+  each: Each,
+  { by }: MemberGear,
+  expected: boolean,
+) {
+  const { character, worn } = each
+  const build = goalBuild(buildsOf(gear, character.key), pickedOf(gear, character.key), by)
+  const judge = judgeOf(bearerOf(account, each, expected), goalOf(character, build))
+  const need = by === CURRENT ? wornNeed(worn) : by === ANY || !build ? NO_NEED : buildNeed(build)
+  return judge && { judge, need }
 }
 
 /**
@@ -70,23 +101,17 @@ export function soloGear(
 ): SoloGear | undefined {
   const each = gearable(account, gear).find(({ character }) => character.key === characterKey)
   if (!each) return undefined
-  const { pool, member } = alone(account, gear, each, options)
+  const held = heldPins(gear, account)
+  const { pool, member } = alone(account, gear, held, each, options)
   if (!member) return undefined
   const { character, weapon, weights, worn } = each
-  const build = goalBuild(buildsOf(gear, characterKey), pickedOf(gear, characterKey), member.by)
-  const bearer = bearerOf(account, each, options.expected)
-  const judge = judgeOf(bearer, goalOf(character, build))
-  if (!judge) return undefined
+  const basis = basisOf(account, gear, each, member, options.expected)
+  if (!basis) return undefined
+  const { judge, need } = basis
   const read = (pieces: readonly Artifact[]) => readPieces(judge, pieces)
   const stays = groupOf(member) === "stay"
   const suggested = suggestedFive(member)
   const five = tries.reduce(withPiece, suggested)
-  const need =
-    member.by === CURRENT
-      ? wornNeed(worn)
-      : member.by === ANY || !build
-        ? NO_NEED
-        : buildNeed(build)
   const search = { judge, pool, need, read, worn, suggested, five }
   return {
     member,
@@ -100,7 +125,7 @@ export function soloGear(
     slots: SLOTS.filter(slot => slot !== "goblet" || !member.unrated).map(slot =>
       slotOf(slot, search),
     ),
-    ...(stays && !options.lend && { lent: lentTo(account, gear, each, options, member.now.entry) }),
+    ...(stays && !options.lend && { lent: lentTo(account, gear, held, each, options) }),
   }
 }
 
@@ -161,14 +186,16 @@ function slotOf(slot: SlotKey, search: Search): SoloSlot {
   }
 }
 
-/**
- * How much more the character does with pieces others wear, when that is a change to make; none when
- * they make up a build that goes by another entry than `entry`, whose numbers do not compare.
- */
-function lentTo(account: Source, gear: GearData, each: Each, options: SoloOptions, entry: string) {
-  const { member } = alone(account, gear, each, { ...options, lend: true })
+/** How much more the character does with pieces others wear, when that is a change to make. */
+function lentTo(
+  account: Source,
+  gear: GearData,
+  held: ReturnType<typeof heldPins>,
+  each: Each,
+  options: SoloOptions,
+) {
+  const { member } = alone(account, gear, held, each, { ...options, lend: true })
   if (!member?.next || groupOf(member) !== "change") return undefined
-  if (member.next.entry !== entry) return undefined
   const by = changeBy(member.now, member.next)
   const least = member.next.kind === BY_WEIGHTS ? 0 : WORTH_LENDING
   return by !== undefined && by >= least ? by : undefined
@@ -192,10 +219,11 @@ export function soloMarks(
   characterKeys: readonly string[],
   options: SoloOptions,
 ): Record<string, SoloMark> {
+  const held = heldPins(gear, account)
   const marks = gearable(account, gear)
     .filter(({ character }) => characterKeys.includes(character.key))
     .flatMap(each => {
-      const { member } = alone(account, gear, each, options)
+      const { member } = alone(account, gear, held, each, options)
       return member ? [[each.character.key, markOf(member)] as const] : []
     })
   return Object.fromEntries(marks)

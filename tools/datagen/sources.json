@@ -1,8 +1,8 @@
 {
   "snapMetadata": {
-    "repo": "SnapHutaoRemasteringProject/Snap.Metadata",
+    "repo": "wangdage12/Snap.Metadata",
     "branch": "main",
-    "commit": "2aec6530c1ea4975df06b0034af1f674aaa6d5c7"
+    "commit": "7062fb2ea82b035645d1d5342ec34ccd76ce300d"
   },
   "genshinOptimizer": {
     "repo": "frzyc/genshin-optimizer",
@@ -21,7 +21,7 @@
     "commit": "e7fa3fef6d102775e63d7824dfdaf0fef70ebe91"
   },
   "gearPresets": {
-    "version": "31ce571e11873545e8932c62536f6536e7431d74f87789099e145917c7065360",
-    "updatedAt": "2026-12-22T12:40:57Z"
+    "version": "bf5da421171db0dbc08da70a44e1fedf5ea36a01e7f19a533db8e07b4b5391a7",
+    "updatedAt": "2026-12-24T14:39:37Z"
   }
 }

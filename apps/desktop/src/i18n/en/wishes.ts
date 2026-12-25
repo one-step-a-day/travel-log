@@ -47,6 +47,9 @@ export const wishes: Text["wishes"] = {
     "Import or sync account data first. Wish history is kept per account, so Travel Log needs to know the account.",
   noUid: "This snapshot has no UID, so its wish history cannot be kept.",
   loadFailed: "Failed to read the wish history",
+  uidsFailed: "Could not read the list of imported accounts",
+  rankWarning:
+    "Some wishes have an unknown item rarity. Pity statistics and predictions may be affected.",
   pools: {
     character: "Character Event",
     weapon: "Weapon Event",
@@ -86,6 +89,9 @@ export const wishes: Text["wishes"] = {
     theme: "Image color",
     dark: "Dark",
     light: "Light",
+    copy: "Copy image",
+    copied: "Image copied",
+    copyFailed: "Copy failed",
     save: "Save image",
     cancel: "Cancel",
     fileName: (date: string) => `Wish_records_${date}.png`,
@@ -351,6 +357,7 @@ export const wishes: Text["wishes"] = {
     allPools: "All",
     allScope: "Every banner",
     star: (rank: number) => `${rank}-star`,
+    unknownRank: "Unknown rarity",
     search: "Search items",
     columns: { time: "Time", item: "Item", pity: "Wish", banner: "Banner" },
     foot: (count: number) => `${counted(count, "record")} · 50 a page`,

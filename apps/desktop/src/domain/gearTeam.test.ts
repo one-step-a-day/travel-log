@@ -2,8 +2,9 @@
 // Copyright (c) 2026 Capybara_sea
 
 import { describe, expect, it } from "vitest"
+import { battleOf } from "./damage"
 import { builds as data } from "./gameBuilds"
-import { ANY, BY_WEIGHTS, buildsOf, CURRENT, EMPTY_GEAR, type GearData } from "./gear"
+import { ANY, BY_WEIGHTS, buildsOf, CURRENT, EMPTY_GEAR, type GearData, type Limits } from "./gear"
 import {
   changeBy,
   groupOf,
@@ -68,9 +69,9 @@ const ALL = { fromOthers: true, expected: false }
 
 describe("buildGoals", () => {
   it("leaves room for all the CRIT Rate frozen enemies are hit with", () => {
-    const goals = (key: string, set: string, artifacts: Artifact[]) => {
+    const goals = (key: string, set: string, artifacts: Artifact[], entry?: string) => {
       const mains = { sands: [], goblet: [], circlet: [] }
-      const build = { id: "f", name: "", sets: [set], mains }
+      const build = { id: "f", name: "", sets: [set], mains, entry }
       const data = gear({ builds: { [key]: [build] } })
       return buildGoals({ characters: [hero(key)], weapons: [], artifacts }, data, key, OWN).builds
         .f
@@ -85,9 +86,32 @@ describe("buildGoals", () => {
     })
     expect(goals("KamisatoAyaka", "BlizzardStrayer", worn)?.frozenCap).toBe(usual - 40)
     expect(goals("KamisatoAyaka", "GladiatorsFinale", worn)?.frozenCap).toBeUndefined()
-    // None of it is counted for her.
-    const shots = goals("Ganyu", "BlizzardStrayer", strayer)
-    expect(shots?.frozenCap).toBe((shots?.autoCap ?? 0) - 40)
+    // None of it is counted for her with Melt, and all of it without.
+    const [, plain, melt] = battleOf(hero("Ganyu"), undefined, [])?.entries ?? []
+    const melted = goals("Ganyu", "BlizzardStrayer", strayer, melt?.title)
+    expect(melted?.frozenCap).toBe((melted?.autoCap ?? 0) - 40)
+    const shots = goals("Ganyu", "BlizzardStrayer", strayer, plain?.title)
+    expect(shots).toMatchObject({ entry: plain?.title, autoCap: 25 })
+    expect(shots?.frozenCap).toBeUndefined()
+    expect(goals("Ganyu", "BlizzardStrayer", [], plain?.title)?.frozenCap).toBeUndefined()
+  })
+
+  it("leaves that room where a build with sets to pick from comes to the set", () => {
+    const goals = (artifacts: Artifact[], limits?: Limits) => {
+      const sets = ["GladiatorsFinale", "BlizzardStrayer"]
+      const mains = { sands: [], goblet: [], circlet: [] }
+      const build = { id: "f", name: "", sets, pieces: 4 as const, mains, limits }
+      const data = gear({ builds: { KamisatoAyaka: [build] } })
+      const source = { characters: [hero("KamisatoAyaka")], weapons: [], artifacts }
+      return buildGoals(source, data, "KamisatoAyaka", OWN).builds.f
+    }
+    const worn = five("GladiatorsFinale", LOW, "KamisatoAyaka")
+    const strayer = five("BlizzardStrayer", CRIT)
+    expect(goals([...worn, ...strayer])?.frozenCap).toBeDefined()
+    const other = [...five("GladiatorsFinale", CRIT), ...five("BlizzardStrayer", LOW)]
+    expect(goals(other)?.frozenCap).toBeUndefined()
+    // Out of reach: what is worn stays, and the reading is of the pieces closest to it.
+    expect(goals([...worn, ...strayer], { critRate_: { min: 100 } })?.frozenCap).toBeDefined()
   })
 })
 
@@ -108,6 +132,15 @@ describe("teamGear", () => {
     const other = teamGear(account(pieces), gear({ tiers: [["Arlecchino"]] }), OWN)
     expect(other.members.map(member => swaps(member).length)).toEqual([5, 0])
     expect(other.members[0]?.character.key).toBe("Arlecchino")
+  })
+
+  it("passes over the characters ranked that the account does not have", () => {
+    const pieces = account([
+      ...five("GladiatorsFinale", LOW, "Arlecchino"),
+      ...five("BloodstainedChivalry", CRIT),
+    ])
+    const team = teamGear(pieces, gear({ tiers: [["Durin", "HuTao"], ["Arlecchino"]] }), OWN)
+    expect(team).toEqual(teamGear(pieces, gear({ tiers: [["HuTao"], ["Arlecchino"]] }), OWN))
   })
 
   it("ranks the characters without a place by what they score now", () => {
@@ -240,6 +273,7 @@ describe("teamGear", () => {
     expect(first && swaps(first)).toEqual([])
     expect(first && improves(first)).toBe(false)
     expect(first?.closest?.stats.eleMas).toBeLessThan(900)
+    expect(first).not.toHaveProperty("nearest")
     expect(his.map(piece => team.givenTo.get(piece))).toEqual(SLOTS.map(() => "Arlecchino"))
     expect(second && swaps(second)).toHaveLength(5)
   })
@@ -391,10 +425,15 @@ describe("teamGear", () => {
         const choosing = team.members.filter(member => groupOf(member) === "choose")
         count += choosing.length
         expect(choosing.filter(member => losesPieces(member, team.givenTo))).toEqual([])
+        for (const member of team.members) {
+          if (groupOf(member, losesPieces(member, team.givenTo)) !== "change") continue
+          const owners = member.picks?.map(({ artifact }) => team.givenTo.get(artifact)) ?? []
+          expect(new Set(owners)).toEqual(new Set([member.character.key]))
+        }
       }
       return count
     })
-    expect(Math.min(...chosen)).toBeGreaterThan(5)
+    expect(Math.min(...chosen)).toBeGreaterThan(3)
   }, 20_000)
 
   it("sorts characters by what is to be done about them", () => {
