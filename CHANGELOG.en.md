@@ -133,7 +133,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Finding, locking and equipping artifacts in the game could remove their stars, and stopped at artifacts made with a Sanctifying Elixir.
 - Fixed several display and calculation problems in the Optimizer.
 
-
 ## [0.8.3] - 2026-12-23
 
 ### Added
