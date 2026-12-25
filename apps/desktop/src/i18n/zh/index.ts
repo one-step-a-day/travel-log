@@ -609,6 +609,7 @@ export const zh = {
     unequipped: "未装备",
     elixir: "祝圣之霜定制",
     rolls: (n: number) => `词条 ${n} 次`,
+    upgradeHits: (n: number) => `强化命中 ${n} 次`,
     none: "无符合条件的圣遗物",
     allEquipped: "所有圣遗物均已装备。",
     empty: "此快照未读取到圣遗物。",

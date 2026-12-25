@@ -38,6 +38,17 @@ export function rollHistory(
 }
 
 /**
+ * Each substat's upgrade hits: its rolls after the one that brought it in (a
+ * starting substat, or the new one a piece gains at level 4), as the report
+ * counts them. Undefined when the roll record is missing or unusable.
+ */
+export function substatHits(
+  artifact: Pick<Artifact, "rolls" | "substats" | "level" | "rarity">,
+): number[] | undefined {
+  return rollHistory(artifact)?.map(list => Math.max(0, list.length - 1))
+}
+
+/**
  * The substats as the game adds them up: its panel sums the rolls, not the rounded totals an
  * export has. As exported without a record, or where the rolls do not come to the total.
  */

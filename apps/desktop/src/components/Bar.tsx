@@ -4,7 +4,7 @@
 import { cn } from "@/lib/cn"
 
 const TONES = {
-  accent: "bg-accent",
+  accent: "bg-(--bar-fill)",
   gold: "bg-(--gold-fg)",
   muted: "bg-muted",
   ok: "bg-(--ok)",
@@ -20,15 +20,16 @@ type Props = {
 }
 
 /**
- * A rounded progress bar. The track has the field border's color: the
- * secondary surface is near white on light glass panels and hides it.
+ * A rounded progress bar. The groove and the default fill have bar tokens of
+ * their own (defaulting to the field border and the accent) so each theme can
+ * keep the filled part clearly apart from the empty part.
  */
 export function Bar({ value, tone = "accent", className }: Props) {
   const width = `${Math.min(Math.max(value, 0), 1) * 100}%`
   return (
     <span
       aria-hidden
-      className={cn("block h-1.5 overflow-hidden rounded-full bg-(--field-border)", className)}
+      className={cn("block h-1.5 overflow-hidden rounded-full bg-(--bar-track)", className)}
     >
       <span className={cn("block h-full rounded-full", TONES[tone])} style={{ width }} />
     </span>

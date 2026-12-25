@@ -83,6 +83,9 @@
   --field-background: #fcf9f3;
   --field-foreground: #76634a;
   --field-border: #99845f;
+  /* Progress bars: a pale sand groove so the slate-blue fill reads clearly. */
+  --bar-track: #ded1b8;
+  --bar-fill: #3f5a7f;
   --border: #e4dac5;
   --separator: #ece3d2;
   --segment: #fbf8f0;
@@ -153,6 +156,9 @@
   --field-background: #28323f;
   --field-foreground: #f4ecdc;
   --field-border: #8ea3c1;
+  /* Progress bars: a dark inset groove under a bright slate-blue fill. */
+  --bar-track: #28323f;
+  --bar-fill: #9db3d1;
   --border: rgb(224 235 248 / 0.26);
   --separator: rgb(224 235 248 / 0.1);
   --segment: #637890;

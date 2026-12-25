@@ -3,7 +3,7 @@
 
 import { describe, expect, it } from "vitest"
 import type { Artifact } from "./good"
-import { exactSubstats, rollHistory } from "./rolls"
+import { exactSubstats, rollHistory, substatHits } from "./rolls"
 
 const substats = [
   { key: "critRate_", value: 17.5 },
@@ -32,6 +32,19 @@ describe("rollHistory", () => {
     expect(rollHistory({ substats, level: 20, rarity: 5, rolls: "041" })).toBeUndefined()
     expect(rollHistory({ substats, level: 20, rarity: 5, rolls: "05" })).toBeUndefined()
     expect(rollHistory({ substats, level: 20, rarity: 5, rolls: "94" })).toBeUndefined()
+  })
+})
+
+describe("substatHits", () => {
+  it("counts each substat's upgrade rolls after the one that brought it in", () => {
+    expect(substatHits({ substats, level: 20, rarity: 5, rolls: "041424340403040401" })).toEqual([
+      5, 0, 0, 0,
+    ])
+  })
+
+  it("gives nothing for a missing or broken record", () => {
+    expect(substatHits({ substats, level: 20, rarity: 5 })).toBeUndefined()
+    expect(substatHits({ substats, level: 20, rarity: 5, rolls: "041" })).toBeUndefined()
   })
 })
 

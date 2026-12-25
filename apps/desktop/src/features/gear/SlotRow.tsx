@@ -3,11 +3,13 @@
 
 import { ArrowRight, CircleHelp } from "lucide-react"
 import type { ReactNode } from "react"
+import { SubstatHitBadge } from "@/components/SubstatHitBadge"
 import { Tag, tagClass } from "@/components/Tag"
 import { Tip } from "@/components/Tip"
 import { formatStat, wielderKey } from "@/domain/builds"
 import type { Artifact, SlotKey } from "@/domain/good"
 import { characterData, statShort } from "@/domain/names"
+import { substatHits } from "@/domain/rolls"
 import { text } from "@/i18n"
 import { cn } from "@/lib/cn"
 import { PieceIcon } from "./Face"
@@ -19,6 +21,7 @@ const t = text.gear.pieces
 export function PieceBrief({ artifact, children }: { artifact: Artifact; children?: ReactNode }) {
   const { setKey, mainStatKey, level, substats, unactivatedSubstats } = artifact
   const name = setName(setKey)
+  const hits = substatHits(artifact)
   return (
     <span className="flex min-w-0 items-center gap-2">
       <PieceIcon artifact={artifact} className="size-9 rounded-[8px] text-[12px]" />
@@ -31,9 +34,10 @@ export function PieceBrief({ artifact, children }: { artifact: Artifact; childre
           </Tip>
         </span>
         <span className="tabular flex flex-wrap gap-x-2 text-[12px] text-muted">
-          {substats.map(({ key, value }) => (
-            <span key={key} className="whitespace-nowrap">
+          {substats.map(({ key, value }, index) => (
+            <span key={key} className="inline-flex items-center gap-1 whitespace-nowrap">
               {statShort(key, true)} {formatStat(key, value)}
+              <SubstatHitBadge hits={hits?.[index]} />
             </span>
           ))}
           {unactivatedSubstats.map(({ key, value }) => (

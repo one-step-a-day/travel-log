@@ -8,6 +8,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- Artifact substat upgrade hit counts now show across the app: on artifact page cards, in the character overview and artifacts tab, and on every artifact row plus the tidy and comparison cards in the Optimizer, each substat that an upgrade hit shows a small count dot (hover for the meaning), matching how the travel log report counts them.
+
+### Fixed
+
+- Fixed progress bars being hard to read because their fill and track were too close in colour: progress bars on the overview, challenges and elsewhere now use dedicated bar colours in both themes (a deep slate-blue fill on a pale sand track in light, a bright slate-blue fill on a dark groove in dark); field borders are unchanged.
+
 ## [1.1.5] - 2026-12-25
 
 ### Added

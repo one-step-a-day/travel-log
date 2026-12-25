@@ -73,6 +73,8 @@
     --default: #deebff;
     --field-background: #ffffff;
     --field-border: #c9d4ea;
+    --bar-track: var(--field-border);
+    --bar-fill: var(--accent);
     --border: #d3dcee;
     --separator: #e0e6f2;
     /*
@@ -127,6 +129,8 @@
     --field-background: rgb(15 22 40 / 0.75);
     --field-foreground: var(--foreground);
     --field-border: #3a4f7e;
+    --bar-track: var(--field-border);
+    --bar-fill: var(--accent);
     --border: #304471;
     --separator: #2a3c64;
     --segment: #35497a;

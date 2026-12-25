@@ -8,10 +8,12 @@ import { gradeTone } from "@/components/gradeTone"
 import { Panel } from "@/components/Panel"
 import { iconTone } from "@/components/RarityChip"
 import { SetEffectTooltip } from "@/components/SetEffectTooltip"
+import { SubstatHitBadge } from "@/components/SubstatHitBadge"
 import type { ArtifactMarks } from "@/domain/artifactMark"
 import { formatStat, mainStatValue } from "@/domain/builds"
 import type { Artifact } from "@/domain/good"
 import { artifactIcon, lookup, statName } from "@/domain/names"
+import { substatHits } from "@/domain/rolls"
 import { text } from "@/i18n"
 import { cn } from "@/lib/cn"
 import { SetChips } from "./ArtifactsCard"
@@ -21,7 +23,7 @@ const t = text.characterDetail
 
 type Props = { artifacts: Artifact[]; marks: ArtifactMarks | undefined }
 
-/** The overview's artifacts: each piece's main stat, score and substats; the rolls are left to the artifacts tab. */
+/** The overview's artifacts: each piece's main stat, score and substats with their upgrade hit counts; the roll pips are left to the artifacts tab. */
 export function ArtifactsSummary({ artifacts, marks }: Props) {
   const pieces = bySlot(artifacts)
   return (
@@ -46,6 +48,7 @@ export function ArtifactsSummary({ artifacts, marks }: Props) {
           const { setKey, slotKey, mainStatKey, rarity, level } = piece
           const value = mainStatValue(rarity, mainStatKey, level)
           const mark = marks?.pieces.find(mark => mark.slotKey === slotKey)
+          const hits = substatHits(piece)
           return (
             <div
               key={slotKey}
@@ -80,12 +83,13 @@ export function ArtifactsSummary({ artifacts, marks }: Props) {
                   <span
                     key={key}
                     className={cn(
-                      "flex gap-1.5 leading-5",
+                      "flex items-center gap-1.5 leading-5",
                       mark?.substats[index]?.points === 0 && "opacity-60",
                     )}
                   >
                     <span className="truncate text-muted">{statName(key)}</span>
                     <span className="tabular">{formatStat(key, value)}</span>
+                    <SubstatHitBadge hits={hits?.[index]} />
                   </span>
                 ))}
                 {piece.unactivatedSubstats.map(({ key, value }) => (

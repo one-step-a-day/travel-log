@@ -6,10 +6,12 @@ import { TickBox } from "@/components/CheckboxField"
 import { GameIcon } from "@/components/GameIcon"
 import { iconTone } from "@/components/RarityChip"
 import { SetEffectTooltip } from "@/components/SetEffectTooltip"
+import { SubstatHitBadge } from "@/components/SubstatHitBadge"
 import { Tip } from "@/components/Tip"
 import { formatStat, mainStatValue } from "@/domain/builds"
 import type { Substat } from "@/domain/good"
 import { artifactIcon, statName } from "@/domain/names"
+import { substatHits } from "@/domain/rolls"
 import { text } from "@/i18n"
 import { cn } from "@/lib/cn"
 import type { ArtifactRow } from "./order"
@@ -34,6 +36,7 @@ export function ArtifactCard({ row, pick, faded }: Props) {
   const { artifact, setName, wielder } = row
   const { slotKey, mainStatKey, level, rarity, totalRolls } = artifact
   const main = mainStatValue(rarity, mainStatKey, level)
+  const hits = substatHits(artifact)
   return (
     // Cards out of view skip layout and paint: with every card loaded, showing
     // the page again took close to a second without it.
@@ -97,8 +100,8 @@ export function ArtifactCard({ row, pick, faded }: Props) {
           </span>
         </div>
         <ul className="grid gap-1 text-[13px]">
-          {artifact.substats.map(substat => (
-            <SubstatRow key={substat.key} substat={substat} />
+          {artifact.substats.map((substat, index) => (
+            <SubstatRow key={substat.key} substat={substat} hits={hits?.[index]} />
           ))}
           {artifact.unactivatedSubstats.map(substat => (
             <SubstatRow key={`pending-${substat.key}`} substat={substat} pending />
@@ -131,12 +134,25 @@ export function ArtifactCard({ row, pick, faded }: Props) {
   )
 }
 
-function SubstatRow({ substat, pending }: { substat: Substat; pending?: boolean }) {
+function SubstatRow({
+  substat,
+  pending,
+  hits,
+}: {
+  substat: Substat
+  pending?: boolean
+  hits?: number
+}) {
   const name = statName(substat.key)
   return (
-    <li className={cn("flex justify-between gap-2", pending && "text-muted")}>
+    <li className={cn("flex items-center justify-between gap-2", pending && "text-muted")}>
       <span>{pending ? `${name}${t.pending}` : name}</span>
-      <span className="tabular">{formatStat(substat.key, substat.value)}</span>
+      <span className="tabular flex flex-none items-center gap-1">
+        {formatStat(substat.key, substat.value)}
+        <span className="flex w-[15px] flex-none justify-center">
+          <SubstatHitBadge hits={hits} />
+        </span>
+      </span>
     </li>
   )
 }

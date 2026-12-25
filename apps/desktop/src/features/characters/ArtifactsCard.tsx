@@ -10,13 +10,14 @@ import { Panel } from "@/components/Panel"
 import { PieceMenu } from "@/components/PieceMenu"
 import { iconTone } from "@/components/RarityChip"
 import { SetEffectTooltip } from "@/components/SetEffectTooltip"
+import { SubstatHitBadge } from "@/components/SubstatHitBadge"
 import { Tip } from "@/components/Tip"
 import type { ArtifactMarks, PieceMark, SubstatMark } from "@/domain/artifactMark"
 import type { Cause } from "@/domain/artifactMarkCharacters"
 import { formatStat, mainStatValue } from "@/domain/builds"
 import type { Artifact, Substat } from "@/domain/good"
 import { artifactIcon, lookup, statName } from "@/domain/names"
-import { type Roll, rollHistory } from "@/domain/rolls"
+import { type Roll, rollHistory, substatHits } from "@/domain/rolls"
 import { text } from "@/i18n"
 import { cn } from "@/lib/cn"
 import { bySlot, setCounts } from "./artifacts"
@@ -109,6 +110,7 @@ function Piece({ artifact, equipped, mark }: PieceProps) {
   const { setKey, slotKey, mainStatKey, level } = artifact
   const value = mainStatValue(artifact.rarity, mainStatKey, level)
   const history = rollHistory(artifact)
+  const hits = substatHits(artifact)
   return (
     <PieceMenu
       artifact={artifact}
@@ -158,6 +160,7 @@ function Piece({ artifact, equipped, mark }: PieceProps) {
               substat={substat}
               rolls={scoredRolls(mark?.substats[index])}
               history={history?.[index]}
+              hits={hits?.[index]}
             />
           ))}
           {artifact.unactivatedSubstats.map(substat => (
@@ -217,13 +220,15 @@ type SubstatProps = {
   rolls?: number
   /** Its rolls from the export's record, each a pip. */
   history?: Roll[]
+  /** How many upgrade rolls hit it. */
+  hits?: number
 }
 
 /**
  * A substat with a pip for each roll, left to right; one that scores nothing is dimmed.
  * On hover, the level and value of each roll.
  */
-function SubstatRow({ substat, pending, rolls, history }: SubstatProps) {
+function SubstatRow({ substat, pending, rolls, history, hits }: SubstatProps) {
   const name = statName(substat.key)
   const unscored = rolls === 0
   const row = (
@@ -244,8 +249,11 @@ function SubstatRow({ substat, pending, rolls, history }: SubstatProps) {
           ))}
         </span>
       )}
-      <span className="tabular w-12 flex-none text-right">
-        {formatStat(substat.key, substat.value)}
+      <span className="flex flex-none items-center gap-1">
+        <span className="tabular w-12 text-right">{formatStat(substat.key, substat.value)}</span>
+        <span className="flex w-[15px] flex-none justify-center">
+          <SubstatHitBadge hits={hits} />
+        </span>
       </span>
     </div>
   )

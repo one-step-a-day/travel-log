@@ -647,6 +647,7 @@ export const en: Text = {
     unequipped: "Unequipped",
     elixir: "Elixir-defined",
     rolls: (n: number) => `${n} ${plural(n, "roll", "rolls")}`,
+    upgradeHits: (n: number) => `Upgrade hit ${n} ${plural(n, "time", "times")}`,
     none: "No matching artifacts",
     allEquipped: "All artifacts are equipped.",
     empty: "This snapshot has no artifact data.",
