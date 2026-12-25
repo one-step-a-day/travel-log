@@ -8,6 +8,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.1.6] - 2026-12-26
+
 ### Added
 
 - Artifact substat upgrade hit counts now show across the app: on artifact page cards, in the character overview and artifacts tab, and on every artifact row plus the tidy and comparison cards in the Optimizer, each substat that an upgrade hit shows a small count dot (hover for the meaning), matching how the travel log report counts them.
@@ -954,7 +956,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - About page with help and feedback, acknowledgments and third-party
   licenses.
 
-[unreleased]: https://github.com/one-step-a-day/travel-log/compare/v1.1.5...HEAD
+[unreleased]: https://github.com/one-step-a-day/travel-log/compare/v1.1.6...HEAD
+[1.1.6]: https://github.com/one-step-a-day/travel-log/compare/v1.1.5...v1.1.6
 [1.1.5]: https://github.com/one-step-a-day/travel-log/compare/v1.1.4...v1.1.5
 [1.1.4]: https://github.com/one-step-a-day/travel-log/compare/v1.1.3...v1.1.4
 [1.1.3]: https://github.com/one-step-a-day/travel-log/compare/v1.1.2...v1.1.3

@@ -6,6 +6,8 @@
 
 ## [Unreleased]
 
+## [1.1.6] - 2026-12-26
+
 ### 新增
 
 - 圣遗物副词条的强化命中次数现在会在整个应用中显示：圣遗物页卡片、角色详情的总览与圣遗物页、配装页各视图的圣遗物行以及「整理」与对比卡片中，每一条被强化命中过的副词条旁都会显示命中次数圆标（悬停可看说明），与旅行日志报告的口径一致。
@@ -825,7 +827,8 @@
 - 设置页、明暗主题、界面动效；游戏图标在第一次显示时下载。
 - 关于页：帮助与反馈、致谢和第三方许可。
 
-[unreleased]: https://github.com/one-step-a-day/travel-log/compare/v1.1.5...HEAD
+[unreleased]: https://github.com/one-step-a-day/travel-log/compare/v1.1.6...HEAD
+[1.1.6]: https://github.com/one-step-a-day/travel-log/compare/v1.1.5...v1.1.6
 [1.1.5]: https://github.com/one-step-a-day/travel-log/compare/v1.1.4...v1.1.5
 [1.1.4]: https://github.com/one-step-a-day/travel-log/compare/v1.1.3...v1.1.4
 [1.1.3]: https://github.com/one-step-a-day/travel-log/compare/v1.1.2...v1.1.3
