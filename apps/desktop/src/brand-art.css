@@ -2,7 +2,10 @@
 /* Copyright (c) 2026 Capybara_sea */
 
 /*
- * Travel Log brand art layer (experiment), v12.16: one more size step up.
+ * Travel Log brand art layer (experiment), v12.17: clean canvas, no stars.
+ * v12.17 turns off body::after on the canvas in both light and dark so the
+ * star speckles no longer sit on top of (and visually muddy) the namecard
+ * background. The dark titlebar starry banner and sidebar icons are kept.
  * v12.16 keeps both namecards flush to the lower right corner (right 0
  * bottom 0) and scales them up another step toward the upper left (width
  * min(80vw, 1200px), up from min(70vw, 1060px) in v12.15). Opacity stays at
@@ -202,7 +205,7 @@
 }
 
 /* ------------------------------------------------------------------------- */
-/* Canvas: smooth ivory paper (light) / starry slate night (dark) + watermark  */
+/* Canvas: smooth ivory paper (light) / slate night (dark) + namecard scene   */
 /* ------------------------------------------------------------------------- */
 
 :root:not(.dark) body {
@@ -253,30 +256,11 @@
   mask-composite: intersect;
 }
 
-/* Sparse stars: just a hint at the top right on paper, a soft sky on night. */
-:root:not(.dark) body::after {
-  inset: 0;
-  background: var(--brand-stars) repeat 0 0 / auto;
-  opacity: 0.2;
-  -webkit-mask-image: radial-gradient(
-    65% 70% at 100% 0%,
-    black 0%,
-    rgb(0 0 0 / 0.5) 42%,
-    transparent 76%
-  );
-  mask-image: radial-gradient(65% 70% at 100% 0%, black 0%, rgb(0 0 0 / 0.5) 42%, transparent 76%);
-}
-:root.dark body::after {
-  inset: 0;
-  background: var(--brand-stars) repeat 0 0 / auto;
-  opacity: 0.34;
-  -webkit-mask-image: radial-gradient(
-    95% 80% at 78% 0%,
-    black 0%,
-    rgb(0 0 0 / 0.5) 45%,
-    transparent 82%
-  );
-  mask-image: radial-gradient(95% 80% at 78% 0%, black 0%, rgb(0 0 0 / 0.5) 45%, transparent 82%);
+/* v12.17: remove the canvas star-speckle overlay in both light and dark so
+   it no longer sits on top of the namecard scene. Setting content: none also
+   suppresses the original body::after ambient glow from index.css. */
+:root body::after {
+  content: none;
 }
 
 .brand-logo {
