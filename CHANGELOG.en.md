@@ -8,6 +8,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.1.7] - 2026-12-28
+
 ### Added
 
 - New "Reference → Icon gallery" page: an index and small previews of 31,321 icons built in, browsable and searchable across 22 categories; once a local icon library folder is connected, originals can be viewed, saved one at a time, or batch-exported with the original folder layout. Constellations and passive talents come in both coloured and white versions.
@@ -966,7 +968,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - About page with help and feedback, acknowledgments and third-party
   licenses.
 
-[unreleased]: https://github.com/one-step-a-day/travel-log/compare/v1.1.6...HEAD
+[unreleased]: https://github.com/one-step-a-day/travel-log/compare/v1.1.7...HEAD
+[1.1.7]: https://github.com/one-step-a-day/travel-log/compare/v1.1.6...v1.1.7
 [1.1.6]: https://github.com/one-step-a-day/travel-log/compare/v1.1.5...v1.1.6
 [1.1.5]: https://github.com/one-step-a-day/travel-log/compare/v1.1.4...v1.1.5
 [1.1.4]: https://github.com/one-step-a-day/travel-log/compare/v1.1.3...v1.1.4

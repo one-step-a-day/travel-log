@@ -6,6 +6,8 @@
 
 ## [Unreleased]
 
+## [1.1.7] - 2026-12-28
+
 ### 新增
 
 - 新增「资料 → 图标库」页面：内置 31,321 张图标的索引与小缩略图，支持按 22 个分类浏览、搜索与筛选；连接本机图标库文件夹后可查看原图、保存单张原图或批量导出所选原图（保留原有目录结构）。命之座与固有天赋均同时提供彩色与白色两种版本。
@@ -837,7 +839,8 @@
 - 设置页、明暗主题、界面动效；游戏图标在第一次显示时下载。
 - 关于页：帮助与反馈、致谢和第三方许可。
 
-[unreleased]: https://github.com/one-step-a-day/travel-log/compare/v1.1.6...HEAD
+[unreleased]: https://github.com/one-step-a-day/travel-log/compare/v1.1.7...HEAD
+[1.1.7]: https://github.com/one-step-a-day/travel-log/compare/v1.1.6...v1.1.7
 [1.1.6]: https://github.com/one-step-a-day/travel-log/compare/v1.1.5...v1.1.6
 [1.1.5]: https://github.com/one-step-a-day/travel-log/compare/v1.1.4...v1.1.5
 [1.1.4]: https://github.com/one-step-a-day/travel-log/compare/v1.1.3...v1.1.4
