@@ -2,6 +2,7 @@
 // Copyright (c) 2026 Capybara_sea
 
 import { text } from "@/i18n"
+import type { SiteLink } from "@/lib/backend"
 import type { PageKey } from "@/lib/route"
 
 /**
@@ -31,6 +32,55 @@ export const PAGES: {
     group: text.nav.growGroup,
     tag: text.gear.experimental.tag,
   },
+  { key: "gallery", label: text.nav.gallery, group: text.nav.galleryGroup },
   { key: "settings", label: text.nav.settings, divider: true },
   { key: "about", label: text.nav.about },
+]
+
+/** Sites in the side menu, below the app's own pages and above Settings. */
+export const SITE_ITEMS: {
+  key: SiteLink
+  label: string
+  group: string
+}[] = [
+  {
+    key: "observatory",
+    label: text.nav.siteObservatory,
+    group: text.nav.mapGroup,
+  },
+  {
+    key: "kongying",
+    label: text.nav.siteKongying,
+    group: text.nav.mapGroup,
+  },
+  {
+    key: "official",
+    label: text.nav.siteOfficial,
+    group: text.nav.siteGroup,
+  },
+  {
+    key: "spine",
+    label: text.nav.siteSpine,
+    group: text.nav.siteGroup,
+  },
+  {
+    key: "story",
+    label: text.nav.siteStory,
+    group: text.nav.siteGroup,
+  },
+  {
+    key: "bettergi",
+    label: text.nav.siteBettergi,
+    group: text.nav.siteGroup,
+  },
+  {
+    key: "wiki",
+    label: text.nav.siteWiki,
+    group: text.nav.siteGroup,
+  },
+  {
+    key: "miyoushe",
+    label: text.nav.siteMiyoushe,
+    group: text.nav.siteGroup,
+  },
 ]

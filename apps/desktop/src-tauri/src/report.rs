@@ -272,6 +272,20 @@ fn fill(
             Some(bytes) => format!("url({})", data_uri(bytes)),
             None => "none".to_owned(),
         },
+        // The header's live anniversary chapter scene: a looped clip and its
+        // still poster. Only the one header the page chose is embedded.
+        "HEROPOSTER" => {
+            let index = arg.parse::<u32>().unwrap_or_default();
+            asset(&format!("hero-scene/s{index:02}_poster"))
+                .map(data_uri)
+                .unwrap_or_default()
+        }
+        "HEROVID" => {
+            let index = arg.parse::<u32>().unwrap_or_default();
+            asset(&format!("hero-scene/s{index:02}"))
+                .map(video_uri)
+                .unwrap_or_default()
+        }
         "ART" => picture("cava", asset(&format!("char/{key}")), alt, alt),
         "SIGIL" => picture("csub-ico", asset(&format!("sigil/{key}")), alt, alt),
         // The emblem ahead of a 声望 line's city: the city's sigil in row size.
@@ -330,7 +344,16 @@ fn asset(key: &str) -> Option<&'static [u8]> {
 }
 
 fn data_uri(bytes: &[u8]) -> String {
-    format!("data:image/png;base64,{}", BASE64_STANDARD.encode(bytes))
+    let mime = if bytes.len() >= 12 && &bytes[..4] == b"RIFF" && &bytes[8..12] == b"WEBP" {
+        "image/webp"
+    } else {
+        "image/png"
+    };
+    format!("data:{mime};base64,{}", BASE64_STANDARD.encode(bytes))
+}
+
+fn video_uri(bytes: &[u8]) -> String {
+    format!("data:video/mp4;base64,{}", BASE64_STANDARD.encode(bytes))
 }
 
 /// An image tag, or nothing when there is no picture.
@@ -476,6 +499,14 @@ mod tests {
         ] {
             assert!(asset(key).is_some(), "{key} is missing");
         }
+        for index in 1..=18 {
+            for key in [
+                format!("hero-scene/s{index:02}"),
+                format!("hero-scene/s{index:02}_poster"),
+            ] {
+                assert!(asset(&key).is_some(), "{key} is missing");
+            }
+        }
     }
 
     /// The bundled art always becomes a picture; art that is not bundled, and
@@ -493,6 +524,7 @@ mod tests {
             "<div class=\"ev-v\">{{EVOFF:silong|祀珑典仪}}{{EVOFF:__no_such_offering__|无}}</div>",
             "<div class=\"dh\"><b class=\"ev-h\">{{ADV}}养成与活动</b></div>",
             "<div class=\"dh\"><b class=\"ev-h\">{{BAG}}变化之最</b></div>",
+            "{{HEROPOSTER:1}}--vid:{{HEROVID:1}}--poster:{{HEROPOSTER:__no_such__}}",
         );
         let cache = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
             .join("../../../target/report-tests")
@@ -527,6 +559,10 @@ mod tests {
         );
         assert!(text.contains("alt=\"\" title=\"\">变化之最</b></div>"));
         assert!(text.contains("alt=\"\" title=\"\">养成与活动</b></div>"));
+        // The header's live clip is MP4 and its poster is WebP.
+        assert!(text.contains("data:image/webp;base64,"));
+        assert!(text.contains("--vid:data:video/mp4;base64,"));
+        assert!(text.ends_with("--poster:"));
         assert!(!text.contains("{{"));
         assert!(!text.contains("__no_such_chef__"));
     }

@@ -14,6 +14,7 @@ mod data_location;
 #[cfg(windows)]
 mod elevation;
 mod friendship;
+mod gallery;
 mod gear;
 mod icons;
 #[cfg(windows)]
@@ -163,11 +164,16 @@ fn main() {
         .register_asynchronous_uri_scheme_protocol(icons::SCHEME, icons::protocol)
         .manage(notices::Notices::new().unwrap_or_else(|err| fatal(&err.to_string())))
         .register_asynchronous_uri_scheme_protocol(notices::SCHEME, notices::protocol)
+        .register_asynchronous_uri_scheme_protocol(gallery::SCHEME, gallery::protocol)
         .setup(move |app| {
             let guard = logging::init(&app.path().app_log_dir()?)?;
             app.manage(guard);
             let data = app.path().app_local_data_dir()?;
             public_data::start(app.handle(), data.join("cache/public"));
+            app.manage(gallery::Gallery::open(
+                app.handle(),
+                data.join("gallery.json"),
+            ));
             app.manage(
                 location.unwrap_or_else(|| data_location::DataLocation::fixed(data.clone())),
             );
@@ -272,6 +278,11 @@ fn main() {
             snapshots::open_channel,
             snapshots::open_guide_search,
             snapshots::open_spincrystal_map,
+            snapshots::open_site_link,
+            gallery::gallery_state,
+            gallery::gallery_connect,
+            gallery::gallery_save_original,
+            gallery::gallery_save_originals,
             public_data::public_index,
             public_data::open_character_guide,
             snapshots::open_travelers_tales,

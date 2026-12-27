@@ -10,6 +10,7 @@ import { ArtifactsPage } from "@/features/artifacts/ArtifactsPage"
 import { BagStatPage } from "@/features/bagstat/BagStatPage"
 import { CharactersPage } from "@/features/characters/CharactersPage"
 import { CollectionPage } from "@/features/collection/CollectionPage"
+import { GalleryPage } from "@/features/gallery/GalleryPage"
 import { GearPage } from "@/features/gear/GearPage"
 import { HomePage } from "@/features/home/HomePage"
 import { ElevationResume } from "@/features/ingame/ElevationResume"
@@ -52,6 +53,7 @@ export function App() {
           wishes: <WishesPage key={numbers} />,
           planner: <PlannerPage key={numbers} />,
           gear: <GearPage key={numbers} />,
+          gallery: <GalleryPage />,
           settings: <SettingsPage />,
           about: <AboutPage />,
         }}

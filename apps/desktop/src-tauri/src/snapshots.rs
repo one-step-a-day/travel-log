@@ -721,6 +721,45 @@ fn guide_search_url(site: GuideSite, keyword: &str) -> Result<reqwest::Url, Snap
         .map_err(|err| SnapshotError::OpenLink(err.to_string()))
 }
 
+/// Sites linked from the side menu. Only these fixed addresses can be opened.
+#[derive(serde::Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum SiteLink {
+    /// The official Genshin Impact site.
+    Official,
+    Observatory,
+    Kongying,
+    Wiki,
+    Miyoushe,
+    /// The community Spine asset workbench.
+    Spine,
+    /// The unofficial story reader.
+    Story,
+    /// BetterGI's official site (third-party automation tool).
+    Bettergi,
+}
+
+#[tauri::command]
+pub fn open_site_link(site: SiteLink) -> Result<(), SnapshotError> {
+    crate::shell::open_url(site_link_url(site))
+        .map_err(|err| SnapshotError::OpenLink(err.to_string()))
+}
+
+fn site_link_url(site: SiteLink) -> &'static str {
+    match site {
+        SiteLink::Official => "https://ys.mihoyo.com/",
+        SiteLink::Observatory => {
+            "https://webstatic.mihoyo.com/ys/app/interactive-map/index.html?lang=zh-cn"
+        }
+        SiteLink::Kongying => "https://yuanshen.site/",
+        SiteLink::Wiki => "https://wiki.biligame.com/ys/",
+        SiteLink::Miyoushe => "https://www.miyoushe.com/ys/",
+        SiteLink::Spine => "https://spine.moyijiangnan.cn/",
+        SiteLink::Story => "https://genshin.klusure.com/",
+        SiteLink::Bettergi => "https://www.bettergi.com/",
+    }
+}
+
 pub(crate) fn now_ms() -> i64 {
     SystemTime::now()
         .duration_since(UNIX_EPOCH)
@@ -742,6 +781,35 @@ mod tests {
         for invalid in ["0", "-1", "1.5", r#""1&x=2""#] {
             assert!(serde_json::from_str::<NonZeroU32>(invalid).is_err());
         }
+    }
+
+    #[test]
+    fn the_site_links_are_fixed_https_addresses() {
+        for url in [
+            site_link_url(SiteLink::Official),
+            site_link_url(SiteLink::Observatory),
+            site_link_url(SiteLink::Kongying),
+            site_link_url(SiteLink::Wiki),
+            site_link_url(SiteLink::Miyoushe),
+            site_link_url(SiteLink::Spine),
+            site_link_url(SiteLink::Story),
+            site_link_url(SiteLink::Bettergi),
+        ] {
+            assert!(url.starts_with("https://"));
+        }
+        for valid in [
+            "\"official\"",
+            "\"observatory\"",
+            "\"kongying\"",
+            "\"wiki\"",
+            "\"miyoushe\"",
+            "\"spine\"",
+            "\"story\"",
+            "\"bettergi\"",
+        ] {
+            assert!(serde_json::from_str::<SiteLink>(valid).is_ok());
+        }
+        assert!(serde_json::from_str::<SiteLink>("\"https://evil.example\"").is_err());
     }
 
     #[test]

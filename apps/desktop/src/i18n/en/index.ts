@@ -15,6 +15,7 @@ import {
   spincrystalPage,
 } from "./collection"
 import { faq } from "./faq"
+import { gallery } from "./gallery"
 import { ingame } from "./ingame"
 import { planner } from "./planner"
 import { reminders } from "./reminders"
@@ -129,6 +130,19 @@ export const en: Text = {
     growGroup: "Progression",
     planner: "Planner",
     gear: "Optimizer",
+    galleryGroup: "Reference",
+    gallery: "Icon gallery",
+    mapGroup: "Maps",
+    siteOfficial: "Official site",
+    siteObservatory: "Observatory",
+    siteKongying: "Kongying Tavern",
+    siteGroup: "Websites",
+    siteWiki: "Genshin Wiki",
+    siteMiyoushe: "Miyoushe",
+    siteSpine: "Spine assets",
+    siteStory: "Story reader",
+    siteBettergi: "BetterGI",
+    opensInBrowser: "Opens in your browser",
     settings: "Settings",
     about: "About",
   },
@@ -454,6 +468,7 @@ export const en: Text = {
     never: "No wish yet",
   },
   collection,
+  gallery,
   achievementPage,
   arcanaPage,
   anecdotePage,

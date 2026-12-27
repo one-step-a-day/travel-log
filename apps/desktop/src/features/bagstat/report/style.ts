@@ -3,7 +3,7 @@
 // Fork addition for the bag statistics report; copied from the report project's
 // own stylesheet and script, with its two embedded images left to the backend.
 
-/** The report's page stylesheet; `{{PAPER}}` and `{{HERO}}` are filled in by the backend. */
+/** The report's page stylesheet; `{{PAPER}}` and `{{FONT}}` are filled in by the backend. */
 export const REPORT_STYLE = `
 
 @font-face{font-family:"GenshinUI";font-weight:100 900;font-display:swap; src:local("HYWenHei-85W"),local("汉仪文黑-85W"),local("HYWenHei 85W"), local("汉仪文黑-85W Heavy"),local("HYWenHei"),local("汉仪文黑"), local("MiSans"),local("HarmonyOS Sans SC"),local("Source Han Sans SC"), local("Noto Sans SC"),local("思源黑体"),local("DengXian"),local("Microsoft YaHei")}
@@ -40,13 +40,13 @@ body{margin:0;padding:36px 40px 70px;color:var(--ink);font-family:var(--f);
 .fmid{display:none}   /* 长边中点菱形取消 */
 .fmid.t{left:50%;top:-16.5px;margin-left:-2.5px}
 .fmid.b{left:50%;bottom:-16.5px;margin-left:-2.5px}
-.hero{position:relative;border-radius:16px;height:344px;margin:0 0 14px;
+.hero{position:relative;border-radius:16px;height:344px;margin:0 0 14px;background-color:#EFE9DC;
  box-shadow:0 12px 30px rgba(122,101,68,.15);display:flex;flex-direction:column;justify-content:center;align-items:center;padding:24px 20px 28px;
-  background-image:url("{{HERO}}");background-size:100% 100%;background-position:center;background-repeat:no-repeat}
+  background-size:100% 100%;background-position:center;background-repeat:no-repeat}
 .hero::before{content:"";position:absolute;inset:0;pointer-events:none;border-radius:16px;
-  background:radial-gradient(ellipse 58% 130% at 50% 50%,rgba(250,247,240,.62) 0%,rgba(250,247,240,.40) 42%,rgba(250,247,240,.10) 68%,rgba(250,247,240,0) 86%)}
+  background:none}
 .hero::after{content:"";position:absolute;left:0;right:0;bottom:0;height:80px;
-  pointer-events:none;background:linear-gradient(180deg,rgba(250,247,240,0) 0%,rgba(250,247,240,.55) 58%,rgba(250,247,240,.85) 100%)}
+  pointer-events:none;background:none}
 .hero .head,.hero .stats,.hero .brief,.hero .eyebrow{position:relative;z-index:1}
 .hero .head{padding:0 0 4px}
 .hero .stats{margin:0}
@@ -416,8 +416,23 @@ export const REPORT_CARD_STYLE = `
 .card.chefcard .cname{white-space:normal;overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;
       -webkit-box-orient:vertical;font-size:12.5px;line-height:1.24;letter-spacing:-.01em}
 
-/* ── 页头：加高 + 金色日期牌 + 数据牌跨出下沿 ── */
-.hero{position:relative;height:380px;margin:0 0 60px;border-radius:18px;overflow:visible;
+/* ── 页头：画外左题右注刊眉 + 480px 动态画面 + 数据牌跨出下沿 ── */
+.masthead{display:flex;align-items:flex-end;justify-content:space-between;gap:24px;
+      margin:0 0 16px;padding:0 4px}
+.masthead .htitle{position:static;transform:none;display:flex;flex-direction:column;
+      align-items:flex-start;padding:0;margin:0;background:none;border:none;
+      box-shadow:none;border-radius:0;white-space:nowrap}
+.masthead .htitle .eyebrow{position:relative;z-index:1;margin:0 0 3px;font-size:10px;
+      letter-spacing:.26em;text-indent:0;color:#A78B55;opacity:1;line-height:1.3;
+      display:flex;align-items:center;gap:10px}
+.masthead .htitle .eyebrow::after{content:"";display:block;width:54px;height:1px;
+      background:linear-gradient(90deg,#C9AE79,rgba(201,174,121,0))}
+.masthead .htitle .head{position:relative;z-index:1;padding:0}
+.masthead .htitle .head h1{font-size:30px;line-height:1.25;letter-spacing:.14em;text-indent:0}
+.masthead .htitle .orn{display:none}
+.masthead .topmeta{margin:0;text-align:right;font-size:11px;color:#857A67;letter-spacing:.04em;
+      line-height:1.5;padding-bottom:4px}
+.hero{position:relative;height:480px;margin:0 0 60px;border-radius:18px;overflow:visible;
       box-shadow:0 14px 34px rgba(122,101,68,.20),0 0 0 1px rgba(201,174,121,.6)}
 .hero::before{border-radius:18px}
 .hero::after{height:110px}
@@ -720,7 +735,10 @@ export const REPORT_CARD_STYLE = `
 .ev-r.off .ev-v{font-style:normal}
 /* ⑤ 窄屏：页头数据牌回到文档流，仪表盘单列，卡片降列 */
 @media(max-width:980px){
-  .hero{height:auto!important;min-height:clamp(240px,34vw,380px);padding-bottom:22px!important;
+  .masthead{flex-direction:column;align-items:flex-start;gap:6px;margin-bottom:14px;padding:0}
+  .masthead .topmeta{text-align:left;padding-bottom:0}
+  .masthead .topmeta .fhint{margin:0}
+  .hero{height:auto!important;min-height:clamp(260px,42vw,480px);padding-bottom:22px!important;
         margin-bottom:26px!important}
   .hero::after{height:78px!important}
   .hero .stats{position:static!important;left:auto;right:auto;bottom:auto;
@@ -922,5 +940,12 @@ body.rpt-has-dock{padding-bottom:230px}
   .rct-y{width:42px}
   .rct-cl{padding-left:50px}
 }
+/* ── 页头动态：周年拾光册动态章节场景（循环视频 + 静态海报底图） ──
+   视频直接铺在原页头背景图之上（内联样式把背景图设为该场景的海报帧，视频未播时即海报）；
+   标题、装饰与数据牌直接叠在画面上。 */
+.hero::before{z-index:1}
+.hscene{position:absolute;inset:0;width:100%;height:100%;border-radius:18px;
+      object-fit:cover;z-index:0;pointer-events:none;user-select:none;background:transparent}
+@media (prefers-reduced-motion:reduce){.hero .hscene{display:none!important}}
 </style>
 `

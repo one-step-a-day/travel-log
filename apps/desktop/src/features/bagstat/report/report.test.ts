@@ -159,13 +159,43 @@ describe("the report's blocks", () => {
 
   it("leaves every picture to the backend", () => {
     expect(html).toContain("{{PAPER}}")
-    expect(html).toContain("{{HERO:17}}")
+    expect(html).not.toContain("{{HERO:")
     expect(html).toContain("{{SECBG:currency}}")
     expect(html).toContain(`{{ART:zhongli|${t.art.zhongli}}}`)
     // The item's name, then the game's own name for its picture.
     expect(html).toContain("{{ICON:Mora|UI_ItemIcon_202}}")
     // A tab without a name-card background says so instead of asking for one.
     expect(html).not.toContain("{{SECBG:other}}")
+  })
+
+  it("lays the animated chapter scene loop over the hero poster, with the Spine notice", () => {
+    expect(html).toContain("style=\"background-image:url('{{HEROPOSTER:17}}')\">")
+    expect(html).toContain(
+      '<video class="hscene" autoplay loop muted playsinline preload="auto" src="{{HEROVID:17}}"></video>',
+    )
+    expect(html).toContain(".hero .hscene{")
+    expect(html).toContain(
+      "@media (prefers-reduced-motion:reduce){.hero .hscene{display:none!important}}",
+    )
+    // Every report carries the Spine Runtimes license with the rendered clips.
+    expect(html).toContain("Spine Runtimes License Agreement")
+    expect(html).toContain("Copyright (c) 2013-2025, Esoteric Software LLC")
+  })
+
+  it("sets the header title beside the range meta in a paper masthead above the hero", () => {
+    const mastheadAt = html.indexOf('<div class="masthead">')
+    const heroAt = html.indexOf('<div class="hero"')
+    expect(mastheadAt).toBeGreaterThan(-1)
+    expect(mastheadAt).toBeLessThan(heroAt)
+    const masthead = html.slice(mastheadAt, heroAt)
+    expect(masthead).toContain('<div class="htitle">')
+    expect(masthead).toContain('<div class="topmeta">')
+    // The artwork itself carries only the live layer, inner frame and stats.
+    expect(html).toContain('<div class="hframe"></div><div class="stats">')
+    expect(html).toContain(
+      ".masthead{display:flex;align-items:flex-end;justify-content:space-between",
+    )
+    expect(html).toContain(".masthead .htitle .orn{display:none}")
   })
 
   it("asks for the fonts the reader chose", () => {
@@ -1291,7 +1321,8 @@ describe("the report's branches, square tiles and trend payload", () => {
     expect(payload.labels.maxPrefix).toBe("最高 ")
 
     // Every {{...}} left in the document belongs to a known backend placeholder.
-    const allowed = /^(?:PAPER|HERO:|SECBG:|ART:|SIGIL:|ICON:|CHEFCLASS:|CHEF:|BAG$|FONT$)/
+    const allowed =
+      /^(?:PAPER|HERO:|HEROPOSTER:|HEROVID:|SECBG:|ART:|SIGIL:|ICON:|CHEFCLASS:|CHEF:|BAG$|FONT$)/
     const tokens = [...rich.matchAll(/\{\{([\s\S]*?)\}\}/g)].map(m => m[1] ?? "")
     expect(tokens.length).toBeGreaterThan(0)
     for (const token of tokens) expect(token).toMatch(allowed)

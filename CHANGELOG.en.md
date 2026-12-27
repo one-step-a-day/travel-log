@@ -8,6 +8,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- New "Reference → Icon gallery" page: an index and small previews of 31,321 icons built in, browsable and searchable across 22 categories; once a local icon library folder is connected, originals can be viewed, saved one at a time, or batch-exported with the original folder layout. Constellations and passive talents come in both coloured and white versions.
+- The travel log report's header gains live scenes for the 18 chapters: they loop while the report is open and fall back to a still poster for screenshots or reduced motion; the report title and date range move above the artwork, and section images no longer repeat the report title from the second slice onward.
+- The side menu adds shortcuts to official and community sites: Genshin official site, Observatory, Kongying Tavern, Spine assets, Story reader, BetterGI, Genshin Wiki and Miyoushe, opened in the system browser.
+
+### Changed
+
+- The side menu now scrolls on its own with a visible scrollbar, while the account card and launch button stay fixed at the bottom; group and item spacing in the menu is slightly tighter.
+
 ## [1.1.6] - 2026-12-26
 
 ### Added

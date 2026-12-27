@@ -43,6 +43,17 @@ them from Sarasa Gothic's release and checks them against pinned hashes. It is
 licensed under the SIL Open Font License 1.1, not MIT: its copyright notices
 and the license text are in `xtask/licenses/Sarasa-Gothic.txt`.
 
+## Report header animation
+
+The exported statistics report's animated header plays short video loops of
+the anniversary album's chapter scenes. Those loops were recorded with the
+[Spine Runtimes](https://esotericsoftware.com/spine-runtimes) by Esoteric
+Software LLC while the scene's Spine animations were playing; the Spine
+runtimes themselves are not bundled. The Spine Runtimes License Agreement
+and its copyright notice are in
+[`xtask/licenses/Spine-Runtimes.txt`](xtask/licenses/Spine-Runtimes.txt), and
+the notice travels with every exported report.
+
 ## Data
 
 No licence here covers the following; only the default artifact builds are in
@@ -57,7 +68,11 @@ this repository:
   [GGArtifact](https://github.com/Anyrainel/GenshinTools), which has no licence;
 - every build ships the game client's keys (`gi.json`,
   and two RSA keys in `teyvatme-protocol`), which Teyvat.me Capture took from
-  irminsul and auto-artifactarium and does not license.
+  irminsul and auto-artifactarium and does not license;
+- the icon gallery's index and small WebP thumbnails are generated from an
+  icon library of the game's own image assets and community icon collections;
+  they are previews for reference, and the original files are only read from an
+  icon library folder the user keeps on the same computer.
 
 ## The MIT License
 

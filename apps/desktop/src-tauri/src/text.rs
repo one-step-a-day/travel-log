@@ -14,6 +14,9 @@ pub struct Text {
     pub tray_quit: &'static str,
     pub sync: Sync,
     pub pick_data_dir: &'static str,
+    pub pick_icon_library: &'static str,
+    pub save_icon_original: &'static str,
+    pub pick_export_folder: &'static str,
     pub move_data_failed: &'static str,
     pub move_data_under_way: &'static str,
     pub fatal_error: &'static str,
@@ -56,6 +59,9 @@ const ZH: Text = Text {
         interrupted_short: "连接中断",
     },
     pick_data_dir: "选择数据位置",
+    pick_icon_library: "选择图标库文件夹",
+    save_icon_original: "保存原图",
+    pick_export_folder: "选择导出文件夹",
     move_data_failed: "更改数据位置失败，本次仍使用原位置。\n\n错误信息：",
     move_data_under_way: "旅行日志正在更改数据位置，请等完成后再打开。",
     fatal_error: "程序发生错误，即将关闭。\n\n\
@@ -93,6 +99,9 @@ const EN: Text = Text {
         interrupted_short: "Connection lost",
     },
     pick_data_dir: "Choose data location",
+    pick_icon_library: "Choose the icon library folder",
+    save_icon_original: "Save original image",
+    pick_export_folder: "Choose export folder",
     move_data_failed: "Could not change the data location; the current location is used \
         for now.\n\nError:",
     move_data_under_way: "Travel Log is changing its data location. Open it again once that \

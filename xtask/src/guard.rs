@@ -40,8 +40,12 @@ impl Mode {
 const MAX_BYTES: usize = 512 * 1024;
 const LARGE_FILE_ALLOWLIST: &[&str] = &["Cargo.lock", "pnpm-lock.yaml"];
 /// Folders whose files may be larger than `MAX_BYTES`. Fork delta: the report's
-/// art, whose page headers are half a megabyte each.
-const LARGE_DIR_ALLOWLIST: &[&str] = &["apps/desktop/src-tauri/report-assets/"];
+/// art, whose page headers are half a megabyte each, and the icon gallery's
+/// thumbnail pack.
+const LARGE_DIR_ALLOWLIST: &[&str] = &[
+    "apps/desktop/src-tauri/report-assets/",
+    "apps/desktop/src-tauri/gallery-assets/",
+];
 /// Our own logo sources, the app icons generated from them, the README
 /// screenshots and the QQ group's QR code: the only places for images, and
 /// for binary files at all.
@@ -54,6 +58,8 @@ const ASSET_DIRS: &[&str] = &[
     "apps/desktop/src-tauri/report-assets/",
     // Fork delta: the report's item icons, packed into the exe.
     "apps/desktop/src-tauri/report-icons/",
+    // Fork delta: the icon gallery's index and thumbnail pack, built into the exe.
+    "apps/desktop/src-tauri/gallery-assets/",
     // Fork delta: the brand art layer's paper grain, crest and star tile.
     "apps/desktop/src/assets/brand/",
 ];
@@ -90,6 +96,10 @@ const CJK_ALLOWLIST: &[&str] = &[
     "tools/datagen/build-bagstat-sections.py",
     // Fork delta: the icon pack is built from the library's Chinese folders.
     "tools/report-icons/build.py",
+    // Fork delta: the icon gallery's index lists the library's Chinese names
+    // and folders, and its pack script reads them.
+    "apps/desktop/src-tauri/gallery-assets/",
+    "tools/icon-gallery/build.py",
 ];
 /// Public wording that must not claim safety or ban avoidance (warnings only).
 const WORDING_FILES: &[&str] = CJK_ALLOWLIST;
@@ -108,6 +118,7 @@ const SPDX_LICENSES: &[&str] = &["MIT", "MIT OR Apache-2.0", "Apache-2.0 OR MIT"
 const ASSET_EXTENSIONS: &[&str] = &[
     "png", "jpg", "jpeg", "webp", "gif", "bmp", "ico", "icns", "avif", "tif", "tiff", "svg", "jxl",
     "heic", "heif", "apng", "dds", "tga", "psd", "ttf", "ttc", "otf", "woff", "woff2", "eot",
+    "mp4", "pak",
 ];
 const SECRET_SUFFIXES: &[&str] = &["pem", "key", "pfx", "p12"];
 const FORBIDDEN_NAMES: &[&str] = &["gi.json", "game_data.gz", "protos.proto"];
@@ -522,7 +533,7 @@ fn check_text(
             );
         }
     }
-    if listed(WORDING_FILES, path) {
+    if listed(WORDING_FILES, path) && !lower.starts_with("apps/desktop/src-tauri/gallery-assets/") {
         for (line, term) in wording_hits(text) {
             report.warning(
                 path,
@@ -920,6 +931,36 @@ mod tests {
             problems_for("apps/desktop/src/report.png", b"x")
                 .iter()
                 .any(|problem| problem.contains("image or font"))
+        );
+        let clip = "apps/desktop/src-tauri/report-assets/hero-scene/s01.mp4";
+        assert_eq!(forbidden_path(clip), None);
+        assert_eq!(
+            problems_for(clip, b"\x00\x00\x00\x18ftypmp42\xff"),
+            Vec::<String>::new()
+        );
+        assert!(forbidden_path("apps/desktop/src/s01.mp4").is_some());
+    }
+
+    /// Fork delta: the icon gallery's folder takes its thumbnail pack and index;
+    /// a pack anywhere else stays refused.
+    #[test]
+    fn the_gallery_folder_takes_its_pack_and_index() {
+        let pack = "apps/desktop/src-tauri/gallery-assets/thumbs.pak";
+        let index = "apps/desktop/src-tauri/gallery-assets/index.json";
+        assert_eq!(forbidden_path(pack), None);
+        assert_eq!(forbidden_path(index), None);
+        assert!(listed(CJK_ALLOWLIST, index));
+        assert_eq!(
+            problems_for(pack, b"RIFF\x00\x00\x00\x00WEBP"),
+            Vec::<String>::new()
+        );
+        let large = vec![0u8; MAX_BYTES + 1];
+        assert_eq!(problems_for(pack, &large), Vec::<String>::new());
+        assert_eq!(
+            forbidden_path("apps/desktop/src/thumbs.pak"),
+            Some(
+                "image or font outside the allowed logo, icon and screenshot directories (possible game art)"
+            )
         );
     }
 

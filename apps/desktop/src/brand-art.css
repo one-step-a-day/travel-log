@@ -978,3 +978,18 @@ nav[aria-label] :where(div.contents > button[aria-current="page"]) .brand-nav-ic
   background-color: color-mix(in srgb, var(--background) 92%, transparent);
   backdrop-filter: blur(4px);
 }
+
+/* Icon gallery pictures: a hairline dark halo keeps white glyphs readable on
+   the pale thumbnail plate without altering the art itself. */
+.gallery-pic {
+  filter: drop-shadow(0 0 1px rgb(20 28 48 / 0.5));
+}
+
+/* The side menu scrolls in a short window; on its dark-blue rail the light
+   theme's dark thumb would vanish, so it takes a pale thumb in both themes. */
+nav[aria-label] [data-menu-scroll] {
+  scrollbar-color: rgb(244 236 220 / 0.34) transparent;
+}
+nav[aria-label] [data-menu-scroll]:hover {
+  scrollbar-color: rgb(244 236 220 / 0.55) transparent;
+}

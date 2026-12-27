@@ -21,6 +21,7 @@ import {
   spincrystalPage,
 } from "./collection"
 import { faq } from "./faq"
+import { gallery } from "./gallery"
 import { ingame } from "./ingame"
 import { planner } from "./planner"
 import { reminders } from "./reminders"
@@ -111,6 +112,19 @@ export const zh = {
     growGroup: "养成",
     planner: "规划",
     gear: "配装",
+    galleryGroup: "资料",
+    gallery: "图标库",
+    mapGroup: "地图",
+    siteOfficial: "原神官网",
+    siteObservatory: "观测枢",
+    siteKongying: "空荧酒馆",
+    siteGroup: "网站",
+    siteWiki: "原神wiki",
+    siteMiyoushe: "米游社",
+    siteSpine: "Spine素材库",
+    siteStory: "剧情阅读器",
+    siteBettergi: "BetterGI",
+    opensInBrowser: "在浏览器中打开",
     settings: "设置",
     about: "关于",
   },
@@ -432,6 +446,7 @@ export const zh = {
     never: "尚未许愿",
   },
   collection,
+  gallery,
   achievementPage,
   arcanaPage,
   anecdotePage,

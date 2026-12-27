@@ -46,6 +46,7 @@ const PAPER: [i32; 3] = [243, 238, 227];
 const SHOT_CSS: &str = "html{overflow:hidden!important}\
 body{background-attachment:scroll!important;background-image:none!important;background-color:#F3EEE3!important;padding-bottom:0!important}\
 thead th{position:static!important}tr.cat td{position:static!important}\
+.hero .hscene{display:none!important}\
 #rpt-tip,#rpt-mask,#rpt-pins,.cpin{display:none!important}body{overflow:visible!important}";
 
 /// Where the section images and the preview went.
@@ -590,6 +591,21 @@ fn label_of(block: &str, index: usize) -> String {
     }
 }
 
+/// Extra stylesheet for one section slice: the first image keeps the page's
+/// head, the last its foot, and the overview band belongs to the head. Later
+/// slices hide the whole masthead (title and range meta, which sits outside
+/// `.hero` now) so the report title never floats over a body slice.
+fn section_hide_css(index: usize, last: usize) -> String {
+    let mut hide = String::from("html,body{min-height:0!important}");
+    if index != 1 {
+        hide.push_str(".masthead,.hero,.topmeta,.dash{display:none!important}");
+    }
+    if index != last {
+        hide.push_str(".foot{display:none!important}");
+    }
+    hide
+}
+
 /// Writes the pictures asked for into `dir`, which is emptied of the pictures
 /// it held first: one image per section, the whole page, and the small copy
 /// of the whole page. The browser's own profile and the pages it shoots live
@@ -661,15 +677,7 @@ fn render(
             break;
         }
         let index = index + 1;
-        // The first image keeps the page's head, the last its foot; the
-        // overview band belongs to the head.
-        let mut hide = String::from("html,body{min-height:0!important}");
-        if index != 1 {
-            hide.push_str(".hero,.topmeta,.dash{display:none!important}");
-        }
-        if index != blocks.len() {
-            hide.push_str(".foot{display:none!important}");
-        }
+        let hide = section_hide_css(index, blocks.len());
         let file = dir.join(format!("{index}_{}.png", label_of(block, index)));
         let shot = (|| -> Result<PathBuf, ReportError> {
             let page = work.join(format!("secc_{index}.html"));
@@ -764,6 +772,31 @@ mod tests {
         let read = read_finished_png(&png).expect("whole png");
         assert_eq!(read.dimensions(), (4, 4));
         let _ = fs::remove_dir_all(&dir);
+    }
+
+    /// Section images shoot the still poster of the live header, not a video frame.
+    #[test]
+    fn shots_hide_the_header_video_layer() {
+        assert!(SHOT_CSS.contains(".hero .hscene{display:none!important}"));
+        let page = "<head></head><body><video class=\"hscene\"></video></body>";
+        assert!(inject(page, SHOT_CSS).contains(".hscene{display:none!important}"));
+    }
+
+    /// Later section slices hide the title masthead outside .hero as well, so
+    /// the report title only appears on the first slice.
+    #[test]
+    fn later_section_shots_hide_the_title_masthead() {
+        let first = section_hide_css(1, 3);
+        assert!(!first.contains(".masthead"));
+        assert!(!first.contains(".hero,"));
+        assert!(first.contains(".foot{display:none!important}"));
+
+        for index in [2, 3] {
+            let hide = section_hide_css(index, 3);
+            assert!(hide.contains(".masthead,.hero,.topmeta,.dash{display:none!important}"));
+        }
+        let third = section_hide_css(3, 3);
+        assert!(!third.contains(".foot{"));
     }
 
     #[test]

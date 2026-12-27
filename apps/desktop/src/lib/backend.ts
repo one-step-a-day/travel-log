@@ -532,6 +532,23 @@ export async function openSpincrystalMap(markerId: number) {
   await call("open_spincrystal_map", { markerId })
 }
 
+export const SITE_LINKS = [
+  "official",
+  "observatory",
+  "kongying",
+  "wiki",
+  "miyoushe",
+  "spine",
+  "story",
+  "bettergi",
+] as const
+export type SiteLink = (typeof SITE_LINKS)[number]
+
+/** Sites from the side menu; their addresses are fixed on the Rust side. */
+export async function openSiteLink(site: SiteLink) {
+  await call("open_site_link", { site })
+}
+
 /** The Bilibili page the anecdotes guide comes from; its address is fixed on the Rust side. */
 export async function openTravelersTales() {
   await call("open_travelers_tales")

@@ -55,6 +55,38 @@ export type ReportInput = {
 const DEVICE_FONTS =
   'system-ui,"Microsoft YaHei","PingFang SC","Hiragino Sans GB","Noto Sans SC","Source Han Sans SC",sans-serif'
 
+/**
+ * The Spine Runtimes license and copyright notice, carried in every report:
+ * the header's live scene clips were rendered with the anniversary album's
+ * Spine animations, which are played by the Spine Runtimes while recorded.
+ */
+const SPINE_LICENSE = `Spine Runtimes License Agreement
+Last updated April 5, 2025. Replaces all prior versions.
+
+Copyright (c) 2013-2025, Esoteric Software LLC
+
+Integration of the Spine Runtimes into software or otherwise creating
+derivative works of the Spine Runtimes is permitted under the terms and
+conditions of Section 2 of the Spine Editor License Agreement:
+http://esotericsoftware.com/spine-editor-license
+
+Otherwise, it is permitted to integrate the Spine Runtimes into software
+or otherwise create derivative works of the Spine Runtimes (collectively,
+"Products"), provided that each user of the Products must obtain their own
+Spine Editor license and redistribution of the Products in any form must
+include this license and copyright notice.
+
+THE SPINE RUNTIMES ARE PROVIDED BY ESOTERIC SOFTWARE LLC "AS IS" AND ANY
+EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE IMPLIED
+WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE ARE
+DISCLAIMED. IN NO EVENT SHALL ESOTERIC SOFTWARE LLC BE LIABLE FOR ANY
+DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL DAMAGES
+(INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR SERVICES,
+BUSINESS INTERRUPTION, OR LOSS OF USE, DATA, OR PROFITS) HOWEVER CAUSED AND
+ON ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT
+(INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF
+THE SPINE RUNTIMES, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.`
+
 /** A font name as a stylesheet may hold it: nothing that ends the declaration or the style block. */
 const cssFontName = (name: string) =>
   name
@@ -329,19 +361,28 @@ export function buildReport(input: ReportInput) {
     row => row.end < CAP[row.section] && row.end >= CAP[row.section] * 0.95,
   ).length
 
-  const style = REPORT_STYLE.replaceAll("{{HERO}}", `{{HERO:${hero}}}`).replaceAll(
-    "{{FONT}}",
-    fontStack(font),
-  )
+  const style = REPORT_STYLE.replaceAll("{{FONT}}", fontStack(font))
   const spanMs = end.takenAt - start.takenAt
   const longSpan = spanMs > 36 * 3_600_000
   const topSize = topListSize(spanMs)
   const topmeta =
     `<div class="topmeta"><p class="fhint">${t.from} ${stamp(start.takenAt)} · ${t.to} ${stamp(end.takenAt)} · ` +
     `${t.span} ${span(spanMs)}${longSpan ? t.gap : ""} · ${t.uid} ${end.uid ?? ""}</p></div>`
+  // The title sits on the paper above the live scene (left-aligned title, range
+  // meta on the right) instead of riding the artwork's top edge, so none of the
+  // rotating chapter scenes has a badge covering its characters. Keeping the
+  // masthead outside .hero also lets later section shots hide it cleanly.
+  const masthead =
+    `<div class="masthead"><div class="htitle"><div class="eyebrow">${t.eyebrow}</div>` +
+    `<div class="head"><h1>${t.head}</h1><div class="orn"><i></i><b></b><i></i></div></div></div>` +
+    `${topmeta}</div>`
+  // The hero shows the chapter's live scene as a looped clip over its still
+  // poster (the inline background is what static screenshots and reduced
+  // motion show); both are filled in by the backend like the other art.
   const heroBlock =
-    `<div class="hero"><div class="hframe"></div><div class="eyebrow">${t.eyebrow}</div>` +
-    `<div class="head"><h1>${t.head}</h1><div class="orn"><i></i><b></b><i></i></div></div>` +
+    `<div class="hero" style="background-image:url('{{HEROPOSTER:${hero}}}')">` +
+    `<video class="hscene" autoplay loop muted playsinline preload="auto" src="{{HEROVID:${hero}}}"></video>` +
+    `<div class="hframe"></div>` +
     `<div class="stats">${plaque("on", "all", t.all, changed.length)}` +
     `${plaque("up", "up", t.up, changed.filter(row => row.delta > 0).length)}` +
     `${plaque("down", "down", t.down, changed.filter(row => row.delta < 0).length)}` +
@@ -371,8 +412,8 @@ export function buildReport(input: ReportInput) {
   const html =
     `<!DOCTYPE html><html lang="zh-CN"><head><meta charset="utf-8">` +
     `<meta name="viewport" content="width=device-width,initial-scale=1">` +
-    `<title>${t.title(date)}</title><style>${style}</style>${REPORT_CARD_STYLE}</head><body>` +
-    `<div class="wrap">${topmeta}${heroBlock}${dash}<div class="cwrap">${sections.join("")}</div>${foot}</div>` +
+    `<title>${t.title(date)}</title><!--\n${SPINE_LICENSE}\n--><style>${style}</style>${REPORT_CARD_STYLE}</head><body>` +
+    `<div class="wrap">${masthead}${heroBlock}${dash}<div class="cwrap">${sections.join("")}</div>${foot}</div>` +
     `<div id="top" title="${t.backToTop}">&#9650;</div>` +
     `${overlays}<script>var RPT_DATA="${data64}";</script>` +
     `<script>${REPORT_SCRIPT}</script></body></html>`
