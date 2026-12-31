@@ -46,11 +46,9 @@ const LARGE_DIR_ALLOWLIST: &[&str] = &[
     "apps/desktop/src-tauri/report-assets/",
     "apps/desktop/src-tauri/gallery-assets/",
 ];
-/// Our own logo sources, the app icons generated from them, the README
-/// screenshots and the QQ group's QR code: the only places for images, and
-/// for binary files at all.
+/// Our own logo sources, the app icons generated from them and the README
+/// screenshots: the only places for images, and for binary files at all.
 const ASSET_DIRS: &[&str] = &[
-    "assets/community/",
     "assets/logo/",
     "assets/screenshots/",
     "apps/desktop/src-tauri/icons/",

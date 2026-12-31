@@ -296,6 +296,20 @@ fn fill(
         "ADV" => picture("dh-ico", asset("ev/冒险之证"), "", ""),
         // The backpack emblem before the 变化之最 heading.
         "BAG" => picture("dh-ico", asset("ev/背包"), "", ""),
+        // The adventure rank star before the rank label beside the growth heading.
+        "ARICON" => picture("ev-ar-ico", asset("ev/冒险等阶"), "", ""),
+        // The Blessing of the Welkin Moon emblem beside its claim count;
+        // Columbina's card once 真实之月 is done and she is owned.
+        "WKICON" => {
+            let art = if key == "columbina" {
+                "ev/空月祝福-哥伦比娅"
+            } else {
+                "ev/空月祝福"
+            };
+            picture("ev-wk-ico", asset(art), "", "")
+        }
+        // The three Battle Pass tier emblems beside its level.
+        "BPICON" => picture("ev-bp-ico", asset(&format!("bp/{key}")), alt, alt),
         "CHEF" => match chef_art(key) {
             Some((class, bytes)) => picture(class, Some(bytes), alt, title),
             None => String::new(),
@@ -321,8 +335,12 @@ fn fill(
 /// The icon of a 养成与活动 category, named by its label; the hidden slot
 /// that keeps the rows without one lined up when the exe has none.
 fn event_icon(label: &str) -> String {
-    match asset(&format!("ev/{label}")) {
-        Some(bytes) => format!("<img class=\"ev-i\" src=\"{}\" alt=\"\">", data_uri(bytes)),
+    let art = asset(&format!("evw/{label}")).or_else(|| asset(&format!("ev/{label}")));
+    match art {
+        Some(bytes) => format!(
+            "<img class=\"ev-i\" data-ev=\"{label}\" src=\"{}\" alt=\"\">",
+            data_uri(bytes)
+        ),
         None => "<i class=\"ev-i none\"></i>".to_owned(),
     }
 }
@@ -496,6 +514,19 @@ mod tests {
             "ev/角色",
             "ev/成就",
             "ev/任务",
+            "evw/角色",
+            "evw/好感",
+            "evw/武器",
+            "evw/圣遗物",
+            "evw/深渊",
+            "evw/剧诗",
+            "evw/幽境",
+            "evw/探索",
+            "evw/成就",
+            "evw/任务",
+            "ev/冒险等阶",
+            "ev/空月祝福",
+            "ev/空月祝福-哥伦比娅",
         ] {
             assert!(asset(key).is_some(), "{key} is missing");
         }
@@ -520,10 +551,12 @@ mod tests {
             "<div class=\"card{{CHEFCLASS:__no_such_chef__}}\">{{CHEF:__no_such_chef__|无|无 的特色料理}}</div>",
             "<span class=\"cico\">{{ICON:__no_such_item__|UI_ItemIcon_000000}}</span>",
             "<div class=\"ev-r\">{{EVI:__no_such_kind__}}<span class=\"ev-k\">角色</span></div>",
+            "<div class=\"ev-r\">{{EVI:角色}}<span class=\"ev-k\">角色</span></div>",
             "<div class=\"ev-v\">{{EVSIG:mondstadt|蒙德}}{{EVSIG:__no_such_region__|无}}</div>",
             "<div class=\"ev-v\">{{EVOFF:silong|祀珑典仪}}{{EVOFF:__no_such_offering__|无}}</div>",
             "<div class=\"dh\"><b class=\"ev-h\">{{ADV}}养成与活动</b></div>",
             "<div class=\"dh\"><b class=\"ev-h\">{{BAG}}变化之最</b></div>",
+            "{{ARICON}}{{WKICON}}{{WKICON:columbina}}{{BPICON:free|大地纪行}}{{BPICON:paid|珍珠纪行}}{{BPICON:extra|珍珠之歌}}",
             "{{HEROPOSTER:1}}--vid:{{HEROVID:1}}--poster:{{HEROPOSTER:__no_such__}}",
         );
         let cache = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
@@ -545,6 +578,8 @@ mod tests {
         assert!(text.contains("<span class=\"cico\"></span>"));
         // A category with no icon keeps the slot its label lines up in.
         assert!(text.contains("<div class=\"ev-r\"><i class=\"ev-i none\"></i>"));
+        // A category with an icon tags it by label so the theme can grade the two tones.
+        assert!(text.contains("<img class=\"ev-i\" data-ev=\"角色\" src=\"data:image/png;base64,"));
         // A reputation line's emblem becomes a picture; a region without one leaves nothing.
         assert!(
             text.contains("<div class=\"ev-v\"><img class=\"ev-sig\" src=\"data:image/png;base64,")
@@ -558,6 +593,12 @@ mod tests {
             text.contains("<b class=\"ev-h\"><img class=\"dh-ico\" src=\"data:image/png;base64,")
         );
         assert!(text.contains("alt=\"\" title=\"\">变化之最</b></div>"));
+        assert!(text.contains("<img class=\"ev-ar-ico\" src=\"data:image/png;base64,"));
+        assert!(text.contains("<img class=\"ev-wk-ico\" src=\"data:image/png;base64,"));
+        // Both the default and Columbina's Welkin Moon emblem come out as pictures.
+        assert_eq!(text.matches("<img class=\"ev-wk-ico\"").count(), 2);
+        assert!(text.contains("<img class=\"ev-bp-ico\" src=\"data:image/png;base64,"));
+        assert!(text.contains("alt=\"珍珠之歌\" title=\"珍珠之歌\""));
         assert!(text.contains("alt=\"\" title=\"\">养成与活动</b></div>"));
         // The header's live clip is MP4 and its poster is WebP.
         assert!(text.contains("data:image/webp;base64,"));

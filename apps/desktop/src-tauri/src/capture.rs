@@ -21,6 +21,7 @@ mod anecdotes;
     reason = "the raw socket capture calls WinSock and IP Helper, the Npcap one wpcap.dll"
 )]
 mod backend;
+mod battle_pass;
 mod carry;
 mod causes;
 mod collections;

@@ -2,6 +2,7 @@
 // Copyright (c) 2026 Capybara_sea
 
 import { afterEach, beforeEach, expect, it, vi } from "vitest"
+import { bettergiLaunch } from "@/lib/backend/bettergi"
 import {
   configureGame,
   type LauncherStatus,
@@ -19,6 +20,10 @@ vi.mock("@/lib/backend/launcher", async original => ({
   launchGame: vi.fn(),
   resetCorruptLauncher: vi.fn(),
   setStarward: vi.fn(),
+}))
+
+vi.mock("@/lib/backend/bettergi", () => ({
+  bettergiLaunch: vi.fn().mockResolvedValue(undefined),
 }))
 
 const status: LauncherStatus = {
@@ -89,6 +94,25 @@ it("stores a single Starward choice and prevents unavailable or concurrent edits
   })
   await get().toggleStarward(true)
   expect(setStarward).toHaveBeenCalledTimes(2)
+})
+
+it("launches BetterGI together with the game only when the option is on", async () => {
+  await get().launch("cn")
+  expect(bettergiLaunch).not.toHaveBeenCalled()
+  vi.mocked(launcherStatus).mockResolvedValue({ ...status, running: true })
+  await get().refresh()
+  vi.mocked(launcherStatus).mockResolvedValue({ ...status, running: false })
+  await get().refresh()
+  get().setLaunchBetterGi(true)
+  await get().launch("cn")
+  expect(bettergiLaunch).toHaveBeenCalledExactlyOnceWith("start", null, [])
+  vi.mocked(launcherStatus).mockResolvedValue({ ...status, running: true })
+  await get().refresh()
+  vi.mocked(launcherStatus).mockResolvedValue({ ...status, running: false })
+  await get().refresh()
+  get().setLaunchBetterGi(false)
+  await get().launch("cn")
+  expect(bettergiLaunch).toHaveBeenCalledExactlyOnceWith("start", null, [])
 })
 
 it("keeps the game running and the clock intact when Starward dispatch fails", async () => {

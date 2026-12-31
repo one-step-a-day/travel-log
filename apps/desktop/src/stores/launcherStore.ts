@@ -5,6 +5,7 @@ import { create } from "zustand"
 import { launchButtonState } from "@/domain/gameClient"
 import { text } from "@/i18n"
 import { toBackendError } from "@/lib/backend"
+import { bettergiLaunch } from "@/lib/backend/bettergi"
 import {
   type Action,
   type Client,
@@ -16,8 +17,10 @@ import {
   resetCorruptLauncher,
   setStarward,
 } from "@/lib/backend/launcher"
+import { readStored, writeStored } from "@/lib/storage"
 
 const t = text.launcher
+const LAUNCH_BETTERGI_KEY = "moongazer:launcher:betterGi"
 
 function reason(e: unknown, client: Client) {
   const error = toBackendError(e)
@@ -45,7 +48,10 @@ type LauncherState = {
   repair: Client | null
   error: string | null
   starwardWarning: boolean
+  bettergiWarning: boolean
+  launchBetterGi: boolean
   toggleStarward: (enabled: boolean) => Promise<void>
+  setLaunchBetterGi: (enabled: boolean) => void
   refresh: () => Promise<void>
   resetCorrupt: () => Promise<void>
   configure: (client: Client, action: Action) => Promise<boolean>
@@ -75,6 +81,12 @@ export const useLauncherStore = create<LauncherState>((set, get) => ({
   repair: null,
   error: null,
   starwardWarning: false,
+  bettergiWarning: false,
+  launchBetterGi: readStored(LAUNCH_BETTERGI_KEY) === "on",
+  setLaunchBetterGi(enabled) {
+    writeStored(LAUNCH_BETTERGI_KEY, enabled ? "on" : "off")
+    set({ launchBetterGi: enabled })
+  },
   async toggleStarward(enabled) {
     const { status, editing, launching, loadError } = get()
     if (editing || launching || loadError || !status?.starwardAvailable) return
@@ -138,6 +150,9 @@ export const useLauncherStore = create<LauncherState>((set, get) => ({
     try {
       const outcome = await launchGame(client)
       if (outcome === "starwardFailed") set({ starwardWarning: true })
+      if (get().launchBetterGi) {
+        bettergiLaunch("start", null, []).catch(() => set({ bettergiWarning: true }))
+      }
       // A quick exit or a failed start must not leave the button busy forever.
       if (attempt === id) {
         timeout = setTimeout(async () => {

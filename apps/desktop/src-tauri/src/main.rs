@@ -9,6 +9,8 @@
 compile_error!("Moongazer's Unix support is Linux-only; macOS is not supported yet");
 
 mod background;
+mod bettergi;
+mod bettergi_embed;
 mod capture;
 mod data_location;
 #[cfg(windows)]
@@ -30,6 +32,7 @@ mod public_data;
 mod reminders;
 mod report;
 mod retention;
+mod schedule;
 mod sections;
 mod shell;
 mod snapshot_bundle;
@@ -148,7 +151,11 @@ fn main() {
         // First, so that a second start hands over to the running app before
         // any other plugin sets up.
         .plugin(tauri_plugin_single_instance::init(|app, args, _| {
-            if !startup::launched(&args) {
+            if schedule::shutdown_launched(&args) {
+                schedule::run_shutdown(app);
+            } else if schedule::launched(&args) {
+                schedule::run_daily(app);
+            } else if !startup::launched(&args) {
                 background::show_main(app);
             }
         }))
@@ -218,6 +225,11 @@ fn main() {
                 owner,
                 !in_tray,
             ));
+            if schedule::shutdown_launched(std::env::args_os()) {
+                schedule::run_shutdown(app.handle());
+            } else if schedule::launched(std::env::args_os()) {
+                schedule::run_daily(app.handle());
+            }
             tracing::info!(
                 version = %app.package_info().version,
                 portable = is_portable,
@@ -274,11 +286,23 @@ fn main() {
             snapshots::open_data_dir,
             snapshots::open_log_dir,
             snapshots::open_homepage,
-            snapshots::open_group_chat,
-            snapshots::open_channel,
             snapshots::open_guide_search,
             snapshots::open_spincrystal_map,
             snapshots::open_site_link,
+            snapshots::open_site_view,
+            snapshots::set_site_view_bounds,
+            snapshots::reload_site_view,
+            snapshots::close_site_view,
+            snapshots::set_sidebar_popup,
+            bettergi::bettergi_status,
+            bettergi::bettergi_choose,
+            bettergi::bettergi_launch,
+            schedule::bettergi_schedule_get,
+            schedule::bettergi_schedule_save,
+            bettergi_embed::bettergi_embed_open,
+            bettergi_embed::bettergi_embed_bounds,
+            bettergi_embed::bettergi_embed_detach,
+            bettergi_embed::bettergi_embed_alive,
             gallery::gallery_state,
             gallery::gallery_connect,
             gallery::gallery_save_original,

@@ -1,7 +1,6 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Capybara_sea
 
-import { toast } from "@heroui/react"
 import iconUrl from "@logo/icon.png?url"
 import { Activity, type ReactNode, useEffect, useLayoutEffect, useRef, useState } from "react"
 import navAboutIcon from "@/assets/brand/nav/nav_about.png?url"
@@ -28,13 +27,16 @@ import siteStoryIcon from "@/assets/brand/sites/story.png?url"
 import siteWikiIcon from "@/assets/brand/sites/wiki.png?url"
 import { RollReset } from "@/components/RollingNumber"
 import { Tag } from "@/components/Tag"
+import { BetterGiLaunchToggle } from "@/features/launcher/BetterGiLaunchToggle"
 import { GameLaunchButton } from "@/features/launcher/GameLaunchButton"
 import { MessageCenter } from "@/features/messages/MessageCenter"
 import { IconDownloadStrip } from "@/features/settings/IconDownloadStrip"
+import { BetterGiPage } from "@/features/sites/BetterGiPage"
+import { SitePage } from "@/features/sites/SitePage"
 import { SyncShade } from "@/features/sync/SyncCard"
 import { StaleDot } from "@/features/wishes/StaleWishes"
 import { text } from "@/i18n"
-import { openSiteLink, type SiteLink, setWindowTitle, toBackendError } from "@/lib/backend"
+import { type SiteLink, setWindowTitle } from "@/lib/backend"
 import { cn } from "@/lib/cn"
 import { motionAllowed } from "@/lib/motion"
 import { WINDOWS } from "@/lib/platform"
@@ -93,8 +95,15 @@ function pageIndex(page: PageKey) {
  * their memory. A hidden page is frozen: its effects stop, so neither new data
  * nor its clocks redraw it, and it catches up when shown again.
  */
+type Overlay = { kind: "site"; site: SiteLink } | { kind: "bettergi" }
+
 export function AppShell({ pages }: Props) {
   const page = usePage()
+  const [overlayState, setOverlayState] = useState<(Overlay & { page: PageKey }) | null>(null)
+  const overlay = overlayState && overlayState.page === page ? overlayState : null
+  if (overlayState && overlayState.page !== page) setOverlayState(null)
+  const setOverlay = (next: Overlay | null) =>
+    setOverlayState(next === null ? null : { ...next, page })
   const index = pageIndex(page)
   // Mounted during render, not in an effect, so a first visit shows in the
   // same frame as the switch.
@@ -138,12 +147,13 @@ export function AppShell({ pages }: Props) {
             data-menu-scroll=""
             className="min-h-0 flex-1 overflow-y-auto [scrollbar-gutter:stable]"
           >
-            <SideMenu page={page} />
+            <SideMenu page={page} overlay={overlay} onOverlay={setOverlay} />
           </div>
           <div className="min-h-1.5 flex-none" />
           <div className="flex-none">
             <SidePanel />
             {WINDOWS && <GameLaunchButton />}
+            {WINDOWS && <BetterGiLaunchToggle />}
           </div>
         </nav>
         {/* Each page scrolls on its own and main clips, so a page sliding in
@@ -161,21 +171,41 @@ export function AppShell({ pages }: Props) {
                   key={p.key}
                   data-page={p.key}
                   data-leaving={p.key === leaving || undefined}
-                  hidden={p.key !== page && p.key !== leaving}
-                  inert={p.key === leaving}
+                  hidden={overlay !== null || (p.key !== page && p.key !== leaving)}
+                  inert={overlay !== null || p.key === leaving}
                   className={cn(
                     "h-full min-h-0 overflow-auto [scrollbar-gutter:stable]",
                     p.key === leaving ? "absolute inset-0" : "relative",
                     p.key === front ? "z-2" : "z-1",
                   )}
                 >
-                  <Activity mode={p.key === page || p.key === leaving ? "visible" : "hidden"}>
+                  <Activity
+                    mode={
+                      overlay === null && (p.key === page || p.key === leaving)
+                        ? "visible"
+                        : "hidden"
+                    }
+                  >
                     {pages[p.key]}
                   </Activity>
                 </section>
               ) : null,
             )}
           </RollReset>
+          {overlay?.kind === "site" && (
+            <section className="relative z-3 h-full min-h-0">
+              <SitePage
+                site={overlay.site}
+                label={SITE_ITEMS.find(item => item.key === overlay.site)?.label ?? overlay.site}
+                onClose={() => setOverlay(null)}
+              />
+            </section>
+          )}
+          {overlay?.kind === "bettergi" && (
+            <section className="relative z-3 h-full min-h-0 overflow-hidden">
+              <BetterGiPage />
+            </section>
+          )}
           <SyncShade />
         </main>
       </div>
@@ -184,18 +214,31 @@ export function AppShell({ pages }: Props) {
 }
 
 /** The menu items, with one highlight that slides to the current page. */
-function SideMenu({ page }: { page: PageKey }) {
-  const items = useRef(new Map<PageKey, HTMLButtonElement>())
+function SideMenu({
+  page,
+  overlay,
+  onOverlay,
+}: {
+  page: PageKey
+  overlay: Overlay | null
+  onOverlay: (overlay: Overlay | null) => void
+}) {
+  const items = useRef(new Map<string, HTMLButtonElement>())
   // Measured, since group labels and dividers make the rows uneven. Before
   // paint, so the highlight never shows at the old place. Offsets are from
   // this menu's own box.
   const [highlight, setHighlight] = useState<{ top: number; height: number } | null>(null)
+  const target = overlay
+    ? overlay.kind === "site"
+      ? `site:${overlay.site}`
+      : "site:bettergi"
+    : page
   useLayoutEffect(() => {
-    const item = items.current.get(page)
+    const item = items.current.get(target)
     if (!item) return
     const measure = () => setHighlight({ top: item.offsetTop, height: item.offsetHeight })
     measure()
-    // The menu scrolls in a short window: keep the current page's row in view
+    // The menu scrolls in a short window: keep the current row in view
     // without scrolling anything else.
     const box = item.closest<HTMLElement>("[data-menu-scroll]")
     if (box) {
@@ -207,7 +250,7 @@ function SideMenu({ page }: { page: PageKey }) {
     const observer = new ResizeObserver(measure)
     observer.observe(item)
     return () => observer.disconnect()
-  }, [page])
+  }, [target])
 
   return (
     <div className="relative flex flex-col gap-0.5">
@@ -219,11 +262,20 @@ function SideMenu({ page }: { page: PageKey }) {
         />
       )}
       {PAGES.map((p, i) => {
-        const active = p.key === page
+        const active = overlay === null && p.key === page
         const brandIcon = NAV_BRAND_ICONS[p.key]
         return (
           <div key={p.key} className="contents">
-            {p.key === "settings" && <SiteMenuLinks />}
+            {p.key === "settings" && (
+              <SiteMenuLinks
+                overlay={overlay}
+                onOverlay={onOverlay}
+                register={(key, element) => {
+                  if (element) items.current.set(key, element)
+                  else items.current.delete(key)
+                }}
+              />
+            )}
             {p.group && p.group !== PAGES[i - 1]?.group && (
               <span className="px-3 pt-1.5 pb-0 text-[12px] text-muted leading-4 tracking-[0.08em]">
                 {p.group}
@@ -236,7 +288,10 @@ function SideMenu({ page }: { page: PageKey }) {
                 else items.current.delete(p.key)
               }}
               type="button"
-              onClick={() => navigate(p.key)}
+              onClick={() => {
+                onOverlay(null)
+                navigate(p.key)
+              }}
               aria-current={active ? "page" : undefined}
               className={cn(
                 "relative flex h-7 cursor-pointer items-center gap-2 whitespace-nowrap rounded-[6px] px-3 text-left text-sm transition-colors motion-reduce:transition-none [@media(min-height:900px)]:h-8 [@media(min-height:1000px)]:h-9",
@@ -265,22 +320,24 @@ function SideMenu({ page }: { page: PageKey }) {
   )
 }
 
-function openSite(site: SiteLink) {
-  openSiteLink(site).catch((error: unknown) => {
-    toast(text.about.openHomepageFailed, {
-      description: toBackendError(error).message,
-      variant: "danger",
-      timeout: 0,
-    })
-  })
-}
-
-/** Third-party map and reference sites, opened in the system browser. */
-function SiteMenuLinks() {
+/** Map and reference sites; BetterGI opens its own in-app page. */
+function SiteMenuLinks({
+  overlay,
+  onOverlay,
+  register,
+}: {
+  overlay: Overlay | null
+  onOverlay: (overlay: Overlay | null) => void
+  register: (key: string, element: HTMLButtonElement | null) => void
+}) {
   return (
     <>
       {SITE_ITEMS.map((s, j) => {
         const icon = SITE_ICONS[s.key]
+        const active =
+          s.key === "bettergi"
+            ? overlay?.kind === "bettergi"
+            : overlay?.kind === "site" && overlay.site === s.key
         return (
           <div key={s.key} className="contents">
             {s.group !== SITE_ITEMS[j - 1]?.group && (
@@ -289,10 +346,21 @@ function SiteMenuLinks() {
               </span>
             )}
             <button
+              ref={element => register(`site:${s.key}`, element)}
               type="button"
-              onClick={() => openSite(s.key)}
-              title={text.nav.opensInBrowser}
-              className="relative flex h-7 cursor-pointer items-center gap-2 whitespace-nowrap rounded-[6px] px-3 text-left text-sm text-muted transition-colors hover:bg-default/60 hover:text-foreground motion-reduce:transition-none [@media(min-height:900px)]:h-8 [@media(min-height:1000px)]:h-9"
+              onClick={() =>
+                onOverlay(
+                  s.key === "bettergi" ? { kind: "bettergi" } : { kind: "site", site: s.key },
+                )
+              }
+              title={text.nav.opensInApp}
+              aria-current={active ? "page" : undefined}
+              className={cn(
+                "relative flex h-7 cursor-pointer items-center gap-2 whitespace-nowrap rounded-[6px] px-3 text-left text-sm transition-colors motion-reduce:transition-none [@media(min-height:900px)]:h-8 [@media(min-height:1000px)]:h-9",
+                active
+                  ? "font-normal text-foreground"
+                  : "text-muted hover:bg-default/60 hover:text-foreground",
+              )}
             >
               <img
                 src={icon}

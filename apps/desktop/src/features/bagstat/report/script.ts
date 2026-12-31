@@ -27,11 +27,12 @@ export const REPORT_SCRIPT = `
   }
   btns.forEach(function(b){
     b.addEventListener('click',function(){
-      btns.forEach(function(x){x.classList.remove('on')});
-      b.classList.add('on');
+      btns.forEach(function(x){x.classList.remove('on');x.setAttribute('aria-pressed','false')});
+      b.classList.add('on');b.setAttribute('aria-pressed','true');
       var f=b.getAttribute('data-f');
       cards.forEach(function(c){
-        c.classList.toggle('hide', f!=='all' && c.getAttribute('data-f')!==f);
+        var match=f==='all'||(f==='full'?c.getAttribute('data-b')==='1':c.getAttribute('data-f')===f);
+        c.classList.toggle('hide', !match);
       });
       refresh();
     });

@@ -18,6 +18,7 @@ export function LauncherEvents() {
   const repair = useLauncherStore(s => s.repair)
   const error = useLauncherStore(s => s.error)
   const starwardWarning = useLauncherStore(s => s.starwardWarning)
+  const bettergiWarning = useLauncherStore(s => s.bettergiWarning)
   const welcome = useWelcomeStore(s => s.open)
   const autoStart = useCaptureStore(s => s.askAutoStart)
   const ready = useSnapshotStore(s => s.snapshots !== null || !!s.loadError)
@@ -53,6 +54,13 @@ export function LauncherEvents() {
       useLauncherStore.setState({ starwardWarning: false })
     }
   }, [starwardWarning])
+
+  useEffect(() => {
+    if (bettergiWarning) {
+      toast(t.bettergiFailed, { variant: "warning" })
+      useLauncherStore.setState({ bettergiWarning: false })
+    }
+  }, [bettergiWarning])
 
   const detected = status && CLIENTS.find(client => status[client].candidate)
   useEffect(() => {

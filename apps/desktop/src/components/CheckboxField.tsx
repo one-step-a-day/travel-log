@@ -6,6 +6,8 @@ import { cn } from "@/lib/cn"
 type Props = {
   checked: boolean
   label: string
+  /** A number shown after the label, for ordered choices. */
+  order?: number
   onChange: (checked: boolean) => void
   /** A box that is always checked and cannot be cleared. */
   disabled?: boolean
@@ -23,6 +25,7 @@ type Props = {
 export function CheckboxField({
   checked,
   label,
+  order,
   onChange,
   disabled = false,
   size = "md",
@@ -51,6 +54,11 @@ export function CheckboxField({
       />
       <TickBox checked={checked} />
       {label}
+      {order !== undefined && (
+        <span className="inline-flex h-4 min-w-4 flex-none items-center justify-center rounded-full bg-accent px-1 font-semibold text-[10px] text-accent-foreground leading-none tabular-nums">
+          {order}
+        </span>
+      )}
     </label>
   )
 }

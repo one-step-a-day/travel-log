@@ -56,7 +56,7 @@ import {
 } from "./fontUsage"
 import { loadLastHero, nextHero, saveLastHero } from "./heroRotation"
 import { buildReport } from "./report/build"
-import { eventsBlock } from "./report/events"
+import { eventsBlock, hasExplorationPoints, withExplorationFrom } from "./report/events"
 import { buildBook } from "./report/xlsx"
 import { daysOf, expiredIds, idsBetween, KEEP_DAYS } from "./retention"
 import { SnapshotTransfer, type TransferNotice } from "./SnapshotTransfer"
@@ -289,11 +289,33 @@ export function BagStatPage() {
         keptIds.length > 0 && changedKeys.length > 0
           ? getMaterialHistory(keptIds, changedKeys).catch(() => [])
           : Promise.resolve([])
-      const [startRaw, endRaw, rawCounts] = await Promise.all([
+      const [startRaw0, endRaw0, rawCounts] = await Promise.all([
         getSnapshotExport(start.id),
         getSnapshotExport(end.id),
         historyPromise,
       ])
+      // A capture can end without its exploration points; borrow them from
+      // the nearest complete snapshot of the same account.
+      const repairExplore = async (raw: unknown, snap: Snapshot) => {
+        if (hasExplorationPoints(raw)) return raw
+        const nearest = readable
+          .filter(s => s.id !== snap.id)
+          .sort((a, b) => Math.abs(a.takenAt - snap.takenAt) - Math.abs(b.takenAt - snap.takenAt))
+          .slice(0, 4)
+        for (const candidate of nearest) {
+          try {
+            const other = await getSnapshotExport(candidate.id)
+            if (hasExplorationPoints(other)) return withExplorationFrom(raw, other)
+          } catch {
+            // A deleted snapshot simply means trying the next nearest one.
+          }
+        }
+        return raw
+      }
+      const [startRaw, endRaw] =
+        hasExplorationPoints(startRaw0) && hasExplorationPoints(endRaw0)
+          ? [startRaw0, endRaw0]
+          : await Promise.all([repairExplore(startRaw0, start), repairExplore(endRaw0, end)])
       const countsRows = [...rawCounts].sort((a, b) => a.takenAt - b.takenAt || a.id - b.id)
       const points: Record<string, [number, number][]> = {}
       changedKeys.forEach((key, index) => {

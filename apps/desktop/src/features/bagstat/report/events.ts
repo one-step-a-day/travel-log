@@ -18,6 +18,13 @@ import { STYGIAN_SEASONS } from "@/domain/overviewData"
 import { QUEST_KINDS, QUESTS, type QuestInfo, type QuestKind } from "@/domain/quests"
 import { rollHistory } from "@/domain/rolls"
 import { text } from "@/i18n"
+import {
+  type BattlePassSnapshot,
+  type BattlePassTier,
+  battlePassName,
+  battlePassTier,
+  parseBattlePass,
+} from "./battlePass"
 import { monthDay } from "./format"
 
 type Character = {
@@ -588,6 +595,25 @@ function stygianLines(start: Json | undefined, end: Json | undefined): string[] 
   return [parts.join(" · ")]
 }
 
+/** Whether an export carries exploration points; a partial capture can leave them out. */
+export function hasExplorationPoints(raw: unknown): boolean {
+  const explore = record(record(record(raw)?.gi_exploration)?.explore)
+  return explore !== undefined && Object.keys(explore).length > 0
+}
+
+/**
+ * Fills an export's missing exploration points from another export, keeping
+ * all of its own fields, so a partial snapshot does not hide area changes.
+ */
+export function withExplorationFrom(raw: unknown, fallback: unknown): unknown {
+  if (hasExplorationPoints(raw) || !hasExplorationPoints(fallback)) return raw
+  const base = record(raw)
+  const fallbackEx = record(record(fallback)?.gi_exploration)
+  if (!base || !fallbackEx) return raw
+  const ownEx = record(base.gi_exploration) ?? {}
+  return { ...base, gi_exploration: { ...fallbackEx, ...ownEx, explore: fallbackEx.explore } }
+}
+
 /** The exploration points the export reports, by area id. */
 function explorePoints(raw: Json | undefined): Map<number, number> {
   const points = new Map<number, number>()
@@ -900,6 +926,92 @@ const escaped = (value: string) =>
 /** How many tags of one row show before the rest fold behind one button. */
 const FOLD_AFTER = 6
 
+function welkinDays(raw: Json | undefined): number | undefined {
+  return num(record(record(raw?.gi_tasks)?.welkin)?.days)
+}
+
+/** The quests of 空月之歌 第八幕「真实之月」, whose completion swaps the Welkin Moon emblem. */
+const REAL_MOON_QUESTS =
+  QUESTS.find(quest => quest.series === "空月之歌" && quest.title === "真实之月")?.quests ?? []
+
+/** Whether the snapshot is on Columbina's Welkin Moon card: 真实之月 done and Columbina owned. */
+function welkinColumbina(raw: Json | undefined): boolean {
+  if (!raw || REAL_MOON_QUESTS.length === 0) return false
+  const owned = record(raw.gi_characters)
+  if (!owned || owned.Columbina === undefined) return false
+  const collections = record(raw.gi_collections)
+  const finished = new Set(list(record(collections?.quests)?.finished) ?? [])
+  return REAL_MOON_QUESTS.every(id => finished.has(id))
+}
+
+/** Days claimed between the two snapshots: days lost, adding back 30-day renewals. */
+function welkinClaims(start: Json | undefined, end: Json | undefined): number | undefined {
+  const then = welkinDays(start)
+  const now = welkinDays(end)
+  if (then === undefined || now === undefined) return undefined
+  const renewed = now > then ? Math.ceil((now - then) / 30) : 0
+  return Math.max(0, then - now + renewed * 30)
+}
+
+/** How many Blessing of the Welkin Moon rewards were claimed in the span. */
+function welkinTag(start: Json | undefined, end: Json | undefined): string {
+  const e = text.bagstat.report.events
+  const claims = welkinClaims(start, end)
+  if (claims === undefined) {
+    return `<span class="ev-meta ev-wk off">${escaped(e.welkinMissing)}</span>`
+  }
+  const icon = welkinColumbina(end) ? "{{WKICON:columbina}}" : "{{WKICON}}"
+  return `<span class="ev-meta ev-wk${claims > 0 ? " chg" : ""}">${icon}${escaped(e.welkinClaims(String(claims)))}</span>`
+}
+
+function tierIcon(tier: BattlePassTier): string {
+  const e = text.bagstat.report.events
+  return `{{BPICON:${tier}|${escaped(e.battlePassTiers[tier])}}}`
+}
+
+/** One side of a Battle Pass comparison: tier emblem, season name and level. */
+function battlePassSide(pass: BattlePassSnapshot): string {
+  return (
+    `${tierIcon(battlePassTier(pass))}` +
+    `<span>${escaped(battlePassName(pass.scheduleId))} Lv.${pass.level}</span>`
+  )
+}
+
+/** The Battle Pass level and tier at each end; seasons are never mixed. */
+function battlePassTag(start: Json | undefined, end: Json | undefined): string {
+  const e = text.bagstat.report.events
+  const then = parseBattlePass(start?.mg_battle_pass)
+  const now = parseBattlePass(end?.mg_battle_pass)
+  if (!then && !now) {
+    return `<span class="ev-meta ev-bp off">${escaped(e.battlePassMissing)}</span>`
+  }
+  if (then && now && then.scheduleId === now.scheduleId) {
+    const tierThen = battlePassTier(then)
+    const tierNow = battlePassTier(now)
+    const tierChanged = tierThen !== tierNow
+    const levelChanged = then.level !== now.level
+    const icons = tierChanged
+      ? `${tierIcon(tierThen)}<span class="ev-bp-arrow">→</span>${tierIcon(tierNow)}`
+      : tierIcon(tierNow)
+    const level = levelChanged
+      ? e.battlePassLevel(String(then.level), String(now.level))
+      : e.battlePassLevelNow(String(now.level))
+    return (
+      `<span class="ev-meta ev-bp${tierChanged || levelChanged ? " chg" : ""}">` +
+      `${icons}<span>${escaped(battlePassName(now.scheduleId))} ${escaped(level)}</span></span>`
+    )
+  }
+  if (then && now) {
+    return (
+      `<span class="ev-meta ev-bp chg">${battlePassSide(then)}` +
+      `<span class="ev-bp-arrow">→</span>${battlePassSide(now)}</span>`
+    )
+  }
+  const only = now ?? then
+  if (!only) return ""
+  return `<span class="ev-meta ev-bp">${battlePassSide(only)}</span>`
+}
+
 /** The account's Adventure Rank beside the growth heading; a change reads like the rows below. */
 function adventureRankTag(start: Json | undefined, end: Json | undefined): string {
   const e = text.bagstat.report.events
@@ -908,7 +1020,7 @@ function adventureRankTag(start: Json | undefined, end: Json | undefined): strin
   if (now === undefined) return ""
   const moved = then !== undefined && then !== now
   const label = moved ? e.adventureRankUp(shown(then), shown(now)) : e.adventureRank(shown(now))
-  return `<span class="ev-ar${moved ? " chg" : ""}">${escaped(label)}</span>`
+  return `<span class="ev-ar${moved ? " chg" : ""}">{{ARICON}}${escaped(label)}</span>`
 }
 
 /**
@@ -1005,5 +1117,5 @@ export function eventsBlock(
   } else if (idle.length > 0) {
     rows.push(`<div class="ev-r off"><span class="ev-v">${e.idle(idle.join(" · "))}</span></div>`)
   }
-  return `<div class="dcol"><div class="dh"><b class="ev-h">{{ADV}}${t.growth}</b>${adventureRankTag(start, end)}</div><div class="evts">${rows.join("")}</div></div>`
+  return `<div class="dcol"><div class="dh"><b class="ev-h">{{ADV}}${t.growth}</b>${adventureRankTag(start, end)}${welkinTag(start, end)}${battlePassTag(start, end)}</div><div class="evts">${rows.join("")}</div></div>`
 }

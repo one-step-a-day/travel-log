@@ -27,6 +27,7 @@ use teyvatme_protocol::{
 use tokio::sync::mpsc;
 
 use super::anecdotes::Book;
+use super::battle_pass;
 use super::causes::{self, Cause, Causes};
 use super::collections::Collections;
 use super::formulas::Formulas;
@@ -75,6 +76,10 @@ struct Export<'a> {
     /// The bag's furnishings, count by furnishing id.
     #[serde(rename = "mg_furnishings", skip_serializing_if = "Option::is_none")]
     furnishings: Option<BTreeMap<u32, u32>>,
+    /// The current Battle Pass schedule and level, when a Battle Pass message
+    /// was captured this login.
+    #[serde(rename = "mg_battle_pass", skip_serializing_if = "Option::is_none")]
+    battle_pass: Option<&'a battle_pass::BattlePass>,
 }
 
 pub struct Decoder {
@@ -104,6 +109,7 @@ pub struct Decoder {
     /// The login's crafting formulas, likewise.
     formulas: Formulas,
     furnishings: Furnishings,
+    battle_pass: battle_pass::BattlePassWatch,
     /// How the game says a slot was left empty.
     takeoffs: TakeOffs,
     locks: Locks,
@@ -277,6 +283,7 @@ impl Decoder {
             collections,
             formulas: Formulas::new(pack.formula_items),
             furnishings: Furnishings::default(),
+            battle_pass: battle_pass::BattlePassWatch::default(),
             takeoffs: TakeOffs::default(),
             locks: Locks::default(),
             #[cfg(test)]
@@ -481,6 +488,7 @@ impl Decoder {
                     self.collections.new_login();
                     self.formulas.new_login();
                     self.furnishings.new_login();
+                    self.battle_pass.new_login();
                     self.causes.keep(false);
                     fed.new_login = true;
                 }
@@ -607,6 +615,11 @@ impl Decoder {
                     fed.data = true;
                 }
             }
+            if self.battle_pass.observe(&commands) {
+                self.player_data.set_clock(at_ms / 1000);
+                fed.applied = true;
+                fed.data = true;
+            }
         }
     }
 
@@ -684,6 +697,7 @@ impl Decoder {
             good: &good,
             traveler: self.traveler,
             furnishings: uid.and_then(|uid| self.furnishings.counts(uid)),
+            battle_pass: self.battle_pass.current(),
         };
         Ok(Some(Exported {
             json: serde_json::to_string(&export)?,

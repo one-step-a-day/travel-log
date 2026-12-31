@@ -220,11 +220,12 @@ function emit(target: FakeEl, type: string, extra: Record<string, unknown> = {})
   for (const fn of target.listeners[type] ?? []) fn(ev)
 }
 
-function makeCard(key: string, delta: number) {
+function makeCard(key: string, delta: number, badge = false) {
   const card = new FakeEl("div")
   card.className = "card tile"
   card.setAttribute("data-k", key)
   card.setAttribute("data-f", delta > 0 ? "up" : "down")
+  if (badge) card.setAttribute("data-b", "1")
   const ico = new FakeEl("span")
   ico.q.img = { outerHTML: `<img src="data:image/webp;base64,${key}">` }
   const pin = new FakeEl("button")
@@ -251,10 +252,10 @@ function runScript(payload: ReportPayload = samplePayload(), storageSeed?: Recor
     },
   }
 
-  const a = makeCard("A", 10)
+  const a = makeCard("A", 10, true)
   const b = makeCard("B", -4)
   const c = makeCard("C", 5)
-  const d = makeCard("D", -2)
+  const d = makeCard("D", -2, true)
   const allCards = [a.card, b.card, c.card, d.card]
 
   const branchA = new FakeEl("div")
@@ -273,11 +274,14 @@ function runScript(payload: ReportPayload = samplePayload(), storageSeed?: Recor
   const btnDown = new FakeEl("button")
   btnDown.className = "stat down"
   btnDown.setAttribute("data-f", "down")
+  const btnFull = new FakeEl("button")
+  btnFull.className = "stat plain"
+  btnFull.setAttribute("data-f", "full")
 
   reg[".card"] = allCards
   reg[".csec"] = [sec1]
   reg[".cbranch"] = [branchA, branchB]
-  reg[".stats button"] = [btnAll, btnUp, btnDown]
+  reg[".stats button"] = [btnAll, btnUp, btnDown, btnFull]
 
   const mk = (id: string) => {
     const el = new FakeEl("div")
@@ -330,6 +334,7 @@ function runScript(payload: ReportPayload = samplePayload(), storageSeed?: Recor
     btnAll,
     btnUp,
     btnDown,
+    btnFull,
     tip,
     mask,
     modalBody,
@@ -366,6 +371,8 @@ describe("the report's embedded script", () => {
     const ctx = runScript()
     // Down plaque: only losses stay, so branch B (both losses) stays and branch A hides.
     emit(ctx.btnDown, "click")
+    expect(ctx.btnDown.getAttribute("aria-pressed")).toBe("true")
+    expect(ctx.btnAll.getAttribute("aria-pressed")).toBe("false")
     expect(ctx.b.card.classList.contains("hide")).toBe(false)
     expect(ctx.d.card.classList.contains("hide")).toBe(false)
     expect(ctx.a.card.classList.contains("hide")).toBe(true)
@@ -378,10 +385,23 @@ describe("the report's embedded script", () => {
     expect(ctx.branchA.style.display).toBe("")
     expect(ctx.branchB.style.display).toBe("none")
 
+    // Full / warning plaque: only the two cards carrying a badge stay.
+    emit(ctx.btnFull, "click")
+    expect(ctx.btnFull.classList.contains("on")).toBe(true)
+    expect(ctx.btnFull.getAttribute("aria-pressed")).toBe("true")
+    expect(ctx.btnDown.getAttribute("aria-pressed")).toBe("false")
+    expect(ctx.a.card.classList.contains("hide")).toBe(false)
+    expect(ctx.d.card.classList.contains("hide")).toBe(false)
+    expect(ctx.b.card.classList.contains("hide")).toBe(true)
+    expect(ctx.c.card.classList.contains("hide")).toBe(true)
+    expect(ctx.branchA.style.display).toBe("")
+    expect(ctx.branchB.style.display).toBe("")
+
     emit(ctx.btnAll, "click")
     expect(ctx.branchA.style.display).toBe("")
     expect(ctx.branchB.style.display).toBe("")
     expect(ctx.a.card.classList.contains("hide")).toBe(false)
+    expect(ctx.b.card.classList.contains("hide")).toBe(false)
   })
 
   it("starts from the app's pins, ignores pins of unlisted items and keeps the dock in sync", () => {

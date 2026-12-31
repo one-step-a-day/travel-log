@@ -50,11 +50,10 @@ export type ReportPayload = {
   items: Record<string, ReportItemData>
 }
 
-/** A thumbtack outline, as the page's pin button draws it. */
+/** A four-point star, as the page's follow button draws it (2.0 theme). */
 export const PIN_SVG =
-  '<svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" ' +
-  'stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' +
-  '<path d="M12 17v5"/><path d="M9 10.76a2 2 0 0 1-1.11 1.79l-1.78.9A2 2 0 0 0 5 15.24V16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-.76a2 2 0 0 0-1.11-1.79l-1.78-.9A2 2 0 0 1 15 10.76V6h1a2 2 0 0 0 0-4H8a2 2 0 0 0 0 4h1z"/>' +
+  '<svg viewBox="0 0 24 24" width="13" height="13" fill="currentColor" aria-hidden="true">' +
+  '<path d="M12 1.8c.9 6.5 2.9 8.5 9.4 9.4-6.5.9-8.5 2.9-9.4 9.4-.9-6.5-2.9-8.5-9.4-9.4C9.1 10.3 11.1 8.3 12 1.8z"/>' +
   "</svg>"
 
 /** Base64 of the payload's UTF-8 JSON; alphabet has no `<`, `>` or braces. */

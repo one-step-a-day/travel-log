@@ -489,10 +489,12 @@ export const REPORT_CARD_STYLE = `
 .dcol{position:relative;min-width:0;padding:2px 18px 0}
 .dcol+.dcol::before{content:"";position:absolute;left:0;top:4px;bottom:2px;width:1px;
       background:linear-gradient(180deg,rgba(169,141,87,0),rgba(169,141,87,.34),rgba(169,141,87,0))}
-.dh{display:flex;align-items:baseline;gap:8px;margin:0 0 12px}
-.dh b{display:flex;align-items:center;gap:8px;font-size:14px;font-weight:800;color:#8A6E3C;letter-spacing:.14em}
+.dh{display:flex;align-items:center;gap:14px;margin:0 0 14px}
+.dh b{display:flex;align-items:center;gap:9px;font-size:16px;font-weight:800;color:#8A6E3C;letter-spacing:.14em}
 .dh b::before{content:"";width:7px;height:7px;flex:0 0 7px;transform:rotate(45deg);background:#C9AE79}
-.dh span{font-size:10.5px;color:#A2957C;letter-spacing:.06em}
+.dh span{font-size:13px;color:#9E8F72;letter-spacing:.04em}
+.dh .ev-ar{display:inline-flex;align-items:center;gap:6px;font-size:13px;color:#8A6E3C;
+  letter-spacing:.02em;white-space:nowrap;line-height:1.2}
 .dh .ev-ar.chg{color:#7A6234;font-weight:700;letter-spacing:.02em}
 .dh-note{position:relative;margin-left:auto;flex:0 0 auto;align-self:center;display:inline-flex;align-items:center;justify-content:center;width:16px;height:16px;padding:0;border-radius:50%;border:1px solid rgba(180,149,102,.75);background:rgba(255,252,244,.7);color:#8A6E3C;font-family:inherit;font-size:10.5px;font-weight:800;line-height:1;letter-spacing:0;cursor:help;outline:none}
 .dh-note::before{content:"";position:absolute;right:4px;top:calc(100% + 1px);border:5px solid transparent;border-bottom-color:#3B3428;opacity:0;visibility:hidden;transition:opacity .15s ease,visibility .15s;z-index:21}
@@ -634,16 +636,16 @@ export const REPORT_CARD_STYLE = `
       font-size:11.5px;line-height:1.5;color:#4F4636;
       border-bottom:1px solid rgba(201,174,121,.16)}
 .ev-r:last-child{border-bottom:0}
-/* 类别图标：16×20 的槽，徽章类的图标竖长，按高度收才和方图一样大；
+/* 类别图标：18×22 的槽，徽章类的图标竖长，按高度收才和方图一样大；
    没有图标的类别留一个看不见的槽，各行的类别名左缘才对齐 */
-.ev-i{flex:0 0 16px;width:16px;height:20px;align-self:flex-start;
+.ev-i{flex:0 0 18px;width:18px;height:22px;align-self:flex-start;
       margin-top:-1px;object-fit:contain;display:block}
 .ev-i.none{visibility:hidden}
 /* 声望行的地区徽记：紧跟类别名之后，在每个变化的地区名前面 */
 .ev-sig{display:inline-block;width:15px;height:15px;object-fit:contain;vertical-align:-2.5px;margin:0 5px 0 0;opacity:.8}
 /* 养成与活动标题：用冒险之证图标代替原来的菱形符号 */
 .dh b.ev-h::before{display:none}
-.dh .dh-ico{width:22px;height:22px;flex:0 0 22px;object-fit:contain;display:block}
+.dh .dh-ico{width:26px;height:26px;flex:0 0 26px;object-fit:contain;display:block}
 /* 圣遗物 / 成就 / 任务三行的「查看详情」：常态一行字，点开后在行下方展开明细 */
 .ev-more{margin-left:7px;display:inline-flex;align-items:center;gap:3px;padding:1px 9px 2px;border-radius:999px;border:1px solid rgba(178,158,120,.62);
   background:#FFFDF8;color:#8A6E3C;font-family:inherit;font-size:10.5px;font-weight:700;letter-spacing:.04em;line-height:1.5;cursor:pointer;vertical-align:1px}
@@ -651,7 +653,7 @@ export const REPORT_CARD_STYLE = `
 .ev-more::after{content:"▾";font-size:9px;line-height:1;display:inline-block}
 .ev-more[aria-expanded="true"]::after{transform:rotate(180deg)}
 .ev-d[hidden]{display:none}
-.ev-d{margin:1px 0 7px 78px;padding:9px 11px 10px;border-radius:10px;background:#FBF7EC;border:1px solid rgba(201,174,121,.38);
+.ev-d{margin:1px 0 7px 84px;padding:9px 11px 10px;border-radius:10px;background:#FBF7EC;border:1px solid rgba(201,174,121,.38);
   box-shadow:inset 0 1px 0 #fff,0 2px 6px rgba(122,101,68,.06);font-size:11px;line-height:1.55;color:#4F4636}
 .ev-d-h{font-size:10.5px;font-weight:700;letter-spacing:.08em;color:#8A6E3C;margin-bottom:6px}
 .ad-list{display:flex;flex-direction:column;gap:5px}
@@ -703,7 +705,7 @@ export const REPORT_CARD_STYLE = `
 .ch-i img{width:100%;height:100%;object-fit:cover;display:block}
 .ch-i:empty{display:none}
 .ch-i.off img{opacity:.3;filter:grayscale(.7)}
-.ev-k{flex:0 0 46px;font-size:10.5px;letter-spacing:.06em;color:#8A7A5E;white-space:nowrap}
+.ev-k{flex:0 0 50px;font-size:13px;font-weight:600;letter-spacing:.06em;color:#8A7A5E;white-space:nowrap}
 .ev-v{flex:1;min-width:0;word-break:break-word}
 /* 内容多的行：一条变化一枚浅底标签，整枚换行排开，不再用「；」挤成一段 */
 .ev-v.ev-tags{display:flex;flex-wrap:wrap;align-items:center;gap:4px 5px}
@@ -947,5 +949,14 @@ body.rpt-has-dock{padding-bottom:230px}
 .hscene{position:absolute;inset:0;width:100%;height:100%;border-radius:18px;
       object-fit:cover;z-index:0;pointer-events:none;user-select:none;background:transparent}
 @media (prefers-reduced-motion:reduce){.hero .hscene{display:none!important}}
+/* 养成与活动标题右侧：空月祝福与纪行 */
+.dh{flex-wrap:wrap;row-gap:8px}
+.dh .ev-meta{display:inline-flex;align-items:center;gap:6px;font-size:13px;color:#8A6E3C;
+  letter-spacing:.02em;white-space:nowrap;line-height:1.2}
+.dh .ev-meta span{font-size:inherit;color:inherit;letter-spacing:inherit}
+.dh .ev-meta.chg{color:#7A6234;font-weight:700}
+.dh .ev-meta.off{color:#A2957C;font-weight:400}
+.dh .ev-ar-ico,.dh .ev-bp-ico,.dh .ev-wk-ico{width:26px;height:26px;flex:0 0 26px;object-fit:contain;display:block}
+.dh .ev-bp-arrow{color:#B9A57C;font-size:14px;margin:0 2px}
 </style>
 `

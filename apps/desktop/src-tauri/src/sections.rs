@@ -26,8 +26,10 @@ use crate::report::ReportError;
 
 /// The page's own width, plus the padding its frame needs.
 const WIDTH: u32 = 1160;
-/// The scale every image is rendered at.
+/// The scale every section image is rendered at.
 const SCALE: u32 = 3;
+/// The scale the whole-page previews are rendered at (half the pixels of 3x).
+const PREVIEW_SCALE: u32 = 2;
 /// What one rendered image may hold, in pixels.
 const PIXEL_CAP: u64 = 24_000_000;
 /// The rows kept above and below the content.
@@ -45,9 +47,10 @@ const PAPER: [i32; 3] = [243, 238, 227];
 /// colour, and nothing sticking to the top of the window.
 const SHOT_CSS: &str = "html{overflow:hidden!important}\
 body{background-attachment:scroll!important;background-image:none!important;background-color:#F3EEE3!important;padding-bottom:0!important}\
+body.rpt-v2{background-image:none!important;background-color:#1B2B3A!important;background-attachment:scroll!important;padding-bottom:0!important}\
 thead th{position:static!important}tr.cat td{position:static!important}\
 .hero .hscene{display:none!important}\
-#rpt-tip,#rpt-mask,#rpt-pins,.cpin{display:none!important}body{overflow:visible!important}";
+#rpt-tip,#rpt-mask,#rpt-pins,.cpin,.hero-fold,#top{display:none!important}body{overflow:visible!important}";
 
 /// Where the section images and the preview went.
 pub struct Sections {
@@ -256,7 +259,10 @@ fn content_rows(image: &RgbImage) -> Option<(u32, u32)> {
     let mut end = last;
     for y in last + 1..=limit {
         let row = row_of(image, y, threshold);
-        if row.paper > 0.98 || row.white > 0.6 {
+        // 2.0 paints the page on a dark night scene: stop on that uniform
+        // background as well, not only on the old white/paper margins.
+        let dark_bg = row.spikes <= 0.01 && row.paper <= 0.05 && row.white <= 0.05;
+        if row.paper > 0.98 || row.white > 0.6 || dark_bg {
             break;
         }
         end = y;
@@ -278,9 +284,15 @@ fn white_of(image: &RgbImage, y: u32) -> f64 {
 
 /// Shoots a page taller than one image may hold, in slices that are stitched
 /// back together: each slice is the page moved up by its offset.
-fn tiled(browser: &Path, page: &Path, logic_h: u32, work: &Path) -> Result<RgbImage, ReportError> {
+fn tiled(
+    browser: &Path,
+    page: &Path,
+    logic_h: u32,
+    work: &Path,
+    scale: u32,
+) -> Result<RgbImage, ReportError> {
     let source = fs::read_to_string(page).map_err(|err| ReportError::Save(err.to_string()))?;
-    let seg = (PIXEL_CAP / (WIDTH as u64 * SCALE as u64 * SCALE as u64)) as u32;
+    let seg = (PIXEL_CAP / (WIDTH as u64 * scale as u64 * scale as u64)) as u32;
     let seg = seg.clamp(800, 6000);
     let count = logic_h.div_ceil(seg);
     let mut parts = Vec::new();
@@ -290,7 +302,7 @@ fn tiled(browser: &Path, page: &Path, logic_h: u32, work: &Path) -> Result<RgbIm
         let css = format!("body{{margin-top:-{offset}px!important}}");
         fs::write(&slice, inject(&source, &css))
             .map_err(|err| ReportError::Save(err.to_string()))?;
-        let image = shoot(browser, work, &slice, seg + 20, SCALE)?;
+        let image = shoot(browser, work, &slice, seg + 20, scale)?;
         let k = image.width() as f64 / WIDTH as f64;
         // The window is a little taller than the slice, so only its first rows
         // are taken: the rest would overlap the next slice.
@@ -314,15 +326,23 @@ fn tiled(browser: &Path, page: &Path, logic_h: u32, work: &Path) -> Result<RgbIm
 }
 
 /// Shoots one page at full width and crops the blank rows above and below it.
-fn full_width(browser: &Path, page: &Path, work: &Path) -> Result<RgbImage, ReportError> {
+fn full_width(
+    browser: &Path,
+    page: &Path,
+    work: &Path,
+    scale: u32,
+) -> Result<RgbImage, ReportError> {
     let source = fs::read_to_string(page).map_err(|err| ReportError::Save(err.to_string()))?;
     let patched = work.join("_shot_patched.html");
     fs::write(&patched, inject(&source, SHOT_CSS))
         .map_err(|err| ReportError::Save(err.to_string()))?;
     // A shot that fails is tried once more on a fresh profile of its own.
-    let probe_image = shoot(browser, work, &patched, 20_000, 1).or_else(|first| {
+    // The 2.0 page with every section runs past 21,500 CSS px; probe tall
+    // enough to see its footer so the preview is not clipped.
+    const PROBE_HEIGHT: u32 = 24_000;
+    let probe_image = shoot(browser, work, &patched, PROBE_HEIGHT, 1).or_else(|first| {
         std::thread::sleep(Duration::from_millis(1_500));
-        shoot(browser, work, &patched, 20_000, 1).map_err(|second| {
+        shoot(browser, work, &patched, PROBE_HEIGHT, 1).map_err(|second| {
             let ReportError::Save(first) = first;
             let ReportError::Save(second) = second;
             ReportError::Save(format!("{first}; and again: {second}"))
@@ -332,11 +352,11 @@ fn full_width(browser: &Path, page: &Path, work: &Path) -> Result<RgbImage, Repo
         .ok_or_else(|| ReportError::Save("the page has no content to shoot".to_owned()))?;
     let logic_h = bottom + MARGIN;
     let top = top.saturating_sub(MARGIN);
-    let pixels = (logic_h as u64 + 20) * SCALE as u64 * (WIDTH as u64 * SCALE as u64);
+    let pixels = (logic_h as u64 + 20) * scale as u64 * (WIDTH as u64 * scale as u64);
     let full = if pixels <= PIXEL_CAP {
-        shoot(browser, work, &patched, logic_h + 20, SCALE)?
+        shoot(browser, work, &patched, logic_h + 20, scale)?
     } else {
-        tiled(browser, &patched, logic_h, work)?
+        tiled(browser, &patched, logic_h, work, scale)?
     };
     let k = full.width() as f64 / WIDTH as f64;
     let from = ((top as f64 * k).round() as u32).min(full.height());
@@ -432,7 +452,25 @@ fn write_under_cap(
     cap: u64,
     sampling: SamplingFactor,
 ) -> Result<PathBuf, ReportError> {
-    for &(width, quality) in candidates {
+    // Very long pages encode much faster when oversize candidates are skipped:
+    // about 6.5 bytes per pixel at these JPEG qualities, with margin.
+    let max_pixels = cap.saturating_mul(13) / 2;
+    let fits: Vec<(u32, u8)> = candidates
+        .iter()
+        .copied()
+        .filter(|&(width, _)| {
+            let h = (u64::from(width) * u64::from(image.height())
+                / u64::from(image.width().max(1)))
+            .max(1);
+            u64::from(width) * h <= max_pixels
+        })
+        .collect();
+    let candidates = if fits.is_empty() {
+        candidates.to_vec()
+    } else {
+        fits
+    };
+    for &(width, quality) in &candidates {
         let bytes = encode_candidate(image, width, quality, sampling)?;
         if u64::try_from(bytes.len()).unwrap_or(u64::MAX) <= cap {
             fs::write(path, &bytes).map_err(|err| ReportError::Save(err.to_string()))?;
@@ -464,13 +502,17 @@ fn write_preview_capped(
     cap: u64,
 ) -> Result<PathBuf, ReportError> {
     let png = dir.join(format!("{stem}.png"));
-    image
-        .save(&png)
-        .map_err(|err| ReportError::Save(err.to_string()))?;
-    if size_of(&png) <= cap {
-        return Ok(png);
+    // A very tall page never fits the PNG cap and compressing one wastes minutes.
+    let pixels = u64::from(image.width()) * u64::from(image.height());
+    if pixels <= 48_000_000 {
+        image
+            .save(&png)
+            .map_err(|err| ReportError::Save(err.to_string()))?;
+        if size_of(&png) <= cap {
+            return Ok(png);
+        }
+        fs::remove_file(&png).map_err(|err| ReportError::Save(err.to_string()))?;
     }
-    fs::remove_file(&png).map_err(|err| ReportError::Save(err.to_string()))?;
     let jpg = dir.join(format!("{stem}.jpg"));
     let full = image.width();
     write_under_cap(
@@ -598,7 +640,14 @@ fn label_of(block: &str, index: usize) -> String {
 fn section_hide_css(index: usize, last: usize) -> String {
     let mut hide = String::from("html,body{min-height:0!important}");
     if index != 1 {
-        hide.push_str(".masthead,.hero,.topmeta,.dash{display:none!important}");
+        // 2.0 主题：封面名片与序章总览属于第一张切图；后面的分类段直接从书页开始。
+        hide.push_str(
+            ".masthead,.hero,.overview,.topmeta,.dash,.book-rail{display:none!important}",
+        );
+        hide.push_str("body.rpt-v2 .hero,body.rpt-v2 .overview,body.rpt-v2 .book-rail,body.rpt-v2 .masthead{display:none!important}");
+        hide.push_str(
+            "body.rpt-v2 .journal-shell{margin-top:0!important;padding-left:0!important}",
+        );
     }
     if index != last {
         hide.push_str(".foot{display:none!important}");
@@ -683,7 +732,7 @@ fn render(
             let page = work.join(format!("secc_{index}.html"));
             let cut = inject(&format!("{head}{block}{tail}"), &hide);
             fs::write(&page, cut).map_err(|err| ReportError::Save(err.to_string()))?;
-            let image = full_width(browser, &page, work)?;
+            let image = full_width(browser, &page, work, SCALE)?;
             image
                 .save(&file)
                 .map_err(|err| ReportError::Save(err.to_string()))?;
@@ -699,7 +748,7 @@ fn render(
         }
     }
     if preview || small {
-        match full_width(browser, html, work) {
+        match full_width(browser, html, work, PREVIEW_SCALE) {
             Ok(whole) => {
                 let (overview_files, overview_errors) = write_overview_products(
                     &whole,
@@ -778,6 +827,10 @@ mod tests {
     #[test]
     fn shots_hide_the_header_video_layer() {
         assert!(SHOT_CSS.contains(".hero .hscene{display:none!important}"));
+        assert!(SHOT_CSS.contains(".hero-fold,#top{display:none!important}"));
+        assert!(SHOT_CSS.contains(
+            "body.rpt-v2{background-image:none!important;background-color:#1B2B3A!important"
+        ));
         let page = "<head></head><body><video class=\"hscene\"></video></body>";
         assert!(inject(page, SHOT_CSS).contains(".hscene{display:none!important}"));
     }
@@ -793,7 +846,13 @@ mod tests {
 
         for index in [2, 3] {
             let hide = section_hide_css(index, 3);
-            assert!(hide.contains(".masthead,.hero,.topmeta,.dash{display:none!important}"));
+            assert!(hide.contains(
+                ".masthead,.hero,.overview,.topmeta,.dash,.book-rail{display:none!important}"
+            ));
+            assert!(hide.contains("body.rpt-v2 .hero,body.rpt-v2 .overview,body.rpt-v2 .book-rail,body.rpt-v2 .masthead{display:none!important}"));
+            assert!(hide.contains(
+                "body.rpt-v2 .journal-shell{margin-top:0!important;padding-left:0!important}"
+            ));
         }
         let third = section_hide_css(3, 3);
         assert!(!third.contains(".foot{"));
@@ -820,6 +879,22 @@ mod tests {
         for y in 10..20 {
             for x in 0..64 {
                 let shade = if (x + y) % 2 == 0 { 20 } else { 220 };
+                image.put_pixel(x, y, image::Rgb([shade, shade, shade]));
+            }
+        }
+        let (first, last) = content_rows(&image).expect("the band is content");
+        assert_eq!(first, 10);
+        assert_eq!(last, 19);
+    }
+
+    #[test]
+    fn the_content_rows_leave_the_dark_scene_rows_out() {
+        // 2.0 paints the page on a dark night scene: the blank rows below
+        // the page are dark, not paper/white, and must still be trimmed.
+        let mut image = RgbImage::from_pixel(64, 40, image::Rgb([27, 43, 58]));
+        for y in 10..20 {
+            for x in 0..64 {
+                let shade = if (x + y) % 2 == 0 { 30 } else { 230 };
                 image.put_pixel(x, y, image::Rgb([shade, shade, shade]));
             }
         }
@@ -898,9 +973,15 @@ mod tests {
         assert_eq!(done.files.len(), 3);
         for file in &done.files {
             let image = image::open(file).expect("the picture reads");
+            // The whole-page preview is rendered at PREVIEW_SCALE; sections at SCALE.
+            let scale = if file.to_string_lossy().ends_with("preview.png") {
+                PREVIEW_SCALE
+            } else {
+                SCALE
+            };
             // Headless does not always give exactly the width it was asked for.
             assert!(
-                (WIDTH * SCALE - 80..=WIDTH * SCALE + 80).contains(&image.width()),
+                (WIDTH * scale - 80..=WIDTH * scale + 80).contains(&image.width()),
                 "{} is {} wide",
                 file.display(),
                 image.width()

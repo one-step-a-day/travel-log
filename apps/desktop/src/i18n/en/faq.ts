@@ -17,7 +17,7 @@ export const faq: Text["faq"] = {
           "In Settings → Auto sync → Reading method, pick Npcap and install Npcap as prompted, then return to the title screen and enter again.",
           "Turn the accelerator off for one login, and turn it back on once the account has been read. Changes in the game after that are synced the next time you log in with the accelerator off.",
         ],
-        'If it still cannot be read, click "Open log folder" on the About page and send the newest log file to the developer, together with the accelerator and mode you use.',
+        'If it still cannot be read, click "View log" on the Auto sync panel and send the newest log file to the developer, together with the accelerator and mode you use.',
       ],
     },
     {

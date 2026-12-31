@@ -13,7 +13,7 @@ import { names } from "@/domain/gameData"
 import type { MaterialTab } from "@/domain/names"
 import { type BagStatRow, bagstatBranchGroups } from "@/features/bagstat/compare"
 import { text } from "@/i18n"
-import { day, grouped, nameTag, signed, span, stamp } from "./format"
+import { day, grouped, nameTag, signed, span } from "./format"
 import {
   encodeReportData,
   PIN_SVG,
@@ -24,6 +24,7 @@ import {
 import { REPORT_SCRIPT } from "./script"
 import { REPORT_CARD_STYLE, REPORT_STYLE } from "./style"
 import { type Block, CAP, REPORT_TABS, TAB_BLOCKS } from "./tables"
+import { REPORT_THEME_SCRIPT, REPORT_THEME_STYLE } from "./theme"
 
 export type ReportInput = {
   /** Every row of the span; the report lists the ones that changed. */
@@ -54,6 +55,17 @@ export type ReportInput = {
 /** The device's own fonts, which every stack ends in. */
 const DEVICE_FONTS =
   'system-ui,"Microsoft YaHei","PingFang SC","Hiragino Sans GB","Noto Sans SC","Source Han Sans SC",sans-serif'
+
+/** Bookmark colours for the report's 2.0 chapter tabs. */
+const TAB_CLASS: Record<MaterialTab, string> = {
+  currency: "t-gold",
+  develop: "t-purple",
+  specialty: "t-green",
+  food: "t-coral",
+  material: "t-brown",
+  item: "t-teal",
+  other: "t-slate",
+}
 
 /**
  * The Spine Runtimes license and copyright notice, carried in every report:
@@ -139,9 +151,12 @@ function card(row: BagStatRow): string {
   const cls = key === undefined || name === null ? "" : `{{CHEFCLASS:${key}}}`
   const plate =
     key === undefined || name === null ? "" : `{{CHEF:${key}|${name}|${t.chefTitle(name)}}}`
+  const rarity = rarityOf(row)
+  const mark = badge(row)
   return (
-    `<div class="card tile${cls}" data-f="${up ? "up" : "down"}" data-k="${escaped(row.key)}">` +
-    `<span class="cico r${rarityOf(row)}">{{ICON:${row.name}|${row.icon ?? ""}}}${badge(row)}${plate}</span>` +
+    `<div class="card tile${cls}" data-f="${up ? "up" : "down"}"${mark === "" ? "" : ' data-b="1"'} data-k="${escaped(row.key)}">` +
+    `<span class="cico r${rarity}">{{ICON:${row.name}|${row.icon ?? ""}}}${mark}${plate}</span>` +
+    `<span class="rstars" aria-hidden="true">${"★".repeat(rarity)}</span>` +
     `<div class="cmeta"><div class="cname">${escaped(row.name)}</div>` +
     `<div class="cnum${end.length >= 9 ? " long" : ""}">${end}<i class="${up ? "up" : "down"}">${signed(row.delta)}</i></div>` +
     (name === null ? "" : `<div class="cchef">${escaped(name)}</div>`) +
@@ -172,7 +187,7 @@ function nations(items: readonly BagStatRow[], block: Block): string {
       const region = REGION_ORDER.find(region => text.bagstat.regions[region] === name)
       const sigil = region === undefined ? "" : `{{SIGIL:${region}|${name}}}`
       return (
-        `<div class="cbranch"><h4 class="csub${region === undefined ? "" : " has-ico"}" style="--cc:${block.cc}">` +
+        `<div class="cbranch" style="--n:${Math.min(9, Math.max(3, rows.length))}"><h4 class="csub${region === undefined ? "" : " has-ico"}" style="--cc:${block.cc}">` +
         `${sigil}${escaped(name)}<em>${t.kinds(rows.length)}</em></h4>` +
         `<div class="cgrid tiles">${rows.map(card).join("")}</div></div>`
       )
@@ -188,8 +203,9 @@ function section(tab: MaterialTab, items: readonly BagStatRow[]): string {
     `<div class="csec-h${block.secbg ? "" : " plain"}" ` +
     `style="--cc:${block.cc};--ccm:${block.ccm};--secbg:${block.secbg ? `{{SECBG:${block.secbg}}}` : "none"}">` +
     (block.art ? `{{ART:${block.art}|${t.art[block.art]}}}` : "") +
+    `<div class="csec-t"><div class="csec-row">` +
     `<span class="ctitle">${escaped(text.materials.tabs[tab])}</span>` +
-    `<span class="ccnt">${t.kinds(items.length)}</span></div>`
+    `<span class="ccnt">${t.kinds(items.length)}</span></div></div></div>`
   let body: string
   if (tab === "specialty") body = nations(sorted, block)
   else if (tab === "currency") body = `<div class="cgrid tiles">${sorted.map(card).join("")}</div>`
@@ -197,7 +213,8 @@ function section(tab: MaterialTab, items: readonly BagStatRow[]): string {
     body = bagstatBranchGroups(sorted, text.materials.noType)
       .map(
         group =>
-          `<div class="cbranch"><h4 class="csub" style="--cc:${block.cc}">` +
+          `<div class="cbranch" style="--n:${Math.min(9, Math.max(3, group.rows.length))}">` +
+          `<h4 class="csub" style="--cc:${block.cc}">` +
           `${escaped(group.title ?? text.materials.noType)}<em>${t.kinds(group.rows.length)}</em></h4>` +
           `<div class="cgrid tiles">${group.rows.map(card).join("")}</div></div>`,
       )
@@ -255,7 +272,7 @@ function topList(rows: readonly BagStatRow[], kind: "up" | "dn", count: number):
 function plaque(look: string, filter: string, label: string, count: number): string {
   const t = text.bagstat.report
   return (
-    `<button class="stat ${look}" data-f="${filter}">` +
+    `<button class="stat ${look}" data-f="${filter}" aria-pressed="${filter === "all" ? "true" : "false"}">` +
     `<span class="k">${label}</span><span class="v"><b>${count}</b><span class="unit">${t.unit}</span></span></button>`
   )
 }
@@ -340,10 +357,17 @@ export function buildReport(input: ReportInput) {
   const endDate = new Date(end.takenAt)
   const date = day(endDate)
 
-  const sections = REPORT_TABS.flatMap(tab => {
+  const sectionBlocks: string[] = []
+  const sectionTabs: MaterialTab[] = []
+  for (const tab of REPORT_TABS) {
     const items = changed.filter(row => row.tab === tab)
-    return items.length > 0 ? [section(tab, items)] : []
-  })
+    if (items.length === 0) continue
+    const index = sectionBlocks.length
+    sectionBlocks.push(
+      `<span class="sec-anchor" id="sec-${index + 1}"></span>${section(tab, items)}`,
+    )
+    sectionTabs.push(tab)
+  }
 
   const materials = changed.filter(row => row.section !== "currency")
   const ups = materials.filter(row => row.delta > 0)
@@ -365,30 +389,38 @@ export function buildReport(input: ReportInput) {
   const spanMs = end.takenAt - start.takenAt
   const longSpan = spanMs > 36 * 3_600_000
   const topSize = topListSize(spanMs)
-  const topmeta =
-    `<div class="topmeta"><p class="fhint">${t.from} ${stamp(start.takenAt)} · ${t.to} ${stamp(end.takenAt)} · ` +
-    `${t.span} ${span(spanMs)}${longSpan ? t.gap : ""} · ${t.uid} ${end.uid ?? ""}</p></div>`
-  // The title sits on the paper above the live scene (left-aligned title, range
-  // meta on the right) instead of riding the artwork's top edge, so none of the
-  // rotating chapter scenes has a badge covering its characters. Keeping the
-  // masthead outside .hero also lets later section shots hide it cleanly.
-  const masthead =
-    `<div class="masthead"><div class="htitle"><div class="eyebrow">${t.eyebrow}</div>` +
-    `<div class="head"><h1>${t.head}</h1><div class="orn"><i></i><b></b><i></i></div></div></div>` +
-    `${topmeta}</div>`
+  const clock = (ms: number) => {
+    const d = new Date(ms)
+    const two = (n: number) => String(n).padStart(2, "0")
+    return `${d.getFullYear()}.${two(d.getMonth() + 1)}.${two(d.getDate())} ${two(d.getHours())}:${two(d.getMinutes())}:${two(d.getSeconds())}`
+  }
+  const gapText = t.gap.replace(/^[（(]\s*/, "").replace(/\s*[）)]$/, "")
+  const overviewMeta =
+    `<div class="overview-meta">` +
+    `<span class="om-date">${clock(start.takenAt)} — ${clock(end.takenAt)}</span>` +
+    (end.uid === null
+      ? ""
+      : `<span class="om-dot">✦</span><span class="om-uid">${t.uid} ${end.uid}</span>`) +
+    `<span class="om-pills">` +
+    `<span class="om-pill">✦ ${escaped(span(spanMs))}</span>` +
+    (longSpan
+      ? `<span class="om-pill warn" title="${escaped(t.gap)}">${escaped(gapText)}</span>`
+      : "") +
+    `</span></div>`
   // The hero shows the chapter's live scene as a looped clip over its still
-  // poster (the inline background is what static screenshots and reduced
-  // motion show); both are filled in by the backend like the other art.
+  // poster; the 2.0 cover keeps only the eyebrow and title, with the range,
+  // UID and pills sitting on the paper overview bar below.
   const heroBlock =
-    `<div class="hero" style="background-image:url('{{HEROPOSTER:${hero}}}')">` +
+    `<div class="hero" id="cover" style="background-image:url('{{HEROPOSTER:${hero}}}')">` +
     `<video class="hscene" autoplay loop muted playsinline preload="auto" src="{{HEROVID:${hero}}}"></video>` +
     `<div class="hframe"></div>` +
-    `<div class="stats">${plaque("on", "all", t.all, changed.length)}` +
-    `${plaque("up", "up", t.up, changed.filter(row => row.delta > 0).length)}` +
-    `${plaque("down", "down", t.down, changed.filter(row => row.delta < 0).length)}` +
-    `<div class="stat plain"><span class="k">${t.fullOrWarn}</span>` +
-    `<span class="v"><b>${full + warn}</b><span class="unit">${t.unit}</span></span></div></div></div>`
-  const overview =
+    `<div class="masthead"><div class="htitle">` +
+    `<div class="eyebrow">${t.eyebrow}</div>` +
+    `<h1>${t.head}</h1>` +
+    `</div></div>` +
+    `<button type="button" class="hero-fold" id="hero-fold" aria-controls="cover" aria-expanded="true" data-unfold="${escaped(t.unfoldCover)}">${escaped(t.foldCover)}</button>` +
+    `</div>`
+  const overviewLists =
     topSize > 0
       ? `<div class="tops">${topList(ups, "up", topSize)}${topList(downs, "dn", topSize)}</div>`
       : `<div class="stars">${star(topUp, "up")}${star(topDown, "dn")}</div>`
@@ -396,8 +428,25 @@ export function buildReport(input: ReportInput) {
     `<div class="dash"><div class="dcol"><div class="dh"><b class="ev-h">{{BAG}}${t.starTitle}</b>` +
     `<span>${t.starNote}</span>` +
     `<button type="button" class="dh-note" aria-label="${escaped(t.topNote)}" data-tip="${escaped(t.topNote)}">!</button>` +
-    `</div>${overview}</div>` +
+    `</div>${overviewLists}</div>` +
     `${growth}</div>`
+  const stats =
+    `<div class="stats">${plaque("on", "all", t.all, changed.length)}` +
+    `${plaque("up", "up", t.up, changed.filter(row => row.delta > 0).length)}` +
+    `${plaque("down", "down", t.down, changed.filter(row => row.delta < 0).length)}` +
+    `${plaque("plain", "full", t.fullOrWarn, full + warn)}</div>`
+  const overviewBlock =
+    `<div class="overview" id="overview">` +
+    `<div class="overview-head">${overviewMeta}</div>` +
+    `${stats}${dash}</div>`
+  const tabs =
+    `<a class="book-tab t-overview active" href="#overview" data-tab="overview"><span class="bt">${escaped(t.overview)}</span></a>` +
+    sectionTabs
+      .map(
+        (tab, index) =>
+          `<a class="book-tab ${TAB_CLASS[tab]}" href="#sec-${index + 1}" data-tab="sec-${index + 1}"><span class="bt">${escaped(text.materials.tabs[tab])}</span></a>`,
+      )
+      .join("")
   const foot =
     `<div class="foot"><div class="brand"><i></i><b></b><i></i></div>` +
     `<p class="fhint">${t.capNote}</p>` +
@@ -412,11 +461,21 @@ export function buildReport(input: ReportInput) {
   const html =
     `<!DOCTYPE html><html lang="zh-CN"><head><meta charset="utf-8">` +
     `<meta name="viewport" content="width=device-width,initial-scale=1">` +
-    `<title>${t.title(date)}</title><!--\n${SPINE_LICENSE}\n--><style>${style}</style>${REPORT_CARD_STYLE}</head><body>` +
-    `<div class="wrap">${masthead}${heroBlock}${dash}<div class="cwrap">${sections.join("")}</div>${foot}</div>` +
+    `<title>${t.title(date)}</title><!--\n${SPINE_LICENSE}\n--><style>${style}</style>${REPORT_CARD_STYLE}` +
+    `<style id="rpt-v2">${REPORT_THEME_STYLE}</style></head><body class="rpt-v2">` +
+    `<div class="wrap">` +
+    `${heroBlock}` +
+    `<div class="journal-shell">` +
+    `<aside class="book-rail" aria-label="${escaped(t.overview)}"><nav class="book-tabs"><span class="book-ind" aria-hidden="true"></span>${tabs}</nav></aside>` +
+    `<main class="journal-page">` +
+    `<i class="pc tl"></i><i class="pc tr"></i><i class="pc bl"></i><i class="pc br"></i>` +
+    `<div class="page-inner">${overviewBlock}` +
+    `<div class="cwrap">${sectionBlocks.join("")}</div>` +
+    `${foot}</div></main></div>` +
+    `</div>` +
     `<div id="top" title="${t.backToTop}">&#9650;</div>` +
     `${overlays}<script>var RPT_DATA="${data64}";</script>` +
-    `<script>${REPORT_SCRIPT}</script></body></html>`
+    `<script>${REPORT_SCRIPT}</script><script>${REPORT_THEME_SCRIPT}</script></body></html>`
   const tag = nameTag(start.takenAt, end.takenAt, end.uid)
   return { html, fileName: t.fileName(tag), tag }
 }

@@ -13,10 +13,11 @@ import { QUESTS } from "@/domain/quests"
 import type { BagStatRow } from "@/features/bagstat/compare"
 import { text } from "@/i18n"
 import { buildReport } from "./build"
-import { eventsBlock } from "./events"
+import { eventsBlock, hasExplorationPoints, withExplorationFrom } from "./events"
 import { day, grouped, signed, span } from "./format"
 import { decodeReportData } from "./interactive"
 import { REPORT_CARD_STYLE, REPORT_STYLE } from "./style"
+import { REPORT_THEME_SCRIPT, REPORT_THEME_STYLE } from "./theme"
 import { buildBook } from "./xlsx"
 
 const t = text.bagstat.report
@@ -182,16 +183,32 @@ describe("the report's blocks", () => {
     expect(html).toContain("Copyright (c) 2013-2025, Esoteric Software LLC")
   })
 
-  it("sets the header title beside the range meta in a paper masthead above the hero", () => {
-    const mastheadAt = html.indexOf('<div class="masthead">')
+  it("keeps the cover to its title and moves the range, UID and pills to the paper", () => {
     const heroAt = html.indexOf('<div class="hero"')
-    expect(mastheadAt).toBeGreaterThan(-1)
-    expect(mastheadAt).toBeLessThan(heroAt)
-    const masthead = html.slice(mastheadAt, heroAt)
+    const mastheadAt = html.indexOf('<div class="masthead">')
+    expect(heroAt).toBeGreaterThan(-1)
+    expect(mastheadAt).toBeGreaterThan(heroAt)
+    const masthead = html.slice(mastheadAt, html.indexOf('<button type="button" class="hero-fold"'))
     expect(masthead).toContain('<div class="htitle">')
-    expect(masthead).toContain('<div class="topmeta">')
-    // The artwork itself carries only the live layer, inner frame and stats.
-    expect(html).toContain('<div class="hframe"></div><div class="stats">')
+    expect(masthead).toContain("<h1>")
+    expect(masthead).not.toContain("hero-meta")
+    expect(masthead).not.toContain("hero-pills")
+    // The live scene sits under the cover frame; metadata moved onto the paper bar.
+    expect(html).toContain('<div class="hframe"></div><div class="masthead">')
+    expect(html).toContain('<div class="overview" id="overview">')
+    expect(html).toContain('<div class="overview-head"><div class="overview-meta">')
+    expect(html).not.toContain("oh-left")
+    expect(html).not.toContain("oh-meta")
+    const meta = html.slice(
+      html.indexOf('<div class="overview-meta">'),
+      html.indexOf('<div class="stats">'),
+    )
+    expect(meta).toContain("2026.12.09 11:44:59 — 2026.12.10 09:49:46")
+    expect(meta).toContain("UID 100000001")
+    expect(meta).toContain(t.spanHours(22, 5))
+    expect(meta).toContain('<span class="om-pill">')
+    expect(html).toContain('<div class="stats">')
+    expect(html).toContain('<button type="button" class="hero-fold"')
     expect(html).toContain(
       ".masthead{display:flex;align-items:flex-end;justify-content:space-between",
     )
@@ -235,16 +252,18 @@ describe("the report's blocks", () => {
 
   it("counts every card on the plaques, and keeps currencies off the stars", () => {
     expect(html).toContain(
-      `<button class="stat on" data-f="all"><span class="k">${t.all}</span><span class="v"><b>9</b>`,
+      `<button class="stat on" data-f="all" aria-pressed="true"><span class="k">${t.all}</span><span class="v"><b>9</b>`,
     )
     expect(html).toContain(
-      `<button class="stat up" data-f="up"><span class="k">${t.up}</span><span class="v"><b>7</b>`,
+      `<button class="stat up" data-f="up" aria-pressed="false"><span class="k">${t.up}</span><span class="v"><b>7</b>`,
     )
     expect(html).toContain(
-      `<button class="stat down" data-f="down"><span class="k">${t.down}</span><span class="v"><b>2</b>`,
+      `<button class="stat down" data-f="down" aria-pressed="false"><span class="k">${t.down}</span><span class="v"><b>2</b>`,
     )
     // Two items are full and one is near it.
-    expect(html).toContain(`<span class="k">${t.fullOrWarn}</span><span class="v"><b>3</b>`)
+    expect(html).toContain(
+      `<button class="stat plain" data-f="full" aria-pressed="false"><span class="k">${t.fullOrWarn}</span><span class="v"><b>3</b>`,
+    )
     // Mora moved most, and is still no star.
     expect(html).not.toContain(`<div class="sn">Mora</div>`)
     expect(html).toContain(`<div class="sn">SlimeCondensate</div>`)
@@ -253,8 +272,8 @@ describe("the report's blocks", () => {
 
   it("writes the span, the date and its own name", () => {
     expect(html).toContain("<title>旅行日志 2026-12-10</title>")
-    expect(html).toContain("2026-12-09 11:44:59")
-    expect(html).toContain("2026-12-10 09:49:46")
+    expect(html).toContain("2026.12.09 11:44:59")
+    expect(html).toContain("2026.12.10 09:49:46")
     expect(html).toContain(t.spanHours(22, 5))
     expect(html).toContain("UID 100000001")
     expect(html).toContain(t.capNote)
@@ -489,19 +508,32 @@ describe("the report's growth block", () => {
     expect(block).toContain(t.events.achievements(3, 5))
   })
 
+  it("fills missing exploration points from a complete snapshot", () => {
+    const partial = {
+      ...after,
+      gi_exploration: { ...after.gi_exploration, explore: undefined },
+    }
+    expect(hasExplorationPoints(partial)).toBe(false)
+    const fixed = withExplorationFrom(partial, after)
+    expect(hasExplorationPoints(fixed)).toBe(true)
+    expect(eventsBlock(before, fixed)).toContain("→100%")
+  })
+
   it("shows the Adventure Rank beside the heading, and the change once it moved", () => {
     const block = (startAr?: number, endAr?: number) =>
       eventsBlock(
         { ...before, gi_player: startAr === undefined ? {} : { ar: startAr } },
         { ...after, gi_player: endAr === undefined ? {} : { ar: endAr } },
       )
-    expect(block(60, 60)).toContain(`<span class="ev-ar">${t.events.adventureRank("60")}</span>`)
+    expect(block(60, 60)).toContain(
+      `<span class="ev-ar">{{ARICON}}${t.events.adventureRank("60")}</span>`,
+    )
     expect(block(59, 60)).toContain(
-      `<span class="ev-ar chg">${t.events.adventureRankUp("59", "60")}</span>`,
+      `<span class="ev-ar chg">{{ARICON}}${t.events.adventureRankUp("59", "60")}</span>`,
     )
     // A snapshot without the rank falls back to what the end snapshot says.
     expect(block(undefined, 60)).toContain(
-      `<span class="ev-ar">${t.events.adventureRank("60")}</span>`,
+      `<span class="ev-ar">{{ARICON}}${t.events.adventureRank("60")}</span>`,
     )
     expect(block(60, undefined)).not.toContain("ev-ar")
   })
@@ -528,6 +560,102 @@ describe("the report's growth block", () => {
         .map(line => `<span class="ev-t">${line}</span>`)
         .join(""),
     )
+  })
+
+  it("shows Welkin Moon days and the Battle Pass season, tier and level change", () => {
+    const pass = (scheduleId: number, level: number, unlockStatus: number, extraPaid: boolean) => ({
+      scheduleId,
+      level,
+      point: 0,
+      beginTime: 1,
+      endTime: 2,
+      unlockStatus,
+      extraPaid,
+    })
+    const withEnds = (
+      startDays: number,
+      endDays: number,
+      startPass?: ReturnType<typeof pass>,
+      endPass?: ReturnType<typeof pass>,
+    ) => ({
+      start: { ...before, gi_tasks: { welkin: { days: startDays } }, mg_battle_pass: startPass },
+      end: { ...after, gi_tasks: { welkin: { days: endDays } }, mg_battle_pass: endPass },
+    })
+    // Same season, free to paid, level up.
+    const same = withEnds(74, 60, pass(7200, 12, 1, false), pass(7200, 30, 2, false))
+    const block = eventsBlock(same.start, same.end)
+    expect(block).toContain(
+      `<span class="ev-meta ev-wk chg">{{WKICON}}${t.events.welkinClaims("14")}</span>`,
+    )
+    expect(block).toContain(`{{BPICON:free|${t.events.battlePassTiers.free}}}`)
+    expect(block).toContain(`{{BPICON:paid|${t.events.battlePassTiers.paid}}}`)
+    expect(block).toContain(t.events.battlePassLevel("12", "30"))
+    expect(block).toContain("灵圣纪行")
+
+    // Same level and tier: just the current value and the extra tier icon.
+    const still = withEnds(10, 10, pass(7100, 50, 2, true), pass(7100, 50, 2, true))
+    const flat = eventsBlock(still.start, still.end)
+    expect(flat).toContain(
+      `<span class="ev-meta ev-wk">{{WKICON}}${t.events.welkinClaims("0")}</span>`,
+    )
+    expect(flat).toContain(`{{BPICON:extra|${t.events.battlePassTiers.extra}}}`)
+    expect(flat).toContain(t.events.battlePassLevelNow("50"))
+
+    // Renewed during the span: the 30 days bought are added back to the claims.
+    const renewed = withEnds(5, 25, pass(7200, 10, 1, false), pass(7200, 12, 1, false))
+    expect(eventsBlock(renewed.start, renewed.end)).toContain(
+      `<span class="ev-meta ev-wk chg">{{WKICON}}${t.events.welkinClaims("10")}</span>`,
+    )
+    expect(eventsBlock(renewed.start, renewed.end)).not.toContain("剩余")
+
+    // Different seasons are kept as two sides, never compared as one level.
+    const crossed = withEnds(5, 2, pass(7100, 40, 2, false), pass(7200, 8, 1, false))
+    const two = eventsBlock(crossed.start, crossed.end)
+    expect(two).toContain("溯月纪行 Lv.40")
+    expect(two).toContain("灵圣纪行 Lv.8")
+    expect(two).toContain("→")
+
+    // Old snapshots without the field say so.
+    const old = eventsBlock(before, after)
+    expect(old).toContain(`<span class="ev-meta ev-bp off">${t.events.battlePassMissing}</span>`)
+    expect(old).toContain(`<span class="ev-meta ev-wk off">${t.events.welkinMissing}</span>`)
+
+    // Finishing 真实之月 and owning Columbina swaps the Welkin Moon emblem.
+    const welkinBoth = eventsBlock(
+      { ...before, gi_tasks: { welkin: { days: 74 } } },
+      {
+        ...after,
+        gi_tasks: { welkin: { days: 60 } },
+        gi_characters: { Columbina: {} },
+        gi_collections: { quests: { finished: [6015, 6016, 6017] } },
+      },
+    )
+    expect(welkinBoth).toContain(
+      `<span class="ev-meta ev-wk chg">{{WKICON:columbina}}${t.events.welkinClaims("14")}</span>`,
+    )
+    // Owning Columbina without 真实之月 finished, or finishing it without owning her, keeps the old emblem.
+    const questOnly = eventsBlock(
+      { ...before, gi_tasks: { welkin: { days: 74 } } },
+      {
+        ...after,
+        gi_tasks: { welkin: { days: 60 } },
+        gi_characters: { Aino: { friendship: 4 } },
+        gi_collections: { quests: { finished: [6015, 6016, 6017] } },
+      },
+    )
+    expect(questOnly).toContain("{{WKICON}}")
+    expect(questOnly).not.toContain("{{WKICON:columbina}}")
+    const columbinaOnly = eventsBlock(
+      { ...before, gi_tasks: { welkin: { days: 74 } } },
+      {
+        ...after,
+        gi_tasks: { welkin: { days: 60 } },
+        gi_characters: { Columbina: {} },
+        gi_collections: { quests: { finished: [6015, 6016] } },
+      },
+    )
+    expect(columbinaOnly).toContain("{{WKICON}}")
+    expect(columbinaOnly).not.toContain("{{WKICON:columbina}}")
   })
 
   it("ignores a reputation or offering reading that fell, which the game never does", () => {
@@ -673,7 +801,7 @@ describe("the report's growth block", () => {
     expect(eventsBlock(before, before)).not.toContain("{{EVI:")
     // The growth heading's emblem is the adventure handbook icon.
     expect(eventsBlock(before, after)).toContain(
-      `<div class="dh"><b class="ev-h">{{ADV}}${t.growth}</b></div>`,
+      `<div class="dh"><b class="ev-h">{{ADV}}${t.growth}</b>`,
     )
   })
 
@@ -1110,7 +1238,7 @@ describe("the report's workbook", () => {
 
 describe("the report's stylesheet", () => {
   it("is whole: no block left open, none closed without a rule, no doubled semicolon", () => {
-    for (const style of [REPORT_STYLE, REPORT_CARD_STYLE]) {
+    for (const style of [REPORT_STYLE, REPORT_CARD_STYLE, REPORT_THEME_STYLE]) {
       let depth = 0
       let lowest = 0
       for (const ch of style) {
@@ -1261,7 +1389,7 @@ describe("the report's branches, square tiles and trend payload", () => {
 
   it("keeps specialty nations in their own branch wrappers with square grids", () => {
     const specialty = sectionWith(tabs.specialty)
-    expect(specialty).toContain('<div class="cbranch"><h4 class="csub has-ico"')
+    expect(specialty).toContain('<div class="cbranch" style="--n:3"><h4 class="csub has-ico"')
     expect(specialty).toContain('<div class="cgrid tiles">')
     expect(specialty).not.toContain("<section")
   })
@@ -1299,6 +1427,8 @@ describe("the report's branches, square tiles and trend payload", () => {
     const iron = capped.split('<div class="card').find(c => c.includes('data-k="Iron"')) ?? ""
     const icoPart = iron.split("</span>")[0] ?? ""
     expect(icoPart).toContain(`<em class="bdg cap">${t.full}</em>`)
+    expect(iron).toContain('data-b="1"')
+    expect(ore).not.toContain('data-b="1"')
     const numInner = iron.split('<div class="cnum')[1]?.split("</div>")[0] ?? ""
     expect(numInner).not.toContain("bdg")
   })
@@ -1322,7 +1452,7 @@ describe("the report's branches, square tiles and trend payload", () => {
 
     // Every {{...}} left in the document belongs to a known backend placeholder.
     const allowed =
-      /^(?:PAPER|HERO:|HEROPOSTER:|HEROVID:|SECBG:|ART:|SIGIL:|ICON:|CHEFCLASS:|CHEF:|BAG$|FONT$)/
+      /^(?:PAPER|HERO:|HEROPOSTER:|HEROVID:|SECBG:|ART:|SIGIL:|EVI:|EVSIG:|EVOFF:|ADV$|WKICON(?::|$)|ICON:|CHEFCLASS:|CHEF:|BPICON:|BAG$|FONT$)/
     const tokens = [...rich.matchAll(/\{\{([\s\S]*?)\}\}/g)].map(m => m[1] ?? "")
     expect(tokens.length).toBeGreaterThan(0)
     for (const token of tokens) expect(token).toMatch(allowed)
@@ -1340,5 +1470,132 @@ describe("the report's branches, square tiles and trend payload", () => {
     expect(payload.initialPins).toEqual([])
     expect(payload.now).toBe(end.takenAt)
     expect(Object.keys(payload.items)).toHaveLength(9)
+  })
+})
+
+describe("the report's 2.0 theme", () => {
+  const luminance = (hex: string) => {
+    const channel = (i: number) => {
+      const v = Number.parseInt(hex.slice(1 + i * 2, 3 + i * 2), 16) / 255
+      return v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4
+    }
+    return 0.2126 * channel(0) + 0.7152 * channel(1) + 0.0722 * channel(2)
+  }
+  const contrast = (a: string, b: string) => {
+    const [hi, lo] = [luminance(a), luminance(b)].sort((x, y) => y - x)
+    return ((hi ?? 0) + 0.05) / ((lo ?? 0) + 0.05)
+  }
+  const gradient = (needle: string) => {
+    const line = REPORT_THEME_STYLE.split("\n").find(l => l.includes(needle)) ?? ""
+    const found = line.match(
+      /linear-gradient\(180deg,(#[0-9A-Fa-f]{6})(?: 0%)?,(#[0-9A-Fa-f]{6})(?: 100%)?\)/,
+    )
+    if (!found) throw new Error(`no gradient beside ${needle}`)
+    return [found[1] ?? "", found[2] ?? ""] as const
+  }
+  const pairAtLeast = (foreground: string, top: string, bottom: string, min = 4.5) => {
+    expect(contrast(foreground, top), `${foreground} on ${top}`).toBeGreaterThanOrEqual(min)
+    expect(contrast(foreground, bottom), `${foreground} on ${bottom}`).toBeGreaterThanOrEqual(min)
+  }
+
+  it("keeps every capsule, tab and detail button above 4.5:1", () => {
+    expect(contrast("#654C30", "#E6D2A6")).toBeGreaterThanOrEqual(4.5)
+    expect(contrast("#5A4227", "#FBF7EC")).toBeGreaterThanOrEqual(4.5)
+
+    const [cardTop, cardBottom] = gradient("#F6EEDC")
+    pairAtLeast("#5E513A", cardTop, cardBottom)
+    const [goldTop, goldBottom] = gradient("#E6C98A")
+    pairAtLeast("#5E513A", goldTop, goldBottom)
+    pairAtLeast("#6B4E22", goldTop, goldBottom)
+    expect(contrast("#2C7350", cardTop)).toBeGreaterThanOrEqual(4.5)
+    expect(contrast("#9B3A2D", cardTop)).toBeGreaterThanOrEqual(4.5)
+    expect(contrast("#8A6E3C", cardTop)).toBeGreaterThanOrEqual(3)
+
+    const [pillTop, pillBottom] = gradient("#535D72,#444D5F")
+    pairAtLeast("#FFFFFF", pillTop, pillBottom)
+
+    expect(contrast("#57421F", "#FCF8ED")).toBeGreaterThanOrEqual(4.5)
+    expect(contrast("#745F40", "#F3EAD4")).toBeGreaterThanOrEqual(4.5)
+    const [omTailTop, omTailBottom] = gradient("#E2CB9D")
+    pairAtLeast("#5A4426", omTailTop, omTailBottom)
+    const [warnTop, warnBottom] = gradient("#E6C8AC")
+    pairAtLeast("#6B3623", warnTop, warnBottom)
+
+    const [moreTop, moreBottom] = gradient("#F3EAD6")
+    pairAtLeast("#5A4227", moreTop, moreBottom)
+    // Hero fold button: nearly opaque navy, checked against a white frame behind it.
+    expect(contrast("#F8ECCD", "#242F4A")).toBeGreaterThanOrEqual(4.5)
+  })
+
+  it("draws the cover, bookmarks, chapter kicks and rarity stars", () => {
+    expect(html).toContain('<body class="rpt-v2">')
+    expect(html).toContain('<div class="overview" id="overview">')
+    expect(html).toContain('<aside class="book-rail"')
+    expect(html).toContain(
+      '<nav class="book-tabs"><span class="book-ind" aria-hidden="true"></span>',
+    )
+    expect(html).toContain(
+      '<a class="book-tab t-overview active" href="#overview" data-tab="overview">',
+    )
+    expect(html).toContain('class="book-tab t-gold" href="#sec-1"')
+    expect(html).toContain('<span class="sec-anchor" id="sec-1"></span>')
+    expect(html).not.toContain('class="c-kicker"')
+    expect(html).not.toContain("第一章")
+    expect(html).not.toContain("第二章")
+    expect(html).not.toContain('class="ch-kicker"')
+    expect(html).not.toContain("序章")
+    expect(html).not.toContain("旅行总览")
+    expect(html).toContain('<div class="overview-head"><div class="overview-meta">')
+    expect(html).not.toContain("CHAPTER I ·")
+    expect(html).not.toContain("PROLOGUE ·")
+    expect(cardOf("Mora")).toContain('<span class="rstars" aria-hidden="true">★</span>')
+    // 2.0 ships no embedded font payload; the local() stack from the page stays.
+    expect(REPORT_THEME_STYLE).not.toContain("font/ttf;base64")
+    expect(REPORT_THEME_STYLE).not.toContain("assets/")
+    expect(html).toContain(
+      '<div class="stats"><button class="stat on" data-f="all" aria-pressed="true">',
+    )
+    expect(REPORT_THEME_STYLE).toContain("background-color:#E6D2A6")
+    expect(REPORT_THEME_STYLE).toContain("background-color:#FBF7EC")
+    expect(REPORT_THEME_STYLE).toContain(".book-ind")
+    expect(REPORT_THEME_STYLE).toContain(".cgrid.tiles .card.tile.hide")
+    expect(REPORT_THEME_STYLE).toContain(".dh .dh-ico{")
+    expect(REPORT_THEME_STYLE).toContain('.cava[alt="空"]')
+    expect(REPORT_THEME_STYLE).toContain('.cava[alt="荧"]')
+    expect(REPORT_THEME_STYLE).toContain("justify-content:center!important;")
+    expect(REPORT_THEME_STYLE).not.toContain("stat-ind")
+    expect(REPORT_THEME_SCRIPT).not.toContain("stat-ind")
+    expect(REPORT_THEME_SCRIPT).toContain("book-tab")
+    expect(REPORT_THEME_SCRIPT).toContain("book-ind")
+    expect(REPORT_THEME_SCRIPT).toContain("syncBook")
+    expect(REPORT_THEME_SCRIPT).toContain("rptHeroCompact")
+    expect(html).toContain(REPORT_THEME_SCRIPT)
+    // Growth row icons ship as pre-normalized white art; no runtime filter.
+    expect(REPORT_THEME_STYLE).toContain(".ev-i{flex:0 0 26px!important")
+    expect(REPORT_THEME_STYLE).toContain("display:block!important;filter:none!important")
+    expect(REPORT_THEME_STYLE).not.toContain("filter:grayscale(1) brightness(2.5)")
+    expect(REPORT_THEME_STYLE).toContain("body.rpt-v2 .ev-sig{")
+    expect(REPORT_THEME_STYLE).toContain("filter:brightness(0) invert(1)!important")
+  })
+
+  it("lays item cards nine to a row while keeping the icon and pill sizes", () => {
+    expect(REPORT_THEME_STYLE).toContain("grid-template-columns:repeat(9,minmax(0,1fr))")
+    expect(REPORT_THEME_STYLE).toContain("grid-column:span var(--n,9)")
+    expect(REPORT_THEME_STYLE).toContain("width:62px!important;height:62px!important")
+    expect(REPORT_THEME_STYLE).toContain(
+      "padding:11px 5px 8px!important;min-height:156px!important",
+    )
+    const many = buildReport({
+      rows: Array.from({ length: 12 }, (_, i) =>
+        row(`Spec${i}`, "specialty", "specialty", 0, 10 + i, { region: "liyue", rarity: 2 }),
+      ),
+      start,
+      end,
+      growth: "",
+      font: "system",
+      hero: 1,
+    }).html
+    expect(many).toContain('<div class="cbranch" style="--n:9">')
+    expect((many.match(/data-k="Spec/g) ?? []).length).toBe(12)
   })
 })

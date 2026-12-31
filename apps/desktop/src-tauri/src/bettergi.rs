@@ -1,0 +1,476 @@
+// SPDX-License-Identifier: MIT
+// Copyright (c) 2026 Capybara_sea
+
+//! BetterGI integration: find a local install, list its one-dragon configs and
+//! script groups, and launch it with its own command line modes.
+
+use std::env;
+use std::fs;
+use std::path::{Path, PathBuf};
+use std::process::{Command, Stdio};
+use std::time::Duration;
+
+use serde::Serialize;
+use tauri::{AppHandle, Manager};
+use tauri_plugin_dialog::DialogExt;
+
+use crate::snapshots::SnapshotError;
+
+const EXE_NAME: &str = "BetterGI.exe";
+const CONFIG_FILE: &str = "bettergi.json";
+
+#[derive(Serialize, Default)]
+#[serde(rename_all = "camelCase")]
+pub struct BetterGiStatus {
+    pub exe: Option<String>,
+    pub source: Option<String>,
+    pub bundled: bool,
+    pub one_dragon: Vec<String>,
+    pub groups: Vec<String>,
+}
+
+#[derive(serde::Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub enum BetterGiMode {
+    Ui,
+    Start,
+    OneDragon,
+    Groups,
+    TaskProgress,
+}
+
+fn is_exe(path: &Path) -> bool {
+    path.is_file()
+        && path
+            .file_name()
+            .and_then(|name| name.to_str())
+            .is_some_and(|name| name.eq_ignore_ascii_case(EXE_NAME))
+}
+
+fn config_path(app: &AppHandle) -> Result<PathBuf, SnapshotError> {
+    app.path()
+        .app_local_data_dir()
+        .map(|dir| dir.join(CONFIG_FILE))
+        .map_err(|err| SnapshotError::BetterGi(err.to_string()))
+}
+
+fn read_saved(app: &AppHandle) -> Option<PathBuf> {
+    let path = config_path(app).ok()?;
+    let text = fs::read_to_string(path).ok()?;
+    let value: serde_json::Value = serde_json::from_str(&text).ok()?;
+    let exe = PathBuf::from(value.get("exe")?.as_str()?);
+    is_exe(&exe).then_some(exe)
+}
+
+fn write_saved(app: &AppHandle, exe: &Path) -> Result<(), SnapshotError> {
+    let path = config_path(app)?;
+    if let Some(dir) = path.parent() {
+        fs::create_dir_all(dir).map_err(|err| SnapshotError::BetterGi(err.to_string()))?;
+    }
+    let json = serde_json::json!({ "exe": exe.to_string_lossy() });
+    fs::write(
+        &path,
+        serde_json::to_string_pretty(&json).unwrap_or_default(),
+    )
+    .map_err(|err| SnapshotError::BetterGi(err.to_string()))
+}
+
+#[cfg(windows)]
+fn registry_exe() -> Option<PathBuf> {
+    use winreg::RegKey;
+    use winreg::enums::{
+        HKEY_CURRENT_USER, HKEY_LOCAL_MACHINE, KEY_READ, KEY_WOW64_32KEY, KEY_WOW64_64KEY,
+    };
+
+    const UNINSTALL: &str = "Software\\Microsoft\\Windows\\CurrentVersion\\Uninstall";
+    for hive in [HKEY_CURRENT_USER, HKEY_LOCAL_MACHINE] {
+        for flags in [KEY_READ | KEY_WOW64_64KEY, KEY_READ | KEY_WOW64_32KEY] {
+            let Ok(root) = RegKey::predef(hive).open_subkey_with_flags(UNINSTALL, flags) else {
+                continue;
+            };
+            for key_name in root.enum_keys().flatten() {
+                let Ok(key) = root.open_subkey_with_flags(&key_name, KEY_READ) else {
+                    continue;
+                };
+                let display: String = key.get_value("DisplayName").unwrap_or_default();
+                if !display.to_lowercase().contains("bettergi") {
+                    continue;
+                }
+                if let Ok(location) = key.get_value::<String, _>("InstallLocation") {
+                    let exe = PathBuf::from(location).join(EXE_NAME);
+                    if is_exe(&exe) {
+                        return Some(exe);
+                    }
+                }
+                if let Ok(icon) = key.get_value::<String, _>("DisplayIcon") {
+                    let icon = icon.trim_matches('"');
+                    let first = icon.split(',').next().unwrap_or("").trim_matches('"');
+                    let exe = PathBuf::from(first);
+                    if is_exe(&exe) {
+                        return Some(exe);
+                    }
+                }
+            }
+        }
+    }
+    None
+}
+
+#[cfg(windows)]
+#[expect(
+    unsafe_code,
+    reason = "GetLogicalDrives/GetDriveTypeW are the only way to list local fixed drives"
+)]
+fn fixed_drives() -> Vec<char> {
+    use windows_sys::Win32::Storage::FileSystem::{GetDriveTypeW, GetLogicalDrives};
+
+    // SAFETY: takes no arguments and returns a bit mask.
+    let mask = unsafe { GetLogicalDrives() };
+    (0u8..26)
+        .filter(|index| mask & (1 << index) != 0)
+        .filter_map(|index| {
+            let letter = char::from(b'A' + index);
+            let root = [letter as u16, u16::from(b':'), u16::from(b'\\'), 0];
+            // SAFETY: `root` is NUL-terminated.
+            let kind = unsafe { GetDriveTypeW(root.as_ptr()) };
+            // DRIVE_FIXED
+            (kind == 3).then_some(letter)
+        })
+        .collect()
+}
+
+fn common_candidates() -> Vec<PathBuf> {
+    let mut out = Vec::new();
+    for var in [
+        "ProgramFiles",
+        "ProgramFiles(x86)",
+        "LOCALAPPDATA",
+        "APPDATA",
+        "USERPROFILE",
+    ] {
+        if let Some(base) = env::var_os(var) {
+            let base = PathBuf::from(base);
+            out.push(base.join("BetterGI").join(EXE_NAME));
+            out.push(base.join("Programs").join("BetterGI").join(EXE_NAME));
+        }
+    }
+    #[cfg(windows)]
+    for drive in fixed_drives() {
+        out.push(PathBuf::from(format!("{drive}:\\BetterGI\\{EXE_NAME}")));
+        out.push(PathBuf::from(format!(
+            "{drive}:\\Program Files\\BetterGI\\{EXE_NAME}"
+        )));
+    }
+    out
+}
+
+fn bundled_in(dir: &Path) -> Option<PathBuf> {
+    for name in ["BetterGI", "bettergi"] {
+        let exe = dir.join(name).join(EXE_NAME);
+        if is_exe(&exe) {
+            return Some(exe);
+        }
+    }
+    None
+}
+
+/// A BetterGI folder shipped beside the app: next to the running executable,
+/// or next to the original desktop executable the elevated copy was started from.
+fn bundled_exe() -> Option<PathBuf> {
+    let mut dirs = Vec::new();
+    if let Ok(exe) = std::env::current_exe() {
+        if let Some(dir) = exe.parent() {
+            dirs.push(dir.to_path_buf());
+        }
+    }
+    if let Ok(exe) = crate::portable::app_exe() {
+        if let Some(dir) = exe.parent() {
+            dirs.push(dir.to_path_buf());
+        }
+    }
+    dirs.into_iter().find_map(|dir| bundled_in(&dir))
+}
+
+pub(crate) fn find_exe(app: &AppHandle) -> Option<(PathBuf, &'static str)> {
+    if let Some(exe) = read_saved(app) {
+        return Some((exe, "saved"));
+    }
+    #[cfg(windows)]
+    if let Some(exe) = registry_exe() {
+        return Some((exe, "local"));
+    }
+    if let Some(exe) = common_candidates().into_iter().find(|exe| is_exe(exe)) {
+        return Some((exe, "local"));
+    }
+    bundled_exe().map(|exe| (exe, "bundled"))
+}
+
+pub(crate) fn spawn_ui(app: &AppHandle) -> Result<(), SnapshotError> {
+    let (exe, _) = find_exe(app)
+        .ok_or_else(|| SnapshotError::BetterGi("BetterGI was not found".to_owned()))?;
+    let mut command = Command::new(&exe);
+    command
+        .stdin(Stdio::null())
+        .stdout(Stdio::null())
+        .stderr(Stdio::null());
+    if let Some(dir) = exe.parent() {
+        command.current_dir(dir);
+    }
+    command
+        .spawn()
+        .map_err(|err| SnapshotError::BetterGi(err.to_string()))?;
+    Ok(())
+}
+
+fn json_name(path: &Path, field: &str) -> Option<String> {
+    let text = fs::read_to_string(path).ok()?;
+    let value: serde_json::Value = serde_json::from_str(&text).ok()?;
+    value
+        .get(field)
+        .or_else(|| value.get("name"))
+        .or_else(|| value.get("Name"))
+        .and_then(|name| name.as_str())
+        .map(str::trim)
+        .filter(|name| !name.is_empty())
+        .map(str::to_owned)
+}
+
+fn fallback_name(path: &Path) -> String {
+    path.file_stem()
+        .and_then(|stem| stem.to_str())
+        .unwrap_or_default()
+        .to_owned()
+}
+
+fn one_dragon_configs(dir: &Path) -> Vec<String> {
+    let folder = dir.join("User").join("OneDragon");
+    let mut names = Vec::new();
+    let Ok(entries) = fs::read_dir(folder) else {
+        return names;
+    };
+    for entry in entries.flatten() {
+        let path = entry.path();
+        if !path.is_file()
+            || !path
+                .extension()
+                .and_then(|ext| ext.to_str())
+                .is_some_and(|ext| ext.eq_ignore_ascii_case("json"))
+        {
+            continue;
+        }
+        let name = json_name(&path, "Name").unwrap_or_else(|| fallback_name(&path));
+        if !names.contains(&name) {
+            names.push(name);
+        }
+    }
+    names.sort();
+    names
+}
+
+pub(crate) fn has_one_dragon_config(exe: &Path, name: &str) -> bool {
+    exe.parent()
+        .is_some_and(|dir| one_dragon_configs(dir).iter().any(|item| item == name))
+}
+
+fn script_groups(dir: &Path) -> Vec<String> {
+    let folder = dir.join("User").join("ScriptGroup");
+    let mut items: Vec<(i64, String)> = Vec::new();
+    let Ok(entries) = fs::read_dir(folder) else {
+        return Vec::new();
+    };
+    for entry in entries.flatten() {
+        let path = entry.path();
+        if !path.is_file()
+            || !path
+                .extension()
+                .and_then(|ext| ext.to_str())
+                .is_some_and(|ext| ext.eq_ignore_ascii_case("json"))
+        {
+            continue;
+        }
+        let index = fs::read_to_string(&path)
+            .ok()
+            .and_then(|text| serde_json::from_str::<serde_json::Value>(&text).ok())
+            .and_then(|value| value.get("index").and_then(|index| index.as_i64()))
+            .unwrap_or(i64::MAX);
+        let name = json_name(&path, "name").unwrap_or_else(|| fallback_name(&path));
+        if !items.iter().any(|(_, existing)| existing == &name) {
+            items.push((index, name));
+        }
+    }
+    items.sort_by(|left, right| left.0.cmp(&right.0).then_with(|| left.1.cmp(&right.1)));
+    items.into_iter().map(|(_, name)| name).collect()
+}
+
+fn status_for(exe: Option<(PathBuf, &'static str)>, bundled: bool) -> BetterGiStatus {
+    match exe {
+        Some((path, source)) => {
+            let dir = path.parent().unwrap_or_else(|| Path::new("."));
+            BetterGiStatus {
+                exe: Some(path.display().to_string()),
+                source: Some(source.to_owned()),
+                bundled,
+                one_dragon: one_dragon_configs(dir),
+                groups: script_groups(dir),
+            }
+        }
+        None => BetterGiStatus {
+            bundled,
+            ..BetterGiStatus::default()
+        },
+    }
+}
+
+#[tauri::command]
+pub fn bettergi_status(app: AppHandle) -> BetterGiStatus {
+    status_for(find_exe(&app), bundled_exe().is_some())
+}
+
+#[tauri::command]
+pub async fn bettergi_choose(app: AppHandle) -> Result<Option<BetterGiStatus>, SnapshotError> {
+    let mut dialog = app
+        .dialog()
+        .file()
+        .set_title(crate::text::text().pick_bettergi)
+        .add_filter("BetterGI", &["exe"]);
+    if let Some(window) = app.get_webview_window("main") {
+        dialog = dialog.set_parent(&window);
+    }
+    let Some(picked) = dialog.blocking_pick_file() else {
+        return Ok(None);
+    };
+    let path = picked
+        .into_path()
+        .map_err(|err| SnapshotError::BetterGi(err.to_string()))?;
+    if !is_exe(&path) {
+        return Err(SnapshotError::BetterGi(
+            "the chosen file is not BetterGI.exe".to_owned(),
+        ));
+    }
+    write_saved(&app, &path)?;
+    Ok(Some(status_for(
+        Some((path, "saved")),
+        bundled_exe().is_some(),
+    )))
+}
+
+fn launch_args(
+    mode: &BetterGiMode,
+    config: Option<&str>,
+    groups: &[String],
+) -> Result<Vec<String>, SnapshotError> {
+    match mode {
+        BetterGiMode::Ui => Ok(Vec::new()),
+        BetterGiMode::Start => Ok(vec!["start".to_owned()]),
+        BetterGiMode::OneDragon => {
+            let mut args = vec!["startOneDragon".to_owned()];
+            if let Some(name) = config.map(str::trim).filter(|name| !name.is_empty()) {
+                args.push(name.to_owned());
+            }
+            Ok(args)
+        }
+        BetterGiMode::Groups => {
+            if groups.is_empty() {
+                return Err(SnapshotError::BetterGi("no script group picked".to_owned()));
+            }
+            let mut args = vec!["--startGroups".to_owned()];
+            args.extend(groups.iter().cloned());
+            Ok(args)
+        }
+        BetterGiMode::TaskProgress => {
+            if groups.is_empty() {
+                return Err(SnapshotError::BetterGi("no script group picked".to_owned()));
+            }
+            let mut args = vec!["--TaskProgress".to_owned()];
+            args.extend(groups.iter().cloned());
+            Ok(args)
+        }
+    }
+}
+
+#[tauri::command]
+pub fn bettergi_launch(
+    app: AppHandle,
+    mode: BetterGiMode,
+    config: Option<String>,
+    groups: Vec<String>,
+) -> Result<(), SnapshotError> {
+    let (exe, _) = find_exe(&app)
+        .ok_or_else(|| SnapshotError::BetterGi("BetterGI was not found".to_owned()))?;
+    let args = launch_args(&mode, config.as_deref(), &groups)?;
+    let needs_fresh_instance = matches!(
+        mode,
+        BetterGiMode::Groups | BetterGiMode::TaskProgress | BetterGiMode::OneDragon
+    );
+    if needs_fresh_instance && crate::bettergi_embed::close_for_restart() {
+        tracing::info!("closed the running BetterGI before launching a task");
+    }
+    let mut command = Command::new(&exe);
+    command
+        .args(&args)
+        .stdin(Stdio::null())
+        .stdout(Stdio::null())
+        .stderr(Stdio::null());
+    if let Some(dir) = exe.parent() {
+        command.current_dir(dir);
+    }
+    command
+        .spawn()
+        .map_err(|err| SnapshotError::BetterGi(err.to_string()))?;
+    tracing::info!(path = %exe.display(), args = ?args, "BetterGI launched");
+    tauri::async_runtime::spawn(async {
+        for _ in 0..80 {
+            tokio::time::sleep(Duration::from_millis(100)).await;
+            crate::bettergi_embed::rehide_if_stowed();
+        }
+    });
+    Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_bundled_folder_next_to_the_app_is_found() {
+        let dir = std::env::temp_dir().join(format!("moongazer-bgi-{}", std::process::id()));
+        let folder = dir.join("BetterGI");
+        fs::create_dir_all(&folder).unwrap();
+        let exe = folder.join(EXE_NAME);
+        fs::write(&exe, b"exe").unwrap();
+        assert_eq!(bundled_in(&dir), Some(exe));
+        assert_eq!(bundled_in(&dir.join("missing")), None);
+        fs::remove_dir_all(&dir).unwrap();
+    }
+
+    #[test]
+    fn launch_arguments_follow_the_bettergi_modes() {
+        assert_eq!(
+            launch_args(&BetterGiMode::Ui, None, &[]).unwrap(),
+            Vec::<String>::new()
+        );
+        assert_eq!(
+            launch_args(&BetterGiMode::Start, None, &[]).unwrap(),
+            vec!["start"]
+        );
+        assert_eq!(
+            launch_args(&BetterGiMode::OneDragon, Some("demo"), &[]).unwrap(),
+            vec!["startOneDragon", "demo"]
+        );
+        assert_eq!(
+            launch_args(&BetterGiMode::OneDragon, Some("  "), &[]).unwrap(),
+            vec!["startOneDragon"]
+        );
+        let groups = vec!["g1".to_owned(), "g2".to_owned()];
+        assert_eq!(
+            launch_args(&BetterGiMode::Groups, None, &groups).unwrap(),
+            vec!["--startGroups", "g1", "g2"]
+        );
+        assert_eq!(
+            launch_args(&BetterGiMode::TaskProgress, None, &groups).unwrap(),
+            vec!["--TaskProgress", "g1", "g2"]
+        );
+        assert!(launch_args(&BetterGiMode::Groups, None, &[]).is_err());
+        assert!(launch_args(&BetterGiMode::TaskProgress, None, &[]).is_err());
+    }
+}

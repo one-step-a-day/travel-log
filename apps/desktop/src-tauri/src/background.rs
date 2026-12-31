@@ -34,6 +34,7 @@ pub fn show_main(app: &AppHandle) {
         let _ = window.show();
         let _ = window.set_focus();
         set_page_shown(app, true);
+        crate::bettergi_embed::host_shown();
     }
 }
 
@@ -54,6 +55,7 @@ pub fn set_page_shown(app: &AppHandle, shown: bool) {
 /// Quits the app, hiding the window at once: stopping auto sync on the way
 /// out can take seconds.
 fn quit_app(app: &AppHandle) {
+    crate::bettergi_embed::release();
     if let Some(window) = app.get_webview_window("main") {
         let _ = window.hide();
     }
@@ -207,22 +209,42 @@ pub fn set_close_quits(quits: bool) {
 /// Closing the main window hides it instead: the app keeps reminding from the
 /// tray until it is quit there. Set to quit, it quits as the tray's Quit does.
 pub fn on_window_event(window: &Window, event: &WindowEvent) {
+    if matches!(event, WindowEvent::Destroyed) && window.label() == "main" {
+        crate::bettergi_embed::release();
+    }
+    if let WindowEvent::Moved(_) | WindowEvent::ScaleFactorChanged { .. } = event
+        && window.label() == "main"
+    {
+        crate::bettergi_embed::window_moved(window.app_handle());
+    }
     if let WindowEvent::Resized(_) = event
         && window.label() == "main"
         && let Ok(minimized) = window.is_minimized()
     {
         // A window started in the tray is resized while still hidden.
         let visible = window.is_visible().unwrap_or(true);
-        set_page_shown(window.app_handle(), visible && !minimized);
+        let shown = visible && !minimized;
+        if shown {
+            crate::bettergi_embed::window_resized(window.app_handle());
+        }
+        let was_shown = PAGE_SHOWN.load(Ordering::Relaxed);
+        set_page_shown(window.app_handle(), shown);
+        if !shown {
+            crate::bettergi_embed::host_hidden();
+        } else if !was_shown {
+            crate::bettergi_embed::host_shown();
+        }
     }
     if let WindowEvent::CloseRequested { api, .. } = event
         && window.label() == "main"
     {
         api.prevent_close();
         if CLOSE_QUITS.load(Ordering::Relaxed) {
+            crate::bettergi_embed::release();
             quit_app(window.app_handle());
             return;
         }
+        crate::bettergi_embed::host_hidden();
         if let Err(err) = window.hide() {
             tracing::warn!(%err, "could not hide the window");
         }

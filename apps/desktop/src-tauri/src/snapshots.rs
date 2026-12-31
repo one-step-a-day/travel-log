@@ -79,6 +79,9 @@ pub enum SnapshotError {
     Save(String),
     OpenFolder(String),
     OpenLink(String),
+    SiteView(String),
+    BetterGi(String),
+    Schedule(String),
 }
 
 impl From<ParseError> for SnapshotError {
@@ -630,22 +633,6 @@ pub fn open_homepage() -> Result<(), SnapshotError> {
         .map_err(|err| SnapshotError::OpenLink(err.to_string()))
 }
 
-/// The QQ group's invite link; fixed here like the homepage.
-const GROUP_CHAT: &str = "https://qm.qq.com/q/knbjLmXja0";
-
-#[tauri::command]
-pub fn open_group_chat() -> Result<(), SnapshotError> {
-    crate::shell::open_url(GROUP_CHAT).map_err(|err| SnapshotError::OpenLink(err.to_string()))
-}
-
-/// The QQ channel's share link; fixed here like the homepage.
-const CHANNEL: &str = "https://pd.qq.com/s/0ed4duqwl5";
-
-#[tauri::command]
-pub fn open_channel() -> Result<(), SnapshotError> {
-    crate::shell::open_url(CHANNEL).map_err(|err| SnapshotError::OpenLink(err.to_string()))
-}
-
 /// The Bilibili page the anecdotes guide is drawn from, credited on the
 /// anecdotes page; fixed here like the homepage.
 const TRAVELERS_TALES: &str = "https://www.bilibili.com/toy/genshin-travelers-tales";
@@ -743,6 +730,123 @@ pub enum SiteLink {
 pub fn open_site_link(site: SiteLink) -> Result<(), SnapshotError> {
     crate::shell::open_url(site_link_url(site))
         .map_err(|err| SnapshotError::OpenLink(err.to_string()))
+}
+
+/// The child webview inside the main window that shows a side-menu site.
+const SITE_VIEW_LABEL: &str = "site-view";
+
+fn site_view_error(err: tauri::Error) -> SnapshotError {
+    SnapshotError::SiteView(err.to_string())
+}
+
+#[cfg(windows)]
+struct SendEnvironment(webview2_com::Microsoft::Web::WebView2::Win32::ICoreWebView2Environment);
+
+// The WebView2 environment is only called on the main thread: the wrapper
+// carries its pointer back to the UI thread where add_child builds the view.
+#[cfg(windows)]
+#[expect(
+    unsafe_code,
+    reason = "WebView2 environment COM pointer crosses the channel to the UI thread"
+)]
+unsafe impl Send for SendEnvironment {}
+
+/// Shows a fixed site URL in a child webview over the page area, or navigates
+/// an existing one to it.
+#[tauri::command]
+pub async fn open_site_view(
+    app: AppHandle,
+    site: SiteLink,
+    x: f64,
+    y: f64,
+    width: f64,
+    height: f64,
+) -> Result<(), SnapshotError> {
+    let url = tauri::Url::parse(site_link_url(site))
+        .map_err(|err| SnapshotError::SiteView(err.to_string()))?;
+    let position = tauri::LogicalPosition::new(x, y);
+    let size = tauri::LogicalSize::new(width.max(1.0), height.max(1.0));
+    if let Some(view) = app.get_webview(SITE_VIEW_LABEL) {
+        view.set_position(position).map_err(site_view_error)?;
+        view.set_size(size).map_err(site_view_error)?;
+        view.show().map_err(site_view_error)?;
+        view.navigate(url).map_err(site_view_error)?;
+        view.set_focus().map_err(site_view_error)?;
+        return Ok(());
+    }
+    let window = app
+        .get_window("main")
+        .ok_or_else(|| SnapshotError::SiteView("main window is missing".to_owned()))?;
+    let mut builder =
+        tauri::webview::WebviewBuilder::new(SITE_VIEW_LABEL, tauri::WebviewUrl::External(url));
+    // WebView2 refuses a second environment on the same user data folder; the
+    // child has to share the main webview's environment.
+    #[cfg(windows)]
+    {
+        let main = app
+            .get_webview("main")
+            .ok_or_else(|| SnapshotError::SiteView("main webview is missing".to_owned()))?;
+        let (tx, rx) = std::sync::mpsc::channel();
+        main.with_webview(move |platform| {
+            let _ = tx.send(SendEnvironment(platform.environment()));
+        })
+        .map_err(site_view_error)?;
+        let environment = rx.recv().map_err(|_| {
+            SnapshotError::SiteView("webview environment is unavailable".to_owned())
+        })?;
+        builder = builder.with_environment(environment.0);
+    }
+    let view = window
+        .add_child(builder, position, size)
+        .map_err(site_view_error)?;
+    let _ = view.set_focus();
+    Ok(())
+}
+
+#[tauri::command]
+pub async fn set_site_view_bounds(
+    app: AppHandle,
+    x: f64,
+    y: f64,
+    width: f64,
+    height: f64,
+) -> Result<(), SnapshotError> {
+    if let Some(view) = app.get_webview(SITE_VIEW_LABEL) {
+        view.set_position(tauri::LogicalPosition::new(x, y))
+            .map_err(site_view_error)?;
+        view.set_size(tauri::LogicalSize::new(width.max(1.0), height.max(1.0)))
+            .map_err(site_view_error)?;
+    }
+    Ok(())
+}
+
+#[tauri::command]
+pub async fn reload_site_view(app: AppHandle) -> Result<(), SnapshotError> {
+    if let Some(view) = app.get_webview(SITE_VIEW_LABEL) {
+        view.reload().map_err(site_view_error)?;
+    }
+    Ok(())
+}
+
+#[tauri::command]
+pub async fn close_site_view(app: AppHandle) -> Result<(), SnapshotError> {
+    if let Some(view) = app.get_webview(SITE_VIEW_LABEL) {
+        view.close().map_err(site_view_error)?;
+    }
+    Ok(())
+}
+
+/// Native content layers (the site webview and BetterGI) always draw above
+/// the page, so a page popover that reaches into the content area hides them
+/// while it is open and brings them back when it closes.
+#[tauri::command]
+pub async fn set_sidebar_popup(app: AppHandle, open: bool) -> Result<(), SnapshotError> {
+    if let Some(view) = app.get_webview(SITE_VIEW_LABEL) {
+        let result = if open { view.hide() } else { view.show() };
+        result.map_err(site_view_error)?;
+    }
+    crate::bettergi_embed::set_suspended(open);
+    Ok(())
 }
 
 fn site_link_url(site: SiteLink) -> &'static str {

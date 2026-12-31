@@ -510,16 +510,6 @@ export async function openHomepage() {
   await call("open_homepage")
 }
 
-/** The QQ group's invite page; its address is fixed on the Rust side. */
-export async function openGroupChat() {
-  await call("open_group_chat")
-}
-
-/** The QQ channel's page; its address is fixed on the Rust side. */
-export async function openChannel() {
-  await call("open_channel")
-}
-
 export const GUIDE_SITES = ["bilibili", "youtube", "miyoushe", "hoyolab"] as const
 export type GuideSite = (typeof GUIDE_SITES)[number]
 
@@ -547,6 +537,30 @@ export type SiteLink = (typeof SITE_LINKS)[number]
 /** Sites from the side menu; their addresses are fixed on the Rust side. */
 export async function openSiteLink(site: SiteLink) {
   await call("open_site_link", { site })
+}
+
+export type SiteViewBounds = { x: number; y: number; width: number; height: number }
+
+/** Shows the site in a child webview inside the main window. */
+export async function openSiteView(site: SiteLink, bounds: SiteViewBounds) {
+  await call("open_site_view", { site, ...bounds })
+}
+
+export async function setSiteViewBounds(bounds: SiteViewBounds) {
+  await call("set_site_view_bounds", bounds)
+}
+
+export async function reloadSiteView() {
+  await call("reload_site_view")
+}
+
+export async function closeSiteView() {
+  await call("close_site_view")
+}
+
+/** Temporarily hides native content layers while a sidebar popover is open. */
+export async function setSidebarPopup(open: boolean) {
+  await call("set_sidebar_popup", { open })
 }
 
 /** The Bilibili page the anecdotes guide comes from; its address is fixed on the Rust side. */

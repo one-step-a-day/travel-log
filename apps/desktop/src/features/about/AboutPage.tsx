@@ -1,26 +1,16 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Capybara_sea
 
-import channelQr from "@community/qq-channel.svg"
-import groupQr from "@community/qq-group.svg"
 import { Button } from "@heroui/react"
-import {
-  Compass,
-  ExternalLink,
-  FolderOpen,
-  type LucideIcon,
-  MessagesSquare,
-  Users,
-} from "lucide-react"
+import { Compass, ExternalLink, type LucideIcon } from "lucide-react"
 import { type ReactNode, useState } from "react"
 import { Logo } from "@/components/brand/Logo"
 import { CardHeader } from "@/components/CardHeader"
-import { CopyLink } from "@/components/CopyLink"
 import { Notice } from "@/components/Notice"
 import { Panel } from "@/components/Panel"
 import { ROW_BUTTON, Row } from "@/components/SettingRow"
 import { text } from "@/i18n"
-import { openChannel, openGroupChat, openHomepage, openLogDir, toBackendError } from "@/lib/backend"
+import { openHomepage, toBackendError } from "@/lib/backend"
 import { WINDOWS } from "@/lib/platform"
 import { useRoute } from "@/lib/route"
 import { useUpdateStore } from "@/stores/updateStore"
@@ -28,7 +18,6 @@ import { useWelcomeStore } from "@/stores/welcomeStore"
 import { ChangelogPage } from "./ChangelogPage"
 import { FaqPage } from "./FaqPage"
 import { LicensesPage } from "./LicensesPage"
-import { QrButton } from "./QrButton"
 import { SUBPAGES, SubpageLink } from "./subpages"
 import { UpdateCard } from "./UpdateCard"
 
@@ -89,74 +78,12 @@ function About() {
           <SubpageLink to={SUBPAGES.faq} label={text.faq.title} />
         </CardHeader>
         <ActionRow
-          title={text.about.log}
-          hint={text.about.logHint}
-          icon={FolderOpen}
-          label={text.about.openLog}
-          failed={text.about.openLogFailed}
-          run={openLogDir}
-        />
-        <ActionRow
           title={text.about.homepage}
           hint={text.about.homepageHint}
           icon={ExternalLink}
           label={text.about.openHomepage}
           failed={text.about.openHomepageFailed}
           run={openHomepage}
-        />
-        <ActionRow
-          title={text.about.groupChat}
-          hint={
-            <>
-              {text.about.groupChatJoin}{" "}
-              <CopyLink
-                value={text.about.groupNumber}
-                label={text.about.copyGroupNumber}
-                copiedLabel={text.about.groupNumberCopied}
-              />
-              {text.about.groupChatRest}
-            </>
-          }
-          icon={Users}
-          label={text.about.joinGroupChat}
-          failed={text.about.openHomepageFailed}
-          run={openGroupChat}
-          beside={
-            <QrButton
-              label={text.about.showGroupQr}
-              title={text.about.groupChat}
-              src={groupQr}
-              alt={text.about.groupQrAlt}
-              hint={text.about.groupQrHint}
-            />
-          }
-        />
-        <ActionRow
-          title={text.about.channel}
-          hint={
-            <>
-              {text.about.channelName}{" "}
-              <CopyLink
-                value={text.about.channelNumber}
-                label={text.about.copyChannelNumber}
-                copiedLabel={text.about.channelNumberCopied}
-              />
-              {text.about.channelRest}
-            </>
-          }
-          icon={MessagesSquare}
-          label={text.about.openChannel}
-          failed={text.about.openHomepageFailed}
-          run={openChannel}
-          beside={
-            <QrButton
-              label={text.about.showChannelQr}
-              title={text.about.channel}
-              src={channelQr}
-              alt={text.about.channelQrAlt}
-              hint={text.about.channelQrHint}
-            />
-          }
         />
         <ActionRow
           title={text.welcome.label}
@@ -187,30 +114,23 @@ type ActionProps = {
   /** Put before the error's message. */
   failed: string
   run: () => Promise<void>
-  /** Another control, left of the button. */
-  beside?: ReactNode
 }
 
-function ActionRow({ title, hint, icon: Icon, label, failed, run, beside }: ActionProps) {
+function ActionRow({ title, hint, icon: Icon, label, failed, run }: ActionProps) {
   const [error, setError] = useState<string | null>(null)
   return (
     <Row title={title} hint={hint} error={error}>
-      <div className="flex flex-none gap-2">
-        {beside}
-        <Button
-          variant="outline"
-          onPress={() => {
-            setError(null)
-            run().catch((e: unknown) =>
-              setError(text.withReason(failed, toBackendError(e).message)),
-            )
-          }}
-          className={ROW_BUTTON}
-        >
-          <Icon aria-hidden className="m-0 size-[15px]" />
-          {label}
-        </Button>
-      </div>
+      <Button
+        variant="outline"
+        onPress={() => {
+          setError(null)
+          run().catch((e: unknown) => setError(text.withReason(failed, toBackendError(e).message)))
+        }}
+        className={ROW_BUTTON}
+      >
+        <Icon aria-hidden className="m-0 size-[15px]" />
+        {label}
+      </Button>
     </Row>
   )
 }

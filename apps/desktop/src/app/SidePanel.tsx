@@ -3,7 +3,7 @@
 
 import { Button, Popover } from "@heroui/react"
 import { ChevronRight } from "lucide-react"
-import { useState } from "react"
+import { useEffect, useState } from "react"
 import type { AccountGroup } from "@/domain/accounts"
 import {
   AccountFace,
@@ -14,6 +14,7 @@ import {
 import { SyncLoadFailed, SyncSummary, useSyncSide } from "@/features/sync/SyncCard"
 import { SyncPanel } from "@/features/sync/SyncPanel"
 import { text } from "@/i18n"
+import { setSidebarPopup } from "@/lib/backend"
 import { cn } from "@/lib/cn"
 import { useAccountStore } from "@/stores/accountStore"
 import { useCaptureStore } from "@/stores/captureStore"
@@ -42,6 +43,15 @@ export function SidePanel() {
   // Show only one clock in the sidebar. The popover always keeps the connection time.
   const side = gameClock && summary ? { ...summary, duration: null } : summary
   const [deleting, setDeleting] = useState<AccountGroup | null>(null)
+  useEffect(() => {
+    void setSidebarPopup(open).catch(() => {})
+  }, [open])
+  useEffect(
+    () => () => {
+      void setSidebarPopup(false).catch(() => {})
+    },
+    [],
+  )
   const dialog = <DeleteAccountDialog account={deleting} onClose={() => setDeleting(null)} />
   // Nothing to show yet while auto sync's state is read, with one account.
   const opens = accounts.length > 1 || side !== null

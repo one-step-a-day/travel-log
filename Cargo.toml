@@ -43,8 +43,9 @@ sha2 = "0.11"
 socket2 = { version = "0.6", features = ["all"] }
 storage = { path = "crates/storage" }
 # Keep the Rust and JS halves of Tauri on the same minor version.
-# The tray icon keeps the app running with its window closed.
-tauri = { version = "~2.12", features = ["tray-icon"] }
+# The tray icon keeps the app running with its window closed; `unstable` lets
+# the main window host the side menu's in-app site webview.
+tauri = { version = "~2.12", features = ["tray-icon", "unstable"] }
 tauri-build = "~2.7"
 tauri-plugin-decorum = "~1.1"
 tauri-plugin-dialog = "~2.8"
