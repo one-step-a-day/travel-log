@@ -14,7 +14,7 @@
 
 import { readFileSync } from "node:fs"
 import { describe, expect, it } from "vitest"
-import names from "@/generated/names.json"
+import names from "@/generated/zh/names.json"
 import { BAGSTAT_SECTIONS, type BagStatSection, sectionOf, UNSORTED } from "./bagstat"
 import { BAG_STAT_RULES, BAG_STAT_SECTIONS, CHEF_DISHES, materialData } from "./names"
 

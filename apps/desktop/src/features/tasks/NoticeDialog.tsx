@@ -6,6 +6,7 @@ import { useState } from "react"
 import { GameIcon } from "@/components/GameIcon"
 import { iconTone } from "@/components/RarityChip"
 import { Tag } from "@/components/Tag"
+import type { Zone } from "@/domain/gameTime"
 import { lookup } from "@/domain/names"
 import { arGate, type ShownNotice } from "@/domain/notices"
 import type { TaskRow } from "@/domain/tasks"
@@ -22,6 +23,7 @@ type Props = {
   /** The to-do rows of the event, ticked from here. */
   rows?: readonly TaskRow[]
   now: number
+  zone: Zone
   editable?: boolean
   onToggle?: (row: TaskRow) => void
   onToggleJudging?: (row: TaskRow) => void
@@ -58,6 +60,7 @@ function Content({
   notice,
   rows = [],
   now,
+  zone,
   editable = false,
   onToggle,
   onToggleJudging,
@@ -83,12 +86,13 @@ function Content({
         {rows.length > 0 && (
           <section className="flex flex-col">
             <h4 className={HEADING}>{t.todo}</h4>
-            <ul className="flex flex-col [&>li:first-child]:border-t-0">
+            <ul className="flex flex-col">
               {rows.map(row => (
                 <TaskItem
                   key={row.id}
                   row={row}
                   now={now}
+                  zone={zone}
                   editable={editable}
                   onToggle={() => onToggle?.(row)}
                   onToggleJudging={() => onToggleJudging?.(row)}

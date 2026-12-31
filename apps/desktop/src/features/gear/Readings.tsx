@@ -11,8 +11,10 @@ import {
 } from "@/domain/gear"
 import type { Reading } from "@/domain/gearJudge"
 import type { MemberGear } from "@/domain/gearTeam"
+import type { Artifact } from "@/domain/good"
 import { text } from "@/i18n"
 import { amountText, buildName, isPercent, limitShort, setsName } from "./names"
+import { offMainSwaps } from "./offMain"
 
 const t = text.gear.team
 const isBelow = (value: number, min: Limit["min"]) => !!min && value < min - 1e-6
@@ -29,13 +31,16 @@ export function whole(stat: LimitStat, value: number, { min, max }: Limit = {}) 
 export const rechargeChange = (now: Reading, next: Reading, min: number | undefined) =>
   [now, next].map(({ stats }) => whole("enerRech_", stats.enerRech_, { min })).join(" \u2192 ")
 
-/** What keeps a character from the build asked for: its set out of reach, or its ranges. */
+/** What keeps a character from the build asked for: its set, main stats or ranges out of reach. */
 export function MatchNotes({
   member,
   builds,
+  five,
 }: {
   member: MemberGear
   builds: readonly GearBuild[]
+  /** The pieces to be worn, as the rows show them. */
+  five: readonly Artifact[]
 }) {
   const { character, by, short, closest, kept, limits, blocked = false, pinned } = member
   // The rest stays where a pinned piece is put on.
@@ -43,6 +48,7 @@ export function MatchNotes({
   // Another build only stands in for the first one.
   const [first] = builds
   const instead = builds.find(({ id }) => id === by)
+  const offMain = offMainSwaps(member, builds, five).map(slot => text.game.slots[slot])
   return (
     <>
       {short && (
@@ -54,6 +60,7 @@ export function MatchNotes({
               : t.short(blocked)}
         </p>
       )}
+      {offMain.length > 0 && <p className="text-[12px] text-(--warn)">{t.offMain(offMain)}</p>}
       {closest && !kept && (
         <NoMatchLine
           closest={closest}

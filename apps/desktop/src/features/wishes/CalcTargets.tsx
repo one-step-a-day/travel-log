@@ -14,6 +14,7 @@ import { featuredHistory, itemOf } from "@/domain/wishes"
 import { text } from "@/i18n"
 import { cn } from "@/lib/cn"
 import { useDragOrder } from "@/lib/useDragOrder"
+import { usePublicDataStore } from "@/stores/publicDataStore"
 import { ChanceBar } from "./calcParts"
 import { itemView } from "./items"
 
@@ -106,7 +107,7 @@ export function CalcTargets({ account, targets, onTargets, odds }: Props) {
           <div
             key={target.id}
             {...drag.item(index)}
-            className="grid grid-cols-[18px_56px_minmax(0,1fr)_auto] items-center gap-x-3 gap-y-2 rounded-[12px] border border-border bg-surface-secondary px-3 py-2"
+            className="grid grid-cols-[18px_56px_minmax(0,1fr)_auto] items-center gap-x-3 gap-y-2 soft-12 border border-border bg-surface-secondary px-3 py-2"
           >
             <button
               type="button"
@@ -233,6 +234,8 @@ function Picker({
   // The last kind stays rendered while the dialog fades out.
   const [lastKind, setLastKind] = useState(kind)
   if (kind && kind !== lastKind) setLastKind(kind)
+  const wishes = usePublicDataStore(s => s.wishes)
+  // biome-ignore lint/correctness/useExhaustiveDependencies: made anew for other wish data
   const items = useMemo(
     () =>
       featuredHistory()
@@ -243,7 +246,7 @@ function Picker({
           ...itemView(item.itemId),
         }))
         .sort((a, b) => b.last - a.last),
-    [lastKind],
+    [lastKind, wishes],
   )
   const q = query.trim().toLowerCase()
   const shown = items.filter(item => q === "" || item.name.toLowerCase().includes(q))
@@ -282,7 +285,7 @@ function Picker({
                       setQuery("")
                       onPick(CUSTOM)
                     }}
-                    className="flex cursor-pointer flex-col items-center gap-1 rounded-[12px] p-1.5 hover:bg-default/60"
+                    className="flex cursor-pointer flex-col items-center gap-1 soft-12 p-1.5 hover:bg-default/60"
                   >
                     <GameIcon
                       icon={undefined}
@@ -301,7 +304,7 @@ function Picker({
                       setQuery("")
                       onPick(item.itemId)
                     }}
-                    className="flex cursor-pointer flex-col items-center gap-1 rounded-[12px] p-1.5 hover:bg-default/60"
+                    className="flex cursor-pointer flex-col items-center gap-1 soft-12 p-1.5 hover:bg-default/60"
                   >
                     <GameIcon
                       icon={item.icon}

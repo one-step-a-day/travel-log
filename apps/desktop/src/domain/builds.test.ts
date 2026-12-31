@@ -3,8 +3,8 @@
 
 import { describe, expect, it } from "vitest"
 import { artifactIcon, statShort } from "@/domain/names"
-import builds from "@/generated/builds.json"
-import names from "@/generated/names.json"
+import builds from "@/generated/game/stats.json"
+import names from "@/generated/zh/names.json"
 import { text } from "@/i18n"
 import {
   formatStat,

@@ -8,6 +8,7 @@
 
 import { BY_WEIGHTS } from "./gear"
 import type { Reading } from "./gearJudge"
+import type { Makeup } from "./gearShares"
 import {
   type GearPick,
   type Group,
@@ -53,6 +54,8 @@ export type SoloGear = {
   member: MemberGear
   /** The five with the pieces tried in place of those suggested; none when none are. */
   tried?: { picks: GearPick[]; next: Reading }
+  /** What makes up the readings of the pieces worn and of those suggested, with those tried. */
+  makeup: Makeup
   /** One for each slot whose pieces can be compared. */
   slots: SoloSlot[]
   /** Where nothing is to change: how much more pieces others wear would do, when enough to tell. */

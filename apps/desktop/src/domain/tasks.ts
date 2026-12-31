@@ -2,7 +2,7 @@
 // Copyright (c) 2026 Capybara_sea
 
 /**
- * The overview's tasks: the events running, the standing tasks and the
+ * The to-do card's tasks: the events running, the standing tasks and the
  * player's own, each with the period a tick by hand counts for. A standing
  * task the snapshot can judge follows it, unless the player turns that off for
  * the task; then, like the rest, it follows ticks by hand. Days are game days,
@@ -21,7 +21,7 @@ import { num, record, str } from "@/domain/json"
 import { LONGEST, noticeFor, type ShownNotice, shownNotices } from "@/domain/notices"
 import {
   type Auto,
-  type Period,
+  isTickable,
   STANDING_TASKS,
   type StandingDetail,
   type StandingTask,
@@ -92,9 +92,10 @@ export type StandingRow = Base &
   Ticked & {
     kind: "standing"
     task: StandingTask
-    period: Period
     /** When this period ends; none for tasks that never start over by themselves. */
     endsAt?: number
+    /** When one waiting comes due, or the next part of one due already in part. */
+    dueAt?: number
     /** Missing when the snapshot did not have it. */
     detail?: StandingDetail
   }
@@ -133,13 +134,15 @@ export function repeatDays(task: CustomTask) {
 }
 
 /**
- * Every row at `now`, in the to-do card's order: the events, the standing
- * tasks, the player's own. Events of the snapshot take their notice of
- * `notices`; running events only a notice lists are ticked by hand.
+ * Every row at `now`, by kind: the events, the standing tasks, the player's
+ * own. `takenAt` is when the account's snapshot was taken. Events of the
+ * snapshot take their notice of `notices`; running events only a notice lists
+ * are ticked by hand.
  */
 export function taskRows(
   account: Account,
   doc: TasksDoc,
+  takenAt: number,
   now: number,
   notices: readonly GameNotice[] = [],
 ): TaskRow[] {
@@ -147,7 +150,7 @@ export function taskRows(
   const listed = shownNotices(notices, now).filter(n => !n.wish && n.start <= now)
   const manual: readonly string[] = doc.manual
   const tick = <T extends Base>(row: T): T & Ticked => {
-    const judged = (row.auto === "done" || row.auto === "notDone") && !manual.includes(row.id)
+    const judged = row.auto !== "notRead" && row.auto !== "manual" && !manual.includes(row.id)
     if (judged) return { ...row, judged, done: row.auto === "done" }
     const check = doc.checks.find(
       c =>
@@ -201,8 +204,10 @@ export function taskRows(
       a.endsAt - b.endsAt ||
       (a.activityId ?? 0) - (b.activityId ?? 0),
   )
-  const standings = STANDING_TASKS.map(task => {
-    const { start, key, ...rest } = standing(task, account, now)
+  const standings = STANDING_TASKS.flatMap(task => {
+    const state = standing(task, account, takenAt, now)
+    if (!state) return []
+    const { start, key, ...rest } = state
     return tick<Omit<StandingRow, keyof Ticked>>({
       kind: "standing",
       id: task,
@@ -241,9 +246,14 @@ function customRow(task: CustomTask, checks: ManualCheck[], now: number, zone: Z
   return { ...row, periodKey: String(today) }
 }
 
-/** Not done and due: what the to-do card's tabs and the home page's count count. */
+/** Not due yet; it comes due by itself at `rowDue`. */
+export function isWaiting(row: TaskRow) {
+  return row.auto === "waiting" || (row.kind === "custom" && row.startsAt !== undefined)
+}
+
+/** Not done and due: what the to-do card's tabs count. */
 export function isPending(row: TaskRow) {
-  return !row.done && !(row.kind === "custom" && row.startsAt !== undefined)
+  return !row.done && !isWaiting(row)
 }
 
 /**
@@ -360,13 +370,13 @@ export function parseTasksDoc(text: string | null): TasksDoc {
   })
   const listed: unknown[] = Array.isArray(raw.manual) ? raw.manual : []
   const manual = [
-    ...STANDING_TASKS.filter(task => listed.includes(task)),
+    ...STANDING_TASKS.filter(task => isTickable(task) && listed.includes(task)),
     ...new Set(listed.filter(id => typeof id === "string" && /^event:\d+$/.test(id)) as string[]),
   ]
   return { version: 1, custom, checks, manual }
 }
 
-/** The Stygian Onslaught's event type, which the challenge card shows. */
+/** The Stygian Onslaught's event type, which has a standing row of its own. */
 const STYGIAN = "LEY_LINE_CHALLENGE"
 
 /** Whether the to-do card lists a row: all but the Stygian Onslaught's event. */
@@ -394,4 +404,10 @@ export function rowName(row: TaskRow) {
 export function rowCountdown(row: TaskRow): number | undefined {
   if (row.kind === "custom") return row.startsAt === undefined ? row.endsAt : undefined
   return row.endsAt
+}
+
+/** When a row waiting comes due, or the next part of one due already in part. */
+export function rowDue(row: TaskRow): number | undefined {
+  if (row.kind === "custom") return row.startsAt
+  return row.kind === "standing" ? row.dueAt : undefined
 }

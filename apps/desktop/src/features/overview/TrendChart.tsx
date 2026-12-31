@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Capybara_sea
 
+import { ChartLine } from "lucide-react"
 import { useMemo, useState } from "react"
 import { CardHeader } from "@/components/CardHeader"
 import { EmptyLine } from "@/components/EmptyState"
@@ -11,6 +12,7 @@ import { type SeriesStyle, TrendSeries } from "@/components/TrendSeries"
 import { buildBuckets, type Currency, currencyPoints, type Mode, type Range } from "@/domain/trend"
 import { text } from "@/i18n"
 import type { Snapshot } from "@/lib/backend"
+import { cn } from "@/lib/cn"
 import { formatAmount, formatAmounts, formatNumber } from "@/lib/format"
 import { useNow } from "@/lib/useNow"
 
@@ -20,7 +22,7 @@ const RANGES: Range[] = [7, 30, 90, "all"]
 const HOUR_RANGES: Range[] = [7]
 const SERIES: Record<Currency, SeriesStyle> = {
   mora: {
-    label: text.tiles.mora,
+    label: text.stock.mora,
     format: formatAmount,
     axis: formatAmounts,
     fill: "fill-(--c-mora)",
@@ -28,7 +30,7 @@ const SERIES: Record<Currency, SeriesStyle> = {
     bg: "bg-(--c-mora)",
   },
   primogems: {
-    label: text.tiles.primogems,
+    label: text.stock.primogems,
     format: formatNumber,
     axis: (ticks: readonly number[]) => ticks.map(formatNumber),
     fill: "fill-(--c-primo)",
@@ -38,7 +40,13 @@ const SERIES: Record<Currency, SeriesStyle> = {
 }
 
 /** Mora and Primogems over time. Only summaries are used, so the whole history counts. */
-export function TrendChart({ snapshots }: { snapshots: Snapshot[] }) {
+export function TrendChart({
+  snapshots,
+  className,
+}: {
+  snapshots: Snapshot[]
+  className?: string
+}) {
   const [mode, setMode] = useState<Mode>("day")
   const [range, setRange] = useState<Range>(30)
   /** The hovered bucket's start, shared by both charts. */
@@ -56,8 +64,8 @@ export function TrendChart({ snapshots }: { snapshots: Snapshot[] }) {
   const shownRange = mode === "hour" ? 7 : range
 
   return (
-    <Panel aria-label={text.trend.title} className="gap-3 px-4 pt-4 pb-4">
-      <CardHeader title={text.trend.title}>
+    <Panel aria-label={text.trend.title} className={cn("gap-3 px-4 pt-4 pb-4", className)}>
+      <CardHeader title={text.trend.title} icon={ChartLine}>
         {hasData && (
           <>
             <Segmented

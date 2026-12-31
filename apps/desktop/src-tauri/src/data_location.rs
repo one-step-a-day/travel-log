@@ -256,8 +256,8 @@ fn copy_across(from: &Path, to: &Path) -> Result<MoveLock> {
         fs::rename(&aside, from).context("putting the data back")?;
         return Err(err.context("copying the data"));
     }
-    if fs::remove_dir_all(&aside).is_err() {
-        tracing::warn!("the old data folder could not be deleted");
+    if let Err(err) = fs::remove_dir_all(&aside) {
+        tracing::warn!(error = %err, "the old data folder could not be deleted");
     }
     Ok(lock)
 }
@@ -312,8 +312,10 @@ fn recover(dir: &Path) {
     // Without a database it holds nothing to keep, but it is not deleted.
     let replaced = with_suffix(dir, ".replaced");
     let _ = fs::remove_dir_all(&replaced);
-    if dir.exists() && fs::rename(dir, &replaced).is_err() {
-        tracing::warn!("a folder is in the way of the data being put back");
+    if dir.exists()
+        && let Err(err) = fs::rename(dir, &replaced)
+    {
+        tracing::warn!(error = %err, "a folder is in the way of the data being put back");
         // Kept, with its file, for the next start to try again.
         std::mem::forget(lock);
         return;

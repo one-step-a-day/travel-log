@@ -44,7 +44,12 @@ export function PieceMenu({ artifact, actions = NONE, className, children }: Pro
     if (actions.length + found.length === 0) return
     event.preventDefault()
     setIngame(found)
-    setAt({ left: event.clientX - around.left, top: event.clientY - around.top })
+    // In the box's own px, which a zoomed block around it draws larger.
+    const zoom = around.width / box.current.offsetWidth
+    setAt({
+      left: (event.clientX - around.left) / zoom,
+      top: (event.clientY - around.top) / zoom,
+    })
     setOpen(true)
   }
   return (

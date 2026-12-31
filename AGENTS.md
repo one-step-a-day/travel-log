@@ -17,7 +17,8 @@ Teyvat.me. Call it Moongazer in any text (its Chinese name is in `README.md`); d
 | `crates/account/`                     | Account model and import                                     |
 | `crates/storage/`                     | SQLite storage                                               |
 | `xtask/`                              | Development, check and release commands (`cargo xtask help`) |
-| `tools/datagen/`                      | TypeScript script that generates the game data tables        |
+| `tools/datagen/`                      | TypeScript scripts that fetch the game data and the UI font  |
+| `tools/locate.mjs`                    | Finds the source of a page error in an error report          |
 | `assets/`                             | Logo source, README screenshots                              |
 
 Frontend layers in `apps/desktop/src/`: `app`, `components`, `domain`, `stores`, `features`,
@@ -51,8 +52,8 @@ pnpm --filter @moongazer/desktop tauri dev      # run the app
   `deny`, `metadata`) take `--locked`; `cargo fmt` does not.
 - Never assume the target directory is at the repository root; read `target_directory` from
   `cargo metadata`.
-- After changing the shared datagen code (`download.ts`, `tables.ts`), run `cargo xtask pack`
-  as well: `captureTables.ts` only runs there.
+- After changing the datagen code `captureTables.ts` uses (`animeGameData.ts`, `download.ts`,
+  `tables.ts`), run `cargo xtask pack` as well: the script only runs there.
 
 ## Hard rules
 
@@ -63,9 +64,9 @@ pnpm --filter @moongazer/desktop tauri dev      # run the app
    The one exception: the small black and white text grids the in-game actions tell the game's
    screens by, in `apps/desktop/src-tauri/src/ingame/templates/`. The screenshots they are cut
    from stay out.
-2. **No account data anywhere** in logs, test output, commits, CI output or release notes: no
-   UIDs, nicknames, birthdays, export contents, keys or wish history links. Look at structure,
-   counts and sizes only.
+2. **No account data anywhere** in logs, error reports, test output, commits, CI output or
+   release notes: no UIDs, nicknames, birthdays, export contents, keys or wish history links.
+   Look at structure, counts and sizes only.
 3. Ask before adding a dependency (Cargo or npm), installing a global tool, updating the Rust
    toolchain or installing the Tauri CLI.
 4. The capture code is always compiled in; there is no Cargo feature for it.
@@ -82,11 +83,17 @@ pnpm --filter @moongazer/desktop tauri dev      # run the app
      browser starts elevated. It starts the game itself, only after holding its exe and checking
      its signature, which keeps out a wrong file, not a program that can change the game's DLLs
      or this user's trusted certificates.
-   - Simulated input is only for the in-game actions (applying gear, locking and starring
-     artifacts): mouse clicks, the wheel and a few keys, only while the game's window is in front
-     and only inside it. It stops as soon as the user moves the mouse, right-clicks or presses
-     Esc, and every click waits for the server's reply that auto sync reads and stops when that
-     does not match.
+   - Simulated input is only for the in-game actions (applying gear; locking, starring, locating
+     and enhancing artifacts): mouse clicks, the wheel, dragging the scrollbar and a few keys,
+     only while the game's window is in front and only inside it. It stops as soon as the user
+     moves the mouse, right-clicks or presses Esc. Every input is checked, and the action stops
+     when a check fails: one the server answers (putting a piece on, locking or unlocking,
+     starring, enhancing) waits for the reply that auto sync reads; one it does not answer
+     (turning a page, changing the input settings, putting materials in) is made only once the
+     screen is recognised.
+     The exception: while the screen an action starts on is not recognised, only Esc is pressed
+     (and C when applying gear) to get back to a screen that is, and nothing else is done before
+     one is.
      One key may go elsewhere: when an action ends, Moongazer comes back to the front, and where
      Windows refuses that, the window library presses Alt once, whatever window is in front.
      Never change the game's traffic; never read or write its memory.
@@ -113,10 +120,8 @@ pnpm --filter @moongazer/desktop tauri dev      # run the app
   developers. `cargo xtask guard` rejects CJK text outside its allowlist (`CJK_ALLOWLIST` in
   `xtask/src/guard.rs`). Rust source writes any Chinese as `\u{...}` escapes.
 - Exceptions: `README.md` (Chinese; `README.en.md` is the English one, same content),
-  `CHANGELOG.md` (Chinese; `CHANGELOG.en.md` is English), UI text, the hand-written game
-  names in `tools/datagen/src/manual.ts` and `damageEntries.ts`, the entry titles in
-  `tools/datagen/gearPresets.json`, and the issue forms in
-  `.github/ISSUE_TEMPLATE/` (Chinese and English side by side).
+  `CHANGELOG.md` (Chinese; `CHANGELOG.en.md` is English), UI text, and the issue
+  forms in `.github/ISSUE_TEMPLATE/` (Chinese and English side by side).
 - UI text lives in two sets with the same shape: `apps/desktop/src/i18n/zh/` and `en/` for the
   web UI (import from `@/i18n`; change both sets together, a missing English key fails `tsc`),
   and `apps/desktop/src-tauri/src/text.rs` (`ZH`, `EN`) for text Rust shows itself.
@@ -152,7 +157,11 @@ editing a table.
 - Logging: full-path `tracing::` macros, structured fields, lowercase messages; log counts,
   sizes and durations only. The level is fixed at INFO (no `RUST_LOG`); the `teyvatme_*` crates
   are filtered to errors because they log UIDs. Never `{:?}` upstream account types (`Good`,
-  `GiPlayer`, `CommandMatch`, `WishEvent`).
+  `GiPlayer`, `CommandMatch`, `WishEvent`). Warnings and errors of the workspace's crates also
+  go into the error report the app sends its server (`report.rs`); it scrubs paths, links and
+  long numbers, which is a last resort and no leave to log them. It also drops numeric fields;
+  log a number that tells what went wrong (an exit code) as text, with `%`. Log an error with
+  its causes (`{err:#}`).
 - Tests: inline `#[cfg(test)] mod tests` (split into `tests.rs` when long); synthetic data only,
   with fixtures under `fixtures/` whose values are obviously fake. Never `assert_eq!` or
   snapshot account structures; compare counts, hashes and key paths. Replay tests against real
@@ -171,12 +180,15 @@ editing a table.
   Errors on non-null assertions, default exports, enums, namespaces, `button` without `type`,
   and `../` imports.
 - Named exports and `function` declarations; no default exports, `React.FC` or class
-  components. `as` only at boundaries, with a runtime check.
+  components (except `components/ErrorBoundary.tsx`: React has no other way to catch a render
+  error). `as` only at boundaries, with a runtime check.
 - A `type Props` when a component takes more than two props; split files past about 300 lines.
 - Effects always have a block body and return nothing.
 - The backend is reached only through the named functions in `lib/backend.ts` and
-  `lib/backend/`; stores don't know the transport. Empty `catch` blocks need a comment saying
-  why. Network and IPC errors go into a store's error or onto the page.
+  `lib/backend/`; stores don't know the transport. A command that fails is reported from there;
+  an error kind that is the player's choice goes into `EXPECTED` in `uiErrors.ts`. Empty
+  `catch` blocks need a comment saying why. Network and IPC errors go into a store's error or
+  onto the page.
 - Zustand: one field per selector in components, `useShallow` for several; call actions through
   `getState()`; stores never import features. List filters live in stores, so they survive tab
   and page switches. localStorage keys are `moongazer:<module>:<key>` and go through
@@ -187,7 +199,8 @@ editing a table.
 - Icons: Lucide only, no emoji. Game icons (elements, weapon types, items) are downloaded and
   cached at run time, never from an icon library. The one exception is the guide sites' marks in
   `components/GuideLogos.tsx`, which name where a guide search or a character details guide button
-  goes.
+  goes. Snap Hutao's icon host goes first: when it has a new kind of image (its `/meta.json` lists
+  them), add the prefix to `snap_dir` in `icons.rs`.
 
 ### Time
 

@@ -61,6 +61,8 @@ type Props = {
   fitList?: boolean
   /** 36 high in a toolbar; "s" is 28, for a form in a card. */
   size?: "md" | "s"
+  /** Shown in place of the label and the value, on a dashed chip at the end of a row of filters. */
+  chip?: string
   /** A fixed width, for options of very different lengths: the select would change size with each pick. */
   className?: string
   /**
@@ -85,6 +87,7 @@ export function LabeledSelect({
   isDisabled,
   fitList = false,
   size = "md",
+  chip,
   className,
   groupClassName,
 }: Props) {
@@ -92,7 +95,7 @@ export function LabeledSelect({
   const hold = usePickHold()
   return (
     <Select
-      aria-label={label}
+      aria-label={chip ?? label}
       isDisabled={isDisabled}
       value={value}
       isOpen={hold.isOpen}
@@ -111,24 +114,30 @@ export function LabeledSelect({
         className={cn(
           "items-center gap-1.5 rounded-[8px] py-0 pr-2 pl-2.5 text-[13px] shadow-none group-data-open:border-(--accent)",
           size === "s" ? "h-7 min-h-7" : "h-9",
+          chip &&
+            "h-[30px] min-h-[30px] whitespace-nowrap rounded-full border-border border-dashed bg-transparent text-[12px] text-muted",
         )}
       >
-        {mark ?? <span className="text-muted">{label}</span>}
-        {picked?.icon && (
-          <span className="flex size-[22px] flex-none overflow-hidden rounded-[6px]">
-            {picked.icon}
-          </span>
-        )}
-        {/* Only the label: by default the value repeats the whole row, hint included. */}
-        <Select.Value className="min-w-0 flex-1 text-left text-[13px] text-foreground">
-          <SwapValue value={picked?.frame ?? picked?.label ?? ""} />
-        </Select.Value>
-        {/* The picked row's badge, so what the list told the reader stays readable
-            after the list closes: it says what the value is, not a count. */}
-        {picked?.badge !== undefined && (
-          <span className="flex-none rounded-full bg-(--accent-soft) px-1.5 py-px text-[11px] leading-snug font-medium whitespace-nowrap text-(--accent-text)">
-            {picked.badge}
-          </span>
+        {chip ?? (
+          <>
+            {mark ?? <span className="text-muted">{label}</span>}
+            {picked?.icon && (
+              <span className="flex size-[22px] flex-none overflow-hidden rounded-[6px]">
+                {picked.icon}
+              </span>
+            )}
+            {/* Only the label: by default the value repeats the whole row, hint included. */}
+            <Select.Value className="min-w-0 flex-1 text-left text-[13px] text-foreground">
+              <SwapValue value={picked?.frame ?? picked?.label ?? ""} />
+            </Select.Value>
+            {/* The picked row's badge, so what the list told the reader stays readable
+                after the list closes: it says what the value is, not a count. */}
+            {picked?.badge !== undefined && (
+              <span className="flex-none rounded-full bg-(--accent-soft) px-1.5 py-px text-[11px] leading-snug font-medium whitespace-nowrap text-(--accent-text)">
+                {picked.badge}
+              </span>
+            )}
+          </>
         )}
         <ChevronDown
           aria-hidden

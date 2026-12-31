@@ -11,11 +11,13 @@ use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::mpsc::{Receiver, RecvTimeoutError, Sender};
 use std::time::{Duration, Instant};
 
-use storage::LiveWish;
+use storage::{LiveWish, WorldNews};
 use teyvatme_core::decode::KeyReport;
 use teyvatme_core::delta::{self, Keyed};
 use teyvatme_core::wish::hub::WishEvent;
 
+#[cfg(windows)]
+use super::decoder::Ask;
 use super::decoder::{Decoder, Exported, GameEvent};
 use super::now_ms;
 use super::settle::Settle;
@@ -28,6 +30,11 @@ const CHANGES_EVERY: Duration = Duration::from_secs(15);
 
 /// How long the thread sleeps when nothing is due.
 const IDLE: Duration = Duration::from_secs(1);
+
+/// How often what was learned of the world is taken, and how long it is gathered before it goes
+/// out to be saved.
+const WORLD_EVERY: Duration = Duration::from_secs(1);
+const WORLD_GATHERED: Duration = Duration::from_secs(30);
 
 /// Server frames are counted per window this long (ms): a login sends
 /// thousands within seconds, a game idling at its title screen a few, however
@@ -45,6 +52,12 @@ pub enum Input {
         only_if_changed: bool,
         reply: Sender<Option<Exported>>,
     },
+    /// A question about the account as it is read now.
+    #[cfg(windows)]
+    Ask(Ask),
+    /// Asked as the run ends: what the login still has to tell of the world is sent as
+    /// [`Output::World`], then `done` is told.
+    LastWorld(Sender<()>),
 }
 
 pub enum Output {
@@ -77,6 +90,8 @@ pub enum Output {
     LiveWishes(Vec<LiveWish>, Option<u32>),
     /// Gear changes the game confirmed.
     Game(Vec<GameEvent>),
+    /// What was learned of the world, with the login's UID.
+    World(WorldNews, u32),
 }
 
 /// Shared with the supervisor: when commands under the session key last
@@ -127,6 +142,34 @@ impl Burst {
     }
 }
 
+/// What was learned of the world of one account and has not gone out yet.
+#[derive(Default)]
+struct Gathered {
+    news: Option<(WorldNews, u32)>,
+    /// When the first of it came.
+    since: Option<Instant>,
+}
+
+impl Gathered {
+    fn add(&mut self, news: WorldNews, uid: u32, now: Instant, out: &impl Fn(Output)) {
+        match &mut self.news {
+            Some((gathered, of)) if *of == uid => gathered.extend(news),
+            _ => {
+                self.send(out);
+                self.news = Some((news, uid));
+                self.since = Some(now);
+            }
+        }
+    }
+
+    fn send(&mut self, out: &impl Fn(Output)) {
+        self.since = None;
+        if let Some((news, uid)) = self.news.take() {
+            out(Output::World(news, uid));
+        }
+    }
+}
+
 pub fn run(
     mut decoder: Decoder,
     input: &Receiver<Input>,
@@ -144,6 +187,8 @@ pub fn run(
     let mut changes_due: Option<Instant> = None;
     let mut changes_at: Option<Instant> = None;
     let mut burst = Burst::default();
+    let mut world_at = Instant::now();
+    let mut world = Gathered::default();
 
     loop {
         let now = Instant::now();
@@ -157,6 +202,10 @@ pub fn run(
         match input.recv_timeout(wait) {
             Ok(Input::Frame(frame, at_ms)) => {
                 let mut fed = decoder.feed(frame, at_ms);
+                if let Some((news, uid)) = fed.world.take() {
+                    world.add(news, uid, now, &out);
+                    world.send(&out);
+                }
                 if fed.new_login {
                     settle = Settle::default();
                     settled = false;
@@ -215,6 +264,15 @@ pub fn run(
                 }
             }
             Ok(Input::GameStarted(started_ms)) => decoder.set_game_started(started_ms),
+            #[cfg(windows)]
+            Ok(Input::Ask(ask)) => decoder.answer(ask),
+            Ok(Input::LastWorld(done)) => {
+                if let Some((news, uid)) = decoder.take_world_of_login(now_ms()) {
+                    world.add(news, uid, now, &out);
+                }
+                world.send(&out);
+                let _ = done.send(());
+            }
             Ok(Input::Export {
                 only_if_changed,
                 reply,
@@ -253,7 +311,9 @@ pub fn run(
                     handed_out = keyed;
                 }
             }
-            Err(RecvTimeoutError::Timeout) => {}
+            // The game is quiet, or closed: an account may be deleted from now on, and what was
+            // learned of it is not to come after that.
+            Err(RecvTimeoutError::Timeout) => world.send(&out),
             Err(RecvTimeoutError::Disconnected) => return,
         }
 
@@ -270,6 +330,18 @@ pub fn run(
                 Err(_) => out(Output::ExportFailed),
             }
         }
+        if now >= world_at + WORLD_EVERY {
+            world_at = now;
+            if let Some((news, uid)) = decoder.take_world_of_login(now_ms()) {
+                world.add(news, uid, now, &out);
+            }
+            if world
+                .since
+                .is_some_and(|since| now >= since + WORLD_GATHERED)
+            {
+                world.send(&out);
+            }
+        }
         if changes_due.is_some_and(|due| due <= now) {
             changes_due = None;
             changes_at = Some(now);
@@ -283,7 +355,55 @@ pub fn run(
 
 #[cfg(test)]
 mod tests {
+    use std::cell::RefCell;
+    use std::sync::mpsc;
+
+    use storage::Cube;
+
     use super::*;
+    use crate::capture::decoder::tests::with_world_news;
+
+    #[test]
+    fn a_run_that_ends_sends_what_its_login_still_had_before_it_says_so() {
+        let (input, inputs) = mpsc::channel();
+        let (done, sent) = mpsc::channel();
+        let (out, outputs) = mpsc::channel();
+        input.send(Input::LastWorld(done)).unwrap();
+        // With its input gone the thread ends, once it has answered.
+        drop(input);
+        run(with_world_news(), &inputs, &Arc::default(), |output| {
+            // Whether the run was told already, as each output is sent.
+            let _ = out.send((output, sent.try_recv().is_ok()));
+        });
+        let walked = outputs.try_iter().find_map(|(output, told)| match output {
+            Output::World(news, _) => Some((news.walked.len(), told)),
+            _ => None,
+        });
+        let (cubes, told) = walked.expect("the cube walked is sent");
+        assert!(cubes > 0 && !told);
+    }
+
+    #[test]
+    fn what_was_learned_of_two_accounts_is_never_sent_as_one() {
+        let sent = RefCell::new(Vec::new());
+        let out = |output| {
+            if let Output::World(news, uid) = output {
+                sent.borrow_mut().push((news.walked.len(), uid));
+            }
+        };
+        let walked = |cubes| WorldNews {
+            walked: vec![(Cube::of(3, [0.0; 3]), 0); cubes],
+            ..WorldNews::default()
+        };
+        let mut world = Gathered::default();
+        for (cubes, uid) in [(1, 7), (2, 7), (4, 8)] {
+            world.add(walked(cubes), uid, Instant::now(), &out);
+        }
+        assert_eq!(*sent.borrow(), [(3, 7)]);
+        world.send(&out);
+        world.send(&out);
+        assert_eq!(*sent.borrow(), [(3, 7), (4, 8)]);
+    }
 
     #[test]
     fn a_long_idle_never_adds_up_to_a_burst() {

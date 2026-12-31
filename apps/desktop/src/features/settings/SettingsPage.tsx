@@ -2,8 +2,21 @@
 // Copyright (c) 2026 Capybara_sea
 
 import { Button } from "@heroui/react"
-import { FolderInput, FolderOpen, RotateCcw } from "lucide-react"
-import { useEffect, useState } from "react"
+import {
+  BookOpen,
+  CircleArrowUp,
+  Database,
+  FolderInput,
+  FolderOpen,
+  Gamepad2,
+  Palette,
+  RefreshCw,
+  RotateCcw,
+  Shield,
+  SlidersHorizontal,
+  Sparkles,
+} from "lucide-react"
+import { type ReactNode, useEffect, useRef, useState } from "react"
 import { PageHeader } from "@/components/PageHeader"
 import { ROW_BUTTON, Row, Segments } from "@/components/SettingRow"
 import { Switch } from "@/components/Switch"
@@ -18,9 +31,9 @@ import {
 } from "@/lib/backend"
 import type { NumberStyle } from "@/lib/format"
 import { WINDOWS } from "@/lib/platform"
-import { useRoute } from "@/lib/route"
 import { type ThemeMode, useAppearanceStore } from "@/stores/appearanceStore"
 import { useCaptureStore } from "@/stores/captureStore"
+import { GUIDE_SETTINGS } from "@/stores/guideStore"
 import { useRestartStore } from "@/stores/restartStore"
 import { useWishStore } from "@/stores/wishStore"
 import { AppFontRow } from "./AppFontRow"
@@ -28,7 +41,8 @@ import { CaptureMethodRows } from "./CaptureMethod"
 import { ElevationSettings } from "./ElevationSettings"
 import { GuideSettings } from "./GuideSettings"
 import { LauncherSettings } from "./LauncherSettings"
-import { Section } from "./parts"
+import { FlashContext, Section } from "./parts"
+import { ReportRow } from "./ReportRow"
 import {
   AutoStartRow,
   CloseWindowRow,
@@ -39,6 +53,7 @@ import {
   WishAutoReadRow,
   WishFilesRow,
 } from "./rows"
+import { type NavGroup, SettingsNav, useGroupNav } from "./SettingsNav"
 import { AutoCheckRow } from "./updateRows"
 
 const THEMES: { value: ThemeMode; label: string }[] = [
@@ -52,35 +67,62 @@ const NUMBER_STYLES: { value: NumberStyle; label: string }[] = [
   { value: "kmb", label: text.settings.numberStyles.kmb },
 ]
 
-/** #/settings/<link>: scrolls to that card, then drops it from the address so the link works again. */
-function useJump() {
-  const route = useRoute()
-  const target = route.page === "settings" ? route.param : undefined
-  useEffect(() => {
-    if (target === undefined) return
-    // Replaced, not pushed, so going back skips the jump.
-    location.replace("#/settings")
-    const card = [...document.querySelectorAll<HTMLElement>("[data-link]")].find(
-      el => el.dataset.link === target,
-    )
-    card?.scrollIntoView({ block: "start" })
-  }, [target])
-}
+type Group = NavGroup & { card: () => ReactNode; windows?: boolean }
+
+/** The page's cards in order. A group's key is its card's link (`Section`'s `link`). */
+const GROUPS = (
+  [
+    { key: "general", label: text.settings.general, icon: SlidersHorizontal, card: GeneralPanel },
+    { key: "ui", label: text.settings.ui, icon: Palette, card: AppearancePanel },
+    { key: GUIDE_SETTINGS, label: text.settings.guideSources, icon: BookOpen, card: GuideSettings },
+    {
+      key: "launcher",
+      label: text.launcher.title,
+      icon: Gamepad2,
+      card: LauncherSettings,
+      windows: true,
+    },
+    { key: "sync", label: text.settings.sync, icon: RefreshCw, card: SyncSection },
+    {
+      key: "ingame",
+      label: text.ingame.settings.title,
+      icon: Shield,
+      card: ElevationSettings,
+      windows: true,
+    },
+    { key: "wishes", label: text.wishes.settings.title, icon: Sparkles, card: WishSection },
+    { key: "data", label: text.settings.data, icon: Database, card: DataPanel },
+    {
+      key: "updates",
+      label: text.update.title,
+      icon: CircleArrowUp,
+      card: UpdatesPanel,
+      windows: true,
+    },
+  ] satisfies Group[]
+).filter(group => WINDOWS || !group.windows)
 
 export function SettingsPage() {
-  useJump()
+  const page = useRef<HTMLDivElement>(null)
+  const nav = useGroupNav(page, "general")
   return (
-    <div className="mx-auto flex max-w-[1240px] flex-col gap-4 p-6">
+    <div ref={page} className="@container/settings mx-auto flex max-w-[1240px] flex-col gap-4 p-6">
       <PageHeader title={text.settings.title} />
-      <GeneralPanel />
-      <AppearancePanel />
-      <GuideSettings />
-      {WINDOWS && <LauncherSettings />}
-      <SyncSection />
-      {WINDOWS && <ElevationSettings />}
-      <WishSection />
-      <DataPanel />
-      {WINDOWS && <UpdatesPanel />}
+      <div className="flex items-start gap-4">
+        <SettingsNav
+          label={text.settings.groups}
+          groups={GROUPS}
+          current={nav.current}
+          onPick={nav.pick}
+        />
+        <FlashContext value={nav.flash}>
+          <div className="flex min-w-0 flex-1 flex-col gap-4">
+            {GROUPS.map(({ key, card: Card }) => (
+              <Card key={key} />
+            ))}
+          </div>
+        </FlashContext>
+      </div>
     </div>
   )
 }
@@ -139,7 +181,7 @@ function SyncSection() {
 
 function GeneralPanel() {
   return (
-    <Section title={text.settings.general}>
+    <Section title={text.settings.general} link="general">
       <LanguageRow />
       <AppFontRow />
       {WINDOWS && <StartupRows />}
@@ -151,7 +193,7 @@ function GeneralPanel() {
 
 function UpdatesPanel() {
   return (
-    <Section title={text.update.title}>
+    <Section title={text.update.title} link="updates">
       <AutoCheckRow />
     </Section>
   )
@@ -191,9 +233,10 @@ function DataPanel() {
     }
   }
   return (
-    <Section title={text.settings.data}>
+    <Section title={text.settings.data} link="data">
       <Row title={text.settings.snapshots} hint={text.settings.snapshotsHint} />
       <IconPrefetchRow />
+      <ReportRow />
       <Row
         title={text.settings.dataDir}
         path={data?.dir}
@@ -240,7 +283,7 @@ function AppearancePanel() {
   const numbers = useAppearanceStore(s => s.numbers)
   const store = useAppearanceStore.getState
   return (
-    <Section title={text.settings.ui}>
+    <Section title={text.settings.ui} link="ui">
       <Segments
         label={text.settings.theme}
         value={theme}

@@ -2,7 +2,7 @@
 // Copyright (c) 2026 Capybara_sea
 
 /**
- * The cooking page's data: the game's recipes from the table `cargo xtask gen-data` builds, how
+ * The cooking page's data: the game's recipes from the table `cargo xtask gen-data` fetches, how
  * far an account has cooked each, and which special dishes its archive has.
  */
 
@@ -18,8 +18,8 @@ export type QuestType = "archon" | "world" | "legend" | "commission" | "event"
 const QUEST_TYPES: QuestType[] = ["archon", "world", "legend", "commission", "event"]
 
 /**
- * Where a recipe is learned: as the data generator's hand-written table says (shops among
- * them), from a city's reputation, or from a quest.
+ * Where a recipe is learned: as a hand-written note says (shops among them),
+ * from a city's reputation, or from a quest.
  */
 export type RecipeSource =
   | { kind: "note"; text: string }

@@ -55,11 +55,16 @@ function useTasks(uid: number | null) {
   return { doc: mine ? doc : EMPTY_TASKS, editable: mine && status === "ready", problem }
 }
 
-/** The tasks of a snapshot's account, judged at `now`, with its ticks. */
-export function useTaskBoard(account: Account, uid: number | null, now: number): TaskBoard {
+type Shot = { uid: number | null; takenAt: number }
+
+/** The tasks of a snapshot and its account, judged at `now`, with its ticks. */
+export function useTaskBoard(account: Account, { uid, takenAt }: Shot, now: number): TaskBoard {
   const { doc, editable, problem } = useTasks(uid)
   const notices = useNotices(uid)
-  const rows = useMemo(() => taskRows(account, doc, now, notices), [account, doc, now, notices])
+  const rows = useMemo(
+    () => taskRows(account, doc, takenAt, now, notices),
+    [account, doc, takenAt, now, notices],
+  )
   return {
     rows,
     doc,

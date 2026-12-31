@@ -2,17 +2,18 @@
 // Copyright (c) 2026 Capybara_sea
 
 import { afterEach, describe, expect, it } from "vitest"
-import { builds as data } from "./gameBuilds"
 import {
   BUNDLED_PRESETS,
   buildNeed,
   buildsOf,
   EMPTY_GEAR,
+  type GearBuild,
   goalOf,
   type Limits,
   NO_NEED,
   type Preset,
   parseGear,
+  partyFloorOf,
   piecesOf,
   presetBuilds,
   presetRole,
@@ -21,6 +22,7 @@ import {
   TIER_COUNT,
   wearsSets,
   weightsOf,
+  withoutLimit,
   wornNeed,
   wornWay,
 } from "./gear"
@@ -169,8 +171,7 @@ describe("goalOf", () => {
       return [goal.erFloor, goal.floorFrom]
     }
     const first = (key: string) => {
-      const presets: Record<string, Preset[]> = data.gearPresets
-      const preset = presets[key]?.[0]
+      const preset = BUNDLED_PRESETS.byCharacter[key]?.[0]
       const [step] = preset?.erFloorAt ?? []
       if (!preset || !step) throw new Error(`nothing for ${key}`)
       return { usual: preset.erFloor, step }
@@ -197,6 +198,28 @@ describe("goalOf", () => {
     // With another set to pick from, or worn another way, it is no longer that build.
     expect(presetRole({ ...melt, sets: [...melt.sets, "Berserker"], pieces: 4 })).toBeUndefined()
     expect(presetRole({ ...melt, pieces: 2 })).toBeUndefined()
+  })
+})
+
+describe("taking a range off a build", () => {
+  const own = {
+    id: "mine",
+    name: "Mine",
+    sets: [],
+    mains: { sands: [], goblet: [], circlet: [] },
+    limits: { enerRech_: { max: 140 }, atk: { min: 2000 } },
+  }
+
+  it("leaves the other ranges", () => {
+    expect(withoutLimit(own, "atk", true).limits).toEqual({ enerRech_: { max: 140 } })
+  })
+
+  it("keeps a default's least Energy Recharge from coming back, and says nothing without one", () => {
+    expect(withoutLimit(own, "enerRech_", true).limits).toEqual({
+      enerRech_: { min: null },
+      atk: { min: 2000 },
+    })
+    expect(withoutLimit(own, "enerRech_", false).limits).toEqual({ atk: { min: 2000 } })
   })
 })
 
@@ -298,6 +321,19 @@ describe("parseGear", () => {
       critRate_: { max: 70 },
       eleMas: {},
     })
+  })
+
+  it("keeps the CRIT Rate a build has from others, and drops what cannot be", () => {
+    const read = (extraCrit: unknown) => {
+      const build = { id: "a", name: "", sets: [], mains: {}, extraCrit }
+      return parseGear({ builds: { HuTao: [build] } }).builds.HuTao?.[0]
+    }
+    expect(read(15)?.extraCrit).toBe(15)
+    expect(goalOf({ key: "HuTao", constellation: 0 }, read(15)).extraCrit).toBe(15)
+    for (const bad of [undefined, null, 0, -5, 101, "15"]) {
+      expect(read(bad)).not.toHaveProperty("extraCrit")
+    }
+    expect(presetBuilds("HuTao").every(build => build.extraCrit === undefined)).toBe(true)
   })
 
   it("reads what was saved", () => {
@@ -404,5 +440,87 @@ describe("parseGear", () => {
       { id: "b", name: "", members: ["TravelerGeo", "A", "B", "C"], builds: {} },
       { id: "c", name: "", members: ["HuTao"], builds: { Furina: "x" } },
     ])
+  })
+})
+
+describe("what a party asks of a member", () => {
+  const NONE = { sands: [], goblet: [], circlet: [] }
+  const usual = presetBuilds("Citlali")
+  const geared = (floor: number, key = "Citlali") =>
+    buildsOf({ ...EMPTY_GEAR, floors: { Citlali: floor } }, key)
+
+  it("comes with every build of the character, whichever it is geared by", () => {
+    expect(usual.length).toBeGreaterThan(1)
+    expect(geared(0)).toEqual(usual.map(build => ({ ...build, erFloor: 0 })))
+    expect(geared(170)).toEqual(usual.map(build => ({ ...build, erFloor: 170 })))
+    // The player's own builds too, and no one else's.
+    const own = [{ id: "mine", name: "", sets: [], mains: NONE }]
+    const gear = { ...EMPTY_GEAR, builds: { Citlali: own }, floors: { Citlali: 170 } }
+    expect(buildsOf(gear, "Citlali")).toEqual([{ ...own[0], erFloor: 170 }])
+    expect(gear.builds.Citlali).toBe(own)
+    expect(geared(170, "HuTao")).toEqual(presetBuilds("HuTao"))
+  })
+
+  it("takes the default's place in what a build goes by, and gives way to the player's own", () => {
+    const [build] = presetBuilds("Furina")
+    if (!build) throw new Error("no default build")
+    const goal = (more: Partial<GearBuild>) =>
+      goalOf({ key: "Furina", constellation: 6 }, { ...build, ...more })
+    // The default's is another at this constellation, and says from which.
+    expect(goal({}).floorFrom).toBeDefined()
+    expect(goal({ erFloor: 115 }).erFloor).toBe(115)
+    expect(goal({ erFloor: 115 }).floorFrom).toBeUndefined()
+    // A party that asks for none says so.
+    expect(goal({ erFloor: 0 }).erFloor).toBeUndefined()
+    expect(rangesOf(goal({ erFloor: 0 }))).toEqual({})
+    for (const enerRech_ of [{ min: 200 }, { min: null }, { max: 110 }]) {
+      expect(goal({ erFloor: 115, limits: { enerRech_ } }).erFloor).toBeUndefined()
+    }
+    expect(goal({ erFloor: 115, limits: { enerRech_: { max: 220 } } }).erFloor).toBe(115)
+  })
+
+  it("is told apart from a build's own least Energy Recharge", () => {
+    const held = (more: Partial<GearBuild>) =>
+      partyFloorOf({ id: "x", name: "", sets: [], mains: NONE, ...more })
+    expect(held({})).toBeUndefined()
+    expect(held({ erFloor: 170 })).toBe(170)
+    expect(held({ erFloor: 0 })).toBe(0)
+    expect(held({ erFloor: 170, limits: { enerRech_: { max: 200 } } })).toBe(170)
+    for (const enerRech_ of [{ min: 150 }, { min: null }, { max: 160 }]) {
+      expect(held({ erFloor: 170, limits: { enerRech_ } })).toBeUndefined()
+    }
+  })
+
+  it("is never read from what was saved", () => {
+    const saved = {
+      floors: { HuTao: 0 },
+      builds: { HuTao: [{ id: "a", sets: [], erFloor: 170 }] },
+    }
+    const gear = parseGear(saved)
+    expect(gear).not.toHaveProperty("floors")
+    expect(gear.builds.HuTao?.[0]).not.toHaveProperty("erFloor")
+  })
+})
+
+describe("the recommended party a saved one was made from", () => {
+  const party = { id: "a", name: "", members: ["HuTao", "Furina"], builds: {} }
+  const read = (from: unknown) => parseGear({ parties: [{ ...party, from }] }).parties[0]
+
+  it("is read with the slots of its members", () => {
+    const from = { team: "t", slots: { HuTao: "main", Furina: "hydro" } }
+    expect(read({ ...from, more: 1 })).toEqual({ ...party, from })
+    // The slot of one who left, and what is no slot, are dropped.
+    expect(read({ team: "t", slots: { HuTao: "main", Gone: "x", Furina: 5 } })?.from).toEqual({
+      team: "t",
+      slots: { HuTao: "main" },
+    })
+  })
+
+  it("is forgotten where it is malformed or no member is in a slot of it", () => {
+    const slots = { HuTao: "main" }
+    for (const bad of [undefined, "t", { slots }, { team: "t" }, { team: 5, slots }]) {
+      expect(read(bad)).toEqual(party)
+    }
+    expect(read({ team: "t", slots: { Gone: "x" } })).toEqual(party)
   })
 })

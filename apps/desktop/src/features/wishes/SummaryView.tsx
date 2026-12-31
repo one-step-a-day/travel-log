@@ -120,7 +120,7 @@ function Item({ entry: { record, count }, pulls, onOpen }: ItemProps) {
         type="button"
         {...tip.props}
         onClick={onOpen}
-        className="flex w-full min-w-0 cursor-pointer flex-col items-center gap-1 rounded-[12px] focus-visible:outline-2 focus-visible:outline-(--focus) focus-visible:outline-offset-2"
+        className="flex w-full min-w-0 cursor-pointer flex-col items-center gap-1 soft-12 focus-visible:outline-2 focus-visible:outline-(--focus) focus-visible:outline-offset-2"
       >
         <span className="relative w-full">
           <GameIcon

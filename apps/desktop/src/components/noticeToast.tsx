@@ -7,6 +7,12 @@ import type { ReactNode } from "react"
 import { cn } from "@/lib/cn"
 
 type Action = { label: string; primary?: boolean; onPress?: () => void }
+type Options = {
+  /** The toast to change in place. */
+  id?: string | null
+  /** However it is closed, by its buttons and by code too. */
+  onClose?: () => void
+}
 
 /** A toast that stays until closed, with its buttons under the text as in the design; its id. */
 export function notice(
@@ -15,8 +21,9 @@ export function notice(
   title: string,
   body: ReactNode,
   actions: Action[],
+  { id: before, onClose }: Options = {},
 ) {
-  const id: string = toast(title, {
+  const options: Parameters<typeof toast>[1] = {
     variant: tone === "info" ? "default" : tone,
     indicator: <Icon aria-hidden className="size-[18px]" />,
     description: (
@@ -40,6 +47,8 @@ export function notice(
       </>
     ),
     timeout: 0,
-  })
+    onClose,
+  }
+  const id: string = before ? toast.update(before, title, options) : toast(title, options)
   return id
 }

@@ -3,7 +3,7 @@
 
 /**
  * Names of game items by GOOD key, from the table `cargo xtask gen-data`
- * builds before every frontend build.
+ * fetches before every frontend build.
  */
 
 import type { BagStatRules } from "@/domain/bagstat"
@@ -18,6 +18,10 @@ export type NameKind = (typeof NAME_KINDS)[number]
 type Entry = { name: string; icon?: string }
 
 const tables: Record<NameKind, Record<string, Entry>> = names
+
+/** An artifact's set and slot, to name it to the user. */
+export const pieceName = ({ setKey, slotKey }: { setKey: string; slotKey: SlotKey }) =>
+  `${lookup("artifactSets", setKey).name} · ${text.game.slots[slotKey]}`
 
 /** The keys the bundled data has no name for: it predates those items. */
 export function unnamed(kind: NameKind, keys: readonly string[]) {
@@ -66,12 +70,18 @@ export type CharacterData = {
   weapon?: WeaponType
 }
 
-/** `text` is the effect. */
-export type Constellation = { name: string; icon: string; text: string }
+/**
+ * `text` is the effect; `enhanced` the whole of it once the quest of the character's `questPassive`
+ * is done, where that changes it.
+ */
+export type Effect = { name: string; icon: string; text: string; enhanced?: string }
+export type Constellation = Effect
 /** A talent's name, icon and description. */
-export type Talent = { name: string; icon: string; text: string }
+export type Talent = Effect
 /** `ascension` is the phase that unlocks it, 0 for none. */
 export type PassiveTalent = Talent & { ascension: number }
+/** `quest` is the main quest that unlocks it. */
+export type QuestPassive = Omit<Effect, "enhanced"> & { quest: number }
 
 const characters: Record<
   string,
@@ -82,6 +92,7 @@ const characters: Record<
     constellations?: readonly Constellation[]
     talents?: { auto: Talent; skill: Talent; burst: Talent }
     passives?: readonly PassiveTalent[]
+    questPassive?: QuestPassive
     profile?: Profile
   }
 > = names.characters
@@ -115,6 +126,17 @@ export function characterData(key: string): CharacterData {
   }
 }
 
+/**
+ * A character's splash art, which the game names after their icon; any Traveler's is the twin's.
+ * None without an icon.
+ */
+export function splashArt(key: string) {
+  const icon = lookup("characters", key).icon
+  return icon?.startsWith("UI_AvatarIcon_")
+    ? icon.replace("UI_AvatarIcon_", "UI_Gacha_AvatarImg_")
+    : undefined
+}
+
 /** A character's six constellations in order; none for the Manekins and for newer keys. */
 export function constellations(key: string): readonly Constellation[] {
   return Object.hasOwn(characters, key) ? (characters[key]?.constellations ?? []) : []
@@ -127,6 +149,22 @@ export function constellations(key: string): readonly Constellation[] {
 export function characterTalents(key: string) {
   const entry = Object.hasOwn(characters, key) ? characters[key] : undefined
   return { talents: entry?.talents, passives: entry?.passives ?? [] }
+}
+
+/** The passive talent a quest unlocks for a character, for the few that have one. */
+export function questPassive(key: string): QuestPassive | undefined {
+  return Object.hasOwn(characters, key) ? characters[key]?.questPassive : undefined
+}
+
+/**
+ * What the quest adds to an effect: only what is new where the enhanced text goes on from the
+ * plain one, else all of it, `isWhole`, since it changes what the plain one says.
+ */
+export function enhancementOf({ text, enhanced }: Pick<Effect, "text" | "enhanced">) {
+  if (enhanced === undefined) return undefined
+  return enhanced.startsWith(text)
+    ? { text: enhanced.slice(text.length).trimStart(), isWhole: false }
+    : { text: enhanced, isWhole: true }
 }
 
 type Passive = { name: string; parts: readonly string[][]; values: readonly string[][] }

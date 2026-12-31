@@ -104,7 +104,7 @@ export function PriorityView({ account, gear }: Props) {
       <p className="text-[12px] text-muted">{t.line}</p>
       <div
         ref={board}
-        className="glass grid overflow-hidden rounded-[16px] border border-border bg-surface"
+        className="glass grid overflow-hidden soft-16 border border-border bg-surface"
         style={{ gridTemplateColumns: `3.5rem repeat(${columns.length}, minmax(0, 1fr))` }}
       >
         <span />

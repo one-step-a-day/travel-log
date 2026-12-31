@@ -170,8 +170,8 @@ pub fn hand_off(identifier: &str) -> Option<i32> {
         State::Ready => {}
         State::Outdated => {
             if let Err(err) = authorize(&grant, None) {
-                if !matches!(err, ElevateError::Declined) {
-                    tracing::warn!("allowing the app to run elevated again failed");
+                if let ElevateError::Failed(err) = err {
+                    tracing::warn!(error = %err, "allowing the app to run elevated again failed");
                 }
                 return None;
             }
@@ -187,7 +187,7 @@ pub fn hand_off(identifier: &str) -> Option<i32> {
     match grant.run_task(tray.then_some(TRAY)) {
         Ok(()) => Some(0),
         Err(err) => {
-            tracing::warn!(error = %err, "the app's task did not start");
+            tracing::warn!(error = %format!("{err:#}"), "the app's task did not start");
             None
         }
     }
@@ -239,7 +239,8 @@ fn authorize(grant: &Grant, owner: Option<isize>) -> Result<(), ElevateError> {
     match win::capture::exit_code(&process.process, AUTHORIZE_WAIT) {
         Some(0) => Ok(()),
         code => Err(ElevateError::Failed(std::io::Error::other(format!(
-            "allowing the app ended with {code:?}"
+            "allowing the app ended with {}",
+            win::capture::hex(code)
         )))),
     }
 }
@@ -251,7 +252,8 @@ fn revoke(grant: &Grant, owner: Option<isize>) -> Result<(), ElevateError> {
     match win::capture::exit_code(&process.process, AUTHORIZE_WAIT) {
         Some(0) => Ok(()),
         code => Err(ElevateError::Failed(std::io::Error::other(format!(
-            "removing the app's grant ended with {code:?}"
+            "removing the app's grant ended with {}",
+            win::capture::hex(code)
         )))),
     }
 }
@@ -392,7 +394,7 @@ pub async fn restart_elevated(app: AppHandle, page: String) -> Result<(), Elevat
     let storage = app.state::<Storage>();
     storage
         .set_setting(RESUME, &page)
-        .map_err(|err| ElevationError::Failed(format!("{err:?}")))?;
+        .map_err(|err| ElevationError::Failed(err.to_string()))?;
     let restarting = app.clone();
     let restarted = tauri::async_runtime::spawn_blocking(move || restart_for_sync(&restarting))
         .await
@@ -409,7 +411,7 @@ pub fn restart_for_sync(app: &AppHandle) -> Result<(), ElevationError> {
     let storage = app.state::<Storage>();
     storage
         .set_setting(RESUME_SYNC, "true")
-        .map_err(|err| ElevationError::Failed(format!("{err:?}")))?;
+        .map_err(|err| ElevationError::Failed(err.to_string()))?;
     let restarted = restart(app);
     if restarted.is_err() {
         let _ = storage.set_setting(RESUME_SYNC, "");
@@ -529,8 +531,8 @@ pub fn clear_earlier_grants(app: &AppHandle) {
                 }
             }
         });
-    if cleared.is_err() {
-        tracing::warn!("removing earlier grants did not start");
+    if let Err(err) = cleared {
+        tracing::warn!(error = %err, "removing earlier grants did not start");
     }
 }
 

@@ -8,9 +8,10 @@
 //! character screen is open, its artifact list or a dialog over it, is read
 //! off a few pixels, whose colours and places are the game's at 1920 × 1080.
 //! So is, by how two colours differ, whether the piece picked in the bag was
-//! made with a Sanctifying Elixir, which moves its lock and star.
+//! made with a Sanctifying Elixir, which moves its lock and star. The enhance
+//! screen is told by pictures of its own.
 
-use super::layout::Bar;
+use super::layout::{Bar, Enhance, SettingRow};
 use super::shape::{MATCH, Shape, at, luminance};
 use crate::win::screen::Frame;
 
@@ -181,6 +182,164 @@ pub fn read(frame: &Frame, bar: &Bar, shapes: &Shapes) -> (Screen, Scores) {
         thumb: thumb(frame, bar),
     };
     (screen, scores)
+}
+
+/// What the game shows where the enhance screen is looked for.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum View {
+    /// The enhance screen of a piece that can be levelled, whose button puts
+    /// materials in up to the next level that gives or raises a substat, of
+    /// those its list has at a choice without 5-star ones.
+    Staged,
+    /// The same with other words on its button: "Auto Add", which puts in
+    /// all it can while the game's "Enhance to Next Tier" is off, or those of
+    /// another language.
+    Unstaged,
+    /// The same with that button, its list not told to be at such a choice:
+    /// at one with 5-star materials, or covered.
+    OtherStars,
+    /// The enhance screen of a piece at its highest level.
+    Maxed,
+    /// A dialog with two buttons, over the enhance screen or any other.
+    Dialog,
+    /// The window of the settings button, over the enhance screen.
+    Settings,
+    Other,
+}
+
+/// How well each picture of the enhance screen matches, and the dialog's.
+#[derive(Clone, Copy, Debug)]
+pub struct EnhanceScores {
+    dialog: f64,
+    settings: f64,
+    shown: f64,
+    staged: f64,
+    stars: f64,
+    list: f64,
+    maxed: f64,
+    confirm: f64,
+}
+
+impl EnhanceScores {
+    /// Whether "Enhance" shows its own words on its button. No part of the
+    /// [`View`]: only using that button asks for it.
+    pub fn confirm_shown(&self) -> bool {
+        self.confirm >= MATCH
+    }
+}
+
+pub fn read_enhance(frame: &Frame, screen: &Enhance, shapes: &Shapes) -> (View, EnhanceScores) {
+    let scores = EnhanceScores {
+        dialog: shapes.dialog.score(frame),
+        settings: screen.settings_title.score(frame),
+        shown: screen.shown.score(frame),
+        staged: screen.staged.score(frame),
+        stars: screen
+            .stars
+            .iter()
+            .map(|star| star.score(frame))
+            .fold(0.0, f64::max),
+        list: screen.list.score(frame),
+        maxed: screen.maxed.score(frame),
+        confirm: screen.confirm_words.score(frame),
+    };
+    // The dialog and the window first: the screen they dim keeps its shapes.
+    // The open list covers none of them either.
+    let view = if scores.dialog >= MATCH {
+        View::Dialog
+    } else if scores.settings >= MATCH {
+        View::Settings
+    } else if scores.list >= MATCH {
+        View::Other
+    } else if scores.shown >= MATCH {
+        if scores.staged < MATCH {
+            View::Unstaged
+        } else if scores.stars < MATCH {
+            View::OtherStars
+        } else {
+            View::Staged
+        }
+    } else if scores.maxed >= MATCH {
+        View::Maxed
+    } else {
+        View::Other
+    };
+    (view, scores)
+}
+
+/// Which of the game's two settings for the materials are on.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Settings {
+    /// "Enhance to Next Tier".
+    pub next_tier: bool,
+    /// The one that lets 5-star artifacts be materials.
+    pub five_stars: bool,
+}
+
+/// How well each picture of those settings matches, and the dialog's.
+#[derive(Clone, Copy, Debug)]
+pub struct SettingsScores {
+    dialog: f64,
+    title: f64,
+    next_tier: RowScores,
+    five_stars: RowScores,
+}
+
+#[derive(Clone, Copy, Debug)]
+struct RowScores {
+    name: f64,
+    on: f64,
+    off: f64,
+}
+
+impl RowScores {
+    fn read(frame: &Frame, row: &SettingRow) -> Self {
+        Self {
+            name: row.name.score(frame),
+            on: row.on.score(frame),
+            off: row.off.score(frame),
+        }
+    }
+
+    /// Whether the setting is on; none with another in its place, or with its
+    /// switch on the move.
+    fn told(&self) -> Option<bool> {
+        if self.name < MATCH {
+            None
+        } else if self.on >= MATCH {
+            Some(true)
+        } else {
+            (self.off >= MATCH).then_some(false)
+        }
+    }
+}
+
+/// None unless both are told, each by its switch with its own name beside it,
+/// in the window with its title and with nothing over that.
+pub fn read_settings(
+    frame: &Frame,
+    screen: &Enhance,
+    shapes: &Shapes,
+) -> (Option<Settings>, SettingsScores) {
+    let scores = SettingsScores {
+        dialog: shapes.dialog.score(frame),
+        title: screen.settings_title.score(frame),
+        next_tier: RowScores::read(frame, &screen.next_tier),
+        five_stars: RowScores::read(frame, &screen.five_stars),
+    };
+    let settings = if scores.dialog >= MATCH || scores.title < MATCH {
+        None
+    } else {
+        scores
+            .next_tier
+            .told()
+            .zip(scores.five_stars.told())
+            .map(|(next_tier, five_stars)| Settings {
+                next_tier,
+                five_stars,
+            })
+    };
+    (settings, scores)
 }
 
 /// The bag's colours, for the log when the screen is not the one expected.
@@ -688,6 +847,225 @@ mod tests {
             tint(&mut shown, [0.89, 0.89, 0.89]);
             draw(&mut shown, &GAME.dialog, (0.0, 0.0), (DARK, LIGHT));
             assert_eq!(look(&shown).shown, Shown::Dialog, "{size:?}");
+        }
+    }
+
+    #[test]
+    fn the_enhance_screen_is_told_with_what_its_button_puts_in() {
+        let enhance = Enhance::SIXTEEN_NINE;
+        let view = |frame: &Frame| read_enhance(frame, &enhance, &GAME).0;
+        let (shown, button, list) = (&enhance.shown, &enhance.staged, &enhance.stars[3]);
+        for size in SIZES {
+            for star in &enhance.stars {
+                let staged = draw_all(size, &[shown, button, star]);
+                assert_eq!(view(&staged), View::Staged, "{size:?}");
+            }
+            let other_stars = draw_all(size, &[shown, button]);
+            assert_eq!(view(&other_stars), View::OtherStars, "{size:?}");
+            // Whatever its list is at.
+            for shapes in [&[shown, list][..], &[shown]] {
+                let unstaged = draw_all(size, shapes);
+                assert_eq!(view(&unstaged), View::Unstaged, "{size:?}");
+            }
+            let open = draw_all(size, &[shown, button, list, &enhance.list]);
+            assert_eq!(view(&open), View::Other, "{size:?}");
+            // The window of the settings covers the list, and may not.
+            for shapes in [
+                &[shown, button, &enhance.settings_title][..],
+                &[shown, button, list, &enhance.settings_title],
+            ] {
+                assert_eq!(view(&draw_all(size, shapes)), View::Settings, "{size:?}");
+            }
+            let staged = draw_all(size, &[shown, button, list]);
+            let maxed = draw_all(size, &[&enhance.maxed]);
+            assert_eq!(view(&maxed), View::Maxed, "{size:?}");
+            assert_eq!(view(&frame(size.0, size.1)), View::Other, "{size:?}");
+            // The bag the screen is opened from and left for.
+            let bag = draw_all(size, &[&GAME.tab, &GAME.in_order]);
+            assert_eq!(view(&bag), View::Other, "{size:?}");
+            let mut covered = staged;
+            tint(&mut covered, [0.89, 0.89, 0.89]);
+            draw(&mut covered, &GAME.dialog, (0.0, 0.0), (DARK, LIGHT));
+            assert_eq!(view(&covered), View::Dialog, "{size:?}");
+        }
+    }
+
+    /// The window of the settings with these on or off.
+    fn settings_drawn(screen: &Enhance, next_tier: bool, five_stars: bool) -> [&Shape; 5] {
+        let (first, second) = (&screen.next_tier, &screen.five_stars);
+        [
+            &screen.settings_title,
+            &first.name,
+            if next_tier { &first.on } else { &first.off },
+            &second.name,
+            if five_stars { &second.on } else { &second.off },
+        ]
+    }
+
+    #[test]
+    fn the_settings_are_told_each_by_its_name_and_its_own_switch() {
+        let enhance = Enhance::SIXTEEN_NINE;
+        // The names in each other's place.
+        let swapped = |name: &Shape, place: &Shape| Shape {
+            at: place.at,
+            ..*name
+        };
+        let names = (&enhance.next_tier.name, &enhance.five_stars.name);
+        let (upper, lower) = (swapped(names.1, names.0), swapped(names.0, names.1));
+        for size in SIZES {
+            let told = |shapes: &[&Shape]| {
+                let shown = draw_all(size, shapes);
+                read_settings(&shown, &enhance, &GAME).0
+            };
+            for (next_tier, five_stars) in
+                [(true, false), (true, true), (false, false), (false, true)]
+            {
+                let drawn = settings_drawn(&enhance, next_tier, five_stars);
+                let settings = Settings {
+                    next_tier,
+                    five_stars,
+                };
+                assert_eq!(told(&drawn), Some(settings), "{size:?}");
+                // Neither is told without all of it: the title, both names and
+                // both switches.
+                for missing in 0..drawn.len() {
+                    let mut rest = drawn.to_vec();
+                    rest.remove(missing);
+                    assert_eq!(told(&rest), None, "{size:?} {missing}");
+                }
+                let [title, _, first, _, second] = drawn;
+                let changed = told(&[title, &upper, first, &lower, second]);
+                assert_eq!(changed, None, "{size:?}");
+                let mut covered = draw_all(size, &drawn);
+                draw(&mut covered, &GAME.dialog, (0.0, 0.0), (DARK, LIGHT));
+                let (seen, _) = read_settings(&covered, &enhance, &GAME);
+                assert_eq!(seen, None, "{size:?}");
+            }
+            let staged = [&enhance.shown, &enhance.staged, &enhance.stars[3]];
+            assert_eq!(told(&staged), None, "{size:?}");
+        }
+    }
+
+    #[test]
+    fn each_setting_is_clicked_on_its_own_switch() {
+        let enhance = Enhance::SIXTEEN_NINE;
+        for row in [&enhance.next_tier, &enhance.five_stars] {
+            let (x, y) = (row.switch.0 * 1920.0, row.switch.1 * 1080.0);
+            for switch in [&row.on, &row.off] {
+                let count = |n: usize| f64::from(u32::try_from(n).unwrap()) * switch.cell;
+                let rows: Vec<_> = switch.rows.lines().collect();
+                let middle = (
+                    switch.at.0 + count(rows[0].len()) / 2.0,
+                    switch.at.1 + count(rows.len()) / 2.0,
+                );
+                assert!((x - middle.0).abs() < 4.0 && (y - middle.1).abs() < 4.0);
+            }
+        }
+    }
+
+    #[test]
+    fn the_words_of_enhance_are_told_apart_from_the_screen() {
+        let enhance = Enhance::SIXTEEN_NINE;
+        let (shown, button, list) = (&enhance.shown, &enhance.staged, &enhance.stars[3]);
+        for size in SIZES {
+            let whole = draw_all(size, &[shown, button, list, &enhance.confirm_words]);
+            let (view, scores) = read_enhance(&whole, &enhance, &GAME);
+            assert_eq!(
+                (view, scores.confirm_shown()),
+                (View::Staged, true),
+                "{size:?}"
+            );
+            // The same screen with its button under something else.
+            let covered = draw_all(size, &[shown, button, list]);
+            let (view, scores) = read_enhance(&covered, &enhance, &GAME);
+            assert_eq!(
+                (view, scores.confirm_shown()),
+                (View::Staged, false),
+                "{size:?}"
+            );
+            // Other words of the screen there are not the button's.
+            let other = Shape {
+                rows: enhance.staged.rows,
+                ..enhance.confirm_words
+            };
+            let (_, scores) = read_enhance(&draw_all(size, &[&other]), &enhance, &GAME);
+            assert!(!scores.confirm_shown(), "{size:?}");
+        }
+    }
+
+    /// "Auto Add" in Simplified Chinese where the button's first two
+    /// characters are looked for, drawn with Noto Sans SC: the game's own
+    /// was not at hand.
+    const AUTO_ADD: &str = "\
+######################
+##.###..#####..###..##
+##.###..#####..#......
+#..........#..........
+....##..#..##..###..#.
+...###..#..##..#......
+##.#........#...#.....
+##.###...###...##.....
+##.###...####..#..#...
+##.##..#..###..#..#.##
+##.#..###..##.......##
+##.#.#####.#..#.###...
+######################
+";
+
+    #[test]
+    fn a_button_with_other_words_is_not_the_one_that_stops_at_the_next_tier() {
+        let enhance = Enhance::SIXTEEN_NINE;
+        let other = Shape {
+            rows: AUTO_ADD,
+            ..enhance.staged
+        };
+        for size in SIZES {
+            let shown = draw_all(size, &[&enhance.shown, &other]);
+            let (view, scores) = read_enhance(&shown, &enhance, &GAME);
+            assert_eq!(view, View::Unstaged, "{size:?}");
+            // Well below a match, not just short of one.
+            assert!(scores.staged < 0.6, "{size:?}: {}", scores.staged);
+        }
+    }
+
+    /// The "5" of "5-star and below" where the list's digit is looked for, cut
+    /// from a screenshot as the four digits are. The list has that choice with
+    /// the game's setting that lets 5-star artifacts be materials on. The
+    /// screenshot itself is closer to the "3" than this grid drawn, see
+    /// [`FIVE_STAR_SEEN`]: its edges are grey.
+    const FIVE_STAR: &str = "\
+#########
+###.....#
+###.....#
+###.#####
+##..#####
+##......#
+######..#
+######...
+##.###...
+##..#...#
+###....##
+#########
+";
+
+    /// The most the "5" of that screenshot scored as one of the four digits,
+    /// as the "3": measured on the screenshot itself at seven sizes, where it
+    /// was 0.70 at the least. The threshold has to stay this far above it.
+    const FIVE_STAR_SEEN: f64 = 0.721;
+    const _: () = assert!(MATCH >= FIVE_STAR_SEEN + 0.05);
+
+    #[test]
+    fn a_list_with_five_star_materials_is_not_one_without() {
+        let enhance = Enhance::SIXTEEN_NINE;
+        let five = Shape {
+            rows: FIVE_STAR,
+            ..enhance.stars[3]
+        };
+        for size in SIZES {
+            let shown = draw_all(size, &[&enhance.shown, &enhance.staged, &five]);
+            let (view, scores) = read_enhance(&shown, &enhance, &GAME);
+            assert_eq!(view, View::OtherStars, "{size:?}");
+            assert!(scores.stars < 0.75, "{size:?}: {}", scores.stars);
         }
     }
 

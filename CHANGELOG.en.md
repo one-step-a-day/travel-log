@@ -135,6 +135,33 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Chef dishes now cover every character's speciality, built from the game's recipes (127 dishes, including Escoffier's four event dishes) instead of 38 hand-kept names; every character's dish carries their sticker (120 characters; Aloy, Anastasya and Danica have no official stickers and use their avatars).
 - Item names that put a space before the middle dot (such as the Lucky Latte dish) now find their bundled icon instead of falling back to the plain cached one.
 - A single-weight font such as HYWenHei 85W is no longer synthetically bolded in reports.
+## [0.9.0] - 2026-12-31
+
+### Added
+
+- A new Challenges page shows the past periods of the Spiral Abyss, the Imaginarium Theater and the Stygian Onslaught.
+- Play time on the home page has a heat map, and the Settings page lists its groups at the left.
+- The Optimizer (beta) has recommended parties, a chart of what the damage is made up of, and enhancing artifacts in the game.
+- Pinned items in the Inventory can be reordered by dragging, and characters and weapons can all be selected at once when adding them to the planner.
+- While auto sync runs, the chests, oculi and other collectibles you see and collect, and the places you go, are recorded on this computer for a later map feature.
+- Moongazer now sends a device ID and error reports to its own server by default, to count the devices online and to find problems; it can be turned off under Settings › Data.
+
+### Changed
+
+- The home, Overview, Characters, Weapons and Artifacts pages have a new look; the to-do moved to the home page, and the resin plan is now "Resin today" there.
+- Character details have a new look.
+- Wish banners are now updated online, so new ones show without updating Moongazer.
+- Capturing Radiance follows a newer counter model and shows its chance at the next 50/50.
+- The Characters and Weapons pages open faster.
+- In the priority of the Optimizer (beta), the elements now take turns; suggestions may change.
+
+### Fixed
+
+- Fixed locking, starring or finding an artifact in the game possibly changing the lock or star of another artifact.
+- Fixed the to-dos of some events completing before their rewards were claimed.
+- Fixed wrong Reputation levels on some accounts; your next login to the game corrects them.
+- Fixed the window going blank when the interface fails.
+- Fixed a number of display and animation problems.
 
 ## [0.8.4] - 2026-12-24
 
@@ -980,6 +1007,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 [1.0.2]: https://github.com/one-step-a-day/travel-log/compare/v1.0.1...v1.0.2
 [1.0.1]: https://github.com/one-step-a-day/travel-log/compare/v1.0.0...v1.0.1
 [1.0.0]: https://github.com/one-step-a-day/travel-log/compare/v0.7.1...v1.0.0
+[0.9.0]: https://github.com/Moongazer-Project/Moongazer/compare/v0.8.4...v0.9.0
 [0.8.4]: https://github.com/Moongazer-Project/Moongazer/compare/v0.8.3...v0.8.4
 [0.8.3]: https://github.com/Moongazer-Project/Moongazer/compare/v0.8.2...v0.8.3
 [0.8.2]: https://github.com/Moongazer-Project/Moongazer/compare/v0.8.1...v0.8.2

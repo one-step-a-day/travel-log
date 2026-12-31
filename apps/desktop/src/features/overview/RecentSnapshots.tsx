@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Capybara_sea
 
-import { ChevronRight } from "lucide-react"
+import { ChevronRight, History as HistoryIcon } from "lucide-react"
 import { useEffect, useId, useMemo, useState } from "react"
 import { CardHeader } from "@/components/CardHeader"
 import { LabeledList } from "@/components/Delta"
@@ -72,7 +72,7 @@ export function RecentSnapshots({ snapshots }: { snapshots: Snapshot[] }) {
   const shown = all ? items : items.slice(0, FIRST_ROWS)
   return (
     <Panel aria-label={t.recent} className="gap-0 px-4 pt-3 pb-1.5">
-      <CardHeader title={t.recent}>
+      <CardHeader title={t.recent} icon={HistoryIcon}>
         {items.length > FIRST_ROWS && (
           <LinkButton
             label={all ? t.showLess : t.showAll}
@@ -211,7 +211,7 @@ function Timeline({ id, session, version }: TimelineProps) {
   const shown = all ? rows : rows.slice(0, FIRST_SECONDS)
   return (
     <div id={id} className="mb-2 flex flex-col gap-1.5">
-      <ul className="glass-inset flex flex-col gap-1.5 rounded-[12px] bg-surface-secondary px-3 py-2 text-[12px]">
+      <ul className="glass-inset flex flex-col gap-1.5 soft-12 bg-surface-secondary px-3 py-2 text-[12px]">
         {state.status === "loading" && <li className="text-muted">{t.timelineLoading}</li>}
         {state.status === "failed" && (
           <li className="select-text text-(--err)">

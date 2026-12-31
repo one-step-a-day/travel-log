@@ -27,7 +27,7 @@ export function PartySummary({ result, main }: { result: PartyGear; main: string
       {doubled.map(({ set, characterKeys }) => (
         <p
           key={set}
-          className="flex flex-wrap items-center gap-2 rounded-[12px] bg-[color-mix(in_srgb,var(--warn)_14%,transparent)] px-3 py-1.5 text-[13px]"
+          className="flex flex-wrap items-center gap-2 soft-12 bg-[color-mix(in_srgb,var(--warn)_14%,transparent)] px-3 py-1.5 text-[13px]"
         >
           <TriangleAlert aria-hidden size={14} className="flex-none text-(--warn)" />
           <span aria-hidden className="contents">

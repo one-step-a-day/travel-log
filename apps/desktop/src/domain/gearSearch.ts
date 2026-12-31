@@ -510,8 +510,18 @@ export function buildFor(builds: readonly GearBuild[], picked: string | undefine
 }
 
 /** The build whose goal the pieces were picked by, `by` being what gearFor says they were. */
-export const goalBuild = (builds: readonly GearBuild[], picked: string | undefined, by: string) =>
-  builds.find(({ id }) => id === by) ?? buildFor(builds, picked).build
+export function goalBuild(builds: readonly GearBuild[], picked: string | undefined, by: string) {
+  const { build } = buildFor(builds, picked)
+  const used = builds.find(({ id }) => id === by)
+  return used ? inPlaceOf(build, used) : build
+}
+
+/**
+ * A build that stands in for the one asked for: with that one's CRIT Rate from others, which is the
+ * party's, whatever is worn.
+ */
+const inPlaceOf = (asked: GearBuild | undefined, other: GearBuild): GearBuild =>
+  other.extraCrit === asked?.extraCrit ? other : { ...other, extraCrit: asked?.extraCrit }
 
 /**
  * The best pieces for a character by the build picked for it, its first when none is. A build is a
@@ -578,7 +588,7 @@ function gearBy(
   if (!first || first.picks) return first
   if (!chosen) {
     for (const other of builds.slice(1)) {
-      const instead = under(wanted, other)
+      const instead = under(wanted, inPlaceOf(build, other))
       // A number tells nothing of a build for something else, or picked by another one. Builds that
       // do not say what they are for may be either.
       if (!asked.goal.purpose || instead.goal.purpose !== asked.goal.purpose) continue

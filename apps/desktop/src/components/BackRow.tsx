@@ -10,7 +10,7 @@ type Props = {
   /** The page it goes back to, as the menu names it. */
   label: string
   onPress: () => void
-  /** At the row's right end, such as the previous and next buttons. */
+  /** After it, the last at the row's right end: tabs, or the previous and next buttons. */
   children?: ReactNode
 }
 

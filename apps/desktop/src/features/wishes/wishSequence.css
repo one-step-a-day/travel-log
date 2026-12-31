@@ -23,12 +23,32 @@
 }
 .pool-head-tag[data-tone="fate"] {
   --ink: var(--fate-fg);
+  --tint: transparent;
   border-color: var(--fate-line);
   background: linear-gradient(to bottom right, var(--fate-bg-from), var(--fate-bg-to)) border-box;
+  box-shadow: inset 0 0 0 25px var(--tint);
 }
 /* A button, so it answers the pointer: the wash a little stronger. */
 .pool-head-tag[data-tone="fate"]:is(:hover, [aria-expanded="true"]) {
-  box-shadow: inset 0 0 0 25px color-mix(in srgb, var(--ink) 9%, transparent);
+  box-shadow:
+    inset 0 0 0 25px var(--tint),
+    inset 0 0 0 25px color-mix(in srgb, var(--ink) 9%, transparent);
+}
+/* The stronger, the likelier the next 50/50 is won by Capturing Radiance: plain at none, solid when certain. */
+.pool-head-tag[data-tone="fate"][data-level="0"] {
+  --ink: var(--muted);
+  border-color: var(--border);
+  background: none;
+}
+.pool-head-tag[data-tone="fate"][data-level="2"] {
+  --tint: color-mix(in srgb, var(--fate-pink) 14%, transparent);
+}
+.pool-head-tag[data-tone="fate"][data-level="3"] {
+  --tint: color-mix(in srgb, var(--fate-pink) 30%, transparent);
+}
+.pool-head-tag[data-tone="fate"][data-level="4"] {
+  --ink: var(--fate-solid-fg);
+  background: linear-gradient(to bottom right, var(--fate-pink), var(--fate-blue)) border-box;
 }
 .pool-head-tag[data-tone="accent"] {
   --ink: var(--accent-text);

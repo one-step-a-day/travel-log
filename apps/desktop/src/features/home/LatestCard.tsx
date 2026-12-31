@@ -1,26 +1,22 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Capybara_sea
 
-import { CardHeader } from "@/components/CardHeader"
+import { History } from "lucide-react"
 import { LabeledList } from "@/components/Delta"
 import { LinkButton } from "@/components/LinkButton"
 import { Panel } from "@/components/Panel"
 import { StatusDot } from "@/components/StatusDot"
+import { Tag } from "@/components/Tag"
 import { Tip } from "@/components/Tip"
-import type { Account } from "@/domain/account"
 import { type AccountGroup, liveUid } from "@/domain/accounts"
-import { onTodo } from "@/domain/tasks"
 import { describeChange, sourceLabel } from "@/features/overview/RecentSnapshots"
 import { historyItems } from "@/features/overview/sessions"
-import { isShown, tabCounts } from "@/features/tasks/taskFilter"
-import { useTaskBoard } from "@/features/tasks/useTaskBoard"
 import { text } from "@/i18n"
 import type { Snapshot } from "@/lib/backend"
 import { cn } from "@/lib/cn"
 import { formatDateTime, formatWhen } from "@/lib/format"
 import { navigate } from "@/lib/route"
 import { useCaptureStore } from "@/stores/captureStore"
-import { useTodoPrefs } from "@/stores/todoPrefsStore"
 
 const t = text.home
 
@@ -52,75 +48,53 @@ function newestRow(snapshots: Snapshot[]): Row | null {
   }
 }
 
-type Newest = { snapshot?: Snapshot; account?: Account }
-
-type Props = {
-  group: AccountGroup
-  /** The account's newest snapshot whose export is kept, which the to-do count is of. */
-  newest: Newest
-  now: number
-}
+type Props = { group: AccountGroup; now: number; className?: string }
 
 /**
- * The account's newest snapshot: when, from where, what changed in the
- * totals, and how many of the to-do card's tasks are left.
+ * The account's newest snapshot on two lines: from where, then when and what changed in the
+ * totals.
  */
-export function LatestCard({ group, newest, now }: Props) {
+export function LatestCard({ group, now, className }: Props) {
   const liveNow = useCaptureStore(s => liveUid(s.status))
   const row = newestRow(group.snapshots)
   if (!row) return null
   const live = row.live || (group.uid !== null && group.uid === liveNow)
   const { takenAt } = row.snapshot
   return (
-    <Panel aria-label={t.latest} className="min-w-0 gap-1.5">
-      <CardHeader title={t.latest}>
-        <LinkButton label={t.openOverview} onPress={() => navigate("overview")} />
-      </CardHeader>
-      <div className="flex items-center gap-2">
+    <Panel aria-label={t.latest} className={cn("min-w-0 gap-0.5 px-4 pt-2 pb-2", className)}>
+      <div className="flex min-h-7 items-center gap-2">
+        <History aria-hidden size={14} className="flex-none text-muted" />
+        <h2 className="font-semibold text-[13px]">{t.latest}</h2>
+        <Tag>{sourceLabel(row.snapshot)}</Tag>
+        <div className="-mr-1.5 ml-auto">
+          <LinkButton label={t.openOverview} onPress={() => navigate("overview")} />
+        </div>
+      </div>
+      <div className="flex flex-wrap items-baseline gap-x-2 text-[12px]">
         {live ? (
-          <StatusDot tone="ok" halo className="font-semibold text-[20px]">
+          <StatusDot tone="ok" halo className="font-semibold text-[14px]">
             {text.snapshot.live}
           </StatusDot>
         ) : (
-          <Tip className="font-semibold text-[20px] tabular" content={formatDateTime(takenAt)}>
+          <Tip className="tabular font-semibold text-[14px]" content={formatDateTime(takenAt)}>
             {formatWhen(takenAt, now)}
           </Tip>
         )}
-        <span className="rounded-[6px] bg-surface-secondary px-2 py-px text-[11px] text-muted">
-          {sourceLabel(row.snapshot)}
+        {/* Keyed by what it says, so new totals while playing fade in. */}
+        <span
+          key={JSON.stringify(row.change)}
+          data-rise
+          className={cn("tabular", !row.change && "text-muted")}
+        >
+          {row.change ? (
+            <LabeledList items={row.change} />
+          ) : row.first ? (
+            text.overview.first
+          ) : (
+            text.overview.unchanged
+          )}
         </span>
       </div>
-      {/* Keyed by what it says, so new totals while playing fade in. */}
-      <span
-        key={JSON.stringify(row.change)}
-        data-rise
-        className={cn("text-[13px] tabular-nums", !row.change && "text-muted")}
-      >
-        {row.change ? (
-          <LabeledList items={row.change} />
-        ) : row.first ? (
-          text.overview.first
-        ) : (
-          text.overview.unchanged
-        )}
-      </span>
-      {newest.snapshot && newest.account && (
-        <Pending account={newest.account} uid={newest.snapshot.uid} now={now} />
-      )}
     </Panel>
-  )
-}
-
-type PendingProps = { account: Account; uid: number | null; now: number }
-
-/** The to-do card's count of all it lists still to do. */
-function Pending({ account, uid, now }: PendingProps) {
-  const [prefs] = useTodoPrefs()
-  const { rows } = useTaskBoard(account, uid, now)
-  const left = tabCounts(rows.filter(row => onTodo(row) && isShown(row, prefs))).all
-  return (
-    <span className="tabular text-[13px] text-muted">
-      {left > 0 ? t.tasksLeft(left) : t.tasksDone}
-    </span>
   )
 }

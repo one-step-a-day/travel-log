@@ -133,13 +133,16 @@ pub fn remove_old_exe() {
         return;
     }
     thread::spawn(move || {
+        let mut error = None;
         for _ in 0..30 {
-            if fs::remove_file(&old).is_ok() || !old.exists() {
+            error = fs::remove_file(&old).err();
+            if error.is_none() || !old.exists() {
                 return;
             }
             thread::sleep(Duration::from_secs(1));
         }
-        tracing::warn!("the previous executable could not be deleted");
+        let error = error.map(|err| err.to_string());
+        tracing::warn!(error, "the previous executable could not be deleted");
     });
 }
 

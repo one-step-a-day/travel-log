@@ -2,7 +2,7 @@
 // Copyright (c) 2026 Capybara_sea
 
 /**
- * What the Fishing Associations exchange fish for, from the table `cargo xtask gen-data` builds,
+ * What the Fishing Associations exchange fish for, from the table `cargo xtask gen-data` fetches,
  * with what an account has exchanged and the fish the rest still takes.
  */
 
@@ -16,7 +16,7 @@ import { CITIES } from "./overviewData"
 export type FishingGood = {
   /** A weapon's key, or a material's. */
   key: string
-  /** What tells whether it was exchanged (tools/datagen/src/fishing.ts). */
+  /** Decides what tells whether it was exchanged, as `exchanged` reads it. */
   kind: string
   /** The region whose association has it; missing where every one does. */
   city?: number

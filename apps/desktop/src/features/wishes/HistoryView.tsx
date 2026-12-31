@@ -13,10 +13,12 @@ import { ShownCount } from "@/components/ShownCount"
 import { Tag, tagClass } from "@/components/Tag"
 import { Tip } from "@/components/Tip"
 import type { Account } from "@/domain/account"
-import { featuredHistory, itemOf, latestVersion, VERSIONS } from "@/domain/wishes"
+import { featuredHistory, itemOf, latestVersion } from "@/domain/wishes"
+import { wishTable } from "@/domain/wishTable"
 import { lang, text } from "@/i18n"
 import { cn } from "@/lib/cn"
 import { useDragScroll } from "@/lib/useDragScroll"
+import { usePublicDataStore } from "@/stores/publicDataStore"
 import { type HistorySort, useWishViewsStore } from "@/stores/wishViewsStore"
 import { itemView } from "./items"
 
@@ -33,10 +35,6 @@ const PINNED =
   lang === "en"
     ? { name: "border-r", count: "z-0", gap: "z-0", head: "z-2" }
     : { name: "", count: "left-[164px]", gap: "left-[216px]", head: "" }
-
-/** Newest version first; a line before each major version. */
-const ORDER = VERSIONS.map((_, i) => i).toReversed()
-const major = (index: number) => VERSIONS[index]?.split(".")[0]
 
 type Row = {
   itemId: number
@@ -67,8 +65,14 @@ export function HistoryView({ account }: { account: Account | undefined }) {
     setHistoryQuery: setQuery,
     resetHistory,
   } = useWishViewsStore.getState()
-  const latest = VERSIONS.length - 1
+  const wishes = usePublicDataStore(s => s.wishes)
+  const { versions } = wishTable()
+  const latest = versions.length - 1
+  // Newest version first; a line before each major version.
+  const order = versions.map((_, i) => i).toReversed()
+  const major = (index: number) => versions[index]?.split(".")[0]
   const { second } = latestVersion()
+  // biome-ignore lint/correctness/useExhaustiveDependencies: made anew for other wish data
   const { rows, total } = useMemo(() => {
     const list: Row[] = featuredHistory()
       .filter(item => item.kind === kind && String(item.rank) === star)
@@ -102,7 +106,7 @@ export function HistoryView({ account }: { account: Account | undefined }) {
     // Ones now in the standard wish go last, whatever the order.
     found.sort((a, b) => Number(a.gap < 0) - Number(b.gap < 0) || compare[sort](a, b))
     return { rows: found, total: list.length }
-  }, [kind, star, sort, query, account, latest])
+  }, [kind, star, sort, query, account, latest, wishes])
   const fill = star === "5" ? "bg-(--gold-fg)" : "bg-(--purple-fg)"
   const sticky = "sticky z-1 bg-overlay"
   const { handlers, dragging } = useDragScroll<HTMLDivElement>()
@@ -140,7 +144,7 @@ export function HistoryView({ account }: { account: Account | undefined }) {
       </div>
       <section
         aria-label={t.table}
-        className="glass flex min-h-[240px] flex-1 flex-col overflow-hidden rounded-[16px] border border-border bg-surface"
+        className="glass flex min-h-[240px] flex-1 flex-col overflow-hidden soft-16 border border-border bg-surface"
       >
         <div
           {...handlers}
@@ -188,7 +192,7 @@ export function HistoryView({ account }: { account: Account | undefined }) {
                 >
                   {t.gap}
                 </th>
-                {ORDER.map((index, k) => (
+                {order.map((index, k) => (
                   <th
                     key={index}
                     scope="col"
@@ -196,17 +200,17 @@ export function HistoryView({ account }: { account: Account | undefined }) {
                       "sticky top-0 z-2 min-w-[21px] border-(--separator) border-b bg-overlay pt-2 pb-1.5 font-normal text-[10px]",
                       index === latest ? "font-semibold text-(--accent-text)" : "text-muted",
                       k > 0 &&
-                        major(ORDER[k - 1] ?? 0) !== major(index) &&
+                        major(order[k - 1] ?? 0) !== major(index) &&
                         "border-l border-l-border",
                     )}
                   >
                     <Tip
                       content={
-                        index === latest ? t.currentVersion(VERSIONS[index] ?? "") : VERSIONS[index]
+                        index === latest ? t.currentVersion(versions[index] ?? "") : versions[index]
                       }
                       className="mx-auto block rotate-180 leading-none [writing-mode:vertical-rl]"
                     >
-                      {VERSIONS[index]}
+                      {versions[index]}
                     </Tip>
                   </th>
                 ))}
@@ -260,7 +264,7 @@ export function HistoryView({ account }: { account: Account | undefined }) {
                   >
                     {row.gap < 0 ? t.standard : row.gap === 0 ? t.current : t.versions(row.gap)}
                   </td>
-                  {ORDER.map((index, k) => {
+                  {order.map((index, k) => {
                     const a = row.halves.has(`${index}-0`)
                     const b = row.halves.has(`${index}-1`)
                     // Only on the chronicled wish: the same colour, fainter.
@@ -274,12 +278,12 @@ export function HistoryView({ account }: { account: Account | undefined }) {
                           "border-(--separator) border-b px-0.5",
                           index === latest && "bg-(--accent-soft)",
                           k > 0 &&
-                            major(ORDER[k - 1] ?? 0) !== major(index) &&
+                            major(order[k - 1] ?? 0) !== major(index) &&
                             "border-l border-l-border",
                         )}
                       >
                         <Tip
-                          content={t.cell(VERSIONS[index] ?? "", a, b, unknown, ac, bc)}
+                          content={t.cell(versions[index] ?? "", a, b, unknown, ac, bc)}
                           // Time runs right to left, within a version too: the first half on the right.
                           className="flex flex-row-reverse justify-center gap-px"
                         >
@@ -304,7 +308,7 @@ export function HistoryView({ account }: { account: Account | undefined }) {
                             )}
                           />
                           <span className="sr-only">
-                            {t.cell(VERSIONS[index] ?? "", a, b, unknown, ac, bc)}
+                            {t.cell(versions[index] ?? "", a, b, unknown, ac, bc)}
                           </span>
                         </Tip>
                       </td>

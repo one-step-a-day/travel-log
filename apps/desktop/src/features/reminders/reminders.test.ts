@@ -4,9 +4,14 @@
 import { describe, expect, it } from "vitest"
 import { type Account, parseAccount, type Tasks } from "@/domain/account"
 import type { ActivityGroup } from "@/domain/activities"
-import { CHINA, gameDayOf, nextDailyReset } from "@/domain/gameTime"
+import { CHINA, gameDay, gameDayOf, nextDailyReset } from "@/domain/gameTime"
 import { abyssPeriodAt, realmRate, STYGIAN_SEASONS, theaterEnd } from "@/domain/overviewData"
-import { DEFAULT_REMINDERS, type ReminderSettings, withReminder } from "@/domain/reminderSettings"
+import {
+  cardReminders,
+  DEFAULT_REMINDERS,
+  type ReminderSettings,
+  withReminder,
+} from "@/domain/reminderSettings"
 import { EMPTY_TASKS, type TasksDoc } from "@/domain/tasks"
 import { text } from "@/i18n"
 import { formatMonthDay, formatTime } from "@/lib/format"
@@ -76,6 +81,13 @@ function one(tasks: Tasks, options?: Options): Reminder {
   return first
 }
 
+describe("the cards' bells", () => {
+  it("have every reminder once", () => {
+    const keys = [...cardReminders("resin"), ...cardReminders("todo")]
+    expect(keys.toSorted()).toEqual(Object.keys(DEFAULT_REMINDERS).toSorted())
+  })
+})
+
 describe("reminders", () => {
   it("has nothing without task data", () => {
     expect(list({})).toEqual([])
@@ -85,7 +97,7 @@ describe("reminders", () => {
     const tasks = { commissions: { finished: 4, total: 4, claimed: false } }
     const first = one(tasks)
     const other = one(tasks, { token: TOKEN + 1 })
-    expect(first.message).toMatchObject({ account: TOKEN, kind: "remind", page: "overview" })
+    expect(first.message).toMatchObject({ account: TOKEN, kind: "remind", page: "home" })
     expect(first.message.id.startsWith(`${TOKEN}:commissions:`)).toBe(true)
     expect(other.message.id).not.toBe(first.message.id)
   })
@@ -154,6 +166,44 @@ describe("reminders", () => {
       t.commissionsUnclaimed,
     )
     expect(kinds({ commissions: { finished: 4, total: 4, claimed: true } })).toEqual([])
+  })
+
+  it("has none for what is ticked on the to-do", () => {
+    const ticked = (taskId: string, period: string): TasksDoc => ({
+      ...EMPTY_TASKS,
+      manual: [taskId],
+      checks: [{ taskId, period, done: true }],
+    })
+    const commissions = { commissions: { finished: 0, total: 4, claimed: false } }
+    const today = String(gameDay(takenAt, CHINA))
+    expect(kinds(commissions, { doc: ticked("commissions", today) })).toEqual([])
+    const yesterday = String(gameDay(takenAt - DAY, CHINA))
+    expect(kinds(commissions, { doc: ticked("commissions", yesterday) })).toEqual(["commissions"])
+  })
+
+  it("does not quote the snapshot's counts for what the player ticks by hand", () => {
+    const by = (...manual: string[]): TasksDoc => ({ ...EMPTY_TASKS, manual })
+    const commissions = one(
+      { commissions: { finished: 4, total: 4, claimed: true } },
+      { doc: by("commissions") },
+    ).message
+    expect(commissions.title).toBe(t.standingEnding(text.tasks.standing.commissions))
+    expect(commissions.body).toBe(t.standingBody(formatTime(cst(11, 16, 4))))
+
+    const at = (ms: number) => `${formatMonthDay(ms)} ${formatTime(ms)}`
+    const now = cst(11, 20, 12)
+    const abyss = { start: cst(11, 16, 4), end: cst(12, 16, 4), stars: 36, maxStars: 36 }
+    expect(one({ abyss }, { doc: by("abyss"), now }).message.body).toBe(
+      t.notDoneBody(at(abyss.end)),
+    )
+
+    let season = 1
+    while (theaterEnd(season + 1, CHINA) !== undefined) season++
+    const end = theaterEnd(season, CHINA) ?? 0
+    const theater = { season, acts: 10, stars: 10, maxStars: 10 }
+    expect(
+      one({}, { doc: by("theater"), parts: { endgame: { theater } }, now: end - DAY }).message.body,
+    ).toBe(t.notDoneBody(at(end)))
   })
 
   it("counts a snapshot from an earlier game day as nothing done today", () => {
@@ -278,6 +328,13 @@ describe("reminders", () => {
     expect(one({}, { parts: notStarted, now }).message.body).toBe(
       t.notStartedBody(`${formatMonthDay(end)} ${formatTime(end)}`),
     )
+    // Stellas that were not read are not written as none.
+    for (const maxStars of [10, undefined]) {
+      const untold = { endgame: { theater: { season, acts: 3, maxStars } } }
+      expect(one({}, { parts: untold, now }).message.body).toBe(
+        t.notDoneBody(`${formatMonthDay(end)} ${formatTime(end)}`),
+      )
+    }
     expect(one({}, { parts: parts(season - 1, 10), now }).message.body).toBe(
       t.notReadBody(`${formatMonthDay(end)} ${formatTime(end)}`),
     )
@@ -294,6 +351,7 @@ describe("reminders", () => {
             season: last.season,
             difficulty,
             at: now - DAY,
+            coop: false,
             fights: [{ time: 60, done: won, team: [] }],
           },
         ],
@@ -389,7 +447,7 @@ describe("to-do reminders", () => {
 
 describe("dueReminders and nextCheck", () => {
   const reminder = (id: string, at: number, until: number): Reminder => ({
-    message: { id, kind: "remind", title: "", body: "", at, page: "overview" },
+    message: { id, kind: "remind", title: "", body: "", at, page: "home" },
     until,
   })
   const found = [

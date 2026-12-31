@@ -4,10 +4,11 @@
 import { create } from "zustand"
 import { toBackendError } from "@/lib/backend"
 import { getPinnedMaterials, savePinnedMaterials } from "@/lib/backend/materials"
+import { moveItem } from "@/lib/dragGeometry"
 
 export type PinnedEntry = {
   status: "loading" | "ready" | "failed"
-  /** Oldest pinned first. */
+  /** As they show: in the order pinned, but for the ones moved since. */
   keys: readonly string[]
   error: string | null
   saveError: string | null
@@ -21,8 +22,10 @@ export type PinnedEntry = {
 type PinnedState = {
   byUid: Readonly<Record<number, PinnedEntry>>
   load: (uid: number) => Promise<void>
-  /** Pins `key`, or unpins it when pinned. */
+  /** Pins `key`, last, or unpins it when pinned. */
   toggle: (uid: number, key: string) => void
+  /** Moves the item at `from` to `to`. */
+  move: (uid: number, from: number, to: number) => void
   /** Drops an account's list read before, as when it is deleted. */
   forget: (uid: number) => void
 }
@@ -39,6 +42,17 @@ export const usePinnedMaterialsStore = create<PinnedState>((set, get) => {
   const put = (uid: number, entry: Partial<PinnedEntry>) => {
     const before = get().byUid[uid]
     if (before) set({ byUid: { ...get().byUid, [uid]: { ...before, ...entry } } })
+  }
+  /** Shows an account's list as changed and saves it. */
+  const keep = (uid: number, keys: readonly string[]) => {
+    put(uid, { keys })
+    // One save at a time, so an older list never lands after a newer one.
+    saving = saving.then(() =>
+      savePinnedMaterials(uid, keys).then(
+        () => put(uid, { saveError: null }),
+        error => put(uid, { saveError: toBackendError(error).message }),
+      ),
+    )
   }
   return {
     byUid: {},
@@ -60,17 +74,11 @@ export const usePinnedMaterialsStore = create<PinnedState>((set, get) => {
     toggle(uid, key) {
       const entry = get().byUid[uid]
       if (entry?.status !== "ready") return
-      const keys = entry.keys.includes(key)
-        ? entry.keys.filter(k => k !== key)
-        : [...entry.keys, key]
-      put(uid, { keys })
-      // One save at a time, so an older list never lands after a newer one.
-      saving = saving.then(() =>
-        savePinnedMaterials(uid, keys).then(
-          () => put(uid, { saveError: null }),
-          error => put(uid, { saveError: toBackendError(error).message }),
-        ),
-      )
+      keep(uid, entry.keys.includes(key) ? entry.keys.filter(k => k !== key) : [...entry.keys, key])
+    },
+    move(uid, from, to) {
+      const entry = get().byUid[uid]
+      if (entry?.status === "ready") keep(uid, moveItem(entry.keys, from, to))
     },
     forget(uid) {
       const { [uid]: _gone, ...rest } = get().byUid

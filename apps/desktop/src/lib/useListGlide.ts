@@ -8,15 +8,18 @@ import { useHeightGlide } from "./useHeightGlide"
 const OUT_MS = 150
 const IN = { duration: 240, delay: 100, fill: "backwards" } as const
 
-/** Where an item lies in the item or panel around it, which transforms do not change. */
+/** Where an item shows in the item or panel around it, which transforms do not change. */
 type Place = { x: number; y: number; width: number; parent: Element | null }
 
 /**
  * Changes to what a panel lists: it slides to its new height as `key` changes
  * (useHeightGlide), and of its items (data-glide) the ones that stay slide to
  * their places, new ones fade up and ones gone fade out where they were. The
- * panel, and an item with others in it, must be positioned (relative). With
- * motion off they jump. Returns the panel's ref.
+ * panel, and an item with others in it, must be positioned (relative). Items
+ * in a box that scrolls go in one of their own that clips (overflow: clip):
+ * an item drawn past the edge on its way is more to scroll to, and the
+ * scrollbar that shows meanwhile moves the others. With motion off they jump.
+ * Returns the panel's ref.
  */
 export function useListGlide<T extends HTMLElement>(key: unknown) {
   const ref = useRef<T>(null)
@@ -47,12 +50,16 @@ export function useListGlide<T extends HTMLElement>(key: unknown) {
   useLayoutEffect(() => {
     const panel = ref.current
     if (!panel) return
-    const observer = new ResizeObserver(() => {
+    const read = () => {
       last.current = places(panel)
-    })
+    }
+    const observer = new ResizeObserver(read)
     observer.observe(panel)
+    // A box in the panel that scrolls shows its items elsewhere.
+    panel.addEventListener("scroll", read, { capture: true, passive: true })
     return () => {
       observer.disconnect()
+      panel.removeEventListener("scroll", read, { capture: true })
       // Shown again later, the panel comes in as it then is.
       last.current = null
     }
@@ -65,9 +72,25 @@ function places(panel: HTMLElement) {
   return new Map(
     items.map(el => [
       el,
-      { x: el.offsetLeft, y: el.offsetTop, width: el.offsetWidth, parent: el.offsetParent },
+      {
+        x: el.offsetLeft,
+        y: el.offsetTop - scrolled(el),
+        width: el.offsetWidth,
+        parent: el.offsetParent,
+      },
     ]),
   )
+}
+
+/**
+ * How far the boxes between an item and the one it lies in are scrolled. A list that loses its
+ * last row scrolls back by itself: the items slide over that too.
+ */
+function scrolled(el: HTMLElement) {
+  let sum = 0
+  for (let at = el.parentElement; at && at !== el.offsetParent; at = at.parentElement)
+    sum += at.scrollTop
+  return sum
 }
 
 function isNew(el: Element | null, before: Map<HTMLElement, Place>, now: Map<HTMLElement, Place>) {

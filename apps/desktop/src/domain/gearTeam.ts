@@ -23,12 +23,15 @@ import type { Reading } from "./gearJudge"
 import { heldPins } from "./gearPins"
 import { pickOrder } from "./gearTiers"
 import { type Artifact, type Character, SLOTS, type SlotKey, type Weapon } from "./good"
-import type { Gains } from "./stats"
+import { type Gains, maxedWeapon } from "./stats"
 
 export type TeamOptions = {
   /** Whether a character may take pieces worn by those that pick after it. */
   fromOthers: boolean
-  /** Whether a piece below its highest level counts by the average of what levelling gives. */
+  /**
+   * Whether a piece below its highest level counts by the average of what levelling gives, and a
+   * weapon as at its highest.
+   */
   expected: boolean
 }
 
@@ -62,6 +65,12 @@ export type MemberGear = Waiting & {
   /** The ranges the player set, and the least Energy Recharge by default. */
   limits?: Limits
   erFloor?: number
+  /**
+   * The least Energy Recharge the pieces were picked by, where it is what a recommended party asks
+   * of the character's slot; 0 where that asks for none. None where a range of the player's own
+   * took its place.
+   */
+  partyFloor?: number
   /**
    * Whether the character would do worse with the pieces suggested for the sake of a default, not of
    * anything the player chose or a range they set: they are shown, but not put on along with
@@ -103,8 +112,8 @@ export type Source = Pick<Account, "characters" | "weapons" | "artifacts"> & {
   travelerGains?: Gains
 }
 
-/** The characters that can be geared, each with what it wears. */
-export function gearable(account: Source, gear: Pick<GearData, "weights">) {
+/** The characters that can be geared, each with what it wears; `expected` as in TeamOptions. */
+export function gearable(account: Source, gear: Pick<GearData, "weights">, expected = false) {
   const weaponOf = new Map<string, Weapon>()
   for (const weapon of account.weapons) {
     if (weapon.location && !weaponOf.has(weapon.location)) weaponOf.set(weapon.location, weapon)
@@ -120,7 +129,8 @@ export function gearable(account: Source, gear: Pick<GearData, "weights">) {
     // Every Traveler wears the same pieces: the first one stands for them all.
     if (seen.has(wielder)) return []
     seen.add(wielder)
-    const weapon = weaponOf.get(wielder)
+    const held = weaponOf.get(wielder)
+    const weapon = expected && held ? maxedWeapon(held) : held
     const worn = wornBy.get(wielder) ?? []
     const weights = weightsOf(gear, character.key)
     const scorer = pieceScorer(character, weapon, worn, weights)
@@ -173,11 +183,12 @@ export function lineUp(
   gear: GearData,
   { expected }: Pick<TeamOptions, "expected">,
 ) {
-  const order = pickOrder(gear.tiers)
+  const all = gearable(account, gear, expected)
+  const order = pickOrder(gear.tiers, new Set(all.map(({ character }) => character.key)))
   const held = heldPins(gear, account)
   const pinnedTo = new Map<Artifact, string>()
   const bench: Character[] = []
-  const members = gearable(account, gear).flatMap(each => {
+  const members = all.flatMap(each => {
     const { character, weapon, weights } = each
     const found = order.indexOf(character.key)
     const kept = gear.kept.includes(character.key)

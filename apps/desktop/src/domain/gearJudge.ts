@@ -15,7 +15,7 @@ import { builds as data } from "./gameBuilds"
 import { BY_WEIGHTS, type GearGoal, LIMIT_STATS, type LimitStat, ROLL_POINTS } from "./gear"
 import type { Artifact, Character, Weapon } from "./good"
 import { exactSubstats } from "./rolls"
-import { characterStats, type Gains } from "./stats"
+import { characterStats, type Gains, STARTING } from "./stats"
 
 const PANEL_STATS = [
   "hp_",
@@ -51,6 +51,24 @@ const SAME_ROLLS = 1e-6
 const roll = (at: number) => ROLLS[at] ?? 1
 const isBase = (stat: LimitStat) => stat === "hp" || stat === "atk" || stat === "def"
 
+/** Where a sum has a stat: HP, ATK and DEF have a percentage and a flat amount. */
+export const statPlaces = (stat: LimitStat): readonly number[] =>
+  isBase(stat) ? [AT[`${stat}_`], AT[stat]] : [AT[stat]]
+
+/**
+ * The sum of a character with nothing but its base HP, ATK and DEF and what everyone starts with,
+ * or less where its own talents take that away, as Kokomi's do her CRIT Rate.
+ */
+export function bareStart(judge: Judge): Sum {
+  const own = judge.start([])
+  const sum = new Float64Array(LENGTH)
+  for (const stat of LIMIT_STATS) {
+    if (isBase(stat) || stat === "elemental") continue
+    sum[AT[stat]] = Math.min(STARTING[stat], own[AT[stat]] ?? 0)
+  }
+  return sum
+}
+
 const setBonuses: Record<string, Record<string, number>> = data.setBonuses
 
 /** The sets worn with how many pieces of each, those that count: 2 or 4. */
@@ -74,6 +92,8 @@ export type Reading = {
   critRate?: number
   /** The CRIT Rate on the panel that battle fills up to 100. */
   autoCap?: number
+  /** How much of the CRIT Rate in battle is the build's from others. */
+  extraCrit?: number
   /** What the number is: an entry's kind, or that it is points. */
   kind: EntryKind | typeof BY_WEIGHTS
   /** What the entry is called with these pieces; none for points. */
@@ -81,6 +101,9 @@ export type Reading = {
   /** The entry as the character's entries list it, or BY_WEIGHTS. */
   entry: string
 }
+
+/** Varka's weights count the DMG Bonus of the other elements, too. */
+export type PointStat = LimitStat | "otherElement"
 
 export type Judge = {
   scorer: PieceScorer
@@ -92,6 +115,8 @@ export type Judge = {
   read: (sum: Sum, sets: Sets) => Reading
   /** As `read`, but only the number, for the search. */
   value: (sum: Sum, sets: Sets) => number
+  /** For BY_WEIGHTS, the points of these pieces that count, by stat; `sum` is theirs with `sets`. */
+  pointsBy?: (pieces: readonly Artifact[], sum: Sum, sets: Sets) => Map<PointStat, number>
   /** Whether the player set a range. */
   ranged: boolean
   /** The Energy Recharge missing to the default's least with this sum, in rolls. */
@@ -116,7 +141,10 @@ export type Bearer = {
   weights?: Weights
   /** The pieces the character wears. */
   worn: readonly Artifact[]
-  /** Whether a piece below its highest level counts as levelling leaves it on average. */
+  /**
+   * Whether a piece below its highest level counts as levelling leaves it on average. The weapon is
+   * given as it is to count.
+   */
   expected: boolean
   /** What quests gave the Traveler. */
   gains?: Gains
@@ -146,27 +174,38 @@ export function judgeOf(bearer: Bearer, goal: GearGoal): Judge | undefined {
     element && key === `${element}_dmg_` ? AT.elemental : AT[key as PanelStat]
   const wanted = entryFor(battleOf(character, weapon, []), goal)
   const plain = wanted === BY_WEIGHTS
+  const { extraCrit } = goal
   const own = weights ?? goal.weights
   const points = (own ? pieceScorer(character, weapon, worn, own) : scorer) ?? scorer
 
+  /** A piece's stats and the points each is worth. */
+  const statsOf = (artifact: Artifact) => {
+    const piece = expected ? averagePiece(artifact) : artifact
+    const { rarity, mainStatKey, level } = piece
+    const stat = (key: string, value: number, share: number) => ({
+      key,
+      value,
+      worth: points.points(key) * value * share,
+    })
+    const substats = piece === artifact ? exactSubstats(artifact) : piece.substats
+    return [
+      // A main stat counts a quarter, as in the artifact score.
+      stat(mainStatKey, mainStatValue(rarity, mainStatKey, level) ?? 0, 0.25),
+      ...substats.map(({ key, value }) => stat(key, value, 1)),
+    ]
+  }
   const sums = new Map<Artifact, Sum>()
   const sumOf = (artifact: Artifact) => {
     const known = sums.get(artifact)
     if (known) return known
-    const piece = expected ? averagePiece(artifact) : artifact
     const sum = new Float64Array(LENGTH)
-    const add = (key: string, value: number, share: number) => {
+    for (const { key, value, worth } of statsOf(artifact)) {
       const at = placeOf(key)
       if (at !== undefined) sum[at] = (sum[at] ?? 0) + value
-      const worth = points.points(key) * value * share
       sum[POINTS] = (sum[POINTS] ?? 0) + worth
       if (at === AT.critRate_) sum[CRIT_POINTS] = (sum[CRIT_POINTS] ?? 0) + worth
       if (at === AT.enerRech_) sum[ER_POINTS] = (sum[ER_POINTS] ?? 0) + worth
     }
-    // A main stat counts a quarter, as in the artifact score.
-    add(piece.mainStatKey, mainStatValue(piece.rarity, piece.mainStatKey, piece.level) ?? 0, 0.25)
-    const substats = piece === artifact ? exactSubstats(artifact) : piece.substats
-    for (const { key, value } of substats) add(key, value, 1)
     sum[SCORE] = expected ? expectedScore(scorer, artifact) : scorer.score(artifact)
     sums.set(artifact, sum)
     return sum
@@ -225,7 +264,7 @@ export function judgeOf(bearer: Bearer, goal: GearGoal): Judge | undefined {
   const battleWith = (sets: Sets) => {
     const id = sets.map(([key, count]) => `${key}${count >= 4 ? 4 : 2}`).join()
     if (battles.has(id)) return battles.get(id)
-    const battle = battleOf(character, weapon, sets)
+    const battle = battleOf(character, weapon, sets, extraCrit)
     const entry = battle && (entryNamed(battle.entries, wanted) ?? battle.usual)
     const found = battle && { battle, entry }
     battles.set(id, found)
@@ -266,26 +305,40 @@ export function judgeOf(bearer: Bearer, goal: GearGoal): Judge | undefined {
   const caps = most.map(bound => rollsOf(bound.stat))
   /** The CRIT Rate past what counts in battle, `extra` being what that adds to the panel's. */
   const wasted = (rate: number, extra: number) => Math.max(0, rate + extra - 100)
-  /** The points, without the share of CRIT Rate and Energy Recharge past what counts. */
-  const weigh = (sum: Sum, over: number) => {
-    const given = get(sum, AT.critRate_) - bare.critRate_
-    // Energy Recharge is wanted up to what is asked for, and no further.
-    const enough = limits.enerRech_?.min ?? erFloor
-    const spare = enough ? get(sum, AT.enerRech_) - enough : 0
-    const recharge = get(sum, AT.enerRech_) - bare.enerRech_
-    const lost = (part: number, of: number) => (of > 0 ? Math.min(Math.max(part, 0) / of, 1) : 0)
-    return (
-      get(sum, POINTS) -
-      get(sum, CRIT_POINTS) * lost(over, given) -
-      get(sum, ER_POINTS) * lost(spare, recharge)
-    )
+  const lost = (part: number, of: number) => (of > 0 ? Math.min(Math.max(part, 0) / of, 1) : 0)
+  /** The share of the pieces' CRIT Rate past what counts. */
+  const lostRate = (sum: Sum, over: number) => lost(over, get(sum, AT.critRate_) - bare.critRate_)
+  // Energy Recharge is wanted up to what is asked for, and no further.
+  const enough = limits.enerRech_?.min ?? erFloor
+  /** The share of the pieces' Energy Recharge past that. */
+  const lostRecharge = (sum: Sum) => {
+    const recharge = get(sum, AT.enerRech_)
+    return enough ? lost(recharge - enough, recharge - bare.enerRech_) : 0
   }
+  /** The points, without the share of CRIT Rate and Energy Recharge past what counts. */
+  const weigh = (sum: Sum, over: number) =>
+    get(sum, POINTS) -
+    get(sum, CRIT_POINTS) * lostRate(sum, over) -
+    get(sum, ER_POINTS) * lostRecharge(sum)
   /** What battle adds to CRIT Rate for a goal without an entry; the same for any panel, nearly. */
   const extraRate = (sum: Sum, sets: Sets) => {
     const panel = panelOf(sum)
-    return (battleWith(sets)?.battle.critRate(panel) ?? panel.critRate) - panel.critRate
+    const battle = battleWith(sets)?.battle
+    return battle ? battle.critRate(panel) - panel.critRate : (extraCrit ?? 0)
   }
   const extras = new Map<Sets, number>()
+  const pointsBy = (pieces: readonly Artifact[], sum: Sum, sets: Sets) => {
+    const by = new Map<PointStat, number>()
+    for (const { key, worth } of pieces.flatMap(statsOf)) {
+      const own = key === `${element}_dmg_` ? "elemental" : "otherElement"
+      const stat = LIMIT_STATS.find(each => key === each || key === `${each}_`) ?? own
+      by.set(stat, (by.get(stat) ?? 0) + worth)
+    }
+    const over = wasted(get(sum, AT.critRate_), extraRate(sum, sets))
+    by.set("critRate_", (by.get("critRate_") ?? 0) * (1 - lostRate(sum, over)))
+    by.set("enerRech_", (by.get("enerRech_") ?? 0) * (1 - lostRecharge(sum)))
+    return by
+  }
   const value = (sum: Sum, sets: Sets) => {
     if (plain) {
       const extra = extras.get(sets) ?? extraRate(sum, sets)
@@ -307,6 +360,7 @@ export function judgeOf(bearer: Bearer, goal: GearGoal): Judge | undefined {
         LIMIT_STATS.map(stat => [stat, amount(sum, stat)]),
       ) as Reading["stats"],
       entry: wanted,
+      ...(extraCrit !== undefined && { extraCrit }),
     }
     if (plain) {
       const extra = extraRate(sum, sets)
@@ -334,7 +388,20 @@ export function judgeOf(bearer: Bearer, goal: GearGoal): Judge | undefined {
     }
   }
   const ranged = least.length + most.length > 0
-  return { scorer, sumOf, start, read, value, ranged, short, under, over, floors, caps }
+  return {
+    scorer,
+    sumOf,
+    start,
+    read,
+    value,
+    ...(plain && { pointsBy }),
+    ranged,
+    short,
+    under,
+    over,
+    floors,
+    caps,
+  }
 }
 
 /**
@@ -391,7 +458,8 @@ export function readPieces(judge: Judge, pieces: readonly Artifact[]): Reading {
   return judge.read(sumWith(judge, pieces, sets), sets)
 }
 
-const sumWith = (judge: Judge, pieces: readonly Artifact[], sets: Sets) =>
+/** What pieces add up to, from these sets'. */
+export const sumWith = (judge: Judge, pieces: readonly Artifact[], sets: Sets) =>
   pieces.reduce((sum, piece) => plus(sum, judge.sumOf(piece)), judge.start(sets))
 
 /** The stats that move the number of these pieces, those a build has a range for among them. */
@@ -412,7 +480,7 @@ export function usefulStats(
       (isBase(stat) && moves(`${stat}_`)) ||
       (stat === "critRate_" && moves("critDMG_")) ||
       (stat === "enerRech_" && !!erFloor) ||
-      limits[stat] !== undefined,
+      (limits[stat]?.min ?? limits[stat]?.max) !== undefined,
   )
 }
 

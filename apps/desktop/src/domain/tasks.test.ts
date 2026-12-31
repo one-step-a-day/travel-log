@@ -5,14 +5,17 @@ import { describe, expect, it } from "vitest"
 import type { Account, Tasks } from "./account"
 import { activity } from "./activities"
 import { gameDayOf } from "./gameTime"
-import { STANDING_TASKS, type StandingTask } from "./standingTasks"
+import { isTickable, STANDING_TASKS, type StandingTask } from "./standingTasks"
 import {
   type CustomTask,
   EMPTY_TASKS,
   isPending,
   isValidCustomTask,
+  isWaiting,
   parseTasksDoc,
   removeCustomTask,
+  rowCountdown,
+  rowDue,
   type StandingRow,
   saveCustomTask,
   type TaskRow,
@@ -42,7 +45,7 @@ const withTasks = (tasks: Tasks, parts: Partial<Account> = {}) => account({ task
 const NOW = cst(11, 20, 12)
 
 function standingRow(task: StandingTask, source: Account, doc: TasksDoc = EMPTY_TASKS, now = NOW) {
-  const row = taskRows(source, doc, now).find(r => r.id === task)
+  const row = taskRows(source, doc, now, now).find(r => r.id === task)
   if (row?.kind !== "standing") throw new Error(`no row for ${task}`)
   return row
 }
@@ -61,7 +64,7 @@ const custom = (fields: Partial<CustomTask>): CustomTask => ({
 /** The task's row; `doc` gets the task when it lacks it. */
 function customRow(task: CustomTask, doc: TasksDoc, now = NOW) {
   const saved = doc.custom.some(t => t.id === task.id) ? doc : saveCustomTask(doc, task)
-  const row = taskRows(account(), saved, now).find(r => r.id === `custom:${task.id}`)
+  const row = taskRows(account(), saved, now, now).find(r => r.id === `custom:${task.id}`)
   if (row?.kind !== "custom") throw new Error("no custom row")
   return row
 }
@@ -72,15 +75,30 @@ describe("taskRows", () => {
       events: [{ id: 5002, start: cst(11, 1, 4), end: cst(12, 1, 4) }],
     })
     const doc = saveCustomTask(EMPTY_TASKS, custom({}))
-    expect(taskRows(source, doc, NOW).map(row => row.id)).toEqual([
+    // No row for what only the snapshot can tell of, while it does not.
+    expect(taskRows(source, doc, NOW, NOW).map(row => row.id)).toEqual([
       "event:5002",
-      ...STANDING_TASKS,
+      ...STANDING_TASKS.filter(isTickable),
       "custom:fake",
     ])
   })
 
+  it("has a row waiting for its time, judged whatever is saved, and not left to do", () => {
+    const readyAt = NOW + 60 * 60 * 1000
+    const source = withTasks({ transformer: { usedAt: NOW, readyAt } })
+    const doc = parseTasksDoc(JSON.stringify({ manual: ["transformer"] }))
+    const row = standingRow("transformer", source, doc)
+    expect(row).toMatchObject({ auto: "waiting", judged: true, done: false })
+    expect(isWaiting(row)).toBe(true)
+    expect(isPending(row)).toBe(false)
+    expect(rowDue(row)).toBe(readyAt)
+    expect(rowCountdown(row)).toBeUndefined()
+    const later = taskRows(source, doc, NOW, readyAt).find(r => r.id === "transformer")
+    expect(later && isPending(later)).toBe(true)
+  })
+
   it("leaves everything the snapshot lacks not read and not done", () => {
-    for (const row of taskRows(account(), EMPTY_TASKS, NOW)) {
+    for (const row of taskRows(account(), EMPTY_TASKS, NOW, NOW)) {
       if (row.kind !== "standing") continue
       const byHand = ["battlePass", "reputation"].includes(row.task)
       expect(row.auto).toBe(byHand ? "manual" : "notRead")
@@ -110,7 +128,7 @@ describe("events", () => {
         { id: 5148, start: cst(10, 1, 4), end: cst(11, 20, 4) },
       ],
     })
-    const rows = taskRows(source, EMPTY_TASKS, NOW).filter(row => row.kind === "event")
+    const rows = taskRows(source, EMPTY_TASKS, NOW, NOW).filter(row => row.kind === "event")
     expect(rows.map(row => [row.activityId, row.group, row.tag])).toEqual([
       [99_999_999, "limited", undefined],
       [5269, "challenge", undefined],
@@ -147,7 +165,7 @@ describe("events", () => {
         },
       ],
     })
-    const row = taskRows(source, EMPTY_TASKS, NOW).find(r => r.id === "event:2052")
+    const row = taskRows(source, EMPTY_TASKS, NOW, NOW).find(r => r.id === "event:2052")
     expect(row).toMatchObject({ progress: { claimed: 1, total: 1 }, auto: "done" })
   })
 
@@ -156,7 +174,7 @@ describe("events", () => {
     const source = account({
       events: [{ id: 5352, start: cst(11, 19, 10), end: cst(12, 1, 4), counters: [tier, tier] }],
     })
-    const row = taskRows(source, EMPTY_TASKS, NOW).find(r => r.id === "event:5352")
+    const row = taskRows(source, EMPTY_TASKS, NOW, NOW).find(r => r.id === "event:5352")
     if (row?.kind !== "event") throw new Error("no event row")
     expect(row).toMatchObject({ auto: "done", judged: true, done: true })
     const off = toggleJudging(EMPTY_TASKS, row)
@@ -164,7 +182,7 @@ describe("events", () => {
     expect(off.checks).toEqual([
       { taskId: "event:5352", period: String(day(11, 19)), done: true, until: cst(12, 1, 4) },
     ])
-    const again = taskRows(source, off, NOW).find(r => r.id === "event:5352")
+    const again = taskRows(source, off, NOW, NOW).find(r => r.id === "event:5352")
     expect(again).toMatchObject({ judged: false, done: true })
     expect(parseTasksDoc(JSON.stringify(off)).manual).toEqual(["event:5352"])
   })
@@ -186,7 +204,7 @@ describe("events and the game's notices", () => {
     const source = account({
       events: [{ id: 5148, start: cst(11, 1, 4), end: cst(11, 1, 4) + 200 * 86_400_000 }],
     })
-    expect(taskRows(source, EMPTY_TASKS, NOW).filter(r => r.kind === "event")).toEqual([])
+    expect(taskRows(source, EMPTY_TASKS, NOW, NOW).filter(r => r.kind === "event")).toEqual([])
   })
 
   it("gives an event its notice, and lists events only a notice has, ticked by hand till they end", () => {
@@ -197,7 +215,7 @@ describe("events and the game's notices", () => {
       notice(2, "Web event", cst(11, 30, 4)),
       { ...notice(3, "Wish", cst(11, 30, 4)), wish: true },
     ]
-    const rows = taskRows(source, EMPTY_TASKS, NOW, notices).filter(r => r.kind === "event")
+    const rows = taskRows(source, EMPTY_TASKS, NOW, NOW, notices).filter(r => r.kind === "event")
     expect(rows.map(r => [r.id, r.group, r.notice?.id])).toEqual([
       ["event:5148", "gcg", 1],
       ["notice:2", "notice", 2],
@@ -209,7 +227,9 @@ describe("events and the game's notices", () => {
     expect(ticked.checks).toEqual([
       { taskId: "notice:2", period: String(day(11, 1)), done: true, until: cst(11, 30, 4) },
     ])
-    expect(taskRows(source, ticked, NOW, notices).find(r => r.id === "notice:2")?.done).toBe(true)
+    expect(taskRows(source, ticked, NOW, NOW, notices).find(r => r.id === "notice:2")?.done).toBe(
+      true,
+    )
   })
 })
 
@@ -246,7 +266,7 @@ describe("ticks by hand", () => {
   })
 
   it("leave a row the snapshot judges alone, and are stored only as ticks", () => {
-    const rows = taskRows(boughtOut, EMPTY_TASKS, NOW)
+    const rows = taskRows(boughtOut, EMPTY_TASKS, NOW, NOW)
     const row = rows.find(r => r.id === "shop")
     if (!row) throw new Error("no row")
     expect(toggleCheck(EMPTY_TASKS, rows, row, NOW)).toBe(EMPTY_TASKS)
@@ -255,7 +275,7 @@ describe("ticks by hand", () => {
     const ticked = toggleCheck(EMPTY_TASKS, rows, reputation, NOW)
     const week = String(day(11, 16))
     expect(ticked.checks).toEqual([{ taskId: "reputation", period: week, done: true }])
-    const again = taskRows(boughtOut, ticked, NOW)
+    const again = taskRows(boughtOut, ticked, NOW, NOW)
     const back = again.find(r => r.id === "reputation")
     if (!back) throw new Error("no row")
     expect(back.done).toBe(true)
@@ -271,7 +291,7 @@ describe("ticks by hand", () => {
         { taskId: "reputation", period: String(day(11, 16)), done: true },
       ],
     }
-    const rows = taskRows(account(), doc, NOW)
+    const rows = taskRows(account(), doc, NOW, NOW)
     const pass = rows.find(r => r.id === "battlePass")
     if (!pass) throw new Error("no row")
     expect(toggleCheck(doc, rows, pass, NOW).checks).toEqual([
@@ -285,7 +305,7 @@ describe("ticks by hand", () => {
     // Taken before the event began, so the export does not list it.
     const older = account()
     const toggle = (doc: TasksDoc, source: Account, id: string, now = NOW) => {
-      const rows = taskRows(source, doc, now)
+      const rows = taskRows(source, doc, now, now)
       const row = rows.find(r => r.id === id)
       if (!row) throw new Error(`no row for ${id}`)
       return toggleCheck(doc, rows, row, now)
@@ -295,7 +315,7 @@ describe("ticks by hand", () => {
       { taskId: "event:5352", period: String(day(11, 19)), done: true, until: cst(12, 1, 4) },
     ])
     const elsewhere = toggle(ticked, older, "reputation")
-    const event = taskRows(newest, elsewhere, NOW).find(r => r.id === "event:5352")
+    const event = taskRows(newest, elsewhere, NOW, NOW).find(r => r.id === "event:5352")
     expect(event?.done).toBe(true)
     const ended = cst(12, 1, 5)
     expect(toggle(elsewhere, older, "reputation", ended).checks).toEqual([
@@ -322,7 +342,7 @@ describe("turning the snapshot's judging off", () => {
     })
     const row = standingRow("shop", boughtOut, off)
     expect(row).toMatchObject({ judged: false, done: true })
-    const rows = taskRows(boughtOut, off, NOW)
+    const rows = taskRows(boughtOut, off, NOW, NOW)
     const unticked = toggleCheck(off, rows, row, NOW)
     expect(unticked.checks).toEqual([])
     expect(standingRow("shop", boughtOut, unticked).done).toBe(false)
@@ -348,8 +368,7 @@ describe("turning the snapshot's judging off", () => {
     expect(standingRow("shop", boughtOut, back)).toMatchObject({ judged: true, done: true })
   })
 
-  it("is kept with the tasks, standing tasks only, each once", () => {
-    // Tasks the to-do card no longer lists are dropped too.
+  it("is kept with the tasks, those ticked by hand only, each once", () => {
     const text = JSON.stringify({
       manual: ["arRewards", "shop", "shop", "realm", "nope", 3, "event:7", "event:7", "event:x"],
     })
@@ -370,7 +389,7 @@ describe("turning the snapshot's judging off", () => {
 
 describe("the player's own tasks", () => {
   const tick = (doc: TasksDoc, task: CustomTask, now: number) =>
-    toggleCheck(doc, taskRows(account(), doc, now), customRow(task, doc, now), now)
+    toggleCheck(doc, taskRows(account(), doc, now, now), customRow(task, doc, now), now)
 
   it("repeat every period counted from the start day", () => {
     const task = custom({ repeat: "days", days: 3, startDay: day(11, 15) })
@@ -401,6 +420,7 @@ describe("the player's own tasks", () => {
     const row = customRow(task, saveCustomTask(EMPTY_TASKS, task))
     expect(row).toMatchObject({ done: false, startsAt: cst(11, 25, 4) })
     expect(row.endsAt).toBeUndefined()
+    expect(isWaiting(row)).toBe(true)
     expect(isPending(row)).toBe(false)
   })
 
@@ -501,8 +521,8 @@ describe("parseTasksDoc", () => {
 
 describe("isPending", () => {
   it("counts the rows not done", () => {
-    const rows: TaskRow[] = taskRows(account(), EMPTY_TASKS, NOW)
+    const rows: TaskRow[] = taskRows(account(), EMPTY_TASKS, NOW, NOW)
     const standing = rows.filter((row): row is StandingRow => row.kind === "standing")
-    expect(standing.filter(isPending)).toHaveLength(STANDING_TASKS.length)
+    expect(standing.filter(isPending)).toHaveLength(STANDING_TASKS.filter(isTickable).length)
   })
 })

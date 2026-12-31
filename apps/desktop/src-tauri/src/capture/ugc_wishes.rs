@@ -16,7 +16,7 @@ use teyvatme_core::wish::api::{HttpError, HttpGet, Sleeper};
 use teyvatme_core::wish::link::{CN_LOG_URL, WishKey};
 
 use super::wish_waits::BACKOFF;
-use super::wishes::MAX_PAGES;
+use super::wishes::{MAX_PAGES, failed};
 use crate::snapshots::Storage;
 use crate::wishes::{timezone, ugc_record};
 
@@ -91,7 +91,8 @@ pub(super) async fn read_kind<N: HttpGet + Sleeper>(
         if uid.is_none()
             && let Some(first) = list.first().and_then(|record| record.get("uid"))
         {
-            *uid = Some(text(first).and_then(|t| t.parse().ok()).ok_or("failed")?);
+            let parsed = text(first).and_then(|t| t.parse().ok());
+            *uid = Some(parsed.ok_or_else(|| failed("a Miliastra record without a UID"))?);
         }
         let Some(owner) = *uid else {
             break;
@@ -108,7 +109,7 @@ pub(super) async fn read_kind<N: HttpGet + Sleeper>(
             .iter()
             .map(|record| ugc_record(record, zone))
             .collect::<Option<_>>()
-            .ok_or("failed")?;
+            .ok_or_else(|| failed("a Miliastra record that does not read"))?;
         let known = storage
             .with_db(|db| {
                 wishes
@@ -116,7 +117,7 @@ pub(super) async fn read_kind<N: HttpGet + Sleeper>(
                     .map(|wish| db.has_ugc_wish(u64::from(owner), wish.id))
                     .collect::<anyhow::Result<Vec<bool>>>()
             })
-            .map_err(|_| "failed")?;
+            .map_err(|err| failed(err))?;
         let met = known.iter().any(|&known| known);
         for (wish, known) in wishes.into_iter().zip(known) {
             end_id = wish.id;
@@ -137,7 +138,7 @@ pub(super) async fn read_kind<N: HttpGet + Sleeper>(
     };
     storage
         .with_db(|db| db.add_ugc_wishes(u64::from(owner), &new))
-        .map_err(|_| "failed")
+        .map_err(|err| failed(err))
 }
 
 /// One page's records, retrying a throttle or a failed request after a
@@ -148,30 +149,36 @@ async fn fetch<N: HttpGet + Sleeper>(
 ) -> Result<Vec<Value>, &'static str> {
     let mut backoff = BACKOFF.into_iter();
     loop {
-        let retry = match net.get(url).await {
-            Ok(reply) if reply.status == 429 => "busy",
-            Ok(reply) if (500..600).contains(&reply.status) => "failed",
-            Ok(reply) if !(200..300).contains(&reply.status) => return Err("failed"),
+        // Why it failed; none while throttled.
+        let why = match net.get(url).await {
+            Ok(reply) if reply.status == 429 => None,
+            Ok(reply) if (500..600).contains(&reply.status) => {
+                Some(format!("Miliastra answered HTTP {}", reply.status))
+            }
+            Ok(reply) if !(200..300).contains(&reply.status) => {
+                return Err(failed(format!("Miliastra answered HTTP {}", reply.status)));
+            }
             Ok(reply) => {
-                let answer: Answer = serde_json::from_slice(&reply.body).map_err(|_| "failed")?;
+                let answer: Answer = serde_json::from_slice(&reply.body)
+                    .map_err(|_| failed("an answer that is not Miliastra's"))?;
                 match answer.retcode {
-                    0 => return answer.data.map(|data| data.list).ok_or("failed"),
-                    RETCODE_EXPIRED => return Err("expired"),
-                    RETCODE_TOO_FREQUENT => "busy",
-                    retcode => {
-                        tracing::info!(retcode, "Miliastra wish history refused");
-                        return Err("failed");
+                    0 => {
+                        let list = answer.data.map(|data| data.list);
+                        return list.ok_or_else(|| failed("Miliastra answered without data"));
                     }
+                    RETCODE_EXPIRED => return Err("expired"),
+                    RETCODE_TOO_FREQUENT => None,
+                    retcode => return Err(failed(format!("Miliastra refused ({retcode})"))),
                 }
             }
-            Err(HttpError::CutOff(_)) => return Err("failed"),
+            Err(HttpError::CutOff(err)) => return Err(failed(err)),
             Err(HttpError::Unreachable(err)) => {
                 tracing::info!("Miliastra wish history request failed: {err}");
-                "failed"
+                Some(err.to_string())
             }
         };
         let Some(wait) = backoff.next() else {
-            return Err(retry);
+            return Err(why.map_or("busy", failed));
         };
         net.sleep(wait).await;
     }

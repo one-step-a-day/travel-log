@@ -57,9 +57,20 @@ export function previewShifts(slots: readonly Box[], from: number, to: number): 
 const EDGE = 56
 const MAX_SPEED = 16
 
-/** Pixels a frame to scroll by with the pointer at `y`, near or past a scroller's top or bottom. */
-export function edgeSpeed(y: number, top: number, bottom: number): number {
-  if (y < top + EDGE) return -Math.ceil(MAX_SPEED * Math.min(1, (top + EDGE - y) / EDGE))
-  if (y > bottom - EDGE) return Math.ceil(MAX_SPEED * Math.min(1, (y - bottom + EDGE) / EDGE))
+/**
+ * Pixels a frame to scroll by with the pointer at `y`, near or past a
+ * scroller's top or bottom, faster closer in. Near is within EDGE px, or an
+ * eighth of a scroller too short for that, where it is slower too. A drag that
+ * began nearer still, at `from`, scrolls only as the pointer goes on to the
+ * edge, where it is as fast as any.
+ */
+export function edgeSpeed(y: number, top: number, bottom: number, from: number): number {
+  const edge = Math.min(EDGE, (bottom - top) / 8)
+  const fastest = (MAX_SPEED * edge) / EDGE
+  const [above, below] = [Math.min(top + edge, from), Math.max(bottom - edge, from)]
+  const up = (above - y) / Math.max(1, above - top)
+  const down = (y - below) / Math.max(1, bottom - below)
+  if (up > 0) return -Math.ceil(fastest * Math.min(1, up))
+  if (down > 0) return Math.ceil(fastest * Math.min(1, down))
   return 0
 }

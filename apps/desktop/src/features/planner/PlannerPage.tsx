@@ -18,6 +18,7 @@ import { useRoute } from "@/lib/route"
 import { useNow } from "@/lib/useNow"
 import { usePlannerStore } from "@/stores/plannerStore"
 import { usePlannerViewStore } from "@/stores/plannerViewStore"
+import { usePublicDataStore } from "@/stores/publicDataStore"
 import { AddGoal, type Adding } from "./AddGoal"
 import { GoalBoard } from "./GoalBoard"
 import { GoalEditor, type Update } from "./GoalEditor"
@@ -81,7 +82,9 @@ export function PlannerPage() {
   const { snapshot, account, uid, plan, ready, failed, cards, totals } = usePlannerCards()
   const now = useNow()
   const zone = serverZone(uid)
-  const day = useMemo(() => domainDay(now, zone), [now, zone])
+  const wishes = usePublicDataStore(s => s.wishes)
+  // biome-ignore lint/correctness/useExhaustiveDependencies: made anew for other wish data
+  const day = useMemo(() => domainDay(now, zone), [now, zone, wishes])
   const takenAt = snapshot?.takenAt
   const resin = useMemo(() => {
     if (!account || takenAt === undefined) return undefined

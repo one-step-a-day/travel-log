@@ -6,11 +6,11 @@ import { type UgcRecord, ugcItem } from "@/domain/ugcWishes"
 import {
   HISTORY_KEPT,
   misfiledIds,
-  rankOf,
   WAITING_STALE,
   type WaitingWishes,
   type WishRecord,
 } from "@/domain/wishes"
+import { readyRecords } from "@/domain/wishRecords"
 import { text } from "@/i18n"
 import { toBackendError } from "@/lib/backend"
 import { getSyncSettings, setWishAutoRead } from "@/lib/backend/sync"
@@ -28,6 +28,7 @@ import {
 } from "@/lib/backend/wishes"
 import { readStored, writeStored } from "@/lib/storage"
 import { useNow } from "@/lib/useNow"
+import { usePublicDataStore } from "@/stores/publicDataStore"
 
 const HIDE_EMPTY_KEY = "moongazer:wishes:hideEmpty"
 const HIDE_NOVICE_KEY = "moongazer:wishes:hideNovice"
@@ -123,6 +124,10 @@ export function useStaleWishes(uid: number | null) {
   return { count: waiting.count, days: Math.floor(age / 86_400_000) }
 }
 
+/** Miliastra Wonderland's records with the ranks the wish data gives their items. */
+const ugcRanked = (records: readonly UgcRecord[]) =>
+  records.map(r => ({ ...r, rank: r.rank || (ugcItem(r.itemId)?.rank ?? 0) }))
+
 let wishRequest = 0
 let waitingRequest = 0
 let uidRequest = 0
@@ -211,8 +216,8 @@ export const useWishStore = create<WishState>((set, get) => ({
     try {
       const stored = await getWishes(uid)
       if (request !== wishRequest) return
-      const records = stored.records.map(r => ({ ...r, rank: rankOf(r.itemId) }))
-      const ugc = stored.ugc.map(r => ({ ...r, rank: r.rank || (ugcItem(r.itemId)?.rank ?? 0) }))
+      const records = readyRecords(stored.records)
+      const ugc = ugcRanked(stored.ugc)
       set({ records, ugc, readAt: stored.readAt, status: "ready", error: null })
     } catch (error) {
       if (request !== wishRequest) return
@@ -302,3 +307,10 @@ export const useWishStore = create<WishState>((set, get) => ({
     if (get().uid === uid) void get().load(uid, true)
   },
 }))
+
+// Other wish data may know items the data before it did not. The records get new arrays, which
+// have the pages work out anew what they make of them.
+usePublicDataStore.subscribe((now, before) => {
+  if (now.wishes === before.wishes) return
+  useWishStore.setState(s => ({ records: readyRecords(s.records), ugc: ugcRanked(s.ugc) }))
+})

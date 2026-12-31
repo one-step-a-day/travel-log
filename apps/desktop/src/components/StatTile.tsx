@@ -24,7 +24,7 @@ type Props = {
 }
 
 const TILE =
-  "glass flex w-[150px] flex-col gap-0.5 rounded-[12px] border border-border bg-surface px-3 py-2"
+  "glass flex w-[150px] flex-col gap-0.5 soft-12 border border-border bg-surface px-3 py-2"
 
 /**
  * One of a page's counts, in its header's slot, four at most; all of them one width, a row one

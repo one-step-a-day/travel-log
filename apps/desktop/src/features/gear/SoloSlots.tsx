@@ -13,12 +13,12 @@ import { changeBy, suggestedFive } from "@/domain/gearTeam"
 import { type Artifact, SLOTS, type SlotKey } from "@/domain/good"
 import { text } from "@/i18n"
 import { cn } from "@/lib/cn"
+import type { GearProps } from "@/stores/useSolo"
 import { Candidates } from "./Candidates"
 import { changeText, SOME } from "./changes"
 import { GearPieceMenu } from "./PieceTools"
 import { OffMain, PinButton } from "./Pins"
 import { SlotRow, Unrated } from "./SlotRow"
-import type { GearProps } from "./useSolo"
 
 const t = text.gear.pieces
 const ROW = "border-(--separator) border-t first:border-t-0"
@@ -47,7 +47,7 @@ export function SoloSlots(props: Props) {
   return (
     <section
       aria-label={t.list}
-      className="glass-inset flex min-w-0 flex-col rounded-[12px] bg-surface-secondary px-3 py-1"
+      className="glass-inset flex min-w-0 flex-col soft-12 bg-surface-secondary px-3 py-1"
     >
       {SLOTS.map(slot => {
         const old = at(worn, slot)
@@ -61,11 +61,20 @@ export function SoloSlots(props: Props) {
           artifacts: account.artifacts,
           mark: piece && markOf(gear.marks, piece),
         }
+        const offMain = next && (next === pinned || next !== old) && (
+          <OffMain build={build} piece={next} />
+        )
         const row = (
-          <SlotRow slot={slot} characterKey={characterKey} old={old} next={next}>
+          <SlotRow
+            slot={slot}
+            characterKey={characterKey}
+            old={old}
+            next={next}
+            nextNote={<span className="flex">{offMain}</span>}
+          >
             <Worth solo={solo} slot={known} stays={old === next} own={own} />
             {slot === "goblet" && old === next && solo?.member.unrated && <Unrated />}
-            {next && next === pinned && <OffMain build={build} piece={next} />}
+            {old === next && offMain}
             {!isFixed && known && <OpenMark open={opened === slot} />}
           </SlotRow>
         )

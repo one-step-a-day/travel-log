@@ -45,10 +45,34 @@ function setsOf(info: CardInfo | undefined) {
 }
 
 function infoOf(key: string, weapons: Weapon[], artifacts: Artifact[]) {
-  return cardInfos({ characters: [character(key)], weapons, artifacts }).get(key)
+  const account = { characters: [character(key)], weapons, artifacts, characterInfo: new Map() }
+  return cardInfos(account).get(key)
 }
 
 describe("cardInfos", () => {
+  it("has the name card of a character at friendship 10 only", () => {
+    const at = (friendship: number) =>
+      cardInfos({
+        characters: [character("HuTao")],
+        weapons: [],
+        artifacts: [],
+        characterInfo: new Map([["HuTao", { friendship }]]),
+      }).get("HuTao")?.nameCard
+    expect(at(10)).toMatch(/^UI_NameCardPic_/)
+    expect(at(9)).toBeUndefined()
+  })
+
+  it("takes the friendship level from the export, where it has one", () => {
+    const infos = cardInfos({
+      characters: [character("FakeHeroA"), character("FakeHeroB")],
+      weapons: [],
+      artifacts: [],
+      characterInfo: new Map([["FakeHeroA", { friendship: 7 }]]),
+    })
+    expect(infos.get("FakeHeroA")?.friendship).toBe(7)
+    expect(infos.get("FakeHeroB")?.friendship).toBeUndefined()
+  })
+
   it("scores the equipped artifacts, and gives no score without any", () => {
     expect(infoOf("HuTao", [], [])?.mark).toBeUndefined()
     const piece = { ...artifact("FakeSet", "HuTao"), substats: [{ key: "critRate_", value: 10 }] }

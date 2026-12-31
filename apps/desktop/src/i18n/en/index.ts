@@ -3,6 +3,7 @@
 
 import type { Text } from "@/i18n"
 import { bettergi } from "./bettergi"
+import { challengePage } from "./challenges"
 import {
   achievementPage,
   anecdotePage,
@@ -94,6 +95,9 @@ const statsShort: Record<string, string> = {
   geo_dmg_: "Geo",
 }
 
+/** The Stygian Onslaught's difficulties as the game names them, from the first. */
+const stygianLevels = ["Normal", "Advancing", "Hard", "Menacing", "Fearless", "Dire"]
+
 /** How to import, inside the pages' line before the first snapshot. */
 const importHint = 'click "Import file" on Overview and select one or more Leyline files'
 
@@ -127,8 +131,9 @@ export const en: Text = {
     artifacts: "Artifacts",
     materials: "Inventory",
     bagstat: "Travel journal",
+    challenges: "Challenges",
     collection: "Collection",
-    growGroup: "Progression",
+    toolGroup: "Tools",
     planner: "Planner",
     gear: "Optimizer",
     galleryGroup: "Reference",
@@ -138,7 +143,6 @@ export const en: Text = {
     siteObservatory: "Observatory",
     siteKongying: "Kongying Tavern",
     siteGroup: "Websites",
-    toolGroup: "Tools",
     siteWiki: "Genshin Wiki",
     siteMiyoushe: "Miyoushe",
     siteSpine: "Spine assets",
@@ -168,6 +172,9 @@ export const en: Text = {
     importFile: "Import Leyline file",
     latest: "Latest snapshot",
     openOverview: "View overview",
+    noToday: "Resin today and the to-do cannot be shown",
+    summariesOnly:
+      "Only summaries of the saved snapshots are kept (time, counts, Mora and Primogems). They show again after the next auto sync or import.",
     date: (month: number, day: number, weekday: number) =>
       `Today · ${WEEKDAYS[weekday] ?? ""}, ${MONTHS[month - 1] ?? ""} ${day}`,
     dailyReset: "Daily reset in",
@@ -175,10 +182,16 @@ export const en: Text = {
     versionUpdate: "Next version in",
     versionTip: (when: string) =>
       `Maintenance expected to start ${when} (assuming a new version every 42 days)`,
-    tasksLeft: (n: number) => `To-do: ${n} left`,
-    tasksDone: "To-do: all done",
+    timeline: "Event timeline",
+    wishes: {
+      title: "Wishes",
+      left: (time: string) => `${time} left`,
+      starts: (date: string) => `Starts ${date}`,
+      startsIn: (time: string) => `In ${time}`,
+      more: (count: number) => `+${count}`,
+      none: "No wishes running",
+    },
     notices: {
-      title: "Current events",
       source: "From the in-game notices, read every 3 hours",
       readAt: (when: string) => `Read ${when}`,
       stale: (when: string) => `Could not read; showing ${when}`,
@@ -207,6 +220,17 @@ export const en: Text = {
       none: "With auto sync on, play time is recorded for each login.",
       spans: { today: "Today", week: "This week", month: "This month", total: "Total" },
       logins: (n: number, since: string) => `${n} ${plural(n, "login", "logins")} since ${since}`,
+      byReset: (reset: string) => `Days start at the server's daily reset (${reset})`,
+      heat: {
+        weekdays: ["Mon", "Wed", "Fri", "Sun"],
+        day: (month: number, day: number, weekday: number) =>
+          `${WEEKDAYS[weekday] ?? ""}, ${MONTHS[month - 1] ?? ""} ${day}`,
+        played: (duration: string, logins: number) =>
+          `${duration} · ${logins} ${plural(logins, "login", "logins")}`,
+        none: "No record",
+        less: "Less",
+        more: "More",
+      },
     },
   },
   overview: {
@@ -232,10 +256,9 @@ export const en: Text = {
       syncOn
         ? `Auto sync is on. The first snapshot is saved once you enter Teyvat. You can also ${importHint}.`
         : `Click "Start sync" on Home to read account data and save a snapshot whenever you log in to the game. You can also ${importHint}.`,
+    showLatest: "View latest snapshot",
     loadFailed: "Failed to read snapshots",
     recent: "Recent snapshots",
-    latestOnly: "To-do and Resin plan are shown only for the latest snapshot.",
-    showLatest: "View latest snapshot",
     showAll: "Show all",
     showLess: "Show less",
     unchanged: "Totals unchanged",
@@ -257,7 +280,7 @@ export const en: Text = {
       artifacts: "Artifacts",
     },
   },
-  equip: { label: "Equipped", all: "All", equipped: "Equipped", free: "Unequipped" },
+  equip: { label: "Equipped", equipped: "Equipped", free: "Unequipped" },
   views: {
     label: "View",
     cards: "Cards",
@@ -270,6 +293,13 @@ export const en: Text = {
     picked: (name: string, count: number) => `Filter: ${name} (${count} selected)`,
     searched: (name: string) => `Filter: ${name} (searched)`,
     counted: (name: string, count: string) => `${name} · ${count}`,
+    pickedCount: (count: number) => `${count} selected`,
+    unfiltered: "No filters",
+    more: (count: number) => `+${count}`,
+    remove: (name: string) => `Remove filter: ${name}`,
+    shown: (shown: string, total: string) => `${shown} / ${total}`,
+    maxLevel: "Max level",
+    belowMaxLevel: "Below max level",
   },
   pager: {
     label: "Pages",
@@ -285,6 +315,11 @@ export const en: Text = {
     sortOrder: (order: string) => `Sort order: ${order}`,
     sortDesc: "Highest first",
     sortAsc: "Lowest first",
+  },
+  failed: {
+    title: "Interface error",
+    detail: "This cannot be displayed. Saved data and auto sync are not affected.",
+    reload: "Reload",
   },
   setEffects: {
     title: "Set bonus",
@@ -316,12 +351,7 @@ export const en: Text = {
     hideUid: "Hide UID",
     ar: "Adventure Rank",
     wl: "World Level",
-    achievements: "Achievements",
-    maxFriendship: "Max Friendship",
-    abyss: "Spiral Abyss",
-    abyssStars: (stars: number) => `${stars}★`,
-    birthday: "Birthday",
-    birthdayValue: (month: number, day: number) => `${MONTHS[month - 1] ?? ""} ${day}`,
+    birthday: (month: number, day: number) => `Birthday ${MONTHS[month - 1] ?? ""} ${day}`,
   },
   accounts: {
     title: "Accounts",
@@ -335,72 +365,60 @@ export const en: Text = {
     follows: "Switch accounts automatically when you log in to the game",
     none: "No account",
     noneHint: (syncOn: boolean) => (syncOn ? "Awaiting first sync" : "Import or sync first"),
+    copyUid: (name: string) => `Copy the UID of "${name}"`,
+    uidCopied: "UID copied",
     deleteLabel: (name: string) => `Delete account "${name}"`,
     deleteSyncing: "This account is syncing. Stop sync to delete it.",
     deleteTitle: "Delete this account?",
     deleteBody: (name: string, uid: string, snapshots: number) =>
-      `All ${snapshots.toLocaleString("en-US")} ${plural(snapshots, "snapshot", "snapshots")} of "${name}" (UID ${uid}), its sync timeline (with the game messages behind its changes), its wish records, and its planner, to-do and reminder settings will be deleted. This cannot be undone.`,
+      `All ${snapshots.toLocaleString("en-US")} ${plural(snapshots, "snapshot", "snapshots")} of "${name}" (UID ${uid}), its sync timeline (with the game messages behind its changes), its wish records, its past challenge records, its records of chests and other collectibles and of the places you have been, and its planner, to-dos, builds and parties, pinned items and reminder settings will be deleted. This cannot be undone.`,
     deleteFailed: "Failed to delete",
     deleteReading:
       "Wish records are being read or imported. Wait for that to finish, then try again.",
   },
-  tiles: {
-    label: "Totals",
+  /** Mora and Primogems as the overview's head and trend chart name and note them. */
+  stock: {
     mora: "Mora",
     primogems: "Primogems",
+    borrowed: (when: string) => `From the ${when} snapshot`,
+  },
+  roster: {
+    label: "Characters, weapons and artifacts",
     characters: "Characters",
     weapons: "Weapons",
     artifacts: "Artifacts",
-    lowArtifacts: "4★ / 3★ Artifacts",
-    pair: (a: string, b: string) => `${a} / ${b}`,
-    /** After the change: "+126K vs. previous". */
-    sincePrevious: "vs. previous",
-    borrowed: (when: string) => `From the ${when} snapshot`,
-    first: "First snapshot",
-    notIncluded: "Not in export",
-    notIncludedHint:
+    allCharacters: "All characters",
+    allWeapons: "All weapons",
+    allArtifacts: "All artifacts",
+    maxFriendship: "Friendship 10",
+    refinementFive: "Refinement 5",
+    equipped: "Equipped",
+    /** The four bands of a card's bar, the best first. A character can be raised past 90. */
+    levels: ["Lv. 90+", "80–89", "70–79", "Lower"],
+    weaponLevels: ["Lv. 90", "80–89", "70–79", "Lower"],
+    enhanced: ["+20", "+16–19", "+1–15", "+0"],
+    lowerLeftOut: "4★, 3★ not in export",
+    lowerLeftOutHint:
       "This export has no 4★ or 3★ artifacts, possibly because the export tool filtered them by rarity. Check the export tool's settings.",
   },
   daily: {
-    title: "Daily",
-    asOf: (when: string) => `As of snapshot ${when}`,
-    // Short forms: the card's label column is narrow.
-    resin: "Resin",
-    resinFullIn: (duration: string) => `Full in about ${duration}`,
-    resinFull: "Full",
-    commissions: "Commissions",
     commissionsLeft: (n: number) => `${n} left`,
     commissionsClaimable: "Reward claimable",
     commissionsClaimed: "Reward claimed",
     commissionsNotRead: "Return to the title screen and enter again to read it.",
-    realm: "Realm Currency",
-    realmRoom: (n: string) => `${n} until full`,
     realmFull: "Full",
     realmFullIn: (duration: string) => `Full in about ${duration}`,
     realmFullWithinHour: "Full within 1h",
     realmRateTip: (comfort: string, perHour: number) =>
       `Estimated from Adeptal Energy ${comfort}: ${perHour} per hour`,
-    bosses: "Weekly bosses",
-    bossesUsed: (n: number) => `${n} used this week`,
-    bossesLeft: (left: number, limit: number) => `${left} / ${limit} left`,
     expeditions: "Expeditions",
-    expeditionDone: "Done",
-    expeditionsDone: (done: number, total: number) => `${done} / ${total} done`,
     noExpeditions: "No expeditions",
-    transformer: "Transformer",
     transformerReady: "Ready",
     transformerCooling: "Cooling down",
-    transformerReadyAt: (when: string) => `Ready ${when}`,
-    transformerReadySince: "Cooldown over",
-    welkin: "Welkin Moon",
-    welkinDays: (n: number) => `${n}d`,
     welkinUntil: (date: string) => `Ends ${date} (estimated from days left)`,
-    welkinNone: "Inactive",
-    welkinClaimed: "Claimed today",
     welkinUnclaimed: "Not claimed today",
     welkinGuess: (reset: string) =>
       `Estimated from the snapshot time: granted at the first login after the daily reset at ${reset}`,
-    reset: "A reset has occurred since this snapshot",
     duration: {
       minutes: (n: number) => `${n}m`,
       hours: (n: number) => `${n}h`,
@@ -408,7 +426,7 @@ export const en: Text = {
     },
   },
   challenges: {
-    title: "Current challenges",
+    title: "Challenges",
     abyss: "Spiral Abyss",
     theater: "Imaginarium Theater",
     stygian: "Stygian Onslaught",
@@ -427,17 +445,24 @@ export const en: Text = {
     theaterAct: (n: number) => `Act ${n}`,
     stygianNote: (done: number, total: number) =>
       done === total ? `All ${total} cleared` : `${done} / ${total} cleared`,
-    stygianDifficulty: (n: number) => `Difficulty ${n}`,
+    stygianDifficulty: (n: number) => stygianLevels[n - 1] ?? `Difficulty ${n}`,
     stygianMissing: "Open Battle Records Review in Stygian Onslaught in the game first",
     notStarted: "Not attempted",
+    notCleared: "Not cleared",
     done: "Done",
-    blessing: "Abyssal Moon",
-    elements: "Elements",
-    guests: "Special Guest Stars",
-    openers: "Opening Characters",
-    best: "Best",
+    /** The Spiral Abyss card's rows. */
+    moon: "Abyssal Moon",
+    fielded: "Fielded",
+    past: "Past",
+    pastLink: "Past records",
+    pastFull: (full: number, of: number) => `${full} of last ${of} full`,
+    pastPeriod: (date: string, stars: string) => `Period from ${date} · ${stars}`,
+    /** The Imaginarium Theater card's rows. */
+    stella: "Stella",
+    elements: "This season's elements",
+    guests: "Guests",
+    openers: "Openers",
     deepest: "Deepest",
-    fastest: "Fastest",
     totalTime: "Total time",
     floorChamber: (floor: number, chamber: number) => `${floor}-${chamber}`,
     seconds: (n: number) => `${n}s`,
@@ -448,31 +473,27 @@ export const en: Text = {
       passed: (n: number) => `Act ${n}, no Stella`,
       ahead: (n: number) => `Act ${n}, not cleared`,
     },
+    arcanaStates: {
+      starred: "Arcana Challenge, Stella earned",
+      missed: "Arcana Challenge, no Stella",
+    },
   },
   regions: {
     title: "Exploration",
-    hint: "Percentages are estimated from each area's exploration points and may differ slightly from the game.",
-    statue: (level: number) => `Statue ${level}`,
-    reputation: (level: number) => `Rep. ${level}`,
-    offering: (name: string, level: number) => `${name} Lv. ${level}`,
-    noOffering: "No Offering",
+    hint: "Percentages are estimated from each area's exploration points",
+    /** On a region's card, before the level. */
+    statue: "Statue",
+    reputationShort: "Rep.",
+    explored: (percent: string) => `Exploration ${percent}`,
+    statueOfTheSeven: "Statue of The Seven",
+    reputation: "Reputation",
+    level: (level: number) => `Lv. ${level}`,
+    areas: "Exploration by area",
+    areasFull: (areas: number, full: number) =>
+      `${areas} ${plural(areas, "area", "areas")}, ${full} complete`,
     unknownPercent: "—",
   },
-  anecdotes: {
-    title: "Travelers' Tales",
-    open: "View details",
-    recorded: "Anecdotes recorded",
-    detail: (waiting: number) => (waiting > 0 ? `${waiting} more to complete` : "None to complete"),
-    seals: "Anecdote Stamps",
-    sealsDetail: (left: number, claimed: number, primogems: number) =>
-      left > 0
-        ? `Record ${left} more to claim Primogems ×${primogems} · Claimed ${claimed} ${plural(claimed, "time", "times")}`
-        : `Primogems ×${primogems} claimable; new anecdotes appear once claimed · Claimed ${claimed} ${plural(claimed, "time", "times")}`,
-    claimable: "Claimable",
-    lastWish: "Last wish",
-    lastWishNote: "As of the snapshot",
-    never: "No wish yet",
-  },
+  challengePage,
   collection,
   gallery,
   bettergi,
@@ -499,10 +520,9 @@ export const en: Text = {
     outfits: "Outfits",
     gliders: "Wind Gliders",
     tcgCards: "TCG cards",
-    recipes: "Recipes",
-    blueprints: "Furnishing Blueprints",
-    hangouts: "Hangout endings",
     livingBeings: "Living Beings",
+    /** On the anecdotes' tile while the seals' reward waits. */
+    sealsFull: "Stamps claimable",
   },
   trend: {
     title: "Mora and Primogems",
@@ -584,8 +604,11 @@ export const en: Text = {
     rarity: (stars: number) => `${stars}★`,
     all: "All",
     search: "Search characters",
-    set: "Set",
-    allSets: "All",
+    groups: { element: "Element", constellation: "Cons." },
+    friendshipMax: { label: "Lv. 10", token: "Friendship Lv. 10" },
+    friendshipBelow: { label: "Below Lv. 10", token: "Friendship below Lv. 10" },
+    maxConstellation: "C6",
+    belowMaxConstellation: "Below C6",
     sort: "Sort",
     sorts: {
       level: "Level",
@@ -625,9 +648,6 @@ export const en: Text = {
   weapons: {
     title: "Weapons",
     summary: (equipped: string, total: string) => `${equipped} / ${total} equipped`,
-    byType: "Filter by type",
-    all: "All",
-    onlyUnleveled: "Below max level",
     sort: "Sort",
     sorts: { rarity: "Rarity", level: "Level", refinement: "Refinement" },
     search: "Search weapons",
@@ -644,6 +664,9 @@ export const en: Text = {
       lock: "Lock",
     },
     levelCap: (cap: number) => ` / ${cap}`,
+    maxRefinement: "R5",
+    belowMaxRefinement: "Below R5",
+    baseAtk: "Base ATK",
     unequipped: "Unequipped",
     locked: "Locked",
     none: "No matching weapons",
@@ -653,10 +676,13 @@ export const en: Text = {
   artifacts: {
     title: "Artifacts",
     summary: (equipped: string, total: string) => `${equipped} / ${total} equipped`,
-    bySlot: "Filter by slot",
-    all: "All",
+    groups: { slot: "Slot", main: "Main stat", subs: "Substats" },
     set: "Set",
     allSets: "All",
+    allSetsCount: (count: string) => `All ${count} sets`,
+    mainIs: (name: string) => `Main stat: ${name}`,
+    hasSub: (name: string) => `Has ${name}`,
+    subsHint: "Pick several substats to find pieces that have them all",
     sort: "Sort",
     sorts: { level: "Level", substats: "Substats", acquired: "Newest" },
     shown: (shown: string, total: string) => `Showing ${shown} / ${total}`,
@@ -665,6 +691,7 @@ export const en: Text = {
     astralMark: "Astral Mark",
     locked: "Locked",
     pending: " (unactivated)",
+    unactivated: "Unactivated",
     wielder: (name: string) => `Equipped by ${name}`,
     unequipped: "Unequipped",
     elixir: "Elixir-defined",
@@ -700,6 +727,7 @@ export const en: Text = {
     pinned: "Pinned",
     pin: "Pin",
     unpin: "Unpin",
+    orderHint: "Drag to reorder, or use the arrow keys",
     pinsFailed: "Could not read the pinned items",
     pinsSaveFailed: "Could not save the pinned items",
     trendCount: "Count",
@@ -709,6 +737,29 @@ export const en: Text = {
     trendBasis: (count: string, since: string) =>
       `From the ${count} ${pluralOf(count, "snapshot", "snapshots")} with full data kept, since ${since}.`,
     close: "Close",
+  },
+  shares: {
+    titles: {
+      damage: "Damage breakdown",
+      heal: "Healing breakdown",
+      shield: "Shield breakdown",
+      other: "Breakdown",
+      weights: "Effective rolls breakdown",
+    },
+    alone: "One character, without team buffs",
+    aloneWith: (crit: number) => `One character, with only ${crit}% CRIT Rate from the team`,
+    byWeights: "By stat weights",
+    base: "Base",
+    otherElement: "Elemental",
+    sets: "Set effects",
+    part: (name: string, amount: string, share: string) => `${name} ${amount}, ${share}`,
+    rolls: (amount: string) => `${amount} rolls`,
+    now: "Current",
+    next: "Suggested",
+    tried: "Picked",
+    change: "Change",
+    total: "Total",
+    floor: (rates: string, least: string) => `ER ${rates}, at least ${least} recommended`,
   },
   gear: {
     title: "Artifact optimizer",
@@ -770,8 +821,8 @@ export const en: Text = {
           "The stats actually used, with the effects of talents, the weapon and sets triggered",
       },
       idle: "No effect on this number",
-      foughtBy: (entry: string) =>
-        `For "${entry}", with the effects of talents, the weapon and sets`,
+      foughtBy: (entry: string, crit?: number) =>
+        `For "${entry}", with the effects of talents, the weapon and sets${crit === undefined ? "" : `, and ${crit}% extra CRIT Rate`}`,
       floor: (amount: string) => `At least ${amount} Energy Recharge is recommended`,
       overflow: "CRIT Rate past 100% has no effect",
       overflowIn: (rates: string) =>
@@ -877,8 +928,9 @@ export const en: Text = {
       optionsLabel: "Optimizer options",
       fromOthers: "May take artifacts from characters lower in the list",
       fromOthersHint: "When off, picks only from unequipped artifacts.",
-      expected: "Count unleveled artifacts by their expected score at max level",
-      expectedHint: "When off, counts artifacts at their current level.",
+      expected: "Count weapons and artifacts as at max level",
+      expectedHint:
+        "Artifacts count by the average result of leveling, weapons at max level. When off, both count at their current level.",
       same: "Already the best",
       change: (n: number) => `${n} new`,
       build: "Build",
@@ -896,6 +948,8 @@ export const en: Text = {
         other: "Effect",
         weights: "Effective rolls",
       },
+      offMain: (slots: readonly string[]) =>
+        `The build's main stats cannot all be met, so another one is used for: ${slots.join(", ")}.`,
       noMatch: "No match",
       noMatchLine: (closest: readonly string[], byPins: boolean, rest: boolean) =>
         `No combination${byPins ? " with the pinned artifacts" : ""} is within the stat ranges, so the ${rest ? "other " : ""}equipped artifacts are kept. The closest has ${new Intl.ListFormat("en").format(closest)}.`,
@@ -926,6 +980,7 @@ export const en: Text = {
       none: "No parties yet. Create one, or log in to the game with Travel Log's auto sync to read the parties saved in the game.",
       few: "Pick at least two characters.",
       level: (constellation: number, level: number) => `C${constellation} · Lv. ${level}`,
+      levelAlone: (level: number) => `Lv. ${level}`,
       main: "Main DPS",
       mainTip: "Set as the main DPS, whose number comes first when artifacts are shared out.",
       add: "Add character",
@@ -942,9 +997,50 @@ export const en: Text = {
       noLoss: "no loss",
       behindMain: (amount: string) => ` (${amount} if the main DPS picked first)`,
       once: "The effect does not stack",
+      recommended: {
+        title: "Recommended parties",
+        entry: "Recommended",
+        count: (whole: number, listed: number) => `${whole} complete / ${listed} listed`,
+        wanted: "Character to play",
+        filter: "Character",
+        clear: "Clear the chosen character",
+        missing: (count: number) => `${count} missing`,
+        use: "Use",
+        open: "Open",
+        few: "At least two owned characters are needed.",
+        slot: (place: number, name: string) => `Slot ${place}: ${name}`,
+        picks: "Picks, in order of preference",
+        picksShort: "Picks",
+        seated: (names: readonly string[]) => names.join(", "),
+        standIn: "Stand-in",
+        vacant: "Vacant",
+        withState: (name: string, state: string) => `${name} (${state})`,
+        unowned: "Not owned",
+        needs: (constellation: number) => `C${constellation}`,
+        needsTip: (constellation: number) => `needs C${constellation}`,
+        roles: {
+          main: "Main DPS",
+          sub: "Sub-DPS",
+          buff: "Buffer",
+          apply: "Element applier",
+          sustain: "Sustain",
+          flex: "Flex",
+          battery: "Battery",
+          driver: "Driver",
+        },
+        none: "No recommended party can be formed from the owned characters.",
+        tag: "Recommended",
+        from: (name: string) =>
+          `From the recommended party "${name}", which sets its members' minimum Energy Recharge.`,
+        floor: (amount: string) =>
+          `This party's minimum Energy Recharge is ${amount}, in place of the build's default. A minimum entered in the build takes precedence.`,
+        noFloor:
+          "This party sets no minimum Energy Recharge. A minimum entered in the build takes precedence.",
+        unlimited: "None",
+      },
     },
     priority: {
-      line: "Characters pick their artifacts tier by tier from the top, and from left to right within a tier. Drag a character into a tier to rank it, or select it and use the arrow keys. Unranked characters pick last.",
+      line: "Characters pick their artifacts tier by tier from the top. Within a tier the elements take turns from left to right: the first of each, then the second of each. Drag a character into a tier to rank it, or select it and use the arrow keys. Unranked characters pick last.",
       tier: (tier: number) => `T${tier}`,
       pool: "Unranked",
       other: "Other",
@@ -996,8 +1092,15 @@ export const en: Text = {
       otherElements: "Other elements…",
       owned: (n: string) => `${n} owned`,
       entry: "Optimize for",
+      extraCrit: "Extra CRIT Rate",
+      noExtraCrit: "None",
+      removeExtraCrit: "Remove the extra CRIT Rate",
+      extraCritLine: (isResonanceIn: boolean, byWeights: boolean) =>
+        `${isResonanceIn ? "CRIT Rate from teammates in combat. The 15% of Cryo Resonance is already counted." : "CRIT Rate from Elemental Resonance or teammates in combat, such as 15% from Cryo Resonance; not counted unless entered."} ${byWeights ? "With stat weights it only lowers the CRIT Rate maximum: what is past 100% in combat does not count." : "It counts towards DMG and the CRIT Rate maximum, not the stats page."}`,
+      extraCritIdle: "What this build optimizes for cannot crit, so this changes nothing.",
       limits: "Stats page ranges",
       addLimit: "Add a stat",
+      removeLimit: (stat: string) => `Remove the ${stat} range`,
       limitsLine: "Combinations outside these ranges are left out.",
       minOf: (stat: string) => `Minimum ${stat}`,
       maxOf: (stat: string) => `Maximum ${stat}`,
@@ -1030,7 +1133,7 @@ export const en: Text = {
         `The chosen build cannot be met, so these are compared with the five suggested by "${by}".`,
       incomplete:
         "This character does not have five artifacts to compare with. Gear it on the One character tab first.",
-      current: "Current",
+      current: "Suggested",
       currentTip: (set: string) => `Suggested now: ${set}`,
       count: (n: number) => `${n} ${n === 1 ? "candidate" : "candidates"}`,
       none: "No candidates",
@@ -1042,6 +1145,50 @@ export const en: Text = {
         "The chance on its own is below the minimum: it does more once leveled and changed along with other candidates. The average gain is that of the whole set.",
       locked: "Locked",
       unlocked: "Not locked",
+    },
+    enhance: {
+      button: "Enhance in the game",
+      flow: {
+        add: "Add materials",
+        enhance: "Enhance",
+        read: "Read the result",
+        stop: (chance: string) => `Stop once the chance is below ${chance}`,
+      },
+      checking: (done: string, total: string) =>
+        `Checking the artifacts to keep: ${done} / ${total}`,
+      checkFailed: "The artifacts to keep could not be checked",
+      locked: "Every 5-star artifact to keep is locked",
+      toLock: (n: string) =>
+        `Consider locking the 5-star artifacts to keep first, so that none is used as material: ${n}`,
+      lock: "Lock in the game",
+      lowToLock: (n: string) =>
+        `Artifacts of 4 stars and below picked for a build and not locked: ${n}. They may be used up as material. Lock them in the game yourself and sync before you start.`,
+      lowWorn: (n: string) =>
+        `Consider locking the equipped artifacts of 4 stars and below in the game yourself, so that none is used as material: ${n}`,
+      notNewest:
+        "You are viewing an older snapshot. Enhancing can start only from the latest snapshot",
+      enough: (exp: string) => `Enhancement materials at hand: about ${exp} EXP`,
+      short: (exp: string) =>
+        `Enhancement materials at hand: about ${exp} EXP. That may not be enough; it stops when they run out.`,
+      moraShort: "Mora may not be enough; it stops when it runs out",
+      pick: (piece: string) => `Enhance "${piece}"`,
+      noStop: "No automatic stop",
+      noStopTip:
+        "An artifact made with a Sanctifying Elixir is sure of two upgrades to the substats chosen, which the chance leaves out, so it is enhanced all the way to max level.",
+      need: (exp: string) => `At most ${exp} EXP, and as much Mora`,
+      have: (exp: string) => `About ${exp} at hand`,
+      collapse: "Collapse",
+      start: (n: number) => `Enhance ${n} ${n === 1 ? "artifact" : "artifacts"}`,
+      held: {
+        label: "Cannot start yet",
+        notNewest: "An older snapshot is shown",
+        checking: "The artifacts to keep are still being checked",
+        lowToLock: (n: string) => `Artifacts of 4 stars and below to lock first: ${n}`,
+        noneTicked: "No artifacts selected",
+      },
+      caption:
+        "Press Esc, right-click or move the mouse to stop. Enhancement materials and Mora spent cannot be brought back.",
+      none: "No artifacts to enhance",
     },
     marks: {
       tools: "Marks",
@@ -1450,7 +1597,7 @@ export const en: Text = {
   },
   characterDetail: {
     openGuide: (site: string) => `View character guide on ${site}`,
-    openGear: "Open in optimizer",
+    openGear: "Optimizer",
     customWeights: "Custom weights",
     back: "Characters",
     position: (at: number, total: number) => `${at} of ${total}`,
@@ -1458,17 +1605,33 @@ export const en: Text = {
     next: "Next",
     switcher: "Switch character",
     info: "Basic info",
-    joined: (date: string) => `Joined ${date}`,
     level: "Level",
     levelCap: (cap: number) => ` / ${cap}`,
     ascension: "Ascension",
-    ascended: (n: number) => `Ascended (${n} / 6)`,
     constellation: "Constellation",
     friendship: "Friendship",
     constellations: "Constellations",
-    vision: (name: string, element: string) => `${name} · ${element}`,
-    visionDefault: "Vision",
-    constellationName: (name: string) => `Constellation · ${name}`,
+    /** What the strip names; `vision` where the character's has no name of its own. */
+    identity: {
+      title: "Title",
+      vision: "Vision",
+      constellation: "Constellation",
+      joined: "Joined",
+      guides: "Guides",
+    },
+    friendshipLevel: (n: number) => `Friendship Lv. ${n}`,
+    friendshipMax: "Max",
+    nameCardOwned: "Card obtained",
+    nameCardAhead: "Namecard at Friendship Lv. 10",
+    /** What is left to raise. */
+    need: {
+      title: "Still needed",
+      goal: "Lv. 90, talents 10",
+      /** Read out between a row's two levels. */
+      to: "to",
+      done: "Fully leveled",
+      of: (have: string, need: string) => `${have} / ${need}`,
+    },
     activated: (n: number) => `${n} / 6 activated`,
     constellationLevel: (n: number) => `C${n}`,
     constellationActive: "Activated",
@@ -1478,17 +1641,33 @@ export const en: Text = {
     unlockAt: (phase: number) => `Unlocks at Ascension ${phase}`,
     unlockDefault: "Unlocked by default",
     passiveLocked: "Locked",
-    stats: "Stats",
+    unlockByQuest: "Unlocked by a quest",
+    unlockAfter: (quest: string) => `Unlocks after completing "${quest}"`,
+    enhancedWhole: "After enhancement",
+    enhancedOn: "In effect",
+    /** For an effect not activated (a constellation) or unlocked (a passive talent) itself. */
+    enhancedOnce: { activated: "In effect once activated", unlocked: "In effect once unlocked" },
+    enhancedAfter: (quest: string) => `In effect after completing "${quest}"`,
+    enhancedAfterBoth: {
+      activated: (quest: string) => `In effect once activated and after completing "${quest}"`,
+      unlocked: (quest: string) => `In effect once unlocked and after completing "${quest}"`,
+    },
+    panel: "Stats",
     statsHint: "Calculated from game data; excludes bonuses that work only in battle",
     noStats: "No stat data for this character",
     statBonus: (value: string) => `+${value}`,
     talents: "Talents",
     maxed: "Max",
     boosted: "Cons. +3",
+    raise: "+3",
+    /** Read out for the two constellations that raise a talent. */
+    raises: (talent: string) => ` (${talent} +3)`,
     talentLevel: (n: number) => `Lv. ${n}`,
     weapon: "Weapon",
-    weaponLine: (level: number, cap: number, ascension: number, refinement: number) =>
-      `Lv. ${level} / ${cap} · Ascension ${ascension} · R${refinement}`,
+    weaponLine: (level: number, cap: number, ascension: number) =>
+      `Lv. ${level} / ${cap} · Ascension ${ascension}`,
+    passive: "Passive",
+    refinementRank: (n: number) => `Refinement ${n}`,
     locked: "Locked",
     artifacts: "Artifacts",
     artifactLevel: (n: number) => `+${n}`,
@@ -1505,7 +1684,36 @@ export const en: Text = {
     markRolls: (n: string) => `About ${n} rolls`,
     markNone: "Not scored",
     viewLabel: "Character detail view",
-    views: { overview: "Overview", artifacts: "Artifacts" },
+    views: { overview: "Overview", artifacts: "Artifacts", growth: "Progression" },
+    calculating: "Calculating…",
+    noBuild: "No build for this character yet.",
+    swappable: "Can swap",
+    /** The entry a number is of. */
+    sharesBy: (entry: string) => `By "${entry}"`,
+    /** The build's own weights, not those the score goes by. */
+    sharesByWeights: "By the build's stat weights",
+    sharesByOwn: "By custom weights",
+    /** The overview's numbers. */
+    tiles: {
+      swap: (n: number) => `Change ${n}`,
+      noPieces: "No artifacts",
+      notWhole: "Fewer than five",
+      by: (entry: string) => `by "${entry}"`,
+      met: "Met",
+      floor: (amount: string) => `Build minimum ${amount}`,
+      /** After the number of them. */
+      worth: "worth leveling",
+      chance: (chance: string) => `Up to ${chance} to be better`,
+    },
+    /** The overview's ways to other pages. */
+    links: {
+      party: "Parties",
+      plan: "Planner",
+      notPlanned: "Not in the planner",
+      wish: "Wishes",
+      /** After the date. */
+      obtained: "obtained",
+    },
     addToPlan: "Add to planner",
     inPlan: "In the planner",
     inPlanHint: "Open the planner",
@@ -1520,6 +1728,11 @@ export const en: Text = {
     rollsWeight: "Weight",
     rollsCount: "Rolls",
     rollsEffective: "Effective",
+    rollsShort: "Effective",
+    /** What the bars of the table stand for. */
+    rollsKeys: { longer: "Length: rolls", fainter: "Shade: weight" },
+    /** After the effective ones: how many rolls there are in all. */
+    rollsOf: (count: string) => `/ ${count}`,
     rollsMainOnly: "Main stat only",
     rollsTotal: "Total",
     rollStart: "Start",
@@ -1818,6 +2031,7 @@ export const en: Text = {
       hoyolab: "HoYoLAB",
     },
     title: "Settings",
+    groups: "Settings groups",
     sync: "Auto sync",
     autoStart: "Turn on when Travel Log opens",
     autoStartHint: "Starts syncing when Travel Log opens.",
@@ -1899,6 +2113,9 @@ export const en: Text = {
     snapshots: "Snapshots",
     snapshotsHint:
       "Saved after each login, and again when you leave the game if anything changed. The latest 100 of each account keep full data; older ones keep a summary.",
+    report: "Send device statistics and error reports",
+    reportHint:
+      "Sends Travel Log's public service a device ID (a hash of this PC's hardware ID) and error reports (Travel Log's and the system's versions, whether Travel Log is portable and runs as administrator, how auto sync reads the game, where an error is, its message with file paths, links and the like removed, and how often), to count the devices online and to find problems.",
     icons: "Download icons ahead",
     iconsHint: "Downloads every icon ahead (about 145 MB), so pages do not wait for them.",
     iconsProgress: (done: string, total: string) => `Downloading: ${done} / ${total}`,
@@ -1946,6 +2163,8 @@ export const en: Text = {
     hoursAgo: (n: number) => `${n}h ago`,
     yesterday: "Yesterday",
     dayBefore: "2 days ago",
+    todayAt: (time: string) => `Today ${time}`,
+    tomorrowAt: (time: string) => `Tomorrow ${time}`,
     hoursMinutes: (hours: number, minutes: string) => `${hours}h ${minutes}m`,
     minutes: (n: number) => `${n}m`,
   },
@@ -2047,6 +2266,20 @@ export const en: Text = {
     failedToast: "Possibly a network problem. It will retry at the next update check.",
     retry: "Retry",
     later: "Later",
+  },
+  onlineData: {
+    title: "Some online data could not be read",
+    body: (names: string[]) =>
+      `The ${new Intl.ListFormat("en").format(names)} cannot be updated for now. What is shown may be out of date; Travel Log will try again later.`,
+    retry: "Retry",
+    names: {
+      notices: "in-game notices",
+      wishes: "wish banners",
+      gear: "default builds",
+      teams: "recommended parties",
+      spincrystals: "Spincrystal locations",
+      characters: "character guides",
+    },
   },
   messages: {
     title: "Messages",

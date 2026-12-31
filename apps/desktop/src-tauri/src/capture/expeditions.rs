@@ -19,14 +19,17 @@ use teyvatme_protocol::{
 };
 
 use super::anecdotes::{Value, encode, parse};
+use super::events;
 
 /// Upstream's reading of `commands`, one at a time, with what a reply it left unread says right
 /// after it: the characters just sent, or the ones collected (as not out). In its place, as the
-/// batch is applied in order: a collect and a send of the same character can come together.
+/// batch is applied in order: a collect and a send of the same character can come together. The
+/// events get their counters here too, while their payload is at hand.
 pub fn classify(commands: &[GameCommand]) -> Vec<(u16, CommandMatch)> {
     let mut classified = Vec::new();
     for command in commands {
         let mut found = decode::classify_commands(std::slice::from_ref(command));
+        events::read_counters(&mut found, &command.proto_data);
         let unread = found
             .iter()
             .all(|(_, found)| matches!(found, CommandMatch::Flat(_) | CommandMatch::Records(_)));
@@ -110,7 +113,7 @@ fn request(body: &[u8]) -> Option<(u64, u32, u32)> {
     let (mut guid, mut id, mut hours) = (None, None, None);
     for field in parse(body)? {
         let n = match field.value {
-            Value::Fixed => continue,
+            Value::Fixed(_) => continue,
             Value::Bytes(_) => return None,
             Value::Varint(n) => n,
         };
@@ -321,6 +324,32 @@ mod tests {
             after(vec![batch]),
             [(101, a), (102, a), (103, s), (104, s), (105, s)]
         );
+    }
+
+    #[test]
+    fn the_events_get_their_counters() {
+        // Event 5354 with one counter, 1 of 8 done, as 7.3 sends it.
+        let (mut counter, mut event, mut reply) = (Vec::new(), Vec::new(), Vec::new());
+        for (field, value) in [(5, 1), (14, 15_354_001), (15, 8)] {
+            number(field, value, &mut counter);
+        }
+        bytes(6, &[0x0a, 0x02, 0x08, 0x01], &mut counter);
+        for (field, value) in [
+            (1, 5354),
+            (2, 5_354_001),
+            (3, 1_790_000_000),
+            (4, 1_791_000_000),
+        ] {
+            number(field, value, &mut event);
+        }
+        bytes(5, &counter, &mut event);
+        bytes(13, &event, &mut reply);
+        let classified = classify(&[command(reply)]);
+        let [(_, CommandMatch::Events(list))] = &classified[..] else {
+            panic!("not an events list");
+        };
+        let read = list[&5354].watchers[&15_354_001];
+        assert_eq!((read.progress, read.total, read.claimed), (1, 8, false));
     }
 
     #[test]

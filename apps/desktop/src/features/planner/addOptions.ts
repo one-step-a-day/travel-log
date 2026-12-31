@@ -198,11 +198,15 @@ export function weaponOptions(account: Account, plan: Plan): Option[] {
   return [...owned, ...rest]
 }
 
+/** Whether an option is an owned weapon the character wields, not planned yet. */
+function isWieldedBy({ owned, wielder, planned }: Option, characterKey: string) {
+  return owned && !planned && wielder === wielderKey(characterKey)
+}
+
 /** The goal for the weapon a character wields, unless it is planned already or there is none. */
 export function wieldedWeapon(account: Account, plan: Plan, characterKey: string) {
-  const wielder = wielderKey(characterKey)
   return weaponOptions(account, plan)
-    .find(o => o.owned && o.wielder === wielder && !o.planned)
+    .find(option => isWieldedBy(option, characterKey))
     ?.goal()
 }
 
@@ -218,16 +222,39 @@ export function batchGoals(
   { withWeapon, boost }: { withWeapon: boolean; boost: boolean },
 ): Goal[] {
   const goals: Goal[] = []
+  // Listed once: with hundreds of weapons, doing it for every character holds up the window.
+  const weapons = withWeapon ? weaponOptions(account, plan) : []
+  // Those added so far, as the Traveler's elements share one weapon.
+  const added = new Set<Option>()
   for (const option of picked) {
     const goal = withExpBoost(option.goal(), boost)
     goals.push({ ...goal, id: crypto.randomUUID() })
-    if (!withWeapon || goal.kind !== "character") continue
-    // With those added so far, as the Traveler's elements share one weapon.
-    const added = { ...plan, goals: [...plan.goals, ...goals] }
-    const weapon = wieldedWeapon(account, added, goal.key)
-    if (weapon) goals.push({ ...weapon, id: crypto.randomUUID() })
+    if (goal.kind !== "character") continue
+    const weapon = weapons.find(o => isWieldedBy(o, goal.key) && !added.has(o))
+    if (!weapon) continue
+    added.add(weapon)
+    goals.push({ ...weapon.goal(), id: crypto.randomUUID() })
   }
   return goals
+}
+
+/** Whether every option shown is picked; not while none is shown. */
+export function allPicked(picked: ReadonlySet<string>, shown: readonly Option[]) {
+  return shown.length > 0 && shown.every(option => picked.has(option.id))
+}
+
+/**
+ * The picks with the options shown added after them or, once they all are picked, taken out; those
+ * the filters hide stay.
+ */
+export function pickShown(picked: ReadonlySet<string>, shown: readonly Option[]) {
+  const next = new Set(picked)
+  const all = allPicked(picked, shown)
+  for (const { id } of shown) {
+    if (all) next.delete(id)
+    else next.add(id)
+  }
+  return next
 }
 
 /** The options not planned yet that the search and the filters leave. */

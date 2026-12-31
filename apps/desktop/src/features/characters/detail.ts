@@ -2,13 +2,12 @@
 // Copyright (c) 2026 Capybara_sea
 
 import type { Account } from "@/domain/account"
-import { formatStat, levelCap } from "@/domain/builds"
+import { formatStat } from "@/domain/builds"
 import type { Element } from "@/domain/elements"
 import type { Character } from "@/domain/good"
 import { BASE_STATS, type CharacterStats, OTHER_STATS, type OtherStatKey } from "@/domain/stats"
+import { type CharacterFilters, type CharacterSort, NO_FILTERS } from "@/stores/characterListStore"
 import { type ListInfos, visibleCharacters } from "./order"
-
-type ListOptions = Parameters<typeof visibleCharacters>[1]
 
 /**
  * The characters the detail page steps through: the list's filter and sort,
@@ -17,18 +16,15 @@ type ListOptions = Parameters<typeof visibleCharacters>[1]
  */
 export function detailOrder(
   characters: readonly Character[],
-  options: ListOptions,
+  filters: CharacterFilters,
+  sort: CharacterSort,
   infos: ListInfos,
   key: string,
 ) {
-  const visible = visibleCharacters(characters, options, infos)
+  const visible = visibleCharacters(characters, filters, sort, infos)
   return visible.some(c => c.key === key)
     ? visible
-    : visibleCharacters(
-        characters,
-        { element: null, rarity: null, set: null, query: "", sort: options.sort },
-        infos,
-      )
+    : visibleCharacters(characters, NO_FILTERS, sort, infos)
 }
 
 export type Neighbors = { at: number; total: number; previous: string; next: string }
@@ -44,14 +40,6 @@ export function neighbors(keys: readonly string[], key: string): Neighbors | und
     previous: keys[(index - 1 + total) % total] ?? key,
     next: keys[(index + 1) % total] ?? key,
   }
-}
-
-/**
- * Whether the character has ascended for its level: at least once, and below the cap its phases
- * give. At the cap (including 90/90) there is nothing to tell apart, so no star.
- */
-export function ascended(level: number, ascension: number) {
-  return ascension > 0 && level < levelCap(ascension)
 }
 
 /**

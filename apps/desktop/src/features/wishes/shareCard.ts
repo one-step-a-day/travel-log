@@ -5,7 +5,7 @@
 
 import { text } from "@/i18n"
 import { formatNumber } from "@/lib/format"
-import { radianceCount } from "./archivePresentation"
+import { type Radiance, radianceChance, radianceLevel } from "./archivePresentation"
 import { cardPities, cardRange, cardRate, cardStats, type PityFact, RANK_FILL } from "./cardFacts"
 import type { PoolCardModel } from "./poolCards"
 import { CARD_PADDING, type CardPlace, FACTS, HEAD, TOTALS } from "./shareLayout"
@@ -40,7 +40,41 @@ function drawHead(pen: SharePen, card: PoolCardModel, x: number, y: number, widt
   })
 }
 
-/** The wishes made, with Radiance's counter at the end of the line, and the two pities under them. */
+/** The pink washed over the badge at each level that has one, in percent. */
+const TINTS: Record<number, number> = { 2: 14, 3: 30 }
+
+/** Capturing Radiance's badge as on the card, but for its icon, with its right end at `right`; how wide it came out. */
+function drawRadiance(pen: SharePen, value: Radiance | undefined, right: number, y: number) {
+  const chance = value ? radianceChance(value) : `· ${t.archive.pending}`
+  const level = value ? radianceLevel(value.trigger) : 1
+  const name = pen.measure(t.tags.radiance, 11)
+  const arrows = value?.guaranteed ? 16 : 0
+  const wide = 9 + name + 4 + arrows + pen.measure(chance, 11, true) + 9
+  const x = right - wide
+  const ink = level === 0 ? "var(--muted)" : level === 4 ? "var(--fate-solid-fg)" : "var(--fate-fg)"
+  if (level === 4) pen.box(x, y, wide, 25, 12.5, ["var(--fate-pink)", "var(--fate-blue)"])
+  else if (level > 0) pen.box(x, y, wide, 25, 12.5, ["var(--fate-bg-from)", "var(--fate-bg-to)"])
+  const tint = TINTS[level]
+  if (tint) {
+    pen.box(x, y, wide, 25, 12.5, `color-mix(in srgb, var(--fate-pink) ${tint}%, transparent)`)
+  }
+  pen.border(x, y, wide, 25, 12.5, level === 0 ? "var(--border)" : "var(--fate-line)")
+  const middle = y + 13
+  let at = x + 9
+  pen.words(t.tags.radiance, at, middle, { size: 11, color: ink })
+  at += name + 4
+  if (arrows) {
+    // Two arrows, as the card's icon: a guarantee comes first.
+    const arrow = (from: number) => `M${from} ${middle + 2.5}l2.5-2.5-2.5-2.5`
+    const path = new Path2D(arrow(at + 3) + arrow(at + 6.5))
+    pen.stroke(path, `color-mix(in srgb, ${ink} 70%, transparent)`, 1)
+    at += arrows
+  }
+  pen.words(chance, at, middle, { size: 11, color: ink, bold: true })
+  return wide
+}
+
+/** The wishes made, with Capturing Radiance's badge at the end of the line, and the two pities under them. */
 function drawTotals(pen: SharePen, card: PoolCardModel, x: number, y: number, width: number) {
   const base = y + 14 + 38
   const total = formatNumber(card.total)
@@ -56,16 +90,7 @@ function drawTotals(pen: SharePen, card: PoolCardModel, x: number, y: number, wi
     baseline: "alphabetic",
   })
   let right = x + width
-  if (card.radiance) {
-    const count = radianceCount(card.radiance) ?? `· ${t.archive.pending}`
-    const label = `${t.tags.radiance} ${count}`
-    const wide = pen.measure(label, 11) + 18
-    right -= wide
-    pen.border(right, y + 24, wide, 25, 12.5, "var(--fate-line)")
-    pen.box(right, y + 24, wide, 25, 12.5, ["var(--fate-bg-from)", "var(--fate-bg-to)"])
-    pen.words(label, right + 9, y + 37, { size: 11, color: "var(--fate-fg)" })
-    right -= 6
-  }
+  if (card.key === "character") right -= drawRadiance(pen, card.radiance, right, y + 24) + 6
   // What the pool has come to, as a finished novice wish.
   for (const { label } of card.chips.filter(chip => chip.tone === "plain")) {
     const wide = pen.measure(label, 11) + 18

@@ -913,6 +913,28 @@ fn a_v10_database_upgrades_empty_or_with_wishes_and_no_live_ones() {
 }
 
 #[test]
+fn a_v11_database_upgrades_empty_or_with_live_wishes_and_no_world() {
+    for rows in [false, true] {
+        let dir = TempDir::new(&format!("v11-{rows}"));
+        let path = dir.0.join("moongazer.db");
+        let conn = old_database(&path, 11);
+        if rows {
+            conn.execute(
+                "INSERT INTO live_wishes VALUES (1, 1000, 301, 0, 11301, 0)",
+                [],
+            )
+            .unwrap();
+        }
+        drop(conn);
+        let mut db = Db::open(&path).unwrap();
+        assert_eq!(db.live_wishes(1).unwrap().len(), usize::from(rows));
+        assert_eq!(world::tests::rows(&db), [0; 3]);
+        db.add_world_news(1, &world::tests::news(1000)).unwrap();
+        assert_eq!(world::tests::rows(&db), [1; 3]);
+    }
+}
+
+#[test]
 fn a_v4_database_upgrades_empty_or_with_rows_and_has_no_wishes() {
     for rows in [false, true] {
         let dir = TempDir::new(&format!("v4-{rows}"));
@@ -992,4 +1014,338 @@ fn a_batch_keeps_its_causes_until_they_are_forgotten() {
     assert_eq!(causes(&db), [None, Some(kept), None]);
     // The changes stay.
     assert_eq!(db.timeline(login.id).unwrap().len(), 3);
+}
+
+/// A synthetic export of `uid` read at `n`, with `theater` (JSON) for its Imaginarium Theater
+/// state.
+fn export_with_theater(n: i64, uid: u64, theater: &str) -> String {
+    let endgame = format!(r#""gi_endgame": {{"theater": {theater}}}, "gi_player""#);
+    export_text(n, 1, uid).replace(r#""gi_player""#, &endgame)
+}
+
+/// The theater seasons kept for `uid`, each with when it was read.
+fn kept_seasons(db: &Db, uid: u64) -> Vec<(i64, i64)> {
+    db.kept_theater(uid)
+        .unwrap()
+        .iter()
+        .map(|sight| (sight.theater["season"].as_i64().unwrap(), sight.taken_at))
+        .collect()
+}
+
+/// A synthetic export of `uid` read at `n` in the Spiral Abyss period that began at `start`,
+/// with `stars` in its first chamber alone, and the theater season 9001.
+fn export_with_chambers(n: i64, uid: u64, start: u32, stars: u8) -> String {
+    let chambers = format!(
+        r#""mg_abyss": {{"start": {start}, "floors": [[{stars},0,0],[0,0,0],[0,0,0],[0,0,0]]}},
+        "gi_player""#
+    );
+    export_with_theater(n, uid, r#"{"season": 9001, "acts": 8}"#)
+        .replace(r#""gi_player""#, &chambers)
+}
+
+/// The Abyss periods kept for `uid`, each with its stars.
+fn kept_periods(db: &Db, uid: u64) -> Vec<(u32, u32)> {
+    db.kept_abyss(uid)
+        .unwrap()
+        .iter()
+        .map(|period| (period.start, period.stars()))
+        .collect()
+}
+
+/// How many of the snapshots still keep their export.
+fn exports_held(db: &Db) -> usize {
+    db.list().unwrap().iter().filter(|s| s.has_raw).count()
+}
+
+#[test]
+fn the_theater_season_of_an_export_that_goes_is_kept() {
+    const A: u64 = 111_111_111;
+    const B: u64 = 222_222_222;
+    let mut db = Db::open_in_memory().unwrap();
+    let full = i64::from(FULL_SNAPSHOTS);
+    // Its Stellas were not told: the export has no `stars`.
+    let first = r#"{"season": 9001, "level": 3, "acts": 3, "maxStars": 8}"#;
+    let later = r#"{"season": 9002, "level": 4, "acts": 10, "stars": 10, "maxStars": 10}"#;
+    let oldest = saved(import(
+        &mut db,
+        &export_with_theater(1, A, first),
+        Check::Confirmed,
+    ));
+    saved(import(
+        &mut db,
+        &export_with_theater(1, B, later),
+        Check::Confirmed,
+    ));
+    for n in 2..=full {
+        saved(import(
+            &mut db,
+            &export_with_theater(n, A, later),
+            Check::Confirmed,
+        ));
+    }
+    // Every export is still held: nothing is kept apart from them.
+    assert!(kept_seasons(&db, A).is_empty());
+    assert_eq!(db.setting(&theater_key(A)).unwrap(), None);
+
+    // One more, and the oldest loses its export: what it said of its season stays.
+    saved(import(
+        &mut db,
+        &export_with_theater(full + 1, A, later),
+        Check::Confirmed,
+    ));
+    assert!(db.raw(oldest.id).unwrap().is_none());
+    assert_eq!(kept_seasons(&db, A), [(9001, 1)]);
+    let kept = db.kept_theater(A).unwrap();
+    assert_eq!(kept[0].theater["acts"], 3);
+    assert!(kept[0].theater.get("stars").is_none());
+
+    saved(import(
+        &mut db,
+        &export_with_theater(full + 2, A, later),
+        Check::Confirmed,
+    ));
+    assert_eq!(kept_seasons(&db, A), [(9001, 1), (9002, 2)]);
+    // The other account's export is held, and nothing of it is kept.
+    assert!(kept_seasons(&db, B).is_empty());
+}
+
+#[test]
+fn a_later_export_of_the_season_replaces_the_kept_one_unless_it_has_no_run() {
+    const A: u64 = 111_111_111;
+    let mut db = Db::open_in_memory().unwrap();
+    let full = i64::from(FULL_SNAPSHOTS);
+    let state = |acts: u32| format!(r#"{{"season": 9001, "acts": {acts}}}"#);
+    // The run goes on, then is started over, which shows as none until it ends.
+    for (n, acts) in [(1, 3), (2, 8), (3, 0)] {
+        saved(import(
+            &mut db,
+            &export_with_theater(n, A, &state(acts)),
+            Check::Confirmed,
+        ));
+    }
+    for n in 4..=full {
+        saved(import(&mut db, &export_text(n, 1, A), Check::Confirmed));
+    }
+    let mut acts_kept = Vec::new();
+    for n in full + 1..=full + 3 {
+        saved(import(&mut db, &export_text(n, 1, A), Check::Confirmed));
+        let kept = db.kept_theater(A).unwrap();
+        assert_eq!(kept.len(), 1);
+        acts_kept.push((kept[0].taken_at, kept[0].theater["acts"].as_i64().unwrap()));
+    }
+    assert_eq!(acts_kept, [(1, 3), (2, 8), (2, 8)]);
+}
+
+#[test]
+fn an_export_that_tells_no_season_goes_without_stopping_the_cleanup() {
+    const A: u64 = 111_111_111;
+    let mut db = Db::open_in_memory().unwrap();
+    let full = i64::from(FULL_SNAPSHOTS);
+    // One that will not inflate, one without the theater, one whose state names no season, and
+    // one of no account.
+    let broken = saved(import(
+        &mut db,
+        &export_with_theater(1, A, r#"{"season": 9001, "acts": 8}"#),
+        Check::Confirmed,
+    ));
+    db.conn
+        .execute(
+            "UPDATE snapshots SET raw = x'0102' WHERE id = ?1",
+            [broken.id],
+        )
+        .unwrap();
+    saved(import(&mut db, &export_text(2, 1, A), Check::Confirmed));
+    saved(import(
+        &mut db,
+        &export_with_theater(3, A, r#"{"acts": 8}"#),
+        Check::Confirmed,
+    ));
+    let nobody =
+        export_with_theater(1, 0, r#"{"season": 9001, "acts": 8}"#).replace(r#"{"uid": 0}"#, "{}");
+    saved(import(&mut db, &nobody, Check::Confirmed));
+    for n in 4..=full + 3 {
+        saved(import(&mut db, &export_text(n, 1, A), Check::Confirmed));
+        saved(import(
+            &mut db,
+            &export_without_uid(1000 + n, 1),
+            Check::Confirmed,
+        ));
+    }
+    // All of them went, and nothing was kept of them.
+    assert_eq!(
+        exports_held(&db),
+        2 * usize::try_from(FULL_SNAPSHOTS).unwrap()
+    );
+    assert!(db.raw(broken.id).unwrap().is_none());
+    let kept: i64 = db
+        .conn
+        .query_row(
+            "SELECT COUNT(*) FROM settings WHERE key LIKE 'theater:%'",
+            [],
+            |row| row.get(0),
+        )
+        .unwrap();
+    assert_eq!(kept, 0);
+
+    // Kept text that does not read is started over.
+    db.set_setting(&theater_key(A), "not json").unwrap();
+    saved(import(
+        &mut db,
+        &export_with_theater(full + 4, A, r#"{"season": 9002, "acts": 1}"#),
+        Check::Confirmed,
+    ));
+    for n in full + 5..=2 * full + 4 {
+        saved(import(&mut db, &export_text(n, 1, A), Check::Confirmed));
+    }
+    assert_eq!(kept_seasons(&db, A), [(9002, full + 4)]);
+}
+
+#[test]
+fn the_abyss_chambers_of_the_exports_that_go_are_kept_with_the_most_stars() {
+    const A: u64 = 111_111_111;
+    const B: u64 = 222_222_222;
+    let mut db = Db::open_in_memory().unwrap();
+    let full = i64::from(FULL_SNAPSHOTS);
+    // Three sights of a period, the best in the middle, then one of the next period.
+    for (n, start, stars) in [(1, 1000, 1), (2, 1000, 3), (3, 1000, 2), (4, 2000, 1)] {
+        saved(import(
+            &mut db,
+            &export_with_chambers(n, A, start, stars),
+            Check::Confirmed,
+        ));
+    }
+    saved(import(
+        &mut db,
+        &export_with_chambers(1, B, 1000, 2),
+        Check::Confirmed,
+    ));
+    for n in 5..=full {
+        saved(import(&mut db, &export_text(n, 1, A), Check::Confirmed));
+    }
+    // Every export is still held: nothing is kept apart from them.
+    assert!(kept_periods(&db, A).is_empty());
+    assert_eq!(db.setting(&abyss_key(A)).unwrap(), None);
+
+    let mut kept = Vec::new();
+    for n in full + 1..=full + 4 {
+        saved(import(&mut db, &export_text(n, 1, A), Check::Confirmed));
+        kept.push(kept_periods(&db, A));
+    }
+    assert_eq!(
+        kept,
+        [
+            vec![(1000, 1)],
+            vec![(1000, 3)],
+            vec![(1000, 3)],
+            vec![(1000, 3), (2000, 1)],
+        ]
+    );
+    // The theater's season of the same exports is kept beside them, each under its own key.
+    assert_eq!(kept_seasons(&db, A), [(9001, 4)]);
+    // The other account's export is held, and nothing of it is kept.
+    assert!(kept_periods(&db, B).is_empty());
+}
+
+#[test]
+fn kept_abyss_chambers_that_do_not_read_are_gathered_again() {
+    const A: u64 = 111_111_111;
+    let full = i64::from(FULL_SNAPSHOTS);
+    // A blob, text that is not UTF-8, and text that is no list of periods.
+    for broken in ["x'0102'", "CAST(x'FFFE' AS TEXT)", "'not json'"] {
+        let mut db = Db::open_in_memory().unwrap();
+        db.conn
+            .execute(
+                &format!("INSERT INTO settings (key, value) VALUES (?1, {broken})"),
+                [abyss_key(A)],
+            )
+            .unwrap();
+        assert!(db.kept_abyss(A).unwrap().is_empty());
+        // The exports are saved and trimmed all the same, one whose chambers do not read too.
+        let odd = export_with_chambers(1, A, 1000, 9);
+        saved(import(&mut db, &odd, Check::Confirmed));
+        for n in 2..=full + 2 {
+            saved(import(
+                &mut db,
+                &export_with_chambers(n, A, 1000, 2),
+                Check::Confirmed,
+            ));
+        }
+        assert_eq!(exports_held(&db), usize::try_from(FULL_SNAPSHOTS).unwrap());
+        assert_eq!(kept_periods(&db, A), [(1000, 2)]);
+        assert_eq!(kept_seasons(&db, A), [(9001, 2)]);
+    }
+}
+
+#[test]
+fn deleting_an_account_drops_its_kept_theater_seasons_and_abyss_chambers() {
+    const A: u64 = 111_111_111;
+    const B: u64 = 222_222_222;
+    let mut db = Db::open_in_memory().unwrap();
+    for uid in [A, B] {
+        for n in 1..=i64::from(FULL_SNAPSHOTS) + 1 {
+            saved(import(
+                &mut db,
+                &export_with_chambers(n, uid, 1000, 2),
+                Check::Confirmed,
+            ));
+        }
+    }
+    assert_eq!(kept_seasons(&db, A), [(9001, 1)]);
+    assert_eq!(kept_periods(&db, A), [(1000, 2)]);
+    db.delete_account(Some(A), &[], &[]).unwrap();
+    assert_eq!(db.setting(&theater_key(A)).unwrap(), None);
+    assert_eq!(db.setting(&abyss_key(A)).unwrap(), None);
+    assert_eq!(kept_seasons(&db, B), [(9001, 1)]);
+    assert_eq!(kept_periods(&db, B), [(1000, 2)]);
+
+    // A snapshot deleted alone leaves what was kept as it is.
+    let oldest = db.list().unwrap().last().unwrap().id;
+    db.delete(oldest).unwrap();
+    assert_eq!(kept_seasons(&db, B), [(9001, 1)]);
+    assert_eq!(kept_periods(&db, B), [(1000, 2)]);
+}
+
+#[test]
+fn an_old_export_saved_late_leaves_its_theater_season_at_once() {
+    const A: u64 = 111_111_111;
+    let mut db = Db::open_in_memory().unwrap();
+    let full = i64::from(FULL_SNAPSHOTS);
+    for n in 11..=full + 10 {
+        saved(import(&mut db, &export_text(n, 1, A), Check::Confirmed));
+    }
+    // Older than all the exports held: its own goes in the transaction that saves it.
+    let old = saved(import(
+        &mut db,
+        &export_with_theater(5, A, r#"{"season": 9001, "acts": 8}"#),
+        Check::Confirmed,
+    ));
+    assert!(db.raw(old.id).unwrap().is_none());
+    assert_eq!(kept_seasons(&db, A), [(9001, 5)]);
+}
+
+#[test]
+fn kept_theater_seasons_that_are_not_text_are_gathered_again() {
+    const A: u64 = 111_111_111;
+    let full = i64::from(FULL_SNAPSHOTS);
+    // A blob, and text that is not UTF-8.
+    for broken in ["x'0102'", "CAST(x'FFFE' AS TEXT)"] {
+        let mut db = Db::open_in_memory().unwrap();
+        db.conn
+            .execute(
+                &format!("INSERT INTO settings (key, value) VALUES (?1, {broken})"),
+                [theater_key(A)],
+            )
+            .unwrap();
+        assert!(db.kept_theater(A).unwrap().is_empty());
+        // The exports are saved and trimmed all the same.
+        for n in 1..=full + 1 {
+            saved(import(
+                &mut db,
+                &export_with_theater(n, A, r#"{"season": 9001, "acts": 8}"#),
+                Check::Confirmed,
+            ));
+        }
+        assert_eq!(exports_held(&db), usize::try_from(FULL_SNAPSHOTS).unwrap());
+        assert_eq!(kept_seasons(&db, A), [(9001, 1)]);
+    }
 }

@@ -20,6 +20,8 @@ pub const BOOK: &str = "moongazer anecdotes";
 /// What a cause from a recipe, new track or blueprint message, or from a formula's item used up,
 /// is read as (see collections.rs and formulas.rs).
 pub const COLLECTIONS: &str = "moongazer collections";
+/// What a cause from the Imaginarium Theater's past seasons is read as (see theater.rs).
+pub const THEATER: &str = "moongazer theater";
 
 /// One message applied.
 #[derive(Serialize)]

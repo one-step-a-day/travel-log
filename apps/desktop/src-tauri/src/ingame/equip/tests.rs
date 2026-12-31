@@ -778,6 +778,35 @@ fn a_hint_a_lock_or_a_star_brings_up_is_closed_before_going_on() {
     }
 }
 
+/// On the character screen no cell is under a hint's button: it is clicked
+/// until the hint is gone, as a click through it picks nothing.
+#[test]
+fn a_hint_still_seen_after_a_click_on_its_button_is_clicked_again() {
+    let first = piece_guid(0, 3);
+    let millis = Duration::from_millis;
+    // Its click missed; or closed, and seen for longer than it is given to.
+    for (confirms_missed, lingers) in [(1, 0), (0, 2100), (0, 2600)] {
+        for click in 0..7 {
+            let what = format!("{click} {confirms_missed} {lingers}");
+            let mut game = FakeGame::new(10, 12);
+            game.locks.star(first);
+            game.locks.faults.hints = vec![(click, Duration::ZERO)];
+            game.locks.faults.confirms_missed = confirms_missed;
+            game.locks.faults.lingers = millis(lingers);
+            let pieces = [piece(&game, 0, 3), piece(&game, 2, 7)];
+            dress(&mut game, 6, &pieces).expect(&what);
+            let on = |piece: &Piece| game.worn_by(piece.guid) == Some(6);
+            assert!(pieces.iter().all(on), "{what}");
+            assert_eq!(game.locks.starred, [first].into(), "{what}");
+            let locked = |guid: &u64| game.locks.locked[guid];
+            assert!(locked(&first), "{what}");
+            assert!(!locked(&(WEAPON + 6)) && !locked(&pieces[1].guid));
+            assert_eq!(game.locks.clicks, 7, "{what}");
+            assert_eq!(game.locks.hinted(), (1, 1, 0), "{what}");
+        }
+    }
+}
+
 #[test]
 fn a_hint_left_open_is_closed_first() {
     let mut game = FakeGame::new(10, 12);

@@ -19,8 +19,10 @@ pub const STALLED_MS: u64 = 5_000;
 /// pktmon to the network interfaces (`NARROW_AFTER` in service.rs).
 const HOPELESS_MS: u64 = 35_000;
 /// How often a login that went past a gap is checked for its compressed
-/// messages still decoding.
-const CHECK_EVERY_MS: u64 = 30_000;
+/// messages still decoding: well within the time a place walked waits to be
+/// told (`WAIT_MS` in explore.rs), or it would be told though things around
+/// it came in messages that did not decode.
+const CHECK_EVERY_MS: u64 = 5_000;
 
 /// The server's side of one connection.
 #[derive(Default)]

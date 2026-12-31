@@ -34,8 +34,9 @@ const CONTROLS =
 const STEPS: Record<string, number> = { ArrowUp: -1, ArrowLeft: -1, ArrowDown: 1, ArrowRight: 1 }
 
 /**
- * Reordering a list by dragging its items, or by the arrow keys on a handle.
- * A press becomes a drag once it moves a few pixels, so clicks keep working.
+ * Reordering a list by dragging its items, or by the arrow keys on a handle,
+ * which bring the place an item goes to into view. A press becomes a drag
+ * once it moves a few pixels, so clicks keep working.
  * The item held follows the pointer, lifted (data-dragging; the look is in
  * index.css), and the others slide to where they would go. On release the
  * order is saved with `onMove` at once and every item slides from where it is
@@ -117,6 +118,9 @@ function dragOrder(move: (from: number, to: number) => void) {
         const to = index + step
         if (press || to < 0 || to >= listed().length) return
         const target = e.currentTarget
+        // Where it goes may be out of sight in a list that scrolls: shown first, so the slide
+        // starts where the item is drawn.
+        listed()[to]?.scrollIntoView({ block: "nearest" })
         rearrange(() => move(index, to))
         // React moved it in the page, which took the focus away.
         if (document.activeElement !== target) target.focus()
@@ -238,7 +242,7 @@ function dragOrder(move: (from: number, to: number) => void) {
       }
     }
     if (!live.scroller || !scroll) return
-    const speed = edgeSpeed(at.y, live.edges.top, live.edges.bottom)
+    const speed = edgeSpeed(at.y, live.edges.top, live.edges.bottom, start.y)
     const next = Math.min(live.scrollMax, Math.max(0, scrolled + speed))
     // Its scroll event brings the next frame, till the pointer leaves the edge or the end comes.
     if (next !== scrolled) live.scroller.scrollTop = next
@@ -370,12 +374,17 @@ function dragOrder(move: (from: number, to: number) => void) {
   return { item, handle, below, rearrange, dispose }
 }
 
-/** The nearest ancestor that scrolls vertically, looked for once as a drag begins. */
+/**
+ * The nearest ancestor that scrolls vertically, looked for once as a drag
+ * begins. None past one that sticks or is fixed: what scrolls around it does
+ * not move it, or the items in it.
+ */
 export function scrollParent(el: HTMLElement): HTMLElement | null {
   for (let at = el.parentElement; at; at = at.parentElement) {
-    const { overflowY } = getComputedStyle(at)
+    const { overflowY, position } = getComputedStyle(at)
     const scrolls = overflowY === "auto" || overflowY === "scroll"
     if (scrolls && at.scrollHeight > at.clientHeight) return at
+    if (position === "sticky" || position === "fixed") return null
   }
   return null
 }

@@ -263,7 +263,8 @@ fn track_slot(fields: &[Field], data: &AnecdoteData) -> Option<(Vec<u8>, u64)> {
 pub(super) enum Value<'a> {
     Varint(u64),
     Bytes(&'a [u8]),
-    Fixed,
+    /// Four or eight bytes.
+    Fixed(&'a [u8]),
 }
 
 #[derive(Clone, Copy, Debug)]
@@ -282,8 +283,10 @@ pub(super) fn parse(bytes: &[u8]) -> Option<Vec<Field<'_>>> {
         let value = match key & 7 {
             0 => Value::Varint(read_varint(bytes, &mut at)?),
             1 | 5 => {
-                at = at.checked_add(if key & 7 == 1 { 8 } else { 4 })?;
-                Value::Fixed
+                let end = at.checked_add(if key & 7 == 1 { 8 } else { 4 })?;
+                let body = bytes.get(at..end)?;
+                at = end;
+                Value::Fixed(body)
             }
             2 => {
                 let len = usize::try_from(read_varint(bytes, &mut at)?).ok()?;
@@ -313,7 +316,7 @@ pub(super) fn encode<'a>(fields: impl Iterator<Item = &'a Field<'a>>) -> Option<
                 put_varint(value, &mut out);
             }
             Value::Bytes(body) => put_bytes(field.number, body, &mut out),
-            Value::Fixed => return None,
+            Value::Fixed(_) => return None,
         }
     }
     Some(out)
@@ -351,7 +354,7 @@ fn varints(bytes: &[u8]) -> Option<BTreeMap<u64, u64>> {
     Some(values)
 }
 
-fn read_varint(bytes: &[u8], at: &mut usize) -> Option<u64> {
+pub(super) fn read_varint(bytes: &[u8], at: &mut usize) -> Option<u64> {
     let mut value = 0u64;
     for shift in (0..64).step_by(7) {
         let byte = *bytes.get(*at)?;

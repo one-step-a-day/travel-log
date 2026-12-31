@@ -97,7 +97,7 @@ export function useBoardDrag(onDrop: (drop: BoardDrop) => void) {
       if (ghost.current) ghost.current.style.translate = `${p.at.x}px ${p.at.y}px`
       if (p.scroller) {
         const { top, bottom } = p.scroller.getBoundingClientRect()
-        const speed = edgeSpeed(p.at.y, top, bottom)
+        const speed = edgeSpeed(p.at.y, top, bottom, p.start.y)
         if (speed !== 0) p.scroller.scrollTop += speed
       }
       const under = document.elementFromPoint(p.at.x, p.at.y)

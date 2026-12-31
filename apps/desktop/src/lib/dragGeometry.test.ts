@@ -98,13 +98,43 @@ describe("previewShifts", () => {
 
 describe("edgeSpeed", () => {
   it("scrolls only near or past the top and bottom, faster closer in", () => {
-    expect(edgeSpeed(300, 0, 600)).toBe(0)
-    expect(edgeSpeed(56, 0, 600)).toBe(0)
-    expect(edgeSpeed(55, 0, 600)).toBe(-1)
-    expect(edgeSpeed(28, 0, 600)).toBe(-8)
-    expect(edgeSpeed(0, 0, 600)).toBe(-16)
-    expect(edgeSpeed(-50, 0, 600)).toBe(-16)
-    expect(edgeSpeed(572, 0, 600)).toBe(8)
-    expect(edgeSpeed(700, 0, 600)).toBe(16)
+    expect(edgeSpeed(300, 0, 600, 300)).toBe(0)
+    expect(edgeSpeed(56, 0, 600, 300)).toBe(0)
+    expect(edgeSpeed(55, 0, 600, 300)).toBe(-1)
+    expect(edgeSpeed(28, 0, 600, 300)).toBe(-8)
+    expect(edgeSpeed(0, 0, 600, 300)).toBe(-16)
+    expect(edgeSpeed(-50, 0, 600, 300)).toBe(-16)
+    expect(edgeSpeed(572, 0, 600, 300)).toBe(8)
+    expect(edgeSpeed(700, 0, 600, 300)).toBe(16)
+  })
+
+  it("keeps most of a short scroller free, and scrolls it slower", () => {
+    // One row of cards, 144 px: an eighth of it, 18 px, at each end.
+    expect(edgeSpeed(100, 0, 144, 72)).toBe(0)
+    expect(edgeSpeed(126, 0, 144, 72)).toBe(0)
+    expect(edgeSpeed(127, 0, 144, 72)).toBe(1)
+    expect(edgeSpeed(144, 0, 144, 72)).toBe(6)
+    expect(edgeSpeed(300, 0, 144, 72)).toBe(6)
+    expect(edgeSpeed(0, 0, 144, 72)).toBe(-6)
+  })
+
+  it("waits for a drag begun near an edge to go on toward it", () => {
+    expect(edgeSpeed(580, 0, 600, 580)).toBe(0)
+    // Along the edge or away from it.
+    expect(edgeSpeed(570, 0, 600, 580)).toBe(0)
+    expect(edgeSpeed(590, 0, 600, 580)).toBe(8)
+    expect(edgeSpeed(640, 0, 600, 580)).toBe(16)
+    expect(edgeSpeed(20, 0, 600, 20)).toBe(0)
+    expect(edgeSpeed(10, 0, 600, 20)).toBe(-8)
+    // The other end is as far as ever.
+    expect(edgeSpeed(572, 0, 600, 20)).toBe(8)
+  })
+
+  it("is as fast at the edge wherever the drag began", () => {
+    // The window's bottom may be the scroller's: the pointer goes no further.
+    expect(edgeSpeed(600, 0, 600, 595)).toBe(16)
+    expect(edgeSpeed(600, 0, 600, 580)).toBe(16)
+    expect(edgeSpeed(0, 0, 600, 5)).toBe(-16)
+    expect(edgeSpeed(144, 0, 144, 140)).toBe(6)
   })
 })

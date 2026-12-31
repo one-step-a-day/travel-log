@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Capybara_sea
 
-//! The overview's reminder settings: when each reminder comes, one JSON document
+//! The home page's reminder settings: when each reminder comes, one JSON document
 //! per account that the page writes and checks. Kept by UID, as the planner.
 
 use tauri::State;

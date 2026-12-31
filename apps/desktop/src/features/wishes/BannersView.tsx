@@ -216,7 +216,7 @@ function BannerRow({ pulls: b }: { pulls: BannerPulls }) {
     <article
       aria-label={b.banner.name}
       className={cn(
-        "glass col-span-full grid grid-cols-subgrid items-center gap-y-2 rounded-[12px] border border-border bg-surface px-3 py-2 transition-opacity motion-reduce:transition-none",
+        "glass col-span-full grid grid-cols-subgrid items-center gap-y-2 soft-12 border border-border bg-surface px-3 py-2 transition-opacity motion-reduce:transition-none",
         b.pulls === 0 && "opacity-55",
       )}
     >
@@ -271,7 +271,7 @@ function Got({ pulls: b }: { pulls: BannerPulls }) {
                 <span className="text-[12px] tabular">
                   {name} · {pull.pity}
                 </span>
-                <PullTag tag={pull.tag} small={false} />
+                <PullTag tag={pull.tag} open={pull.maybe !== undefined} small={false} />
               </span>
             </Tip>
           )

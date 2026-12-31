@@ -59,6 +59,16 @@ export function formatTime(ms: number) {
   return `${pad(d.getHours())}:${pad(d.getMinutes())}`
 }
 
+/** "Today 21:04", "Tomorrow 09:54", then "11-13 21:04": a moment soon to come, in local time. */
+export function formatDayTime(ms: number, now = Date.now()) {
+  // Rounded: a day with a daylight saving change is not 24 hours long.
+  const days = Math.round((startOfDay(ms) - startOfDay(now)) / DAY)
+  const time = formatTime(ms)
+  if (days === 0) return text.time.todayAt(time)
+  if (days === 1) return text.time.tomorrowAt(time)
+  return `${formatMonthDay(ms)} ${time}`
+}
+
 /** "21:04:05" in local time. */
 export function formatTimeWithSeconds(ms: number) {
   return `${formatTime(ms)}:${pad(new Date(ms).getSeconds())}`

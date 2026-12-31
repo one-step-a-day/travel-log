@@ -10,14 +10,17 @@
 
 use std::collections::{BTreeMap, HashMap};
 
+use account::abyss::Chambers;
 use anyhow::Result;
 use serde::Deserialize;
-use storage::LiveWish;
+use storage::{LiveWish, WorldNews};
 use teyvatme_core::decode::{
     self, DataReplacement, DataVerdict, KeyReport, SnifferEvent, SnifferStats,
 };
 use teyvatme_core::delta::Keyed;
 use teyvatme_core::good::Good;
+#[cfg(any(windows, test))]
+use teyvatme_core::player_data::ExportReport;
 use teyvatme_core::player_data::{ExportSettings, LoginParts, LoneList, PlayerData};
 use teyvatme_core::wish::hub::{WishEvent, take_wish_events};
 use teyvatme_protocol::r#gen::protos::{AvatarInfo, Item};
@@ -30,12 +33,15 @@ use super::anecdotes::Book;
 use super::battle_pass;
 use super::causes::{self, Cause, Causes};
 use super::collections::Collections;
+use super::explore::{Explorer, Ids};
 use super::formulas::Formulas;
 use super::furnishings::Furnishings;
 use super::pack::Pack;
+use super::place::{self, InScene, Place};
+use super::reputation::Reputation;
 use super::stall::{self, Held, Stall};
 use super::takeoff::{self, TakeOffs};
-use super::{commissions, events, expeditions};
+use super::{abyss, commissions, events, expeditions, theater};
 
 /// What the export names as its source, in place of upstream's own name.
 const SOURCE: &str = "Moongazer";
@@ -61,6 +67,12 @@ pub(super) const TRAVELER_KEY: &str = "mg_traveler";
 /// Where the export carries the bag's furnishings: `Export`'s name for them.
 #[cfg(test)]
 pub(super) const FURNISHINGS_KEY: &str = "mg_furnishings";
+/// Where the export carries the Abyss period's stars by chamber: `Export`'s name for them.
+#[cfg(test)]
+pub(super) const ABYSS_KEY: &str = "mg_abyss";
+/// Where the export carries the Imaginarium Theater's past seasons: `Export`'s name for them.
+#[cfg(test)]
+pub(super) const THEATER_KEY: &str = "mg_theater";
 
 /// Upstream's export with Moongazer's own fields beside its own. Serialized as it is, so
 /// upstream's numbers keep their form (a round trip through a JSON value would widen its f32s).
@@ -80,6 +92,13 @@ struct Export<'a> {
     /// was captured this login.
     #[serde(rename = "mg_battle_pass", skip_serializing_if = "Option::is_none")]
     battle_pass: Option<&'a battle_pass::BattlePass>,
+    /// The running Spiral Abyss period's stars by chamber, where upstream has their sum.
+    #[serde(rename = "mg_abyss", skip_serializing_if = "Option::is_none")]
+    abyss: Option<&'a Chambers>,
+    /// The Imaginarium Theater's past seasons with their casts, where upstream has the running
+    /// season's result.
+    #[serde(rename = "mg_theater", skip_serializing_if = "Option::is_none")]
+    theater: Option<&'a theater::Past>,
 }
 
 pub struct Decoder {
@@ -104,12 +123,20 @@ pub struct Decoder {
     traveler: Option<u32>,
     /// The login's events, which a one-event update is merged into.
     events: events::Events,
+    /// The stars of the Abyss period the login is in, by chamber.
+    abyss: Option<Chambers>,
+    /// What the Imaginarium Theater's past seasons are read against.
+    theater: theater::Tables,
+    /// The past seasons, once the game sent them to this login.
+    performances: Option<theater::Past>,
     /// The login's recipes and Pot music, kept up to date while playing.
     collections: Collections,
     /// The login's crafting formulas, likewise.
     formulas: Formulas,
     furnishings: Furnishings,
     battle_pass: battle_pass::BattlePassWatch,
+    /// Tells the cities' reputation from what upstream mistakes for it.
+    reputation: Reputation,
     /// How the game says a slot was left empty.
     takeoffs: TakeOffs,
     locks: Locks,
@@ -117,6 +144,10 @@ pub struct Decoder {
     #[cfg(test)]
     pub taken_off: usize,
     causes: Causes,
+    scene: InScene,
+    explorer: Explorer,
+    /// What the explorer tells chests, oculi and regional collectibles by.
+    ids: Ids,
     /// When a client's handshake last went by (unix milliseconds).
     handshake_ms: Option<u64>,
 }
@@ -137,6 +168,8 @@ pub struct Fed {
     /// The sniffer started over: the connection the account was read from
     /// ended. Its data stays held until a new login's replaces it.
     pub reset: bool,
+    /// What the login whose connection ended still had to tell of the world, with its UID.
+    pub world: Option<(WorldNews, u32)>,
     /// The client said its version, which names the server: `CNREL…` is the
     /// Chinese client.
     pub chinese_client: Option<bool>,
@@ -153,8 +186,8 @@ pub struct Fed {
     pub wish: Vec<WishEvent>,
     /// Wishes made, as the game's replies to them told.
     pub live: Vec<LiveWish>,
-    /// Locks and gear moves of the account's items, as the game just said:
-    /// what the in-game actions check their clicks by.
+    /// Locks, gear moves, levels and removals of the account's items, as the
+    /// game just said: what the in-game actions check their clicks by.
     pub game: Vec<GameEvent>,
 }
 
@@ -176,25 +209,80 @@ pub enum GameEvent {
     /// Gear moved onto a character: the guids in the game's notify, the
     /// item's and the character's among them.
     Equipped { guids: Vec<u64> },
+    /// An artifact's level or its EXP into that level changed. `level` counts
+    /// from 0 as the export does.
+    Levelled { guid: u64, level: u32 },
+    /// Weapons and artifacts left the bag: what levelling used up, for one.
+    Removed { guids: Vec<u64> },
+}
+
+/// What the in-game actions ask about the account as it is read now, each
+/// with where the answer goes.
+#[cfg(windows)]
+pub enum Ask {
+    /// How many of these weapons and artifacts are not known to be locked:
+    /// none while no gear has been read.
+    Unlocked(Vec<u64>, std::sync::mpsc::Sender<Option<usize>>),
+    /// How many of these were not read, or left the bag since: none while no
+    /// gear has been read.
+    Unread(Vec<u64>, std::sync::mpsc::Sender<Option<usize>>),
+    /// An artifact as the export has it, as JSON: empty where the account or
+    /// the game data does not know it.
+    Artifact(u64, std::sync::mpsc::Sender<String>),
 }
 
 /// Guids are minted as `(uid << 32) + counter`.
 const MIN_GUID: u64 = 1 << 32;
 
-/// Each weapon's and artifact's lock and star as last read, by guid.
+/// A weapon or an artifact as last read.
+#[derive(Clone, Copy)]
+struct Seen {
+    locked: bool,
+    starred: bool,
+    /// An artifact's level, counted from 1 as the game does, and its EXP into it.
+    level: Option<(u32, u32)>,
+}
+
+/// Each weapon and artifact as last read, by guid.
 #[derive(Default)]
-struct Locks(HashMap<u64, (bool, bool)>);
+struct Locks(HashMap<u64, Seen>);
 
 impl Locks {
+    /// How many of `guids` are not known to be locked: those read as not
+    /// locked, and those not read, which the game may hold all the same. None
+    /// while no gear has been read, which says nothing of them.
+    #[cfg(any(windows, test))]
+    fn unlocked(&self, guids: &[u64]) -> Option<usize> {
+        if self.0.is_empty() {
+            return None;
+        }
+        let unlocked = |guid: &&u64| self.0.get(guid).is_none_or(|seen| !seen.locked);
+        Some(guids.iter().filter(unlocked).count())
+    }
+
+    /// How many of `guids` are not held as read. None while no gear has been
+    /// read.
+    #[cfg(any(windows, test))]
+    fn unread(&self, guids: &[u64]) -> Option<usize> {
+        let unread = |guid: &&u64| !self.0.contains_key(guid);
+        (!self.0.is_empty()).then(|| guids.iter().filter(unread).count())
+    }
+
     /// What `found` says about the gear of the account `uid` names.
     fn read(&mut self, found: &CommandMatch, uid: impl FnOnce() -> Option<u32>) -> Vec<GameEvent> {
-        let gear = |items: &[Item]| -> Vec<(u64, (bool, bool))> {
+        let gear = |items: &[Item]| -> Vec<(u64, Seen)> {
             items
                 .iter()
                 .filter(|item| item.has_equip())
                 .map(|item| {
                     let equip = item.equip();
-                    (item.guid, (equip.is_locked, equip.reliquary().starred))
+                    let piece = equip.reliquary();
+                    let seen = Seen {
+                        locked: equip.is_locked,
+                        starred: piece.starred,
+                        level: equip.has_reliquary().then_some((piece.level, piece.exp)),
+                    };
+                    (item.guid, seen)
                 })
                 .collect()
         };
@@ -208,17 +296,44 @@ impl Locks {
                 gear(items)
                     .into_iter()
                     .filter(|(guid, _)| uid == Some(guid >> 32))
-                    .map(|(guid, (locked, starred))| {
-                        let last = self.0.insert(guid, (locked, starred));
-                        GameEvent::Locked {
+                    .flat_map(|(guid, seen)| {
+                        let Seen {
+                            locked, starred, ..
+                        } = seen;
+                        let last = self.0.insert(guid, seen);
+                        let lock = GameEvent::Locked {
                             guid,
                             locked,
-                            repeat: last.is_some_and(|(last, _)| last == locked),
+                            repeat: last.is_some_and(|last| last.locked == locked),
                             starred,
-                            star_lost: !starred && last.is_some_and(|(_, last)| last),
-                        }
+                            star_lost: !starred && last.is_some_and(|last| last.starred),
+                        };
+                        // A piece not read before has no level to compare with.
+                        let levelled = match (last.and_then(|last| last.level), seen.level) {
+                            (Some(before), Some(now)) if before != now => {
+                                Some(GameEvent::Levelled {
+                                    guid,
+                                    level: now.0.saturating_sub(1),
+                                })
+                            }
+                            _ => None,
+                        };
+                        [Some(lock), levelled].into_iter().flatten()
                     })
                     .collect()
+            }
+            // Other messages have this one's shape: only guids held as gear count.
+            CommandMatch::DeletedItems(guids) => {
+                let guids: Vec<u64> = guids
+                    .iter()
+                    .copied()
+                    .filter(|guid| self.0.remove(guid).is_some())
+                    .collect();
+                if guids.is_empty() {
+                    Vec::new()
+                } else {
+                    vec![GameEvent::Removed { guids }]
+                }
             }
             CommandMatch::Flat(flat) => vec![GameEvent::Equipped {
                 guids: flat
@@ -263,6 +378,22 @@ impl Decoder {
             pack.game_data.recipes().cloned().unwrap_or_default(),
             pack.game_data.spincrystals().cloned().unwrap_or_default(),
         );
+        let reputation = Reputation::new(
+            pack.game_data
+                .exploration()
+                .map(|known| known.reputation_cities.clone())
+                .unwrap_or_default(),
+        );
+        let theater = theater::Tables::new(&pack.game_data);
+        let chests = pack.game_data.chests();
+        let ids = Ids {
+            chests: chests
+                .into_iter()
+                .flat_map(|chests| chests.keys().copied())
+                .chain(pack.collectibles.chests)
+                .collect(),
+            items: pack.collectibles.items,
+        };
         let (events_tx, events_rx) = mpsc::unbounded_channel();
         Self {
             generation: sniffer.session_generation(),
@@ -280,15 +411,22 @@ impl Decoder {
             progress: commissions::Progress::new(pack.commission_rewards),
             traveler: None,
             events: events::Events::default(),
+            abyss: None,
+            theater,
+            performances: None,
             collections,
             formulas: Formulas::new(pack.formula_items),
             furnishings: Furnishings::default(),
             battle_pass: battle_pass::BattlePassWatch::default(),
+            reputation,
             takeoffs: TakeOffs::default(),
             locks: Locks::default(),
             #[cfg(test)]
             taken_off: 0,
             causes: Causes::default(),
+            scene: InScene::default(),
+            explorer: Explorer::default(),
+            ids,
             handshake_ms: None,
         }
     }
@@ -373,6 +511,8 @@ impl Decoder {
             );
             self.generation = next.session_generation();
             self.sniffer = next;
+            // Another scene may have been entered with what was missed.
+            self.explorer.entered(None);
         }
         self.stall.skipped(at_ms);
     }
@@ -426,6 +566,12 @@ impl Decoder {
     fn handle(&mut self, event: SnifferEvent, at_ms: u64, fed: &mut Fed) {
         let (commands, report) = match event {
             SnifferEvent::SessionReset => {
+                // What the login still had to tell is taken, and the explorer starts over: the
+                // next connection's messages are not the word of this one's server, which what is
+                // not told yet still waited for. The time is the next connection's: what waits
+                // for time to pass goes by when this one's server last spoke.
+                fed.world = self.take_world_of_login(at_ms);
+                self.explorer.new_login(at_ms);
                 self.replacement.connection_reset();
                 self.stall = Stall::default();
                 fed.connection = true;
@@ -448,6 +594,16 @@ impl Decoder {
             fed.session_traffic = true;
         }
         fed.received |= commands.iter().any(|command| !command.sent);
+        // A new connection's server is not the one the login held waits to hear from, until its
+        // data replaces that login.
+        if fed.received && !self.replacement.is_pending() {
+            self.explorer.received(at_ms);
+        }
+        if let Some(scene) = self.scene.of_move(at_ms)
+            && let Some(position) = place::moved(&commands)
+        {
+            self.explorer.moved(Place { scene, position }, at_ms);
+        }
         let mut classified = expeditions::classify(&commands);
         commissions::fill_in(&mut classified, &commands, &self.commission_cities);
         // Wish history messages are not account data. The client's version
@@ -485,11 +641,16 @@ impl Decoder {
                     self.progress.new_login();
                     self.traveler = None;
                     self.events.new_login();
+                    self.abyss = None;
+                    self.performances = None;
                     self.collections.new_login();
                     self.formulas.new_login();
                     self.furnishings.new_login();
                     self.battle_pass.new_login();
+                    self.reputation.new_login();
                     self.causes.keep(false);
+                    self.scene = InScene::default();
+                    self.explorer.new_login(at_ms);
                     fed.new_login = true;
                 }
                 DataVerdict::Hold => return,
@@ -498,6 +659,16 @@ impl Decoder {
             decode::adopt_login_uid(&mut self.player_data, &verdict, report);
             expeditions_by_character(&mut classified);
             for (id, found) in &classified {
+                if let CommandMatch::SceneEntered(scene) = found {
+                    self.scene.entered(*scene, at_ms);
+                    let owner = commands
+                        .iter()
+                        .filter(|command| !command.sent)
+                        .find_map(|command| place::world_owner(&command.proto_data, *scene));
+                    let own = owner.is_some() && owner == self.uid();
+                    self.explorer.entered(own.then_some(*scene));
+                }
+                self.explorer.note(found, at_ms, &self.ids);
                 if let CommandMatch::Anecdotes(data) = found
                     && let Some(command) = commands.iter().find(|c| !c.sent && c.command_id == *id)
                 {
@@ -507,6 +678,11 @@ impl Decoder {
                     && let Some(twin) = twin_of(avatars)
                 {
                     self.traveler = Some(twin);
+                }
+                if let CommandMatch::Abyss(period) = found
+                    && let Some(command) = commands.iter().find(|c| !c.sent && c.command_id == *id)
+                {
+                    self.abyss = abyss::read(&command.proto_data, period);
                 }
             }
             self.furnishings.note(&classified);
@@ -523,6 +699,9 @@ impl Decoder {
             let withheld = causes::withheld(&classified);
             let mut applied = Vec::new();
             for (id, found) in classified {
+                if self.reputation.is_mistaken(id, &found) {
+                    continue;
+                }
                 let kind = found.kind();
                 if let CommandMatch::Flat(flat) = &found {
                     self.takeoffs.learn(id, flat);
@@ -603,6 +782,22 @@ impl Decoder {
                 fed.data = true;
             }
         }
+        // The Theater's past seasons, which upstream takes for lists of numbers (see theater.rs).
+        if key == KeyState::Session {
+            for command in commands.iter().filter(|c| !c.sent) {
+                let Some(past) = theater::read(&command.proto_data, &self.theater) else {
+                    continue;
+                };
+                tracing::info!(seasons = past.len(), "read the theater's past seasons");
+                // The game sends them again each time their screen is opened.
+                if self.performances.as_ref() != Some(&past) {
+                    self.performances = Some(past);
+                    self.causes.note_own(at_ms, command, causes::THEATER);
+                    fed.applied = true;
+                    fed.data = true;
+                }
+            }
+        }
         // Nothing upstream reads either (see collections.rs).
         if key == KeyState::Session {
             for (command, list) in self.collections.update(&commands) {
@@ -623,6 +818,39 @@ impl Decoder {
         }
     }
 
+    /// An artifact as the export has it now, as JSON: empty where the account
+    /// or the game data does not know it. Every artifact is exported for the
+    /// one, so this is for a piece being levelled, not for every change.
+    #[cfg(any(windows, test))]
+    pub fn artifact(&self, guid: u64) -> String {
+        let id = guid.to_string();
+        self.player_data
+            .export_genshin_optimizer_artifacts(
+                &ExportSettings::for_tracker(),
+                &mut ExportReport::default(),
+            )
+            .iter()
+            .find(|artifact| artifact.gi_guid.as_deref() == Some(id.as_str()))
+            .and_then(|artifact| serde_json::to_string(artifact).ok())
+            .unwrap_or_default()
+    }
+
+    #[cfg(windows)]
+    pub fn answer(&self, ask: Ask) {
+        // An answer no one waits for any more is dropped.
+        match ask {
+            Ask::Unlocked(guids, reply) => {
+                let _ = reply.send(self.locks.unlocked(&guids));
+            }
+            Ask::Unread(guids, reply) => {
+                let _ = reply.send(self.locks.unread(&guids));
+            }
+            Ask::Artifact(guid, reply) => {
+                let _ = reply.send(self.artifact(guid));
+            }
+        }
+    }
+
     /// The login's UID, once its player data is in.
     pub fn uid(&self) -> Option<u32> {
         self.player_data.gi_player().and_then(|player| player.uid)
@@ -635,6 +863,17 @@ impl Decoder {
     /// Frames from the server since the sniffer last started over.
     pub fn received_since_reset(&self) -> u64 {
         self.stats.frames_since_reset().1
+    }
+
+    /// What was learned of the player's own world since it was last taken, with the UID of the login
+    /// it is of, once that is known.
+    pub fn take_world_of_login(&mut self, now_ms: u64) -> Option<(WorldNews, u32)> {
+        let uid = self.uid()?;
+        if self.stall.unreadable() {
+            self.explorer.unreadable();
+        }
+        let world = self.explorer.take(now_ms);
+        (!world.is_empty()).then_some((world, uid))
     }
 
     /// Which parts of a login's data are held.
@@ -698,6 +937,8 @@ impl Decoder {
             traveler: self.traveler,
             furnishings: uid.and_then(|uid| self.furnishings.counts(uid)),
             battle_pass: self.battle_pass.current(),
+            abyss: self.abyss.as_ref(),
+            theater: self.performances.as_ref(),
         };
         Ok(Some(Exported {
             json: serde_json::to_string(&export)?,
@@ -793,7 +1034,7 @@ fn live_wish(player_data: &PlayerData, wish: &GachaWish) -> Option<LiveWish> {
         time: read.time * 1000,
         gacha_type: read.gacha_type,
         items: read.items,
-        radiance: read.radiance == Some(true),
+        radiance: read.radiance,
     })
 }
 
@@ -806,17 +1047,44 @@ fn twin_of(avatars: &[AvatarInfo]) -> Option<u32> {
 }
 
 #[cfg(test)]
-mod tests {
+pub(super) mod tests {
     use teyvatme_game_data::AnimeGameData;
     use teyvatme_protocol::Expedition;
     use teyvatme_protocol::r#gen::protos::{Equip, Reliquary};
     use teyvatme_protocol::test_login::{LOGIN_MS, TestLogin, client_draw, initial_keys};
 
     use super::*;
+    use crate::capture::explore::tests::{ME, T, opens, opens_a_chest, underway};
+    use crate::capture::pack::Collectibles;
 
     fn decoder() -> Decoder {
         decoder_with(HashMap::new())
     }
+
+    /// A decoder whose login has a cube walked to tell, all around which had the time to come, and
+    /// another it had not.
+    pub fn with_world_news() -> Decoder {
+        let mut decoder = decoder();
+        let mut sword = Item::new();
+        sword.item_id = 11101;
+        sword.guid = (u64::from(ME.unwrap()) << 32) + 1;
+        sword.mut_equip().mut_weapon().level = 1;
+        decoder.player_data.process_items(&[sword]);
+        decoder.explorer = underway();
+        decoder.explorer.received(T + 10_000);
+        let further = Place {
+            scene: 3,
+            position: [0.0; 3],
+        };
+        decoder.explorer.moved(further, T + 9_000);
+        decoder
+    }
+
+    /// The crude chests, and those of Snezhnaya upstream's table lacks, one of them without a name.
+    const PACK_CHESTS: [u32; 11] = [
+        70_217_020, 70_217_026, 70_217_027, 73_003_003, 70_217_046, 73_138_056, 73_176_013,
+        73_154_020, 73_154_034, 73_154_069, 73_154_153,
+    ];
 
     fn decoder_with(keys: HashMap<u16, Vec<u8>>) -> Decoder {
         Decoder::new(Pack {
@@ -826,8 +1094,22 @@ mod tests {
             commission_cities: HashMap::new(),
             commission_rewards: Vec::new(),
             formula_items: HashMap::new(),
+            collectibles: Collectibles {
+                chests: PACK_CHESTS.into(),
+                ..Collectibles::default()
+            },
             item_names: Vec::new(),
         })
+    }
+
+    #[test]
+    fn a_chest_of_the_pack_is_seen_and_opened_as_any_chest() {
+        let Decoder { explorer, ids, .. } = &mut decoder();
+        for chest in PACK_CHESTS {
+            *explorer = underway();
+            assert!(opens(explorer, ids, chest, T + 1_000), "{chest}");
+        }
+        assert!(!opens(explorer, ids, 70_210_101, T + 2_000));
     }
 
     #[test]
@@ -897,6 +1179,57 @@ mod tests {
     }
 
     #[test]
+    fn a_level_gained_and_pieces_used_up_are_told() {
+        const UID: u32 = 7;
+        let guid = |counter: u64| (u64::from(UID) << 32) + counter;
+        let artifact = |counter: u64, level: u32, exp: u32| {
+            let mut reliquary = Reliquary::new();
+            reliquary.level = level;
+            reliquary.exp = exp;
+            let mut equip = Equip::new();
+            equip.set_reliquary(reliquary);
+            let mut item = Item::new();
+            item.guid = guid(counter);
+            item.set_equip(equip);
+            item
+        };
+        let mut locks = Locks::default();
+        let login = CommandMatch::Items(vec![artifact(1, 1, 0), artifact(2, 1, 0)]);
+        locks.read(&login, || Some(UID));
+        let mut levels = |counter, level, exp| {
+            let found = CommandMatch::ChangedItems(vec![artifact(counter, level, exp)]);
+            let events = locks.read(&found, || Some(UID));
+            events.iter().find_map(|event| match event {
+                GameEvent::Levelled { guid, level } => Some((*guid, *level)),
+                _ => None,
+            })
+        };
+        // As the login had it: a lock or a star changed, not the level.
+        assert_eq!(levels(1, 1, 0), None);
+        // The game counts levels from 1.
+        assert_eq!(levels(1, 5, 80), Some((guid(1), 4)));
+        // More EXP into the same level is told too.
+        assert_eq!(levels(1, 5, 2600), Some((guid(1), 4)));
+        // Not read before: nothing to compare with.
+        assert_eq!(levels(3, 5, 0), None);
+        // Neither is locked, and the third was never read.
+        assert_eq!(locks.unlocked(&[guid(1), guid(2), guid(9)]), Some(3));
+        assert_eq!(locks.unread(&[guid(1), guid(2), guid(9)]), Some(1));
+        // Only what was held is gone, and only once.
+        let gone = CommandMatch::DeletedItems(vec![guid(2), guid(9), 12]);
+        match locks.read(&gone, || Some(UID)).as_slice() {
+            [GameEvent::Removed { guids }] => assert_eq!(guids, &[guid(2)]),
+            _ => panic!("no removal told"),
+        }
+        assert!(locks.read(&gone, || Some(UID)).is_empty());
+        // One gone is not known to be locked either.
+        assert_eq!(locks.unlocked(&[guid(1), guid(2)]), Some(2));
+        assert_eq!(locks.unread(&[guid(1), guid(2)]), Some(1));
+        assert_eq!(Locks::default().unlocked(&[guid(1)]), None);
+        assert_eq!(Locks::default().unread(&[guid(1)]), None);
+    }
+
+    #[test]
     fn a_wish_is_read_with_the_wish_historys_item_ids() {
         let database = serde_json::json!({
             "version": 0, "git_hash": "", "affix_map": {}, "artifact_map": {},
@@ -919,13 +1252,19 @@ mod tests {
             time: 1_797_392_365_000,
             gacha_type: 301,
             items: vec![11_301, 10_000_089],
-            radiance: false,
+            radiance: None,
         };
         // Which field is Capturing Radiance depends on the client's version.
         assert_eq!(live_wish(&player_data, &wish), Some(expected.clone()));
         player_data.note_client_version("CNRELWin7.3.0_R1_S2_D3");
-        expected.radiance = true;
-        assert_eq!(live_wish(&player_data, &wish), Some(expected));
+        expected.radiance = Some(true);
+        assert_eq!(live_wish(&player_data, &wish), Some(expected.clone()));
+        let without_the_flag = GachaWish {
+            flags: Vec::new(),
+            ..wish.clone()
+        };
+        expected.radiance = Some(false);
+        assert_eq!(live_wish(&player_data, &without_the_flag), Some(expected));
         let unknown_banner = GachaWish {
             gacha_type: None,
             ..wish
@@ -959,6 +1298,79 @@ mod tests {
         // Off and on again in one packet.
         assert_eq!(feed(std::slice::from_ref(&flower)), (true, "Lumine".into()));
         assert_eq!(feed(&[emptied(LUMINE, 1), flower]), (true, "Lumine".into()));
+    }
+
+    #[test]
+    fn a_connections_end_tells_what_its_login_still_had_and_lets_go_of_what_waits() {
+        let mut decoder = with_world_news();
+        let mut fed = Fed::default();
+        decoder.handle(SnifferEvent::SessionReset, T + 30_000, &mut fed);
+        let (news, uid) = fed.world.expect("the cube walked is told");
+        assert_eq!((Some(uid), news.walked.len()), (ME, 1));
+        // The next connection's server is heard: nothing of the cube that waited.
+        decoder.explorer.received(T + 60_000);
+        assert_eq!(decoder.take_world_of_login(T + 60_000), None);
+    }
+
+    #[test]
+    fn of_another_players_world_nothing_is_told() {
+        let mut decoder = with_world_news();
+        let mut enter = |owner: u32, at_ms: u64| {
+            let text = format!("3-{owner}-1790000000-12");
+            let proto_data = [&[0x2a, text.len() as u8], text.as_bytes()].concat();
+            let command = teyvatme_protocol::GameCommand {
+                command_id: 1,
+                header_len: 0,
+                data_len: proto_data.len() as u32,
+                proto_header: Vec::new(),
+                proto_data,
+                sent: false,
+            };
+            let report = KeyReport {
+                state: KeyState::Session,
+                recovery_failed: false,
+                login_uid: None,
+            };
+            let packet = SnifferEvent::Packet(GamePacket::Commands(vec![command]), report);
+            decoder.handle(packet, at_ms, &mut Fed::default());
+            let there = Place {
+                scene: 3,
+                position: [500.0; 3],
+            };
+            decoder.explorer.moved(there, at_ms + 5_000);
+            decoder.explorer.received(at_ms + 20_000);
+            decoder.take_world_of_login(at_ms + 20_000).is_some()
+        };
+        // On the way there the cube walked before is told.
+        assert!(enter(ME.unwrap() + 1, T + 30_000));
+        assert!(!enter(ME.unwrap() + 1, T + 60_000));
+        assert!(enter(ME.unwrap(), T + 90_000));
+    }
+
+    #[test]
+    fn a_login_that_cannot_be_read_tells_of_no_cubes() {
+        let mut decoder = with_world_news();
+        decoder.stall.set_broken();
+        assert_eq!(decoder.take_world_of_login(T + 30_000), None);
+    }
+
+    #[test]
+    fn a_new_connections_server_is_not_heard_before_its_data_replaces_the_login() {
+        use takeoff::tests::{LUMINE, emptied, message};
+        let mut decoder = with_world_news();
+        decoder.handle(SnifferEvent::SessionReset, T + 30_000, &mut Fed::default());
+        let report = KeyReport {
+            state: KeyState::Session,
+            recovery_failed: false,
+            login_uid: None,
+        };
+        // No account data: the login held stays.
+        let commands = vec![message(&emptied(LUMINE, 1))];
+        let packet = SnifferEvent::Packet(GamePacket::Commands(commands), report);
+        let mut fed = Fed::default();
+        decoder.handle(packet, T + 60_000, &mut fed);
+        assert!(fed.received && !fed.new_login);
+        assert_eq!(decoder.explorer.heard_by(u64::MAX), 0);
     }
 
     #[test]
@@ -1240,6 +1652,18 @@ mod tests {
         play.login = TestLogin::new(2_000);
         assert_eq!(play.log_in(1, false), 1);
         assert!(!play.decoder.unreadable());
+    }
+
+    #[test]
+    fn past_a_gap_a_chest_opened_is_not_taken_for_the_players() {
+        let mut play = Play::logged_in(true);
+        play.decoder.explorer = underway();
+        assert!(opens_a_chest(&mut play.decoder.explorer, T + 1_000));
+        // Another player's world may have been entered in what was missed, a scene of the same
+        // number.
+        play.miss();
+        assert!(play.receive(STALL_MESSAGES + 20) > 0);
+        assert!(!opens_a_chest(&mut play.decoder.explorer, T + 2_000));
     }
 
     #[test]

@@ -30,7 +30,7 @@ fn index(raw: &str) -> Index {
     serde_json::from_str::<Envelope>(raw).unwrap().data
 }
 
-fn service(root: &Url, dir: &Path, listed: &serde_json::Value) -> manifest::Service {
+pub(super) fn service(root: &Url, dir: &Path, listed: &serde_json::Value) -> manifest::Service {
     store(
         &dir.join("manifest.json"),
         &serde_json::json!({

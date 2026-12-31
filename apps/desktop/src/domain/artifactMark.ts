@@ -91,6 +91,9 @@ const DEFAULT_BASE = { hp: 14000, atk: 230, def: 700 }
 /** The piece score of the best piece a slot can roll, and the cap. */
 const PIECE_BEST = 66
 export const PIECE_CAP = 70
+/** The score a piece has the highest grade, MAX, from. */
+export const TOP_SCORE = 56
+
 const GRADES: readonly [string, number][] = [
   ["D", 7],
   ["C", 14],
@@ -99,7 +102,7 @@ const GRADES: readonly [string, number][] = [
   ["S", 35],
   ["SS", 42],
   ["SSS", 49],
-  ["ACE", 56],
+  ["ACE", TOP_SCORE],
 ]
 
 /** Weapons that make their stat count for characters that value ATK: R1 and R5 additions. */

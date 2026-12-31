@@ -2,7 +2,7 @@
 // Copyright (c) 2026 Capybara_sea
 
 /**
- * When the overview's reminders come, one set per account: each is on or
+ * When the home page's reminders come, one set per account: each is on or
  * off, with the amount that brings it or how long before its period ends.
  */
 
@@ -35,13 +35,40 @@ type LeadReminder = (typeof LEAD_REMINDERS)[number]
 type PlainReminder = (typeof PLAIN_REMINDERS)[number]
 export type ReminderKey = AmountReminder | LeadReminder | PlainReminder | "expeditions"
 
-/** Each overview card's reminders, in the card's order; Adventure Rank Rewards never end. */
+export type ReminderGroup = {
+  /** What its reminders have in common: ready by then, or about to end without being done. */
+  when?: "ready" | "deadline"
+  keys: readonly ReminderKey[]
+}
+
+/** Each card's reminders, in the card's order; Adventure Rank Rewards never end. */
 export const CARD_REMINDERS = {
-  daily: ["resin", "commissions", "realm", "bosses", "expeditions", "transformer", "welkin"],
-  challenges: ["abyss", "theater", "stygian"],
-  todo: ["battlePass", "reputation", "shop", "events", "custom"],
-} as const satisfies Record<string, readonly ReminderKey[]>
+  resin: [{ keys: ["resin", "bosses"] }],
+  todo: [
+    { when: "ready", keys: ["expeditions", "transformer", "realm"] },
+    {
+      when: "deadline",
+      keys: [
+        "commissions",
+        "welkin",
+        "abyss",
+        "theater",
+        "stygian",
+        "battlePass",
+        "reputation",
+        "shop",
+        "events",
+        "custom",
+      ],
+    },
+  ],
+} as const satisfies Record<string, readonly ReminderGroup[]>
 export type ReminderCard = keyof typeof CARD_REMINDERS
+
+/** All of a card's reminders. */
+export function cardReminders(card: ReminderCard): ReminderKey[] {
+  return CARD_REMINDERS[card].flatMap((group: ReminderGroup) => group.keys)
+}
 
 export const LEAD_UNITS = ["hours", "days"] as const
 type LeadUnit = (typeof LEAD_UNITS)[number]

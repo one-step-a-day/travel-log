@@ -42,32 +42,34 @@ export async function downloadIfPresent(
   return text
 }
 
+/** The branch's latest commit and its time, ISO 8601 in UTC. */
 export async function latestCommit(
   repo: string,
   branch: string,
-): Promise<{ sha: string; message: string }> {
+): Promise<{ commit: string; committedAt: string }> {
   const url = `https://api.github.com/repos/${repo}/commits/${branch}`
   const latest = JSON.parse((await fetchText(url)) ?? "{}")
-  const sha = String(latest.sha)
-  if (!/^[0-9a-f]{40}$/.test(sha)) throw new Error(`unexpected commit id from ${url}`)
-  return { sha, message: String(latest.commit?.message) }
+  const commit = String(latest.sha)
+  const committedAt = String(latest.commit?.committer?.date)
+  if (!/^[0-9a-f]{40}$/.test(commit)) throw new Error(`unexpected commit id from ${url}`)
+  if (!/^[-\d]{10}T[:\d]{8}Z$/.test(committedAt)) throw new Error(`unexpected time from ${url}`)
+  return { commit, committedAt }
 }
 
 /** A large file's bytes, or `undefined` for a 404. */
 export function fetchBytes(url: string): Promise<Buffer | undefined> {
-  return fetchBody(url, undefined, LARGE_TIMEOUT_MS, async response =>
+  return fetchBody(url, LARGE_TIMEOUT_MS, async response =>
     Buffer.from(await response.arrayBuffer()),
   )
 }
 
-function fetchText(url: string, headers?: Record<string, string>): Promise<string | undefined> {
-  return fetchBody(url, headers, TIMEOUT_MS, response => response.text())
+function fetchText(url: string): Promise<string | undefined> {
+  return fetchBody(url, TIMEOUT_MS, response => response.text())
 }
 
 /** The body, or `undefined` for a 404: that is an answer, not an outage, so it is not retried. */
 async function fetchBody<T>(
   url: string,
-  headers: Record<string, string> | undefined,
   timeout: number,
   read: (response: Response) => Promise<T>,
 ): Promise<T | undefined> {
@@ -78,7 +80,7 @@ async function fetchBody<T>(
       // 2, 4, 8, 16, 32 s: about a minute in all, enough for a brief outage.
       let delay = 2000 * 2 ** attempt
       try {
-        const response = await fetch(url, { headers, signal: AbortSignal.timeout(timeout) })
+        const response = await fetch(url, { signal: AbortSignal.timeout(timeout) })
         if (response.ok) return await read(response)
         if (response.status === 404) return undefined
         // A rate limit or an outage may say when to come back.

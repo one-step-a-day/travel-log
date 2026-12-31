@@ -42,10 +42,12 @@ type Props = {
   faces: readonly Face[]
   /** How many icons show before the rest are only counted. */
   max: number
+  /** Written after the icons. */
+  note?: string
 }
 
 /** `label` then the faces' icons overlapping in a row, as an avatar group, and "+N" for the rest. */
-export function FaceGroup({ label, faces, max }: Props) {
+export function FaceGroup({ label, faces, max, note }: Props) {
   const shown = faces.slice(0, max)
   const rest = faces.length - shown.length
   return (
@@ -70,6 +72,7 @@ export function FaceGroup({ label, faces, max }: Props) {
           </span>
         )}
       </span>
+      {note && <span className="min-w-0">{note}</span>}
     </span>
   )
 }

@@ -15,6 +15,7 @@
 
 use std::time::{SystemTime, UNIX_EPOCH};
 
+mod abyss;
 mod anecdotes;
 #[expect(
     unsafe_code,
@@ -29,6 +30,7 @@ mod commissions;
 mod decoder;
 mod events;
 mod expeditions;
+mod explore;
 mod formulas;
 mod furnishings;
 #[cfg(windows)]
@@ -50,13 +52,16 @@ pub mod npcap;
 #[path = "capture/npcap_unix.rs"]
 pub mod npcap;
 mod pack;
+mod place;
 #[cfg(test)]
 mod replay;
+mod reputation;
 pub mod service;
 pub mod settings;
 mod settle;
 mod stall;
 mod takeoff;
+mod theater;
 mod ugc_wishes;
 mod wish_auto;
 mod wish_keys;

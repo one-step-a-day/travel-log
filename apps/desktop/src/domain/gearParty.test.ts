@@ -2,7 +2,8 @@
 // Copyright (c) 2026 Capybara_sea
 
 import { describe, expect, it } from "vitest"
-import { ANY, CURRENT, EMPTY_GEAR, type GearData } from "./gear"
+import { ANY, buildsOf, CURRENT, EMPTY_GEAR, type GearData } from "./gear"
+import { gearInParty } from "./gearParties"
 import { type Loss, partyGear, pickedOrder, type Tried } from "./gearParty"
 import { withPin } from "./gearPins"
 import { groupOf, losesPieces } from "./gearTeam"
@@ -214,6 +215,23 @@ describe("partyGear", () => {
     expect(new Set(five).size).toBe(15)
   })
 
+  it("counts a weapon as at its highest level only along with the pieces", () => {
+    const all = [...worn("Arlecchino"), ...worn("HuTao")]
+    const nowOf = (level: number, ascension: number, expected: boolean) => {
+      const weapon = { key: "StaffOfHoma", level, ascension, refinement: 1, lock: false }
+      const source = {
+        characters: KEYS.map(hero),
+        weapons: [{ ...weapon, location: "HuTao" }],
+        artifacts: all,
+      }
+      const party = { members: ["HuTao", "Arlecchino"], main: "HuTao" }
+      const { team } = partyGear(source, gear(), party, { expected }) ?? {}
+      return team?.members.find(({ character }) => character.key === "HuTao")?.now.value ?? 0
+    }
+    expect(nowOf(20, 1, true)).toBe(nowOf(90, 6, true))
+    expect(nowOf(20, 1, false)).toBeLessThan(nowOf(90, 6, false))
+  })
+
   it("is none for fewer than two members", () => {
     expect(run(worn("HuTao"), ["HuTao"])).toBeUndefined()
     expect(run(worn("HuTao"), ["HuTao", "NotInTheAccount"])).toBeUndefined()
@@ -230,5 +248,48 @@ describe("partyGear", () => {
     ])
     expect(doubled("NoblesseOblige", "Instructor")).toEqual([])
     expect(doubled("GladiatorsFinale", "GladiatorsFinale")).toEqual([])
+  })
+})
+
+describe("what a recommended party asks of a member", () => {
+  const all = [
+    ...worn("Arlecchino"),
+    ...worn("HuTao"),
+    ...KEYS.flatMap(() => SLOTS.map(slot => made(slot, HIGH))),
+  ]
+  /** Hu Tao as the search has her, geared by `by` in a party that asks `floor` of her slot. */
+  const member = (by: string, floor: number, more: Partial<GearData> = {}) => {
+    const data = gearInParty(gear(more), { builds: { HuTao: by }, floors: { HuTao: floor } })
+    return run(all, ["Arlecchino", "HuTao"], data)?.team.members.find(
+      ({ character }) => character.key === "HuTao",
+    )
+  }
+  const builds = buildsOf(EMPTY_GEAR, "HuTao")
+
+  it("is what the search goes by, whichever build, her pieces as they are, or any set", () => {
+    expect(builds.length).toBeGreaterThan(1)
+    for (const by of [...builds.map(({ id }) => id), CURRENT, ANY]) {
+      expect(member(by, 170)).toMatchObject({ erFloor: 170, partyFloor: 170 })
+    }
+    // The others are asked nothing by it.
+    const party = run(
+      all,
+      ["Arlecchino", "HuTao"],
+      gearInParty(gear(), { builds: {}, floors: { HuTao: 170 } }),
+    )
+    expect(
+      party?.team.members.find(({ character }) => character.key === "Arlecchino"),
+    ).not.toHaveProperty("partyFloor")
+  })
+
+  it("can ask for none, and gives way to a range of the player's own", () => {
+    const none = member(ANY, 0)
+    expect(none?.partyFloor).toBe(0)
+    expect(none?.erFloor).toBeUndefined()
+    const own = builds.map(build => ({ ...build, limits: { enerRech_: { min: 120 } } }))
+    const ranged = member(own[0]?.id ?? "", 170, { builds: { HuTao: own } })
+    expect(ranged).not.toHaveProperty("partyFloor")
+    expect(ranged?.erFloor).toBeUndefined()
+    expect(ranged?.limits?.enerRech_).toEqual({ min: 120 })
   })
 })

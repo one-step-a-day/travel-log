@@ -12,7 +12,7 @@ import {
   type TaskRow,
 } from "@/domain/tasks"
 import { type Prefs, parseHidden } from "@/stores/todoPrefsStore"
-import { inTab, isShown, tabCounts, withHidden } from "./taskFilter"
+import { inOrder, inTab, isShown, placeOf, stillHeld, tabCounts, withHidden } from "./taskFilter"
 
 const base = { periodKey: "1", auto: "manual", judged: false, done: false } as const
 
@@ -21,7 +21,6 @@ const standing = (done = false): StandingRow => ({
   kind: "standing",
   id: "shop",
   task: "shop",
-  period: "monthly",
   done,
 })
 const event = (done = false): EventRow => ({
@@ -59,7 +58,7 @@ const prefs = (fields: Partial<Prefs> = {}): Prefs => ({
 
 describe("stored switches", () => {
   it("keeps only the ids it knows", () => {
-    expect([...parseHidden('["shop","abyss","nope",3]', STANDING_TASKS)]).toEqual(["shop"])
+    expect([...parseHidden('["shop","resin","nope",3]', STANDING_TASKS)]).toEqual(["shop"])
     expect([...parseHidden('["gcg"]', ACTIVITY_GROUPS)]).toEqual(["gcg"])
   })
 
@@ -100,11 +99,50 @@ describe("what the to-do card shows", () => {
 })
 
 describe("what the to-do card lists", () => {
-  it("lists all but the Stygian Onslaught's event, which the challenge card shows", () => {
+  it("lists all but the Stygian Onslaught's event, which has a row of its own", () => {
     const stygian: EventRow = { ...event(), id: "event:5269", activityId: 5269, group: "challenge" }
     expect(onTodo(stygian)).toBe(false)
     expect(onTodo(standing())).toBe(true)
     expect(onTodo(event())).toBe(true)
     expect(onTodo(custom())).toBe(true)
+  })
+})
+
+describe("the to-do card's order", () => {
+  const at = (id: string, fields: Partial<StandingRow>): StandingRow => ({
+    ...standing(),
+    id,
+    ...fields,
+  })
+  const rows: TaskRow[] = [
+    at("doneSoon", { done: true, endsAt: 5 }),
+    at("waitsLong", { auto: "waiting", dueAt: 400 }),
+    at("noTime", {}),
+    at("endsLate", { endsAt: 300 }),
+    custom(20),
+    at("endsSoon", { endsAt: 100 }),
+    at("expeditions", { task: "expeditions", dueAt: 200 }),
+  ]
+  const ids = (list: readonly TaskRow[]) => list.map(row => row.id)
+
+  it("puts what is to do first by time, then what waits, then what is done", () => {
+    expect(ids(inOrder(rows, new Map()))).toEqual([
+      "expeditions",
+      "endsSoon",
+      "endsLate",
+      "noTime",
+      "custom:fake",
+      "waitsLong",
+      "doneSoon",
+    ])
+  })
+
+  it("keeps the rows held where they were", () => {
+    const soon = at("endsSoon", { endsAt: 100 })
+    const held = new Map([["endsSoon", placeOf(soon)]])
+    const ticked = rows.map(row => (row.id === "endsSoon" ? { ...soon, done: true } : row))
+    expect(ids(inOrder(ticked, held))[1]).toBe("endsSoon")
+    expect(ids(inOrder(ticked, new Map())).at(-1)).toBe("endsSoon")
+    expect([stillHeld(held, 99).size, stillHeld(held, 100).size]).toEqual([1, 0])
   })
 })

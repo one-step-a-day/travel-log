@@ -15,6 +15,7 @@ import { text } from "@/i18n"
 import { cn } from "@/lib/cn"
 import { useGearStore } from "@/stores/gearStore"
 import { useGearViewStore } from "@/stores/gearViewStore"
+import { type GearProps, useSolo } from "@/stores/useSolo"
 import { BuildCards } from "./BuildCards"
 import { BuildEditor } from "./BuildEditor"
 import { CharacterTab } from "./CharacterTab"
@@ -26,7 +27,7 @@ import { MatchNotes } from "./Readings"
 import { SoloVerdict } from "./SoloVerdict"
 import { StatsCompare } from "./StatsCompare"
 import { useBuildGoals } from "./useBuildGoals"
-import { type GearProps, useSolo } from "./useSolo"
+import { useWorking } from "./useWorking"
 import { tableOf } from "./values"
 
 const t = text.gear.builds
@@ -80,7 +81,8 @@ function Builds(props: GearProps & { character: Character }) {
   const { account, gear, character } = props
   const { key } = character
   const goals = useBuildGoals(account, gear, key)
-  const { solo } = useSolo(props, key)
+  const { solo, working, error } = useSolo(props, key)
+  useWorking(working, error)
   const { change } = useGearStore.getState()
   // The build asked about is the one deleted, whichever is in use when the answer comes; what
   // kind it is stays in the dialog while that fades out.
@@ -129,7 +131,7 @@ function Builds(props: GearProps & { character: Character }) {
           </>
         )}
       </div>
-      {member && <MatchNotes member={member} builds={builds} />}
+      {member && <MatchNotes member={member} builds={builds} five={five} />}
       <div className="grid items-start gap-3 min-[1180px]:grid-cols-[minmax(0,1fr)_264px]">
         <BuildEditor
           key={used?.id}

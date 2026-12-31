@@ -196,7 +196,7 @@ function Tile(props: TileProps) {
         aria-pressed={picked}
         onClick={onPick}
         className={cn(
-          "group flex w-full cursor-pointer flex-col items-center gap-1 rounded-[12px] p-1.5 transition-colors duration-150 motion-reduce:transition-none",
+          "group flex w-full cursor-pointer flex-col items-center gap-1 soft-12 p-1.5 transition-colors duration-150 motion-reduce:transition-none",
           picked ? "bg-(--accent-soft)" : "hover:bg-default/50",
         )}
       >

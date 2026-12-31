@@ -6,6 +6,7 @@ import { Activity, type ReactNode, useEffect, useLayoutEffect, useRef, useState 
 import navAboutIcon from "@/assets/brand/nav/nav_about.png?url"
 import navArtifactsIcon from "@/assets/brand/nav/nav_artifacts.png?url"
 import navBagstatIcon from "@/assets/brand/nav/nav_bagstat.png?url"
+import navChallengesIcon from "@/assets/brand/nav/nav_challenges.png?url"
 import navCharactersIcon from "@/assets/brand/nav/nav_characters.png?url"
 import navCollectionIcon from "@/assets/brand/nav/nav_collection.png?url"
 import navGalleryIcon from "@/assets/brand/nav/nav_gallery.png?url"
@@ -25,6 +26,7 @@ import siteOfficialIcon from "@/assets/brand/sites/official.png?url"
 import siteSpineIcon from "@/assets/brand/sites/spine.png?url"
 import siteStoryIcon from "@/assets/brand/sites/story.png?url"
 import siteWikiIcon from "@/assets/brand/sites/wiki.png?url"
+import { ErrorBoundary } from "@/components/ErrorBoundary"
 import { RollReset } from "@/components/RollingNumber"
 import { Tag } from "@/components/Tag"
 import { BetterGiLaunchToggle } from "@/features/launcher/BetterGiLaunchToggle"
@@ -40,14 +42,14 @@ import { type SiteLink, setWindowTitle } from "@/lib/backend"
 import { cn } from "@/lib/cn"
 import { motionAllowed } from "@/lib/motion"
 import { WINDOWS } from "@/lib/platform"
-import { navigate, type PageKey, usePage } from "@/lib/route"
+import { navigate, type PageKey, useRoute } from "@/lib/route"
 import { useAccountStore } from "@/stores/accountStore"
 import { useUpdateStore } from "@/stores/updateStore"
 import { PAGES, SITE_ITEMS } from "./route"
 import { SidePanel } from "./SidePanel"
 
 // Official menu glyphs extracted from the Paimon menu screenshot and the weapon /
-// artifact badges, tinted by CSS mask. All 13 items now share the same icon style.
+// artifact badges, tinted by CSS mask. All menu items share the same icon style.
 const NAV_BRAND_ICONS: Record<PageKey, string> = {
   home: navHomeIcon,
   overview: navOverviewIcon,
@@ -56,6 +58,7 @@ const NAV_BRAND_ICONS: Record<PageKey, string> = {
   artifacts: navArtifactsIcon,
   materials: navMaterialsIcon,
   bagstat: navBagstatIcon,
+  challenges: navChallengesIcon,
   collection: navCollectionIcon,
   wishes: navWishesIcon,
   planner: navPlannerIcon,
@@ -98,7 +101,8 @@ function pageIndex(page: PageKey) {
 type Overlay = { kind: "site"; site: SiteLink } | { kind: "bettergi" }
 
 export function AppShell({ pages }: Props) {
-  const page = usePage()
+  const route = useRoute()
+  const { page } = route
   const [overlayState, setOverlayState] = useState<(Overlay & { page: PageKey }) | null>(null)
   const overlay = overlayState && overlayState.page === page ? overlayState : null
   if (overlayState && overlayState.page !== page) setOverlayState(null)
@@ -179,15 +183,17 @@ export function AppShell({ pages }: Props) {
                     p.key === front ? "z-2" : "z-1",
                   )}
                 >
-                  <Activity
-                    mode={
-                      overlay === null && (p.key === page || p.key === leaving)
-                        ? "visible"
-                        : "hidden"
-                    }
-                  >
-                    {pages[p.key]}
-                  </Activity>
+                  <ErrorBoundary at={p.key === page ? route : undefined}>
+                    <Activity
+                      mode={
+                        overlay === null && (p.key === page || p.key === leaving)
+                          ? "visible"
+                          : "hidden"
+                      }
+                    >
+                      {pages[p.key]}
+                    </Activity>
+                  </ErrorBoundary>
                 </section>
               ) : null,
             )}
@@ -224,6 +230,7 @@ function SideMenu({
   onOverlay: (overlay: Overlay | null) => void
 }) {
   const items = useRef(new Map<string, HTMLButtonElement>())
+  const menu = useRef<HTMLDivElement>(null)
   // Measured, since group labels and dividers make the rows uneven. Before
   // paint, so the highlight never shows at the old place. Offsets are from
   // this menu's own box.
@@ -249,11 +256,13 @@ function SideMenu({
     }
     const observer = new ResizeObserver(measure)
     observer.observe(item)
+    // The rows also move without changing size, as the lowest windows close their gaps.
+    if (menu.current) observer.observe(menu.current)
     return () => observer.disconnect()
   }, [target])
 
   return (
-    <div className="relative flex flex-col gap-0.5">
+    <div ref={menu} className="relative flex flex-col gap-0.5 [@media(max-height:645px)]:gap-0">
       {highlight && (
         <span
           aria-hidden

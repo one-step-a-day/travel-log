@@ -17,8 +17,9 @@ use super::Db;
 const SLACK_MS: i64 = 10_000;
 
 /// Who said whether a record's five-star was won by Capturing Radiance, kept
-/// in `wishes.radiance` as 1 to 3 (0 none: the counter decides). The game's
-/// word wins over the user's.
+/// in `wishes.radiance` as 1 to 4 (0 none: the counter decides). The game's
+/// word, had or not, wins over the user's. It comes only from wishes seen as
+/// they were made: imports keep a stored record's, exports never carry one.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum RadianceMark {
     /// The game said the record's wish had it.
@@ -27,6 +28,17 @@ pub enum RadianceMark {
     Marked = 2,
     /// The user said it had not, over the counter.
     Unmarked = 3,
+    /// The game said the record's wish had not.
+    GameNot = 4,
+}
+
+/// The game's word on a wish as the database keeps it: 0 when it said nothing.
+fn game_mark(said: Option<bool>) -> u8 {
+    match said {
+        Some(true) => RadianceMark::Game as u8,
+        Some(false) => RadianceMark::GameNot as u8,
+        None => 0,
+    }
 }
 
 pub(super) fn create_live_wishes(tx: &Transaction<'_>) -> Result<()> {
@@ -40,11 +52,12 @@ pub(super) fn create_live_wishes(tx: &Transaction<'_>) -> Result<()> {
             -- The item's place in its wish, from 0.
             place INTEGER NOT NULL,
             item_id INTEGER NOT NULL,
-            -- Whether the game said Capturing Radiance came in this wish.
+            -- What the game said of Capturing Radiance in this wish, as in
+            -- wishes.radiance (1 it had, 4 it had not); 0 is nothing known.
             radiance INTEGER NOT NULL,
             PRIMARY KEY (uid, time, gacha_type, place)
         ) WITHOUT ROWID;
-        -- As live_wishes.radiance: the official history does not tell.
+        -- RadianceMark's numbers: the official history does not tell.
         ALTER TABLE wishes ADD COLUMN radiance INTEGER NOT NULL DEFAULT 0;
         ",
     )?;
@@ -58,7 +71,10 @@ pub struct LiveWish {
     pub gacha_type: u32,
     /// In the order they came.
     pub items: Vec<u32>,
-    pub radiance: bool,
+    /// Whether the game said Capturing Radiance came in it; `None` when it
+    /// says nothing: not a character banner, or a game version whose flag is
+    /// not known.
+    pub radiance: Option<bool>,
 }
 
 /// One item of a wish.
@@ -68,7 +84,7 @@ pub struct LiveItem {
     pub gacha_type: u32,
     pub place: u32,
     pub item_id: u32,
-    pub radiance: bool,
+    pub radiance: Option<bool>,
 }
 
 impl Db {
@@ -79,7 +95,14 @@ impl Db {
             tx.execute(
                 "INSERT INTO live_wishes (uid, time, gacha_type, place, item_id, radiance)
                  VALUES (?1, ?2, ?3, ?4, ?5, ?6) ON CONFLICT DO NOTHING",
-                params![uid, wish.time, wish.gacha_type, place, item, wish.radiance],
+                params![
+                    uid,
+                    wish.time,
+                    wish.gacha_type,
+                    place,
+                    item,
+                    game_mark(wish.radiance)
+                ],
             )?;
         }
         tx.commit()?;
@@ -120,6 +143,7 @@ impl Db {
                     1 => RadianceMark::Game,
                     2 => RadianceMark::Marked,
                     3 => RadianceMark::Unmarked,
+                    4 => RadianceMark::GameNot,
                     _ => return None,
                 };
                 Some((id, mark))
@@ -128,8 +152,8 @@ impl Db {
     }
 
     /// Sets the user's word on the account's record `id`: won by Capturing
-    /// Radiance, not, or none (the counter decides). A record the game marked
-    /// stays. Whether the record took it.
+    /// Radiance, not, or none (the counter decides). A record with the game's
+    /// word stays. Whether the record took it.
     pub fn set_radiance_mark(&mut self, uid: u64, id: u64, radiant: Option<bool>) -> Result<bool> {
         let value = match radiant {
             Some(true) => RadianceMark::Marked as u8,
@@ -137,8 +161,15 @@ impl Db {
             None => 0,
         };
         let changed = self.conn.execute(
-            "UPDATE wishes SET radiance = ?3 WHERE uid = ?1 AND id = ?2 AND radiance != ?4",
-            params![uid, id, value, RadianceMark::Game as u8],
+            "UPDATE wishes SET radiance = ?3
+             WHERE uid = ?1 AND id = ?2 AND radiance NOT IN (?4, ?5)",
+            params![
+                uid,
+                id,
+                value,
+                RadianceMark::Game as u8,
+                RadianceMark::GameNot as u8
+            ],
         )?;
         Ok(changed > 0)
     }
@@ -156,7 +187,11 @@ fn items(conn: &rusqlite::Connection, uid: u64) -> Result<Vec<LiveItem>> {
                 gacha_type: row.get(1)?,
                 place: row.get(2)?,
                 item_id: row.get(3)?,
-                radiance: row.get(4)?,
+                radiance: match row.get::<_, u8>(4)? {
+                    1 => Some(true),
+                    4 => Some(false),
+                    _ => None,
+                },
             })
         })?
         .collect::<rusqlite::Result<_>>()?)
@@ -190,10 +225,10 @@ pub(super) fn drop_recorded(tx: &Transaction<'_>, uid: u64) -> Result<()> {
             .find(|id| !taken.contains(id));
         if let Some(id) = record {
             taken.insert(id);
-            if live.radiance {
+            if live.radiance.is_some() {
                 tx.execute(
-                    "UPDATE wishes SET radiance = 1 WHERE uid = ?1 AND id = ?2",
-                    params![uid, id],
+                    "UPDATE wishes SET radiance = ?3 WHERE uid = ?1 AND id = ?2",
+                    params![uid, id, game_mark(live.radiance)],
                 )?;
             }
         } else {
@@ -219,7 +254,7 @@ mod tests {
 
     const T: i64 = 1_797_392_365_000;
 
-    fn live(time: i64, gacha_type: u32, items: &[u32], radiance: bool) -> LiveWish {
+    fn live(time: i64, gacha_type: u32, items: &[u32], radiance: Option<bool>) -> LiveWish {
         LiveWish {
             time,
             gacha_type,
@@ -251,13 +286,13 @@ mod tests {
     #[test]
     fn a_wish_is_kept_once_in_its_order() {
         let mut db = Db::open_in_memory().unwrap();
-        let wish = live(T, 301, &[11_301, 13_303, 11_301], false);
+        let wish = live(T, 301, &[11_301, 13_303, 11_301], None);
         db.add_live_wish(1, &wish).unwrap();
         db.add_live_wish(1, &wish).unwrap();
         assert_eq!(left(&db), [(0, 11_301), (0, 13_303), (0, 11_301)]);
         assert!(db.live_wishes(2).unwrap().is_empty());
         assert_eq!(db.wish_count(1).unwrap(), 0);
-        db.add_live_wish(1, &live(T + 5_000, 200, &[11_301], false))
+        db.add_live_wish(1, &live(T + 5_000, 200, &[11_301], None))
             .unwrap();
         assert_eq!(db.waiting_wishes(T).unwrap(), [(1, 4, T)]);
         assert_eq!(db.waiting_wishes(T + 1).unwrap(), [(1, 1, T + 5_000)]);
@@ -266,13 +301,12 @@ mod tests {
     #[test]
     fn official_records_replace_the_wishes_they_are_of() {
         let mut db = Db::open_in_memory().unwrap();
-        db.add_live_wish(1, &live(T, 301, &[11_301, 10_000_089], true))
+        db.add_live_wish(1, &live(T, 301, &[11_301, 10_000_089], Some(true)))
             .unwrap();
         // Seconds later, and not in the history yet.
-        db.add_live_wish(1, &live(T + 4_000, 400, &[11_301], false))
+        db.add_live_wish(1, &live(T + 4_000, 400, &[11_301], None))
             .unwrap();
-        db.add_live_wish(1, &live(T, 302, &[11_301], false))
-            .unwrap();
+        db.add_live_wish(1, &live(T, 302, &[11_301], None)).unwrap();
         db.add_read_wishes(
             1,
             &[
@@ -314,7 +348,7 @@ mod tests {
     #[test]
     fn the_games_mark_cannot_be_changed() {
         let mut db = Db::open_in_memory().unwrap();
-        db.add_live_wish(1, &live(T, 301, &[10_000_089], true))
+        db.add_live_wish(1, &live(T, 301, &[10_000_089], Some(true)))
             .unwrap();
         db.add_read_wishes(1, &[record(1, 301, 10_000_089, T)])
             .unwrap();
@@ -325,10 +359,37 @@ mod tests {
     }
 
     #[test]
+    fn the_games_word_that_it_had_not_is_kept_and_stays() {
+        let mut db = Db::open_in_memory().unwrap();
+        db.add_live_wish(1, &live(T, 301, &[10_000_089], Some(false)))
+            .unwrap();
+        // One it said nothing of marks no record.
+        db.add_live_wish(1, &live(T + 60_000, 301, &[10_000_089], None))
+            .unwrap();
+        assert_eq!(db.live_wishes(1).unwrap()[0].radiance, Some(false));
+        assert_eq!(db.live_wishes(1).unwrap()[1].radiance, None);
+        // An import, the way a UIGF file comes in, brings their records.
+        let records = [
+            record(1, 301, 10_000_089, T),
+            record(2, 301, 10_000_089, T + 60_000),
+        ];
+        db.add_wishes(1, &records).unwrap();
+        let kept = [(1, RadianceMark::GameNot)];
+        assert_eq!(db.radiance_marks(1).unwrap(), kept);
+        for radiant in [None, Some(true), Some(false)] {
+            assert!(!db.set_radiance_mark(1, 1, radiant).unwrap());
+        }
+        // Read again and imported again, it stays.
+        db.add_read_wishes(1, &records).unwrap();
+        db.add_wishes(1, &records).unwrap();
+        assert_eq!(db.radiance_marks(1).unwrap(), kept);
+    }
+
+    #[test]
     fn a_wish_older_than_its_pools_newest_record_goes() {
         let mut db = Db::open_in_memory().unwrap();
         for (time, gacha_type) in [(T, 301), (T, 302), (T + 60_000, 301)] {
-            db.add_live_wish(1, &live(time, gacha_type, &[11_301], false))
+            db.add_live_wish(1, &live(time, gacha_type, &[11_301], None))
                 .unwrap();
         }
         db.add_wishes(1, &[record(1, 400, 13_303, T + 30_000)])
@@ -341,7 +402,7 @@ mod tests {
     fn they_go_with_the_archive_and_with_the_account() {
         let mut db = Db::open_in_memory().unwrap();
         for uid in [1, 2, 3] {
-            db.add_live_wish(uid, &live(T, 301, &[11_301], false))
+            db.add_live_wish(uid, &live(T, 301, &[11_301], None))
                 .unwrap();
         }
         // An archive of live wishes alone.

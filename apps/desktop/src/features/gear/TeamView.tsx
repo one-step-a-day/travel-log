@@ -18,12 +18,12 @@ import { text } from "@/i18n"
 import { cn } from "@/lib/cn"
 import { useGearTeamStore } from "@/stores/gearTeamStore"
 import { type TeamFilters, useGearViewStore } from "@/stores/gearViewStore"
+import type { GearProps } from "@/stores/useSolo"
 import { EquipAllButton } from "./EquipButton"
 import { PriorityView } from "./PriorityView"
 import { TeamCard, WaitingCard } from "./TeamCard"
 import { TeamDetails } from "./TeamDetails"
 import { advisedChanges, GROUPS, teamGroups } from "./teamGroups"
-import type { GearProps } from "./useSolo"
 import { useWorking } from "./useWorking"
 
 const t = text.gear.team

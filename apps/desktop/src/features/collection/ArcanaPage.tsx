@@ -194,7 +194,7 @@ function Card({ row, onOpen }: { row: ArcanumRow; onOpen: () => void }) {
       type="button"
       aria-label={t.cardLabel(info.full, count)}
       onClick={onOpen}
-      className="arcana-card flex w-[152px] cursor-pointer flex-col items-center gap-2 rounded-[12px] px-1 pt-2 pb-2 focus-visible:outline-2 focus-visible:outline-(--focus) focus-visible:outline-offset-2"
+      className="arcana-card flex w-[152px] cursor-pointer flex-col items-center gap-2 soft-12 px-1 pt-2 pb-2 focus-visible:outline-2 focus-visible:outline-(--focus) focus-visible:outline-offset-2"
     >
       <span
         className="arcana-face"

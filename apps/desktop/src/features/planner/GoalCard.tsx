@@ -145,7 +145,7 @@ export function GoalCard(props: Props) {
       tabIndex={-1}
       aria-labelledby={goalTitleId(goal.id)}
       className={cn(
-        "glass group relative flex flex-col gap-3 rounded-[16px] border border-border bg-surface px-4 py-4 outline-none",
+        "glass group relative flex flex-col gap-3 soft-16 border border-border bg-surface px-4 py-4 outline-none",
         selectedLook(selection),
       )}
     >
@@ -163,7 +163,7 @@ export function GoalCard(props: Props) {
             type="button"
             data-drag-handle
             onClick={onEdit}
-            className="flex min-w-0 flex-1 cursor-pointer items-stretch gap-3 rounded-[12px] px-1 py-0.5 text-left transition-colors duration-150 hover:bg-default/40 motion-reduce:transition-none"
+            className="flex min-w-0 flex-1 cursor-pointer items-stretch gap-3 soft-12 px-1 py-0.5 text-left transition-colors duration-150 hover:bg-default/40 motion-reduce:transition-none"
           >
             <Target
               label={t.level}

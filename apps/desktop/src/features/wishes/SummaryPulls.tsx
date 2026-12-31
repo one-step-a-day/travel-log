@@ -66,7 +66,7 @@ function Content({ pulls }: { pulls: readonly Pull[] }) {
         </div>
       </AlertDialog.Header>
       <AlertDialog.Body>
-        <div className="max-h-[min(470px,50vh)] overflow-y-auto rounded-[12px] border border-(--separator)">
+        <div className="max-h-[min(470px,50vh)] overflow-y-auto soft-12 border border-(--separator)">
           <table className="w-full border-collapse text-[13px] tabular">
             <thead>
               <tr>

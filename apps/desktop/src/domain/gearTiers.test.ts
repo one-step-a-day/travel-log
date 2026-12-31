@@ -21,17 +21,25 @@ describe("gearTiers", () => {
     expect(columnOf("NoSuchCharacter")).toBeNull()
   })
 
-  it("picks tier by tier, and by column within a tier", () => {
-    const tiers = [[ZHONGLI, FURINA, ARLECCHINO, HU_TAO], [], ["NoSuchCharacter", HU_TAO]]
-    expect(pickOrder(tiers)).toEqual([
+  const all = new Set([HU_TAO, ARLECCHINO, MAVUIKA, FURINA, ZHONGLI, "NoSuchCharacter"])
+
+  it("picks tier by tier, the elements taking turns within a tier", () => {
+    const tiers = [[ZHONGLI, FURINA, ARLECCHINO, HU_TAO], [], ["NoSuchCharacter", MAVUIKA]]
+    expect(pickOrder(tiers, all)).toEqual([
       ARLECCHINO,
-      HU_TAO,
       FURINA,
       ZHONGLI,
       HU_TAO,
+      MAVUIKA,
       "NoSuchCharacter",
     ])
-    expect(pickOrder([])).toEqual([])
+    expect(pickOrder([], all)).toEqual([])
+  })
+
+  it("gives no turn to a character the account does not have", () => {
+    const tiers = [[ARLECCHINO, HU_TAO, FURINA]]
+    expect(pickOrder(tiers, all)).toEqual([ARLECCHINO, FURINA, HU_TAO])
+    expect(pickOrder(tiers, new Set([HU_TAO, FURINA]))).toEqual([HU_TAO, FURINA])
   })
 
   it("puts a character in a tier, after its last or before another", () => {
@@ -73,8 +81,8 @@ describe("gearTiers", () => {
   it("moves a character past its neighbour in the column", () => {
     const tiers = [[HU_TAO, FURINA, ARLECCHINO]]
     const later = stepInTier(tiers, HU_TAO, 1)
-    expect(pickOrder(later)).toEqual([ARLECCHINO, HU_TAO, FURINA])
-    expect(pickOrder(stepInTier(later, HU_TAO, -1))).toEqual([HU_TAO, ARLECCHINO, FURINA])
+    expect(pickOrder(later, all)).toEqual([ARLECCHINO, FURINA, HU_TAO])
+    expect(pickOrder(stepInTier(later, HU_TAO, -1), all)).toEqual([HU_TAO, FURINA, ARLECCHINO])
     // In the middle of three, either way.
     const three = [[HU_TAO, ARLECCHINO, MAVUIKA]]
     expect(stepInTier(three, HU_TAO, 1)[0]).toEqual([ARLECCHINO, HU_TAO, MAVUIKA])

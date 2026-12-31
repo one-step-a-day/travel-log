@@ -2,7 +2,7 @@
 // Copyright (c) 2026 Capybara_sea
 
 import { describe, expect, it } from "vitest"
-import data from "@/generated/collection.json"
+import data from "@/generated/zh/collection.json"
 import { parseAccount } from "./account"
 import {
   ANECDOTE_RULES,

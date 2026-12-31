@@ -21,7 +21,7 @@ import { useCaptureStore } from "@/stores/captureStore"
 import { hasGameClock, useLauncherStore } from "@/stores/launcherStore"
 
 const BLOCK =
-  "btn-own-bg glass-inset flex h-auto w-full min-w-0 flex-col items-stretch justify-start gap-1.5 whitespace-normal rounded-[12px] border px-3 py-2 text-left font-normal text-foreground shadow-none transition-colors duration-200 motion-reduce:transition-none"
+  "btn-own-bg glass-inset flex h-auto w-full min-w-0 flex-col items-stretch justify-start gap-1.5 whitespace-normal soft-12 border px-3 py-2 text-left font-normal text-foreground shadow-none transition-colors duration-200 motion-reduce:transition-none"
 const CLOSED = "border-border bg-surface-secondary"
 // Small, and close to the text, so a ten-digit UID fits beside it.
 const ARROW = <ChevronRight aria-hidden className="-ml-1 size-3 flex-none text-muted" />
@@ -107,7 +107,7 @@ export function SidePanel() {
         <Popover.Content
           placement="end bottom"
           offset={16}
-          className="pop w-[460px] max-w-[calc(100vw-200px)] overflow-hidden rounded-[16px]"
+          className="pop w-[460px] max-w-[calc(100vw-200px)] overflow-hidden soft-16"
         >
           <Popover.Dialog
             aria-label={text.accounts.panel}

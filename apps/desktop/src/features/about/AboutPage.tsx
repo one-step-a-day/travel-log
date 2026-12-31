@@ -46,7 +46,7 @@ function About() {
       {loadError && <Notice tone="err" title={text.update.loadFailed} detail={loadError} />}
       <Panel
         aria-label={text.appName}
-        className="flex-row flex-wrap items-center gap-6 rounded-[16px] px-6 py-6"
+        className="flex-row flex-wrap items-center gap-6 soft-16 px-6 py-6"
       >
         <Logo className="size-32 flex-none" />
         <div className="flex min-w-0 flex-[1_1_280px] flex-col gap-2">
@@ -67,7 +67,7 @@ function About() {
             <dt className="text-muted">{text.about.license}</dt>
             <dd>{text.about.licenseValue}</dd>
           </dl>
-          <p className="glass-inset rounded-[12px] bg-surface-secondary px-3 py-2 text-[12px] text-muted">
+          <p className="glass-inset soft-12 bg-surface-secondary px-3 py-2 text-[12px] text-muted">
             {text.about.disclaimer}
           </p>
         </div>
@@ -145,7 +145,7 @@ function Credits() {
         {text.about.creditList.map(credit => (
           <li
             key={credit.name}
-            className="glass-inset flex flex-col gap-px rounded-[12px] bg-surface-secondary px-3 py-2"
+            className="glass-inset flex flex-col gap-px soft-12 bg-surface-secondary px-3 py-2"
           >
             <span className="break-words font-normal">{credit.name}</span>
             <span className="text-[12px] text-muted">{credit.what}</span>

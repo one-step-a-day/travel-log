@@ -2,7 +2,7 @@
 // Copyright (c) 2026 Capybara_sea
 
 /**
- * What the overview's resin plan draws on. Stygian Onslaught's burst
+ * What the resin card draws on. Stygian Onslaught's burst
  * is the first ten game days of a season: the resin spent on its
  * ley line flowers claims an artifact domain's rewards and counts toward the
  * season's extra rewards.

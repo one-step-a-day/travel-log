@@ -290,6 +290,43 @@ describe("suggestGear", () => {
     expect(weighed?.picks?.[4]?.mainStatKey).toBe("critDMG_")
   })
 
+  it("counts the CRIT Rate others give in battle, on top of the panel", () => {
+    // 65 on the panel, and 96 with a circlet of it.
+    const rich = [
+      { key: "critRate_", value: 12 },
+      { key: "critDMG_", value: 20 },
+    ]
+    const pool = [
+      ...withCirclet(five("GladiatorsFinale", rich), "critRate_"),
+      ...withCirclet(five("GladiatorsFinale", rich), "critDMG_").slice(4),
+    ]
+    const by = (goal: GearGoal) => suggestGear(want([], pool), NO_NEED, goal)
+    const [usual, more] = [by({}), by({ extraCrit: 15 })]
+    expect(usual?.picks?.[4]?.mainStatKey).toBe("critRate_")
+    expect(more?.picks?.[4]?.mainStatKey).toBe("critDMG_")
+    const [before, after] = [usual?.now, more?.now]
+    expect(after?.stats).toEqual(before?.stats)
+    expect(after?.fought?.critRate_).toBeCloseTo((before?.fought?.critRate_ ?? 0) + 15)
+    expect(after?.critRate).toBeCloseTo((before?.critRate ?? 0) + 15)
+    expect(after?.autoCap).toBeCloseTo((before?.autoCap ?? 0) - 15)
+    expect(after?.extraCrit).toBe(15)
+    // By stat weights it only takes from what counts, with miao-plugin's entries or without.
+    const [full, short] = [usual?.picks ?? [], more?.picks ?? []]
+    const weights = { cpct: 100, cdmg: 100 }
+    for (const key of ["Arlecchino", "Danica"]) {
+      const read = (picks: readonly Artifact[], extraCrit?: number) => {
+        const wanted = { ...want([], pool), character: hero(key) }
+        const judge = judgeOf(wanted, { entry: BY_WEIGHTS, weights, extraCrit })
+        if (!judge) throw new Error("no judge")
+        const { value, autoCap = 0 } = readPieces(judge, picks)
+        return { value, autoCap }
+      }
+      expect(read(full, 15).value).toBeLessThan(read(full).value)
+      expect(read(short, 15).value).toBe(read(short).value)
+      expect(read(short, 15).autoCap).toBeCloseTo(read(short).autoCap - 15)
+    }
+  })
+
   it("leaves out what goes past the player's most of a stat", () => {
     const pool = [
       ...withCirclet(five("GladiatorsFinale", LOW), "critRate_"),
@@ -675,6 +712,27 @@ describe("gearFor", () => {
       expect(by(undefined, BY_WEIGHTS)).toBe(ANY)
       expect(by(BY_WEIGHTS, undefined)).toBe(ANY)
       expect(by(undefined, other)).toBe(ANY)
+    })
+
+    it("keeps the first one's CRIT Rate from others, there and where the goal is read again", () => {
+      const pool = five("BloodstainedChivalry", CRIT)
+      const [one, other] = presetBuilds("Arlecchino").filter(({ id }) => id !== "g")
+      if (!one || !other) throw new Error("no builds")
+      for (const [first, second] of [[15], [undefined, 15], [15, 5]]) {
+        const own = [
+          { ...one, extraCrit: first },
+          { ...other, extraCrit: second },
+        ]
+        const geared = gearFor(want([], pool), own, undefined)
+        expect(geared).toMatchObject({ by: "b", short: true })
+        expect(geared?.next?.extraCrit).toBe(first)
+        const goal = goalOf(hero("Arlecchino"), goalBuild(own, undefined, "b"))
+        const judge = judgeOf(want([], pool), goal)
+        expect(judge && readPieces(judge, geared?.picks ?? [])).toEqual(geared?.next)
+        // Picked by the player, it goes by its own.
+        expect(gearFor(want([], pool), own, "b")?.next?.extraCrit).toBe(second)
+        expect(goalBuild(own, "b", "b")).toBe(own[1])
+      }
     })
 
     it("passes over one whose main stats they do not have, worn or not", () => {

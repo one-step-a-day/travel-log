@@ -48,6 +48,11 @@ export function expLeft({ rarity, level }: Pick<Artifact, "rarity" | "level">) {
   return sum((EXP[rarity] ?? []).slice(level, TOP_LEVEL[rarity]))
 }
 
+/** The EXP that went into a piece's levels, without what it has into the next one. */
+export function expSpent({ rarity, level }: Pick<Artifact, "rarity" | "level">) {
+  return sum((EXP[rarity] ?? []).slice(0, level))
+}
+
 /** One way the substats not known yet can come out, in no order. */
 type Draw = { chance: number; keys: readonly string[] }
 /** A piece at the highest level before any roll left to chance, and what chance still decides. */

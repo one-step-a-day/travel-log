@@ -92,6 +92,7 @@ fn capture_pack() {
         "commission-cities.json",
         "commission-rewards.json",
         "formula-items.json",
+        "collectibles.json",
         "item-names.json",
     ]
     .iter()

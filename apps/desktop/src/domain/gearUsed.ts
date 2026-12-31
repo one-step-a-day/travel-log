@@ -14,7 +14,7 @@ export function usedOf(
   account: Source,
   gear: GearData,
   options: TeamOptions,
-  parties: readonly Pick<ShownParty, "members" | "main" | "builds">[],
+  parties: readonly Pick<ShownParty, "members" | "main" | "builds" | "floors">[],
 ): [number, string[]][] {
   const { place } = placesOf(account.artifacts)
   const used = new Map<number, Set<string>>()

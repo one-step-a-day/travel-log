@@ -58,6 +58,9 @@ pub async fn install_npcap(app: AppHandle) -> Result<(), NpcapError> {
             tracing::info!("npcap installed");
             app.state::<AutoSync>().npcap_installed();
         }
+        Err(err @ (NpcapError::Declined | NpcapError::NotInstalled)) => {
+            tracing::info!(error = ?err, "npcap not installed");
+        }
         Err(err) => tracing::warn!(error = ?err, "npcap not installed"),
     }
     result

@@ -56,16 +56,17 @@ the notice travels with every exported report.
 
 ## Data
 
-No licence here covers the following; only the default artifact builds are in
-this repository:
+The game data compiled into every build comes from
+[Moongazer-Metadata](https://github.com/Moongazer-Project/Moongazer-Metadata),
+which has notices of its own. No licence here covers the following, and none of
+it is in this repository:
 
-- the game data compiled into every build, and `game_data.gz`, are generated
-  from the tables of
+- that game data, and `game_data.gz`, are generated from the tables of
   [DimbreathBot/AnimeGameData](https://github.com/DimbreathBot/AnimeGameData),
   which has no licence and asks for credit;
-- the default artifact builds (`tools/datagen/gearPresets.json`) are based on
-  the build presets of
-  [GGArtifact](https://github.com/Anyrainel/GenshinTools), which has no licence;
+- the default artifact builds in it draw on public guides, among them the build
+  presets of [GGArtifact](https://github.com/Anyrainel/GenshinTools), which has
+  no licence;
 - every build ships the game client's keys (`gi.json`,
   and two RSA keys in `teyvatme-protocol`), which Teyvat.me Capture took from
   irminsul and auto-artifactarium and does not license;

@@ -57,7 +57,7 @@ export function StatsCompare({ characterKey, now, next, useful, erFloor }: Props
   const idle = rows.filter(({ stat }) => !useful.includes(stat))
   const rates = [now, after].map(({ critRate = 0 }) => critRate)
   const notes = [
-    fought && t.foughtBy(entryName(after.title ?? after.entry)),
+    fought && t.foughtBy(entryName(after.title ?? after.entry), after.extraCrit),
     erFloor !== undefined && t.floor(amountText("enerRech_", erFloor)),
     Math.max(...rates) > 100 &&
       (fought
@@ -67,7 +67,7 @@ export function StatsCompare({ characterKey, now, next, useful, erFloor }: Props
   return (
     <section
       aria-label={t.title}
-      className="glass-inset flex min-w-0 flex-col rounded-[12px] bg-surface-secondary px-3 py-2 text-[13px]"
+      className="glass-inset flex min-w-0 flex-col soft-12 bg-surface-secondary px-3 py-2 text-[13px]"
     >
       {canFight && (
         <Segmented

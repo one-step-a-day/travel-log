@@ -47,6 +47,8 @@ export type CardPull = {
   /** For a pull of the card's two ranks listed: the wishes since the previous one of its rank. */
   pity: number
   tag?: Tag
+  /** The chance it was won by Capturing Radiance, where the records leave that open. */
+  maybe?: number
   /** The version of the banner it came on; Genshin Impact's only. */
   version?: string
   radiance?: WishRecord["radiance"]
@@ -72,7 +74,7 @@ export type PoolCardModel = {
   /** The rank below the top: the wishes since the last of it or better, and the wishes it comes within when known. */
   second: { rank: number; pity: number; of?: number }
   chips: Chip[]
-  /** The character banner's only. */
+  /** The character banner's, once it has records. */
   radiance?: Radiance
   first?: number
   last?: number
@@ -120,6 +122,7 @@ function genshinPull(pull: Pull): CardPull {
     icon,
     pity: pull.pity,
     tag: pull.tag,
+    maybe: pull.maybe,
     version: pull.rank >= 4 ? bannerOf(pull)?.version : undefined,
     radiance: pull.radiance,
     edit: radianceEdit(pull),

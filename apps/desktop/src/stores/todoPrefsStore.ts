@@ -40,7 +40,7 @@ function readPrefs(): Prefs {
   }
 }
 
-/** Read once and shared, so the home page's count follows the to-do card's switches. */
+/** Read once and shared, so the reminders follow the to-do card's switches. */
 const usePrefsStore = create<{ prefs: Prefs }>(() => ({ prefs: readPrefs() }))
 
 function changePrefs(next: Prefs) {

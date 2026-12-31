@@ -79,7 +79,7 @@ export function RailFilter({ tab, statuses, shown, total }: Props) {
       </button>
       <div
         className={cn(
-          "absolute inset-x-[-4px] top-[-4px] z-10 flex origin-top flex-col gap-1.5 rounded-[12px] border border-border bg-overlay p-2 shadow-(--pop-shadow) transition-[opacity,scale,visibility] duration-200 ease-(--mg-ease-soft) motion-reduce:transition-none",
+          "absolute inset-x-[-4px] top-[-4px] z-10 flex origin-top flex-col gap-1.5 soft-12 border border-border bg-overlay p-2 shadow-(--pop-shadow) transition-[opacity,scale,visibility] duration-200 ease-(--mg-ease-soft) motion-reduce:transition-none",
           !open && "pointer-events-none invisible scale-90 opacity-0",
         )}
       >

@@ -184,6 +184,8 @@
   [data-theme="light"] {
     --accent-text: #3f67be;
     --gold-fg: #7d5a0f;
+    --gold-fill: #cfa14b;
+    --gold-lit: #7d5a0f;
     --gold-bg: rgb(200 155 60 / 0.16);
     --c-mora: #9a6f12;
     --c-primo: #1f72b8;
@@ -193,6 +195,8 @@
   [data-theme="dark"] {
     --accent-text: #a3b8e0;
     --gold-fg: #e5c07b;
+    --gold-fill: #e5c07b;
+    --gold-lit: #ffe7a3;
     --gold-bg: rgb(200 155 60 / 0.18);
     --c-mora: #b88a2e;
     --c-primo: #3b8fd9;
@@ -229,6 +233,59 @@
     --rarity-2-to: rgb(81 144 114 / 0.5);
     --rarity-1-from: rgb(106 109 116 / 0.5);
     --rarity-1-to: rgb(134 133 134 / 0.5);
+  }
+
+  /* The longest days of the play time's heat map; the shorter ones are the accent, paler. */
+  :root,
+  .light,
+  [data-theme="light"] {
+    --heat-top: var(--accent-active);
+  }
+  .dark,
+  [data-theme="dark"] {
+    --heat-top: color-mix(in oklab, var(--accent-hover) 62%, #fff);
+  }
+
+  /*
+   * What a character's stats make of its number (ShareBar). Stats of one family share a hue.
+   */
+  :root,
+  .light,
+  [data-theme="light"] {
+    --stat-base: rgb(68 108 197 / 0.12);
+    --stat-hp: #f2b18e;
+    --stat-atk: #d56b23;
+    --stat-def: #89502e;
+    --stat-mastery: #96e098;
+    --stat-crit-rate: #318bde;
+    --stat-crit-dmg: #8cbbed;
+    --stat-bonus: #26ab9e;
+    --stat-physical: #00544f;
+    --stat-heal: #b8527d;
+    --stat-heal-ink: #ffffff;
+    --stat-recharge: #c3a730;
+    --stat-sets: #704ea4;
+    --stat-ring: rgb(68 108 197 / 0.22);
+  }
+  .dark,
+  [data-theme="dark"] {
+    --stat-base: rgb(170 195 245 / 0.16);
+    --stat-hp: #f4c1a5;
+    --stat-atk: #e77f3e;
+    --stat-def: #a45c31;
+    --stat-mastery: #a8e3a9;
+    --stat-crit-rate: #3e96ea;
+    --stat-crit-dmg: #a6cffa;
+    --stat-bonus: #009f91;
+    --stat-physical: #00695f;
+    --stat-heal: #e095c7;
+    --stat-heal-ink: #141c30;
+    --stat-recharge: #d0b650;
+    --stat-sets: #825eb9;
+    --stat-ring: rgb(170 195 245 / 0.22);
+  }
+  :root {
+    --stat-ink: #141c30;
   }
 
   /*
@@ -307,9 +364,18 @@
     --el-geo-glow: 239 161 4;
   }
 
+  /* A rarity's color washed over a card's corner; the same in both themes. */
+  :root {
+    --rarity-5-tint: #e2a94f;
+    --rarity-4-tint: #a78be6;
+    --rarity-3-tint: #5aa2d8;
+  }
+
   /*
    * Radiance's marks: the pale pink and blue of Acquaint Fate. Solid on a
    * picture, the same in both themes; washed out with its own text elsewhere.
+   * The pink and the blue alone color the counter's steps and tint its badge,
+   * which they fill when Radiance is certain, under a text color of its own.
    */
   :root {
     --fate-from: #fbe0ef;
@@ -323,6 +389,9 @@
     --fate-bg-from: rgb(236 130 184 / 0.18);
     --fate-bg-to: rgb(84 150 240 / 0.18);
     --fate-line: rgb(92 90 156 / 0.28);
+    --fate-pink: rgb(194 72 136);
+    --fate-blue: rgb(54 114 210);
+    --fate-solid-fg: #fff;
   }
   .dark,
   [data-theme="dark"] {
@@ -330,17 +399,48 @@
     --fate-bg-from: rgb(245 165 212 / 0.32);
     --fate-bg-to: rgb(130 185 255 / 0.32);
     --fate-line: rgb(186 168 226 / 0.21);
+    --fate-pink: rgb(245 165 212);
+    --fate-blue: rgb(130 185 255);
+    --fate-solid-fg: #27305a;
   }
 
-  /* Name card art behind the account card's white text; the same in both themes. */
+  /*
+   * Name card art behind the account head's white text, darkest under the name at the left and
+   * again under what the account holds at the right; the same in both themes.
+   */
   :root {
     --name-card-shade: linear-gradient(
       90deg,
-      rgb(10 15 30 / 0.62) 0%,
-      rgb(10 15 30 / 0.35) 55%,
-      rgb(10 15 30 / 0.1) 100%
+      rgb(13 19 38 / 0.94) 0%,
+      rgb(13 19 38 / 0.74) 32%,
+      rgb(13 19 38 / 0.16) 62%,
+      rgb(13 19 38 / 0.42) 100%
     );
     --name-card-text-shadow: 0 1px 2px rgb(0 0 0 / 0.35);
+    /* A name card behind a whole card's text, its left edge the darkest, and under its last row. */
+    --name-card-ground: linear-gradient(
+      90deg,
+      rgb(19 27 52 / 0.94) 0%,
+      rgb(19 27 52 / 0.84) 40%,
+      rgb(19 27 52 / 0.7) 100%
+    );
+    --name-card-strip: rgb(13 19 38 / 0.62);
+    --name-card-muted: rgb(255 255 255 / 0.8);
+    --name-card-accent: #c2d2f4;
+    --name-card-foot: linear-gradient(transparent, rgb(10 16 30 / 0.66) 40%, rgb(10 16 30 / 0.86));
+    /*
+     * A region's card on the overview: what its own color is mixed into over its art, lighter at
+     * the top than under the bar at the bottom. Nod-Krai has no element's color.
+     */
+    --region-shade-top: rgb(13 19 38 / 0.46);
+    --region-shade-bottom: rgb(13 19 38 / 0.82);
+    --region-nod-krai: #8f93f2;
+    /* A character's splash art behind the name on top and the levels at the bottom. */
+    --art-shade-top: linear-gradient(to bottom, rgb(13 19 36 / 0.6), transparent);
+    --art-shade: linear-gradient(to top, rgb(13 19 36 / 0.95) 55%, transparent);
+    --art-ground: #101126;
+    --art-inset: rgb(10 16 30 / 0.55);
+    --art-line: rgb(255 255 255 / 0.15);
   }
 
   /*
@@ -477,6 +577,29 @@ html {
 @theme {
   --font-sans:
     "Moongazer Digits", "Moongazer Sarasa", "Microsoft YaHei UI", "Microsoft YaHei", sans-serif;
+  --soft-12: 12px;
+  --soft-14: 14px;
+  --soft-16: 16px;
+}
+
+/*
+ * The corners of cards, dialogs, popovers and the boxes in them, named by the
+ * radius they stand for: a curve that eases into the edges. It cuts less off a
+ * corner than an arc of the same radius, so the radius grows by a quarter to
+ * look as round. Where corner-shape is missing they are plain arcs.
+ */
+@supports (corner-shape: superellipse(1.5)) {
+  :root {
+    --soft-12: 15px;
+    --soft-14: 17.5px;
+    --soft-16: 20px;
+  }
+}
+@utility soft-* {
+  border-radius: --value(--soft-*);
+  @supports (corner-shape: superellipse(1.5)) {
+    corner-shape: superellipse(1.5);
+  }
 }
 
 body {
@@ -912,6 +1035,7 @@ button#decorum-tb-close:hover {
   position: absolute;
   inset: 0;
   border-radius: inherit;
+  corner-shape: inherit;
   box-shadow: var(--drag-shadow);
   opacity: 0;
   pointer-events: none;
@@ -926,8 +1050,9 @@ button#decorum-tb-close:hover {
 }
 
 /*
- * A planner card the upgrade panel jumps to shows its outline a moment
- * (PlannerPage's FLASH_MS): fading in and out, or just there with motion off.
+ * A card jumped to shows its outline a moment: a planner card from the upgrade
+ * panel (PlannerPage's FLASH_MS), a settings group (SettingsNav's). It fades in
+ * and out, or is just there with motion off.
  * An animation, as the page's rise transition takes over the card's own.
  */
 [data-flash] {
@@ -1016,6 +1141,7 @@ button#decorum-tb-close:hover {
  * mounted until it ends.
  */
 .alert-dialog__dialog {
+  @apply soft-16;
   border: 1px solid var(--border);
   background: var(--overlay-glass, var(--overlay));
   box-shadow: var(--pop-shadow);
@@ -1089,7 +1215,7 @@ button#decorum-tb-close:hover {
   padding: 12px 12px 12px 16px;
   overflow: clip;
   border: 1px solid var(--border);
-  border-radius: 12px;
+  @apply soft-12;
   background: var(--overlay);
   box-shadow: var(--pop-shadow);
   font-size: 13px;

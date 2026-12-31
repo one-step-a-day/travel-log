@@ -102,7 +102,7 @@ function Slot({
   return (
     <section
       aria-label={text.game.slots[slot]}
-      className="glass-inset flex min-w-0 flex-col rounded-[12px] bg-surface-secondary px-3 py-1"
+      className="glass-inset flex min-w-0 flex-col soft-12 bg-surface-secondary px-3 py-1"
     >
       <div className="flex min-h-9 items-center gap-2 text-[13px]">
         <GlyphIcon icon={SLOT_ICONS[slot]} className="size-4 flex-none" />

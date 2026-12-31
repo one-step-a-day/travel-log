@@ -4,12 +4,13 @@
 /**
  * What raising characters and weapons to their goals costs, which of it the
  * bag covers card by card, and what can be raised next. Costs come from
- * generated/planner.json; EXP and Mora for levels are counted from the start
- * of a level, as exports do not say how far into it a character is.
+ * generated/game/planner.json; EXP and Mora for levels are counted from the
+ * start of a level, as exports do not say how far into it a character is.
  */
 
-import { planner as data, wishes } from "@/domain/gameData"
+import { planner as data } from "@/domain/gameData"
 import { gameDay, gameDayStart, gameWeekday, nextDailyReset, type Zone } from "@/domain/gameTime"
+import { wishTable } from "@/domain/wishTable"
 
 export type Talent = "auto" | "skill" | "burst"
 export const TALENTS: readonly Talent[] = ["auto", "skill", "burst"]
@@ -394,11 +395,6 @@ export function regionOf(key: string): number | undefined {
 /** A game day as the domains see it: `weekday` 0 Monday; till when every one is open, if it is. */
 export type DomainDay = { weekday: number; allOpen?: number }
 
-/** When each wish phase opened (its character event wishes), oldest first. */
-const PHASES = [...new Set(wishes.banners.filter(b => b.type === 301).map(b => b.from))].toSorted(
-  (a, b) => a - b,
-)
-
 /**
  * The domains' day at `at`. Since 6.0 every unlocked talent and weapon domain
  * is open all day in the first week of a wish phase: from its opening to the
@@ -406,7 +402,8 @@ const PHASES = [...new Set(wishes.banners.filter(b => b.type === 301).map(b => b
  * the example; the second is alike, as seen in 7.2's.
  */
 export function domainDay(at: number, zone: Zone): DomainDay {
-  const opened = PHASES.findLast(from => from <= at)
+  // Each wish phase opens with a character event wish.
+  const opened = wishTable().banners.findLast(b => b.type === 301 && b.from <= at)?.from
   const until = opened === undefined ? undefined : gameDayStart(gameDay(opened, zone) + 7, zone)
   return {
     weekday: gameWeekday(at, zone),

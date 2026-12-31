@@ -2,22 +2,25 @@
 // Copyright (c) 2026 Capybara_sea
 
 import { afterEach, describe, expect, it } from "vitest"
-import names from "@/generated/names.json"
+import names from "@/generated/zh/names.json"
 import { text } from "@/i18n"
 import {
   characterData,
   characterProfile,
   characterTalents,
   constellations,
+  enhancementOf,
   lookup,
   MATERIAL_TABS,
   materialData,
+  questPassive,
   setEffects,
   setTraveler,
   unnamed,
   weaponData,
   weaponPassive,
 } from "./names"
+import { questName } from "./quests"
 
 describe("constellations", () => {
   it("lists a character's six constellations with names, icons and effects, in order", () => {
@@ -62,6 +65,36 @@ describe("characterTalents", () => {
     expect(characterTalents("Manekin")).toEqual({ talents: undefined, passives: [] })
     expect(characterTalents("NoSuchFakeHero")).toEqual({ talents: undefined, passives: [] })
     expect(characterTalents("constructor")).toEqual({ talents: undefined, passives: [] })
+  })
+})
+
+describe("what quests change of a character's talents", () => {
+  it("has a passive talent for every character with something enhanced", () => {
+    const keys = Object.keys(names.characters)
+    const changed = keys.filter(key => {
+      const { talents, passives } = characterTalents(key)
+      const effects = [...constellations(key), ...Object.values(talents ?? {}), ...passives]
+      return effects.some(({ enhanced }) => enhanced)
+    })
+    expect(changed).toContain("Venti")
+    expect(changed.filter(key => !questPassive(key))).toEqual([])
+    // Each of a quest the journal has a name for.
+    const unlocking = keys.flatMap(key => questPassive(key)?.quest ?? [])
+    expect(unlocking.filter(quest => !questName(quest))).toEqual([])
+    expect(questPassive("HuTao")).toBeUndefined()
+    expect(questPassive("constructor")).toBeUndefined()
+  })
+
+  it("tells only what is new where the plain text is kept, else all of it", () => {
+    expect(enhancementOf({ text: "Hits twice.", enhanced: "Hits twice.\n\nAnd again." })).toEqual({
+      text: "And again.",
+      isWhole: false,
+    })
+    expect(enhancementOf({ text: "Hits twice.", enhanced: "Hits 3 times." })).toEqual({
+      text: "Hits 3 times.",
+      isWhole: true,
+    })
+    expect(enhancementOf({ text: "Hits twice." })).toBeUndefined()
   })
 })
 

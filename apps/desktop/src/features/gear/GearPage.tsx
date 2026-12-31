@@ -1,7 +1,6 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Capybara_sea
 
-import { useEffect } from "react"
 import { EmptyState } from "@/components/EmptyState"
 import { Notice } from "@/components/Notice"
 import { PageHeader } from "@/components/PageHeader"
@@ -21,6 +20,8 @@ import { GEAR_VIEWS, useGearViewStore } from "@/stores/gearViewStore"
 import { usePublicIndex } from "@/stores/publicDataStore"
 import { useSnapshotStore } from "@/stores/snapshotStore"
 import { useGear } from "@/stores/useGear"
+import { ownerOf } from "@/stores/useSolo"
+import { useStopWhenGone } from "@/stores/useStopWhenGone"
 import { BuildsView } from "./BuildsView"
 import { ExperimentalDialog } from "./ExperimentalDialog"
 import { PartyView } from "./PartyView"
@@ -45,24 +46,18 @@ export function GearPage() {
   const { snapshot, entry, account: current } = useCurrentAccount()
   const account = useSteadyAccount(current)
   usePublicIndex("gear", account !== undefined)
+  usePublicIndex("teams", account !== undefined)
   const gear = useGear()
   const error = useGearStore(s => s.error)
   const saveError = useGearStore(s => s.saveError)
   const view = useGearViewStore(s => s.view)
   // The tabs only once there are artifacts to work with.
   const ready = account !== undefined && account.artifacts.length > 0
-  const owner = String(snapshot?.uid ?? `snapshot ${snapshot?.id}`)
+  const owner = ownerOf(snapshot)
   // Here, not in the tabs that show it: one tab leaves after the next has asked.
   const solo = view === "solo" || view === "team" || view === "builds"
-  useEffect(() => {
-    if (!solo) return
-    return () => useGearSoloStore.getState().stop()
-  }, [solo])
-  const seeds = view === "seeds" || view === "tidy"
-  useEffect(() => {
-    if (!seeds) return
-    return () => useGearSeedStore.getState().stop()
-  }, [seeds])
+  useStopWhenGone(useGearSoloStore.getState().stop, solo)
+  useStopWhenGone(useGearSeedStore.getState().stop, view === "seeds" || view === "tidy")
   return (
     <div className="flex flex-col gap-4 p-6">
       <PageHeader
@@ -119,7 +114,12 @@ export function GearPage() {
                   currentParty={current?.currentParty}
                 />
               ) : of === "seeds" ? (
-                <SeedsView account={account} gear={gear} owner={owner} />
+                <SeedsView
+                  account={account}
+                  gear={gear}
+                  owner={owner}
+                  uid={snapshot?.uid ?? null}
+                />
               ) : of === "tidy" ? (
                 <TidyView
                   key={owner}

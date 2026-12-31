@@ -13,6 +13,7 @@ const EDIT_LABELS = {
   mark: text.wishes.full.markRadiance,
   unmark: text.wishes.full.markWon,
   restore: text.wishes.full.restoreRadiance,
+  confirm: text.wishes.full.confirmRadiance,
 } as const
 /** A mark the user changed; the corner badge's is outside it, in the text color, to read on any picture. */
 const CHANGED = "outline-1 outline-current outline-dashed"
@@ -29,8 +30,9 @@ export function markOf(tag: PullTagKey | undefined): "radiance" | "up" | undefin
 const changed = (pull: CardPull) => pull.radiance === "marked" || pull.radiance === "unmarked"
 
 /**
- * A five-star's mark in words, for its tip: who gave Capturing Radiance or
- * that the user changed it, and what pressing the mark does.
+ * A five-star's mark in words, for its tip: who gave Capturing Radiance, that
+ * the user changed it or that the records leave it open, and what pressing
+ * the mark does.
  */
 export function markText(pull: CardPull) {
   const said = markSource(pull)
@@ -43,15 +45,24 @@ function markSource(pull: CardPull) {
   const notes = text.wishes.tagNotes
   if (changed(pull)) return `${t[mark]} · ${notes.manual}`
   const said =
-    mark !== "radiance"
-      ? t[mark]
-      : `${t[mark]} · ${pull.radiance === "game" ? notes.radianceGame : notes.radiance}`
+    pull.maybe !== undefined
+      ? notes.maybe(pull.maybe)
+      : mark !== "radiance"
+        ? t[mark]
+        : `${t[mark]} · ${pull.radiance === "game" ? notes.radianceGame : notes.radiance}`
   return pull.lock ? `${said} · ${notes.locks[pull.lock]}` : said
 }
 
-type TagProps = { tag?: PullTagKey; manual?: boolean; small?: boolean; className?: string }
+type TagProps = {
+  tag?: PullTagKey
+  manual?: boolean
+  /** Capturing Radiance or not, the records leave open: the mark asks. */
+  open?: boolean
+  small?: boolean
+  className?: string
+}
 
-export function PullTag({ tag, manual = false, small = true, className }: TagProps) {
+export function PullTag({ tag, manual = false, open = false, small = true, className }: TagProps) {
   const mark = markOf(tag)
   if (!mark) return null
   return (
@@ -60,15 +71,16 @@ export function PullTag({ tag, manual = false, small = true, className }: TagPro
       tone={mark === "radiance" ? "fate" : "gold"}
       className={cn(manual && CHANGED, className)}
     >
-      {t[mark]}
+      {open ? t.open(t[mark]) : t[mark]}
     </Tag>
   )
 }
 
 /** The mark on the corner of a grid icon, solid so it reads on any picture; only inside .pool-deck, for its gold. */
-export function PullBadge({ tag, className }: { tag?: PullTagKey; className?: string }) {
+export function PullBadge({ tag, open = false, className }: Omit<TagProps, "manual" | "small">) {
   const mark = markOf(tag)
   if (!mark) return null
+  const label = mark === "radiance" ? t.radianceShort : t.up
   return (
     <b
       className={cn(
@@ -79,7 +91,7 @@ export function PullBadge({ tag, className }: { tag?: PullTagKey; className?: st
         className,
       )}
     >
-      {mark === "radiance" ? t.radianceShort : t.up}
+      {open ? t.open(label) : label}
     </b>
   )
 }
@@ -87,17 +99,18 @@ export function PullBadge({ tag, className }: { tag?: PullTagKey; className?: st
 /**
  * A pool card pull's mark, as a tag or a grid icon's corner badge. One whose
  * Capturing Radiance the user may change is a button that asks first; one
- * they changed has a dashed outline.
+ * they changed has a dashed outline, one the records leave open a question mark.
  */
 export function PullMark({ pull, badge = false }: { pull: CardPull; badge?: boolean }) {
   const manual = changed(pull)
+  const open = pull.maybe !== undefined
   const { edit } = pull
   if (!markOf(pull.tag)) return null
   if (!edit) {
     return badge ? (
-      <PullBadge tag={pull.tag} className={cn(manual && BADGE_CHANGED)} />
+      <PullBadge tag={pull.tag} open={open} className={cn(manual && BADGE_CHANGED)} />
     ) : (
-      <PullTag tag={pull.tag} manual={manual} />
+      <PullTag tag={pull.tag} manual={manual} open={open} />
     )
   }
   return (
@@ -107,7 +120,7 @@ export function PullMark({ pull, badge = false }: { pull: CardPull; badge?: bool
       onClick={() =>
         useWishViewsStore
           .getState()
-          .askRadiance({ id: pull.id, name: pull.name, time: pull.time, edit })
+          .askRadiance({ id: pull.id, name: pull.name, time: pull.time, edit, maybe: pull.maybe })
       }
       className={cn(
         "inline-flex rounded-[6px]",
@@ -116,9 +129,13 @@ export function PullMark({ pull, badge = false }: { pull: CardPull; badge?: bool
       )}
     >
       {badge ? (
-        <PullBadge tag={pull.tag} className={cn("static block", manual && BADGE_CHANGED)} />
+        <PullBadge
+          tag={pull.tag}
+          open={open}
+          className={cn("static block", manual && BADGE_CHANGED)}
+        />
       ) : (
-        <PullTag tag={pull.tag} manual={manual} />
+        <PullTag tag={pull.tag} manual={manual} open={open} />
       )}
     </button>
   )

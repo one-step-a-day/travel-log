@@ -1,19 +1,9 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Capybara_sea
 
-import {
-  BookOpen,
-  CookingPot,
-  Disc3,
-  Fish,
-  type LucideIcon,
-  MoonStar,
-  ScrollText,
-  Sofa,
-  Trophy,
-} from "lucide-react"
-import { useMemo } from "react"
+import { type ComponentProps, useMemo } from "react"
 import { Bar } from "@/components/Bar"
+import { CollectionIcon } from "@/components/CollectionIcon"
 import { CARD_CLICK } from "@/components/Panel"
 import { RollingNumber } from "@/components/RollingNumber"
 import { achievementView } from "@/domain/achievements"
@@ -72,7 +62,7 @@ export function CollectionHome() {
       {account && (
         <div className="grid grid-cols-[repeat(auto-fill,minmax(300px,1fr))] gap-3">
           <PartCard
-            icon={Trophy}
+            of="achievements"
             title={text.achievementPage.title}
             part={PARTS.achievements}
             progress={achievements && { done: achievements.done, total: achievements.total }}
@@ -82,7 +72,7 @@ export function CollectionHome() {
             }
           />
           <PartCard
-            icon={Sofa}
+            of="furnishings"
             title={t.furnishing.title}
             part={TAB_PARTS[furnishingTab]}
             progress={
@@ -103,7 +93,7 @@ export function CollectionHome() {
             }
           />
           <PartCard
-            icon={BookOpen}
+            of="anecdotes"
             title={text.anecdotePage.title}
             part={PARTS.anecdotes}
             progress={anecdotes && { done: anecdotes.recorded, total: anecdotes.total }}
@@ -119,7 +109,7 @@ export function CollectionHome() {
             }
           />
           <PartCard
-            icon={ScrollText}
+            of="quests"
             title={text.questPage.title}
             part={PARTS.quests}
             progress={
@@ -139,14 +129,14 @@ export function CollectionHome() {
             }
           />
           <PartCard
-            icon={MoonStar}
+            of="arcana"
             title={text.arcanaPage.title}
             part={PARTS.arcana}
             progress={arcana && { done: arcana.kinds, total: ARCANA.length }}
             line={arcana && t.arcanaLine(arcana.copies, arcana.copies - arcana.kinds)}
           />
           <PartCard
-            icon={Disc3}
+            of="spincrystals"
             title={text.spincrystalPage.title}
             part={PARTS.spincrystals}
             progress={
@@ -163,7 +153,7 @@ export function CollectionHome() {
             }
           />
           <PartCard
-            icon={CookingPot}
+            of="cooking"
             title={text.cookingPage.title}
             part={PARTS.cooking}
             progress={cooking && { done: cooking.learned, total: cooking.rows.length }}
@@ -178,7 +168,7 @@ export function CollectionHome() {
             }
           />
           <PartCard
-            icon={Fish}
+            of="fishing"
             title={text.fishingPage.title}
             part={PARTS.fishing}
             progress={fishing && { done: fishing.done, total: fishing.rows.length }}
@@ -191,7 +181,7 @@ export function CollectionHome() {
 }
 
 type Props = {
-  icon: LucideIcon
+  of: ComponentProps<typeof CollectionIcon>["of"]
   title: string
   part: string
   /** Missing when the snapshot has none of this part. */
@@ -199,23 +189,18 @@ type Props = {
   line: string | undefined
 }
 
-function PartCard({ icon: Icon, title, part, progress, line }: Props) {
+function PartCard({ of, title, part, progress, line }: Props) {
   return (
     <button
       type="button"
       onClick={() => navigate("collection", part)}
       className={cn(
-        "glass flex flex-col gap-2 rounded-[16px] border border-border bg-surface px-4 py-4",
+        "glass flex flex-col gap-2 soft-16 border border-border bg-surface px-4 py-4",
         CARD_CLICK,
       )}
     >
       <span className="flex items-center gap-2">
-        <span
-          aria-hidden
-          className="flex size-9 items-center justify-center rounded-[8px] bg-(--accent-soft) text-(--accent-text)"
-        >
-          <Icon size={18} />
-        </span>
+        <CollectionIcon of={of} label={title} className="size-11 text-[16px]" />
         <span className="font-semibold text-[16px]">{title} ›</span>
       </span>
       {progress ? (

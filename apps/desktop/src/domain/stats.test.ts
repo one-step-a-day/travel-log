@@ -2,10 +2,10 @@
 // Copyright (c) 2026 Capybara_sea
 
 import { describe, expect, it } from "vitest"
-import names from "@/generated/names.json"
+import names from "@/generated/zh/names.json"
 import { formatStat } from "./builds"
 import type { Artifact, Character, SlotKey, Substat, Weapon } from "./good"
-import { characterStats, weaponStats } from "./stats"
+import { characterStats, maxedWeapon, weaponStats } from "./stats"
 
 function character(key: string, level: number, ascension: number): Character {
   return { key, level, ascension, constellation: 0, talent: { auto: 1, skill: 1, burst: 1 } }
@@ -188,5 +188,23 @@ describe("weaponStats", () => {
   it("has no substat for the lowest-rarity weapons and nothing for unknown keys", () => {
     expect(weaponStats(weapon("DullBlade", 1, 0))?.sub).toBeUndefined()
     expect(weaponStats(weapon("NoSuchFakeBlade", 90, 6))).toBeUndefined()
+  })
+})
+
+describe("maxedWeapon", () => {
+  it("takes a weapon to its highest level, with the refinement it has", () => {
+    const theCatch = { ...weapon("TheCatch", 70, 4), refinement: 5 }
+    expect(maxedWeapon(theCatch)).toEqual({ ...theCatch, level: 90, ascension: 6 })
+    expect(maxedWeapon(weapon("DullBlade", 1, 0))).toEqual(weapon("DullBlade", 70, 4))
+  })
+
+  it("leaves one there already, or not in the data, as it is", () => {
+    for (const each of [
+      weapon("TheCatch", 90, 6),
+      weapon("DullBlade", 70, 4),
+      weapon("NoSuchFakeBlade", 1, 0),
+    ]) {
+      expect(maxedWeapon(each)).toBe(each)
+    }
   })
 })

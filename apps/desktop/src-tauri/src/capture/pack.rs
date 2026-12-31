@@ -12,6 +12,9 @@
 //!   by Adventure Rank.
 //! - `formula-items.json`: the crafting formula each item that teaches one
 //!   does, by item id.
+//! - `collectibles.json`: the items picking up an oculus or a regional
+//!   collectible gives, by the gadget it lies in the world as, and the gadgets
+//!   that are chests, crude ones too.
 //! - `item-names.json`: the names of characters and weapons by id, in Chinese
 //!   (Simplified and Traditional), Japanese and Korean.
 //! - `pack.json`: the upstream source the keys came from, and the id of the
@@ -30,7 +33,7 @@ use teyvatme_game_data::AnimeGameData;
 /// The upstream source this build is linked against (see build.rs).
 const UPSTREAM: &str = env!("CAPTURE_UPSTREAM");
 
-/// The seven files' contents.
+/// The eight files' contents.
 pub struct Files<'a> {
     pub manifest: &'a [u8],
     pub keys: &'a [u8],
@@ -38,6 +41,7 @@ pub struct Files<'a> {
     pub commission_cities: &'a [u8],
     pub commission_rewards: &'a [u8],
     pub formula_items: &'a [u8],
+    pub collectibles: &'a [u8],
     pub item_names: &'a [u8],
 }
 
@@ -64,6 +68,10 @@ const BUILT_IN: Option<Files<'static>> = Some(Files {
         env!("CARGO_MANIFEST_DIR"),
         "/capture-pack/formula-items.json"
     )),
+    collectibles: include_bytes!(concat!(
+        env!("CARGO_MANIFEST_DIR"),
+        "/capture-pack/collectibles.json"
+    )),
     item_names: include_bytes!(concat!(
         env!("CARGO_MANIFEST_DIR"),
         "/capture-pack/item-names.json"
@@ -89,7 +97,18 @@ pub struct Pack {
     pub(super) commission_rewards: Vec<[u32; 3]>,
     /// The formula an item teaches, by item id.
     pub(super) formula_items: HashMap<u32, u32>,
+    pub(super) collectibles: Collectibles,
     pub(super) item_names: Vec<ItemNames>,
+}
+
+/// What lies in the world to be opened or picked up.
+#[derive(Default, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub(super) struct Collectibles {
+    /// The items picking up an oculus or a regional collectible gives, by its gadget.
+    pub(super) items: HashMap<u32, Vec<u32>>,
+    /// The gadgets that are chests, crude ones too: upstream's table lacks some.
+    pub(super) chests: Vec<u32>,
 }
 
 /// Names by id, in one language.
@@ -142,6 +161,7 @@ impl Pack {
             commission_cities: parse_json("commission-cities.json", files.commission_cities)?,
             commission_rewards: parse_json("commission-rewards.json", files.commission_rewards)?,
             formula_items: parse_json("formula-items.json", files.formula_items)?,
+            collectibles: parse_json("collectibles.json", files.collectibles)?,
             item_names: parse_json("item-names.json", files.item_names)?,
         })
     }
@@ -149,10 +169,11 @@ impl Pack {
 
 fn parse_json<T: serde::de::DeserializeOwned>(name: &str, bytes: &[u8]) -> Result<T> {
     // Not serde's own message for a parse error: it can quote the file, and
-    // one of these files holds keys.
+    // one of these files holds keys. A pack built for an earlier version of
+    // the app fails here too, where a file's shape changed since.
     serde_json::from_slice(bytes).map_err(|err| {
         anyhow::anyhow!(
-            "{name} is not valid (line {}, column {})",
+            "{name} is not valid (line {}, column {}); run `cargo xtask pack`",
             err.line(),
             err.column()
         )
@@ -180,6 +201,7 @@ mod tests {
             commission_cities: b"{}",
             commission_rewards: b"[]",
             formula_items: b"{}",
+            collectibles: br#"{"items":{},"chests":[]}"#,
             item_names: b"[]",
         };
         format!(
@@ -211,6 +233,8 @@ mod tests {
         assert!(!pack.commission_cities.is_empty());
         assert!(!pack.commission_rewards.is_empty());
         assert!(!pack.formula_items.is_empty());
+        assert!(!pack.collectibles.items.is_empty());
+        assert!(!pack.collectibles.chests.is_empty());
         assert!(!pack.item_names.is_empty());
     }
 
@@ -234,6 +258,7 @@ mod tests {
     fn a_broken_file_is_named_but_not_quoted() {
         let error = read_error(&manifest(UPSTREAM), r#"{"1":"SECRETKEY""#, "null");
         assert!(error.contains("gi.json is not valid"));
+        assert!(error.contains("cargo xtask pack"));
         assert!(!error.contains("SECRETKEY"));
     }
 }

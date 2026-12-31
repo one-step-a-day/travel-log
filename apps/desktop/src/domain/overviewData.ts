@@ -3,7 +3,7 @@
 
 /**
  * Game data the overview needs beyond names, from the table `cargo xtask
- * gen-data` builds: profile pictures and frames, name cards, season times and
+ * gen-data` fetches: profile pictures and frames, name cards, season times and
  * line-ups, Abyss blessings, exploration totals, Realm Currency rates and the
  * hand-written city and offering names. Times are unix seconds there, on
  * China's clock, and milliseconds here, moved to the server's clock where a
@@ -11,7 +11,7 @@
  */
 
 import { overview as data } from "@/domain/gameData"
-import { CHINA, onServer, type Zone } from "@/domain/gameTime"
+import { CHINA, onServer, serverDate, type Zone } from "@/domain/gameTime"
 import { text } from "@/i18n"
 import { type Element, isElement } from "./elements"
 
@@ -21,15 +21,14 @@ type Table = {
   profilePictures: Record<string, string>
   profileFrames: Record<string, string>
   nameCards: Record<string, string>
+  friendshipCards: Record<string, number>
   theater: Record<string, number>
   theaterCasts: Record<string, { elements: string[]; guests: string[]; openers: string[] }>
   stygian: Record<string, { begin: number; end: number; name: string; enemies: StygianEnemy[] }>
   abyss: Record<string, number>
   abyssBlessings: Record<string, AbyssBlessing>
-  areas: Record<string, { total: number; city: number }>
-  /** The game's own name for each area, by area id. */
-  areaNames: Record<string, string>
-  cities: Record<string, { name: string; offerings: number[] }>
+  areas: Record<string, { total: number; city: number; name: string }>
+  cities: Record<string, { name: string; offerings: number[]; card: string }>
   offerings: Record<string, string>
   theaterLevels: Record<string, string>
   realmRates: { comfort: number; perHour: number }[]
@@ -53,9 +52,34 @@ export function nameCardPicture(id: number) {
   return table.nameCards[String(id)]
 }
 
+/**
+ * The wide art of the name card a character gives at Friendship Lv. 10. The Traveler and the
+ * Manekins give none.
+ */
+export function friendshipCardPicture(key: string) {
+  const id = table.friendshipCards[key]
+  return id === undefined ? undefined : nameCardPicture(id)
+}
+
 export function theaterEnd(season: number, zone: Zone) {
   const end = toMs(table.theater[String(season)])
   return end === undefined ? undefined : onServer(end, zone)
+}
+
+/**
+ * The Imaginarium Theater season running at `at`, while the table has it and the one before it:
+ * seasons follow one another, so it began when that one ended.
+ */
+export function theaterSeasonAt(at: number, zone: Zone) {
+  for (const id of Object.keys(table.theater)) {
+    const season = Number(id)
+    const start = theaterEnd(season - 1, zone)
+    const end = theaterEnd(season, zone)
+    if (start !== undefined && end !== undefined && start <= at && at < end) {
+      return { season, start, end }
+    }
+  }
+  return undefined
 }
 
 /** Character keys: the guests are the four special guest stars, the openers the opening cast. */
@@ -68,8 +92,8 @@ export function theaterCast(season: number): TheaterCast | undefined {
 
 /** The blessing of the Abyss period that opened at `start`, the export's `tasks.abyss.start`. */
 export function abyssBlessing(start: number, zone: Zone): AbyssBlessing | undefined {
-  const period = Object.keys(table.abyss).find(season => abyssStart(Number(season), zone) === start)
-  return period === undefined ? undefined : table.abyssBlessings[period]
+  const season = abyssSeasonOf(start, zone)
+  return season === undefined ? undefined : table.abyssBlessings[String(season)]
 }
 
 export type StygianEnemy = { name: string; icon: string }
@@ -130,6 +154,22 @@ export function abyssStart(season: number, zone: Zone) {
   return start === undefined ? undefined : onServer(start, zone)
 }
 
+/**
+ * The season of the Spiral Abyss period that opened at `start`. Past the table's last period one
+ * opens every month, so the seasons are counted on from it.
+ */
+export function abyssSeasonOf(start: number, zone: Zone) {
+  const seasons = Object.keys(table.abyss).map(Number)
+  const known = seasons.find(season => abyssStart(season, zone) === start)
+  if (known !== undefined) return known
+  const last = Math.max(...seasons)
+  const lastStart = abyssStart(last, zone)
+  if (lastStart === undefined || start < lastStart) return undefined
+  const from = serverDate(lastStart, zone)
+  const to = serverDate(start, zone)
+  return last + (to.year - from.year) * 12 + to.month - from.month
+}
+
 const ABYSS_STARTS = Object.values(table.abyss)
   .map(start => start * 1000)
   .sort((a, b) => a - b)
@@ -152,13 +192,20 @@ export function theaterLevelName(level: number) {
   return table.theaterLevels[String(level)]
 }
 
-export type City = { id: number; name: string; offerings: { id: number; name: string }[] }
+export type City = {
+  id: number
+  name: string
+  /** The wide art of the name card that stands for the city. */
+  card: string
+  offerings: { id: number; name: string }[]
+}
 
 /** The cities with a Statue of The Seven, in game order. */
 export const CITIES: City[] = Object.entries(table.cities)
   .map(([id, city]) => ({
     id: Number(id),
     name: city.name,
+    card: city.card,
     offerings: city.offerings.map(offering => ({
       id: offering,
       name: table.offerings[String(offering)] ?? text.names.unknown(String(offering)),
@@ -184,4 +231,19 @@ export function cityExploration(city: number, explore: ReadonlyMap<number, numbe
     total += area.total
   }
   return seen && total > 0 ? done / total : null
+}
+
+/** An area of a city and its explored share from 0 to 1, by the same cap as the city's. */
+export type CityArea = { id: number; name: string; fraction: number }
+
+/** A city's areas in the game's order; one without points in `explore` counts as unexplored. */
+export function cityAreas(city: number, explore: ReadonlyMap<number, number>): CityArea[] {
+  return Object.entries(table.areas)
+    .filter(([, area]) => area.city === city && area.total > 0)
+    .map(([id, area]) => ({
+      id: Number(id),
+      name: area.name,
+      fraction: Math.min(explore.get(Number(id)) ?? 0, area.total) / area.total,
+    }))
+    .sort((a, b) => a.id - b.id)
 }

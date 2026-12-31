@@ -7,7 +7,7 @@ import { text } from "@/i18n"
 import { toBackendError } from "@/lib/backend"
 import { formatDateTime } from "@/lib/format"
 import { useWishStore } from "@/stores/wishStore"
-import { useWishViewsStore } from "@/stores/wishViewsStore"
+import { type RadianceAsk, useWishViewsStore } from "@/stores/wishViewsStore"
 
 const t = text.wishes
 const RADIANT = { mark: true, unmark: false, restore: null } as const
@@ -15,13 +15,38 @@ const TITLES = {
   mark: t.full.markRadiance,
   unmark: t.full.markWon,
   restore: t.full.restoreRadiance,
+  confirm: t.radianceAsk.openTitle,
 } as const
+
+/** What is asked: of one the records leave open, which it was; of the others, whether to change it. */
+function question(ask: RadianceAsk) {
+  const date = formatDateTime(ask.time)
+  return ask.edit === "confirm"
+    ? t.radianceAsk.open(ask.name, date, ask.maybe ?? 0)
+    : t.radianceAsk[ask.edit](ask.name, date)
+}
 
 function failed(reason: string) {
   toast(t.full.markFailed, { description: reason, variant: "danger", timeout: 0 })
 }
 
-/** Asks before a five-star's Capturing Radiance is changed, from the full records or a pool card. */
+/** Sets the user's word on the record `id`, and says so when it did not take; settles either way. */
+export function sayRadiance(id: string, radiant: boolean | null) {
+  return useWishStore
+    .getState()
+    .markRadiance(id, radiant)
+    .then(
+      took => {
+        if (!took) failed(t.full.markGone)
+      },
+      (error: unknown) => failed(toBackendError(error).message),
+    )
+}
+
+/**
+ * Asks before a five-star's Capturing Radiance is changed, from the full
+ * records or a pool card; of one the records leave open, asks which it was.
+ */
 export function RadianceDialog() {
   const ask = useWishViewsStore(s => s.radianceAsk)
   const [busy, setBusy] = useState(false)
@@ -33,23 +58,13 @@ export function RadianceDialog() {
   useEffect(() => {
     return () => useWishViewsStore.getState().askRadiance(null)
   }, [])
-  const confirm = () => {
+  const answer = (radiant: boolean | null) => {
     if (!ask) return
     setBusy(true)
-    useWishStore
-      .getState()
-      .markRadiance(ask.id, RADIANT[ask.edit])
-      .then(
-        took => {
-          close()
-          if (!took) failed(t.full.markGone)
-        },
-        (error: unknown) => {
-          close()
-          failed(toBackendError(error).message)
-        },
-      )
-      .finally(() => setBusy(false))
+    void sayRadiance(ask.id, radiant).finally(() => {
+      close()
+      setBusy(false)
+    })
   }
   return (
     <AlertDialog
@@ -68,7 +83,7 @@ export function RadianceDialog() {
             <AlertDialog.Body className="flex flex-col gap-1 text-[13px]">
               {shown && (
                 <>
-                  <p>{t.radianceAsk[shown.edit](shown.name, formatDateTime(shown.time))}</p>
+                  <p>{question(shown)}</p>
                   <p className="text-muted">{t.radianceAsk.note}</p>
                 </>
               )}
@@ -77,9 +92,24 @@ export function RadianceDialog() {
               <Button autoFocus variant="tertiary" isDisabled={busy} onPress={close}>
                 {t.radianceAsk.cancel}
               </Button>
-              <Button variant="primary" isDisabled={busy} onPress={confirm}>
-                {t.radianceAsk.confirm}
-              </Button>
+              {shown?.edit === "confirm" ? (
+                <>
+                  <Button variant="tertiary" isDisabled={busy} onPress={() => answer(false)}>
+                    {t.radianceAsk.no}
+                  </Button>
+                  <Button variant="primary" isDisabled={busy} onPress={() => answer(true)}>
+                    {t.radianceAsk.yes}
+                  </Button>
+                </>
+              ) : (
+                <Button
+                  variant="primary"
+                  isDisabled={busy}
+                  onPress={() => ask && ask.edit !== "confirm" && answer(RADIANT[ask.edit])}
+                >
+                  {t.radianceAsk.confirm}
+                </Button>
+              )}
             </AlertDialog.Footer>
           </AlertDialog.Dialog>
         </AlertDialog.Container>

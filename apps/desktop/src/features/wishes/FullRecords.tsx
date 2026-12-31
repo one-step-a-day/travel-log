@@ -2,7 +2,7 @@
 // Copyright (c) 2026 Capybara_sea
 
 import { AlertDialog, Button } from "@heroui/react"
-import { RotateCcw, Sparkles } from "lucide-react"
+import { CircleHelp, RotateCcw, Sparkles } from "lucide-react"
 import { useMemo, useState } from "react"
 import { HEADER_CELL } from "@/components/ColumnHeader"
 import { ClearFilters, EmptyLine } from "@/components/EmptyState"
@@ -151,7 +151,7 @@ export function FullRecords({ pool, name, records, shown, onPool, onClose }: Pro
                   className="ml-auto"
                 />
               </div>
-              <div className="max-h-[470px] overflow-y-auto rounded-[12px] border border-(--separator)">
+              <div className="max-h-[470px] overflow-y-auto soft-12 border border-(--separator)">
                 <table className="w-full border-collapse text-[13px] tabular">
                   <thead>
                     <tr>
@@ -268,15 +268,17 @@ function Row({ pull, item }: { pull: Pull; item: ReturnType<typeof itemView> }) 
 /** A five-star's mark, UP or Capturing Radiance as on the pool cards; a tip says the user changed it, or who gave Capturing Radiance. */
 function PullTagCell({ pull }: { pull: Pull }) {
   const manual = pull.radiance === "marked" || pull.radiance === "unmarked"
-  const tag = <PullTag tag={pull.tag} manual={manual} />
+  const tag = <PullTag tag={pull.tag} manual={manual} open={pull.maybe !== undefined} />
   const lock = radianceLock(pull)
   const said = manual
     ? t.tagNotes.manual
-    : pull.tag !== "radiance"
-      ? undefined
-      : pull.radiance === "game"
-        ? t.tagNotes.radianceGame
-        : t.tagNotes.radiance
+    : pull.maybe !== undefined
+      ? t.tagNotes.maybe(pull.maybe)
+      : pull.tag !== "radiance"
+        ? undefined
+        : pull.radiance === "game"
+          ? t.tagNotes.radianceGame
+          : t.tagNotes.radiance
   const why = lock && t.tagNotes.locks[lock]
   const note = said && why ? `${said} · ${why}` : (said ?? why)
   if (!note) return tag
@@ -291,14 +293,17 @@ const EDIT_LABELS = {
   mark: t.full.markRadiance,
   unmark: t.full.markWon,
   restore: t.full.restoreRadiance,
+  confirm: t.full.confirmRadiance,
 } as const
+const EDIT_ICONS = { mark: Sparkles, unmark: Sparkles, restore: RotateCcw, confirm: CircleHelp }
 
 type EditProps = { pull: Pull; name: string; edit: RadianceEditKind }
 
-/** Changes whether a five-star was won by Capturing Radiance, after asking; shown on the row's hover, and always once changed, to restore the calculated tag. */
+/** Changes whether a five-star was won by Capturing Radiance, after asking; shown on the row's hover, and always once changed, to restore the calculated tag, or while the records leave it open. */
 function RadianceEdit({ pull, name, edit }: EditProps) {
   const label = EDIT_LABELS[edit]
-  const Icon = edit === "restore" ? RotateCcw : Sparkles
+  const Icon = EDIT_ICONS[edit]
+  const hovered = edit === "mark" || edit === "unmark"
   return (
     <Tip content={label} className="flex">
       <Button
@@ -306,11 +311,13 @@ function RadianceEdit({ pull, name, edit }: EditProps) {
         isIconOnly
         aria-label={label}
         onPress={() =>
-          useWishViewsStore.getState().askRadiance({ id: pull.id, name, time: pull.time, edit })
+          useWishViewsStore
+            .getState()
+            .askRadiance({ id: pull.id, name, time: pull.time, edit, maybe: pull.maybe })
         }
         className={cn(
           "btn-s min-w-0 transition-opacity motion-reduce:transition-none",
-          edit !== "restore" &&
+          hovered &&
             "opacity-0 focus-visible:opacity-100 group-hover:opacity-100 data-[focus-visible=true]:opacity-100",
         )}
       >

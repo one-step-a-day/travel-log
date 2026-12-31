@@ -41,7 +41,8 @@ pub fn init(dir: &Path) -> Result<WorkerGuard> {
 
 /// What the app logs, written to `writer`: info and above, but only errors
 /// from Teyvat.me Capture's crates (every target starting with `teyvatme`).
-/// At info and warn those write out the UID and other account data.
+/// At info and warn those write out the UID and other account data. The
+/// warnings and errors are also counted for the error report.
 pub fn subscriber<W>(writer: W) -> impl Subscriber + Send + Sync
 where
     W: for<'writer> MakeWriter<'writer> + Send + Sync + 'static,
@@ -49,11 +50,27 @@ where
     let levels = Targets::new()
         .with_default(LevelFilter::INFO)
         .with_target("teyvatme", LevelFilter::ERROR);
-    tracing_subscriber::registry().with(levels).with(
-        tracing_subscriber::fmt::layer()
-            .with_writer(writer)
-            .with_ansi(false),
-    )
+    tracing_subscriber::registry()
+        .with(levels)
+        .with(
+            tracing_subscriber::fmt::layer()
+                .with_writer(writer)
+                .with_ansi(false),
+        )
+        .with(crate::report::layer())
+}
+
+/// What the log has of what `run` logs.
+#[cfg(test)]
+pub fn logged(run: impl FnOnce()) -> String {
+    use std::sync::Mutex;
+    let log: &'static Mutex<Vec<u8>> = Box::leak(Box::default());
+    // While tracing knows only one subscriber, a line that a thread without it reaches first,
+    // another test's, is off for good.
+    let _second = tracing::Dispatch::new(tracing_subscriber::registry());
+    tracing::subscriber::with_default(subscriber(|| log.make_writer()), run);
+    let bytes = log.lock().unwrap_or_else(|e| e.into_inner()).clone();
+    String::from_utf8(bytes).unwrap_or_default()
 }
 
 #[cfg(test)]

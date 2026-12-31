@@ -3,7 +3,7 @@
 
 import { describe, expect, it } from "vitest"
 import { achievementView, listedSeries } from "@/domain/achievements"
-import data from "@/generated/collection.json"
+import data from "@/generated/zh/collection.json"
 import { useAchievementListStore } from "./achievementListStore"
 
 describe("a search for a quest's whole name", () => {

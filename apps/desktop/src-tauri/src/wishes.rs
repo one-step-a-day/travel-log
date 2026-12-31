@@ -47,7 +47,7 @@ pub enum WishFileError {
 
 impl From<SnapshotError> for WishFileError {
     fn from(err: SnapshotError) -> Self {
-        Self::Storage(format!("{err:?}"))
+        Self::Storage(err.to_string())
     }
 }
 
@@ -149,9 +149,10 @@ fn stored_wishes(storage: &Storage, uid: u64) -> Result<Vec<Wish>, SnapshotError
 /// Miliastra Wonderland's, oldest first, each `[id, op_gacha_type, item_id,
 /// time, rank, item_name]` (rank 0 when not known); the wishes seen made that
 /// have no record yet, oldest first, each `[gacha_type, item_id, time, place,
-/// radiance]`; the ids of the records whose wish the game said had Capturing
-/// Radiance, of those the user said had it, and of those the user said had
-/// not; and when the history was last read from the game (Unix ms).
+/// radiance]`, radiance null when the game said nothing; the ids of the records
+/// whose wish the game said had Capturing Radiance, of those the user said had
+/// it, of those the user said had not, and of those the game said had not; and
+/// when the history was last read from the game (Unix ms).
 #[tauri::command]
 pub async fn wish_records(storage: State<'_, Storage>, uid: u64) -> Result<String, SnapshotError> {
     let wishes = stored_wishes(&storage, uid)?;
@@ -197,6 +198,7 @@ pub async fn wish_records(storage: State<'_, Storage>, uid: u64) -> Result<Strin
         "radiance": ids(RadianceMark::Game),
         "marked": ids(RadianceMark::Marked),
         "unmarked": ids(RadianceMark::Unmarked),
+        "notRadiance": ids(RadianceMark::GameNot),
         "readAt": read_at
     })
     .to_string())
@@ -320,7 +322,11 @@ pub async fn read_wish_file(app: AppHandle) -> Result<Option<PickedFile>, WishFi
         });
     match &result {
         Ok(file) => tracing::info!(accounts = file.accounts.len(), "wish file read"),
-        Err(err) => tracing::warn!(?err, "wish file not read"),
+        // What the file calls its version is the file's own text.
+        Err(WishFileError::OldVersion(_)) => {
+            tracing::info!("wish file not read: not a version this reads");
+        }
+        Err(err) => tracing::info!(?err, "wish file not read"),
     }
     result.map(Some)
 }
@@ -1102,5 +1108,15 @@ mod tests {
             write_file(&dir.path().join("missing").join("share.png"), b""),
             Err(WishFileError::Save(_))
         ));
+    }
+
+    #[test]
+    fn a_database_error_keeps_its_words_unquoted() {
+        let locked = SnapshotError::Storage("database is locked".to_owned());
+        let WishFileError::Storage(why) = locked.into() else {
+            panic!("another kind");
+        };
+        assert_eq!(why, "database is locked");
+        assert_eq!(SnapshotError::NotKept.to_string(), "NotKept");
     }
 }

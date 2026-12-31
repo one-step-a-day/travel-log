@@ -30,7 +30,8 @@ export function useHeightGlide(ref: RefObject<HTMLElement | null>, key: unknown)
     const before = last.current
     if (!el || before === null || typeof el.animate !== "function") return
     const running = glide(el)
-    const from = running ? el.getBoundingClientRect().height : before
+    // The computed height is in the element's own px, also where a block around it is zoomed.
+    const from = running ? Number.parseFloat(getComputedStyle(el).height) : before
     running?.cancel()
     const to = el.offsetHeight
     last.current = to

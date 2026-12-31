@@ -17,6 +17,7 @@
 //! stars in a dialog that such a click brings up, and which takes the clicks
 //! after it: it is closed first.
 
+use std::cell::Cell;
 use std::collections::HashMap;
 use std::time::Duration;
 
@@ -48,7 +49,8 @@ const RESTORES: usize = 2;
 /// often it is looked for.
 const HINT_WAIT: Duration = Duration::from_millis(300);
 const HINT_LOOK: Duration = Duration::from_millis(100);
-/// For the box of a hint to show its tick.
+/// For the box of a hint to show its tick, and for a hint just told to take
+/// a click on its button.
 const HINT_TICK: Duration = Duration::from_millis(200);
 /// For a hint to close, and how often it is looked at again before another
 /// click on its button.
@@ -82,6 +84,26 @@ pub enum Stop {
     Input,
     /// The user asked Moongazer to stop.
     Cancelled,
+}
+
+/// The stop a job has seen, which stays one to its end. A stop key is down
+/// only for a moment: where a stop is not acted on at once, what comes after
+/// it must not find the key let go again and click on.
+#[derive(Default)]
+pub struct Stopped(Cell<Option<Stop>>);
+
+impl Stopped {
+    /// What `now` finds, or the stop seen before it.
+    pub fn keep(&self, now: impl FnOnce() -> Result<(), Stop>) -> Result<(), Stop> {
+        if let Some(stop) = self.0.get() {
+            return Err(stop);
+        }
+        let found = now();
+        if let Err(stop) = found {
+            self.0.set(Some(stop));
+        }
+        found
+    }
 }
 
 /// A lock the game confirmed.
@@ -129,7 +151,9 @@ pub enum Key {
     Back,
     /// Opens the character screen from the world.
     Characters,
-    /// Opens the artifact list from the character screen's artifact page.
+    /// The key the game shows beside a button: it opens the artifact list
+    /// from the character screen's artifact page and the enhance screen of
+    /// the piece picked in the bag, and on that screen it is "Enhance".
     Open,
     /// Puts on the piece picked in the artifact list.
     Replace,
@@ -159,7 +183,8 @@ pub enum Failure {
     Stopped(Stop),
     /// The bag's artifacts could not be brought up.
     NotBag,
-    /// The game shows neither the world, nor the bag, nor a known dialog.
+    /// The game shows neither the world, nor the bag, nor a known dialog; or
+    /// a hint is still seen after the one click its button gets.
     UnknownScreen,
     /// A dialog that does not close is open.
     Covered,
@@ -193,6 +218,12 @@ pub struct Failed {
     pub changed: Changed,
 }
 
+impl From<Stop> for Failure {
+    fn from(stop: Stop) -> Self {
+        Self::Stopped(stop)
+    }
+}
+
 impl From<Stop> for Failed {
     fn from(stop: Stop) -> Self {
         Self {
@@ -206,6 +237,24 @@ impl From<Stop> for Failed {
 /// the highest guid down, `total` every artifact the bag lists. `done` hears
 /// each target that is done.
 pub fn run(
+    game: &mut impl Game,
+    bag: &Bag,
+    order: &[u64],
+    total: usize,
+    targets: &[Target],
+    done: impl FnMut(u64),
+) -> Result<(), Failed> {
+    set(game, bag, order, total, targets, done)?;
+    // All is done: a stop now only leaves the hint open, as does one still
+    // seen after its one click, which ends nothing here; the last piece is
+    // still the one picked.
+    let _ = settle(game, |game| close_hints(game, 1));
+    Ok(())
+}
+
+/// [`run`] up to the reply to its last click: the hint that click may bring
+/// up is left to the caller.
+pub(super) fn set(
     game: &mut impl Game,
     bag: &Bag,
     order: &[u64],
@@ -247,31 +296,53 @@ pub fn run(
         set_one(game, &mut grid, &place, index, target)?;
         done(target.guid);
     }
-    // All is done: a stop now only leaves the hint open.
-    let _ = settle_hint(game);
     Ok(())
 }
 
 /// Closes a hint if one is open, and says whether one was. Its "Don't show
 /// again" is ticked first; should that not take, it is closed all the same.
 /// By its button, not Esc, which would close what is under a hint already
-/// gone.
+/// gone. One still seen has its button clicked again: only for where a cell
+/// is clicked next or none is under the button, see [`close_hint_once`].
 pub(super) fn close_hint(game: &mut impl Game) -> Result<bool, Stop> {
+    close_hints(game, HINT_TRIES)
+}
+
+/// [`close_hint`] once a lock is clicked, until its piece is done: the hint's
+/// button gets one click. A hint still seen after that may be gone but for
+/// its picture, and another click would go through it to the cell under the
+/// button, which picks another piece for the next click on the lock or the
+/// star to change. Nothing tells that from a click the hint missed: either
+/// ends it, as does a hint gone before the click and seen again.
+fn close_hint_once(game: &mut impl Game) -> Result<bool, Failure> {
+    let closed = close_hints(game, 1)?;
+    if closed && game.hint()?.is_some() {
+        tracing::info!(
+            "in-game actions stop: a hint is seen after its one click or after going without one"
+        );
+        return Err(Failure::UnknownScreen);
+    }
+    Ok(closed)
+}
+
+/// [`close_hint`] by `tries` clicks on the hint's button at most.
+fn close_hints(game: &mut impl Game, tries: usize) -> Result<bool, Stop> {
     let mut closed = false;
-    for _ in 0..HINT_TRIES {
+    for _ in 0..tries {
         let Some(hint) = game.hint()? else {
             break;
         };
         closed = true;
-        let mut ticked = false;
         if hint.unticked {
             game.click(HINT_BOX)?;
-            game.pause(HINT_TICK)?;
-            let Some(now) = game.hint()? else {
-                break;
-            };
-            ticked = !now.unticked;
         }
+        // With no box to tick as well: told only now, the hint may not take a
+        // click yet, and that on its button may be the only one it gets.
+        game.pause(HINT_TICK)?;
+        let Some(now) = game.hint()? else {
+            break;
+        };
+        let ticked = hint.unticked && !now.unticked;
         tracing::info!(
             unticked = hint.unticked,
             ticked,
@@ -291,14 +362,25 @@ pub(super) fn close_hint(game: &mut impl Game) -> Result<bool, Stop> {
 }
 
 /// Closes the hint a click on a lock or a star may have brought up, which can
-/// show a moment after the reply.
-pub(super) fn settle_hint(game: &mut impl Game) -> Result<(), Stop> {
+/// show a moment after the reply, and says whether there was one.
+pub(super) fn settle_hint(game: &mut impl Game) -> Result<bool, Stop> {
+    settle(game, close_hint)
+}
+
+/// [`settle_hint`], the hint closed by `close`.
+fn settle<G: Game, E: From<Stop>>(
+    game: &mut G,
+    close: fn(&mut G) -> Result<bool, E>,
+) -> Result<bool, E> {
     let mut waited = Duration::ZERO;
-    while !close_hint(game)? && waited < HINT_WAIT {
+    while !close(game)? {
+        if waited >= HINT_WAIT {
+            return Ok(false);
+        }
         game.pause(HINT_LOOK)?;
         waited += HINT_LOOK;
     }
-    Ok(())
+    Ok(true)
 }
 
 /// Brings up the bag's artifacts: Esc closes a dialog, the bag's key opens
@@ -351,7 +433,7 @@ fn prepare(game: &mut impl Game, bag: &Bag) -> Result<Screen, Failed> {
 }
 
 /// What the game shows, looked at again while it is not known.
-fn recognise(game: &mut impl Game) -> Result<Screen, Stop> {
+pub(super) fn recognise(game: &mut impl Game) -> Result<Screen, Stop> {
     let mut screen = game.look()?;
     for _ in 1..LOOKS {
         if screen.shown != Shown::Unknown {
@@ -470,20 +552,22 @@ pub(super) fn click_lock(
 /// two replies. Only one means the game took one click: another click undoes
 /// it. None at all, and nothing tells whether to click on. A star the clicks
 /// took is put back by the button at `star`, which weapons have none of. The
-/// last click may still bring up a hint.
+/// last click may still bring up a hint. One in between is closed by
+/// [`close_hint`]: this is for the character screen, where no cell is under
+/// a hint's button for a click through it to pick.
 pub(super) fn restore(
     game: &mut impl Game,
     at: (f64, f64),
     star: Option<(f64, f64)>,
     first: Option<Reply>,
 ) -> Result<(u64, bool), Failed> {
-    let (one, locked) = restore_lock(game, at, first)?;
+    let (one, locked) = restore_lock(game, at, first, close_hint)?;
     // Only a locked artifact had a star to lose, and is locked again.
     if let Some(star) = star
         && one.star_lost
         && locked
     {
-        set_star(game, star, one)?;
+        set_star(game, star, one, close_hint)?;
     }
     Ok((one.guid, locked))
 }
@@ -499,14 +583,19 @@ fn changed_by(reply: Option<Reply>) -> Changed {
 
 /// Clicks the star at `at` on, off since the clicks on the lock `one` is a
 /// reply to. Once only: with no reply, nothing tells whether another click
-/// would take it off.
-fn set_star(game: &mut impl Game, at: (f64, f64), one: Reply) -> Result<(), Failed> {
+/// would take it off. A hint over it is closed by `close`.
+fn set_star<G: Game, E: From<Stop> + Into<Failure>>(
+    game: &mut G,
+    at: (f64, f64),
+    one: Reply,
+    close: fn(&mut G) -> Result<bool, E>,
+) -> Result<(), Failed> {
     let failed = |failure| Failed {
         failure,
         changed: changed_by(Some(one)),
     };
     let stopped = |stop| failed(Failure::Stopped(stop));
-    settle_hint(game).map_err(stopped)?;
+    settle(game, close).map_err(|ended| failed(ended.into()))?;
     game.click(at).map_err(stopped)?;
     while let Some(reply) = game.next_lock(LATE_WAIT).map_err(stopped)? {
         if reply.guid != one.guid {
@@ -520,18 +609,20 @@ fn set_star(game: &mut impl Game, at: (f64, f64), one: Reply) -> Result<(), Fail
     Err(failed(Failure::NoReply))
 }
 
-/// The lock's part of [`restore`]: the first reply, and the lock again.
-fn restore_lock(
-    game: &mut impl Game,
+/// The lock's part of [`restore`]: the first reply, and the lock again. A
+/// hint over it is closed by `close`.
+fn restore_lock<G: Game, E: From<Stop> + Into<Failure>>(
+    game: &mut G,
     at: (f64, f64),
     first: Option<Reply>,
+    close: fn(&mut G) -> Result<bool, E>,
 ) -> Result<(Reply, bool), Failed> {
     let unsure = |failure, reply: Option<Reply>| Failed {
         failure,
         changed: changed_by(reply),
     };
-    settle_hint(game)
-        .and_then(|()| game.click(at))
+    settle(game, close).map_err(|ended| unsure(ended.into(), first))?;
+    game.click(at)
         .map_err(|stop| unsure(Failure::Stopped(stop), first))?;
     let one = match first {
         Some(reply) => reply,
@@ -558,7 +649,7 @@ fn restore_lock(
     let was = !one.locked;
     for _ in 0..RESTORES {
         // A hint may have taken the click before.
-        close_hint(game).map_err(stopped)?;
+        close(game).map_err(|ended| failed(ended.into()))?;
         game.click(at).map_err(stopped)?;
         // Until no more come: one of the clicks before may be read only now.
         let mut now = None;
@@ -579,11 +670,15 @@ fn restore_lock(
 }
 
 /// The buttons of the piece picked, by what its details show; none when they
-/// stay unknown.
-fn find_buttons(game: &mut impl Game, bag: &Bag) -> Result<Option<Buttons>, Stop> {
+/// stay unknown. A hint over them is closed by `close`.
+fn find_buttons<G: Game, E: From<Stop>>(
+    game: &mut G,
+    bag: &Bag,
+    close: fn(&mut G) -> Result<bool, E>,
+) -> Result<Option<Buttons>, E> {
     for look in 0..DETAILS_LOOKS {
         // A hint may cover them, opened since it was last looked for.
-        if look > 0 && !close_hint(game)? {
+        if look > 0 && !close(game)? {
             game.pause(DETAILS_LOOK)?;
         }
         if let Some(crafted) = game.crafted()? {
@@ -617,7 +712,7 @@ fn set_one(
             game.click(at)?;
             game.pause(SELECT_WAIT)?;
         }
-        let mut buttons = find_buttons(game, grid.bag)?.ok_or(Failed {
+        let mut buttons = find_buttons(game, grid.bag, close_hint)?.ok_or(Failed {
             failure: Failure::UnknownScreen,
             changed: Changed::Nothing,
         })?;
@@ -625,8 +720,8 @@ fn set_one(
         if reply.is_none() {
             // The details may still have shown the piece before, with its
             // buttons elsewhere: then the click hit nothing.
-            let now = find_buttons(game, grid.bag).map_err(|stop| Failed {
-                failure: Failure::Stopped(stop),
+            let now = find_buttons(game, grid.bag, close_hint_once).map_err(|failure| Failed {
+                failure,
                 changed: Changed::Unknown,
             })?;
             if let Some(now) = now
@@ -651,18 +746,18 @@ fn set_one(
             && let Some(one) = reply
             && one.guid == target.guid
         {
-            return set_star(game, buttons.star, one);
+            return set_star(game, buttons.star, one, close_hint_once);
         }
         // Another artifact, one set already, only to be selected or without
         // its star, or not known: the lock goes back.
-        let (one, locked) = restore_lock(game, buttons.lock, reply)?;
+        let (one, locked) = restore_lock(game, buttons.lock, reply, close_hint_once)?;
         let guid = one.guid;
         let starred = match target.want {
             Want::Star(star) if guid == target.guid => star,
             _ => one.star_lost && locked,
         };
         if starred {
-            set_star(game, buttons.star, one)?;
+            set_star(game, buttons.star, one, close_hint_once)?;
         }
         if guid == target.guid {
             if !matches!(target.want, Want::Lock(lock) if lock != locked) {
@@ -695,22 +790,22 @@ fn set_one(
 }
 
 #[cfg(test)]
-mod tests {
+pub(super) mod tests {
     use std::collections::HashSet;
 
     use super::*;
     use crate::ingame::fake_locks::{Faults, Locks};
 
     /// A bag of `shown` guids, newest first, and the game's lock on each.
-    struct FakeBag {
-        bag: Bag,
-        shown: Vec<u64>,
-        locks: Locks,
+    pub(in crate::ingame) struct FakeBag {
+        pub(in crate::ingame) bag: Bag,
+        pub(in crate::ingame) shown: Vec<u64>,
+        pub(in crate::ingame) locks: Locks,
         /// How far the list is scrolled down.
         scroll: f64,
-        selected: Option<u64>,
-        clicks: usize,
-        shown_screen: Shown,
+        pub(in crate::ingame) selected: Option<u64>,
+        pub(in crate::ingame) clicks: usize,
+        pub(in crate::ingame) shown_screen: Shown,
         in_order: bool,
         /// What a dialog covers.
         under: Shown,
@@ -749,7 +844,7 @@ mod tests {
     const THUMB: f64 = 0.03;
 
     impl FakeBag {
-        fn new(shown: Vec<u64>) -> Self {
+        pub(in crate::ingame) fn new(shown: Vec<u64>) -> Self {
             Self {
                 bag: Bag::TEST,
                 locks: Locks::unlocked(&shown),
@@ -1737,13 +1832,160 @@ mod tests {
     }
 
     #[test]
-    fn a_hint_that_misses_its_click_is_clicked_again_and_stays_ticked() {
+    fn a_hint_still_seen_after_its_click_gets_no_other_once_a_lock_is_clicked() {
+        let order = guids(32);
+        let millis = Duration::from_millis;
+        // Closed, and seen for longer than it is given to close; or its click
+        // missed: nothing tells the two apart.
+        let slow = [2050, 2100, 2600, 5000].map(|lingers| (millis(lingers), 0));
+        // By the lock, by the lock clicked back, and by the star.
+        for click in 0..3 {
+            for (lingers, confirms_missed) in slow.into_iter().chain([(millis(0), 1)]) {
+                let what = format!("{click} {lingers:?}");
+                let mut game = FakeBag::new(order.clone());
+                game.bag = Bag::SIXTEEN_NINE;
+                game.locks.star(order[5]);
+                game.locks.faults.hints = vec![(click, Duration::ZERO)];
+                game.locks.faults.lingers = lingers;
+                game.locks.faults.confirms_missed = confirms_missed;
+                let ended = run_all(&mut game, &order, &[select(order[5])], |_| {});
+                // The star is the last click: all is as it was by then.
+                let wanted = (click < 2).then_some(Failed {
+                    failure: Failure::UnknownScreen,
+                    changed: Changed::Star(order[5]),
+                });
+                assert_eq!(ended.err(), wanted, "{what}");
+                assert_eq!(game.locks.starred.contains(&order[5]), click == 2, "{what}");
+                // Nothing went through the hint to the cell under its button:
+                // the piece is still the one picked, and no other was touched.
+                // The bag took the switch twice, the cell, the lock and the star.
+                assert_eq!(game.selected, Some(order[5]), "{what}");
+                assert_eq!((game.locks.clicks, game.clicks), (click + 1, click + 4));
+                assert_eq!(game.locks.hinted().2, 0, "{what}");
+                let others = order.iter().filter(|guid| **guid != order[5]);
+                assert!(others.into_iter().all(|guid| !game.locks.locked[guid]));
+            }
+        }
+    }
+
+    #[test]
+    fn a_hint_with_no_box_to_tick_is_given_time_to_take_its_one_click() {
+        let order = guids(32);
+        // By the lock, by the lock clicked back, and by the star; told with
+        // the reply, and while it is looked for.
+        for click in 0..3 {
+            for late in [0, 50, 100, 150, 250] {
+                let what = format!("{click} {late}");
+                let mut game = FakeBag::new(order.clone());
+                game.bag = Bag::SIXTEEN_NINE;
+                game.locks.star(order[5]);
+                game.locks.faults.hints = vec![(click, Duration::from_millis(late))];
+                game.locks.faults.ticked = true;
+                game.locks.faults.deaf = Duration::from_millis(150);
+                run_all(&mut game, &order, &[select(order[5])], |_| {}).expect(&what);
+                assert!(game.locks.locked[&order[5]], "{what}");
+                assert_eq!(game.locks.starred, [order[5]].into(), "{what}");
+                assert_eq!(game.selected, Some(order[5]), "{what}");
+                assert_eq!(game.locks.clicks, 3, "{what}");
+                assert_eq!(game.locks.hinted(), (1, 1, 0), "{what}");
+            }
+        }
+    }
+
+    #[test]
+    fn a_hint_still_seen_gets_no_other_click_before_a_star_is_set() {
+        let order = guids(32);
+        // By the lock that tells the piece, which the star is clicked after;
+        // closed and seen for too long, or its click missed.
+        for (lingers, confirms_missed) in [(2100, 0), (5000, 0), (0, 1)] {
+            let what = format!("{lingers} {confirms_missed}");
+            let mut game = FakeBag::new(order.clone());
+            game.bag = Bag::SIXTEEN_NINE;
+            game.locks.faults.hints = vec![(0, Duration::ZERO)];
+            game.locks.faults.lingers = Duration::from_millis(lingers);
+            game.locks.faults.confirms_missed = confirms_missed;
+            let ended = run_all(&mut game, &order, &[star(order[5], true)], |_| {});
+            let wanted = Failed {
+                failure: Failure::UnknownScreen,
+                changed: Changed::Known(order[5]),
+            };
+            assert_eq!(ended, Err(wanted), "{what}");
+            assert_eq!(game.selected, Some(order[5]), "{what}");
+            assert_eq!((game.locks.clicks, game.clicks), (1, 4), "{what}");
+            assert_eq!(game.locks.hinted().2, 0, "{what}");
+            assert!(game.locks.starred.is_empty(), "{what}");
+            let others = order.iter().filter(|guid| **guid != order[5]);
+            assert!(others.into_iter().all(|guid| !game.locks.locked[guid]));
+        }
+    }
+
+    #[test]
+    fn a_hint_still_seen_gets_no_other_click_though_the_lock_had_no_reply() {
+        let order = guids(32);
+        let unread = || Faults {
+            unread: vec![0],
+            ..Faults::default()
+        };
+        let late = || Faults {
+            late: vec![(0, Duration::from_secs(8))],
+            ..Faults::default()
+        };
+        for faults in [unread, late] {
+            for lingers in [2100, 5000] {
+                let mut game = FakeBag::new(order.clone());
+                game.bag = Bag::SIXTEEN_NINE;
+                game.locks.faults = Faults {
+                    hints: vec![(0, Duration::ZERO)],
+                    lingers: Duration::from_millis(lingers),
+                    ..faults()
+                };
+                let ended = run_all(&mut game, &order, &[select(order[5])], |_| {});
+                let wanted = Failed {
+                    failure: Failure::UnknownScreen,
+                    changed: Changed::Unknown,
+                };
+                assert_eq!(ended, Err(wanted), "{lingers}");
+                assert_eq!(game.selected, Some(order[5]), "{lingers}");
+                assert_eq!((game.locks.clicks, game.clicks), (1, 4), "{lingers}");
+                let others = order.iter().filter(|guid| **guid != order[5]);
+                assert!(others.into_iter().all(|guid| !game.locks.locked[guid]));
+            }
+        }
+    }
+
+    #[test]
+    fn a_hint_that_took_the_click_back_and_is_still_seen_gets_no_other_click() {
+        let order = guids(32);
+        for lingers in [2100, 5000] {
+            let mut game = FakeBag::new(order.clone());
+            game.bag = Bag::SIXTEEN_NINE;
+            // Open only after it was looked for: the click back is lost to it,
+            // and it is closed once no reply came.
+            game.locks.faults.hints = vec![(0, Duration::from_millis(320))];
+            game.locks.faults.lingers = Duration::from_millis(lingers);
+            let ended = run_all(&mut game, &order, &[select(order[5])], |_| {});
+            let wanted = Failed {
+                failure: Failure::UnknownScreen,
+                changed: Changed::Known(order[5]),
+            };
+            assert_eq!(ended, Err(wanted), "{lingers}");
+            assert_eq!(game.selected, Some(order[5]), "{lingers}");
+            assert_eq!((game.locks.clicks, game.clicks), (1, 4), "{lingers}");
+            assert_eq!(game.locks.hinted(), (1, 1, 1), "{lingers}");
+            let others = order.iter().filter(|guid| **guid != order[5]);
+            assert!(others.into_iter().all(|guid| !game.locks.locked[guid]));
+        }
+    }
+
+    #[test]
+    fn a_hint_that_misses_its_click_is_clicked_again_before_a_cell_and_stays_ticked() {
         let order = guids(20);
         let mut game = FakeBag::new(order.clone());
         game.locks.faults.hints = vec![(0, Duration::ZERO)];
         game.locks.faults.confirms_missed = 1;
-        run_all(&mut game, &order, &[select(order[5])], |_| {}).unwrap();
-        assert!(!game.locks.locked[&order[5]]);
+        run_all(&mut game, &order, &[lock(order[3]), lock(order[4])], |_| {}).unwrap();
+        assert!(game.locks.locked[&order[3]] && game.locks.locked[&order[4]]);
+        assert_eq!(game.locks.clicks, 2);
         assert_eq!(game.locks.hinted(), (1, 1, 0));
     }
 

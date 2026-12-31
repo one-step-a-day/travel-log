@@ -112,7 +112,7 @@ function Characters({ groups }: { groups: CharacterGroup[] }) {
   return (
     <aside
       aria-label={t.characters}
-      className="glass flex max-w-[288px] flex-[1_1_260px] flex-col gap-2 rounded-[16px] border border-border bg-surface p-2 min-[1060px]:max-h-full min-[1060px]:overflow-y-auto"
+      className="glass flex max-w-[288px] flex-[1_1_260px] flex-col gap-2 soft-16 border border-border bg-surface p-2 min-[1060px]:max-h-full min-[1060px]:overflow-y-auto"
     >
       <button
         type="button"
@@ -137,7 +137,7 @@ function Characters({ groups }: { groups: CharacterGroup[] }) {
                 aria-pressed={on}
                 onClick={() => setCharacter(on ? null : g.character)}
                 className={cn(
-                  "relative flex cursor-pointer flex-col items-center gap-0.5 rounded-[12px] border px-0.5 py-1.5 transition-colors duration-150 motion-reduce:transition-none",
+                  "relative flex cursor-pointer flex-col items-center gap-0.5 soft-12 border px-0.5 py-1.5 transition-colors duration-150 motion-reduce:transition-none",
                   on
                     ? "border-accent bg-(--accent-soft)"
                     : "border-transparent hover:bg-default/60",
@@ -174,7 +174,7 @@ function Section({ group, rows, large, done }: SectionProps) {
     [...new Set(group.rows.map(r => r.info.area))].map(id => AREA_NAMES.get(id) ?? String(id)),
   )
   return (
-    <div className="glass flex flex-col rounded-[16px] border border-border bg-surface">
+    <div className="glass flex flex-col soft-16 border border-border bg-surface">
       <div className="flex items-center gap-2 px-3 py-3">
         <Avatar
           character={group.character}

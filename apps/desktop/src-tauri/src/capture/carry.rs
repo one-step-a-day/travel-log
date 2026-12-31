@@ -2,19 +2,26 @@
 // Copyright (c) 2026 Capybara_sea
 
 //! What the game sends only when its screen is opened: the Stygian Onslaught
-//! records, the Spiral Abyss record book and Paimon's Bargains. A new login
-//! has none until then, so the account's last ones are carried into its
-//! exports. The pages count a record or the shop's buys for the period
-//! running, so one carried past the end of its period reads as not started.
+//! records, the Spiral Abyss record book, Paimon's Bargains and the Imaginarium
+//! Theater's past seasons. A new login has none until then, so the account's
+//! last ones are carried into its exports. The pages count a record or the
+//! shop's buys for the period running, so one carried past the end of its
+//! period reads as not started. The Theater's seasons add up: the ones a later
+//! reading of the screen lacks stay.
 
 use serde_json::{Map, Value};
 
-/// The carried parts, by key, and the export section each sits in.
-const CARRIED: [(&str, &str); 3] = [
-    ("stygian", "gi_endgame"),
-    ("abyss", "gi_endgame"),
-    ("bargains", "gi_tasks"),
+/// The carried parts, by key, and the export section each sits in: none for
+/// one of the export's own fields.
+const CARRIED: [(&str, Option<&str>); 4] = [
+    ("stygian", Some("gi_endgame")),
+    ("abyss", Some("gi_endgame")),
+    ("bargains", Some("gi_tasks")),
+    (THEATER, None),
 ];
+
+/// The Imaginarium Theater's past seasons, the carried part that adds up.
+const THEATER: &str = "mg_theater";
 
 pub type Carry = Map<String, Value>;
 
@@ -22,42 +29,84 @@ pub type Carry = Map<String, Value>;
 pub fn held(export: &Value) -> Carry {
     let mut held = Carry::new();
     for (key, section) in CARRIED {
-        if let Some(part) = export.get(section).and_then(|section| section.get(key)) {
+        let within = section.map_or(Some(export), |section| export.get(section));
+        if let Some(part) = within.and_then(|within| within.get(key)) {
             held.insert(key.to_owned(), part.clone());
         }
     }
     held
 }
 
-/// Adds what `from` holds and `carry` lacks; true once `carry` has them all.
-pub fn gather(carry: &mut Carry, from: &Value) -> bool {
+/// Adds what `from` holds and `carry` lacks, a Theater season among them: an
+/// export saved outside a session holds only the seasons its own login read.
+pub fn gather(carry: &mut Carry, from: &Value) {
     for (key, record) in held(from) {
-        carry.entry(key).or_insert(record);
+        match carry.get_mut(&key) {
+            Some(kept) if key == THEATER => {
+                add_seasons(kept, &record);
+            }
+            Some(_) => {}
+            None => {
+                carry.insert(key, record);
+            }
+        }
     }
-    carry.len() == CARRIED.len()
 }
 
-/// Puts the parts `export` lacks in from `carry`; true when it did.
+/// Puts the parts `export` lacks in from `carry`, and the Theater seasons only
+/// `carry` has in with the ones it holds; true when it did.
 pub fn fill(export: &mut Value, carry: &Carry) -> bool {
     let present = held(export);
-    let mut filled = false;
+    let mut filled = match (export.get_mut(THEATER), carry.get(THEATER)) {
+        (Some(own), Some(kept)) => add_seasons(own, kept),
+        _ => false,
+    };
     for (key, section) in CARRIED {
         let Some(part) = carry.get(key).filter(|_| !present.contains_key(key)) else {
             continue;
         };
-        let Some(section) = export.as_object_mut().map(|root| {
-            root.entry(section)
-                .or_insert_with(|| Value::Object(Map::new()))
-        }) else {
+        let Some(root) = export.as_object_mut() else {
             return filled;
         };
-        let Some(section) = section.as_object_mut() else {
+        let within = match section {
+            Some(section) => root
+                .entry(section)
+                .or_insert_with(|| Value::Object(Map::new()))
+                .as_object_mut(),
+            None => Some(root),
+        };
+        let Some(within) = within else {
             continue;
         };
-        section.insert(key.to_owned(), part.clone());
+        within.insert(key.to_owned(), part.clone());
         filled = true;
     }
     filled
+}
+
+/// Puts the seasons only `older` has in with the ones of `theater`, both the
+/// Theater's past seasons, in the seasons' order; true when it did. Whether the
+/// game's screen lists a season for good is not known, and one it lists again
+/// is told as it is now.
+fn add_seasons(theater: &mut Value, older: &Value) -> bool {
+    let number = |season: &Value| season.get("season").and_then(Value::as_u64);
+    let kept = older.get("seasons").and_then(Value::as_array);
+    let own = theater.get_mut("seasons").and_then(Value::as_array_mut);
+    let (Some(kept), Some(own)) = (kept, own) else {
+        return false;
+    };
+    let told: Vec<u64> = own.iter().filter_map(number).collect();
+    let before = own.len();
+    own.extend(
+        kept.iter()
+            .filter(|season| number(season).is_some_and(|season| !told.contains(&season)))
+            .cloned(),
+    );
+    if own.len() == before {
+        return false;
+    }
+    own.sort_by_key(number);
+    true
 }
 
 /// `json` parsed with the records it lacks put in from `carry`, and its text:
@@ -81,19 +130,20 @@ mod tests {
     #[test]
     fn records_an_export_lacks_are_put_in_and_its_own_kept() {
         let mut carry = Carry::new();
-        assert!(!gather(
+        gather(
             &mut carry,
-            &json!({ "gi_endgame": { "stygian": { "records": [1] }, "theater": {} } })
-        ));
-        assert!(!gather(
+            &json!({ "gi_endgame": { "stygian": { "records": [1] }, "theater": {} } }),
+        );
+        gather(
             &mut carry,
-            &json!({ "gi_endgame": { "stygian": { "records": [0] }, "abyss": { "periods": [2] } } })
-        ));
-        // Gathered once every part is in.
-        assert!(gather(
+            &json!({ "gi_endgame": { "stygian": { "records": [0] }, "abyss": { "periods": [2] } } }),
+        );
+        gather(
             &mut carry,
-            &json!({ "gi_tasks": { "bargains": { "at": 0, "fates": [] } } })
-        ));
+            &json!({ "gi_tasks": { "bargains": { "at": 0, "fates": [] } } }),
+        );
+        gather(&mut carry, &json!({ "mg_theater": { "seasons": [4] } }));
+        assert_eq!(carry.len(), CARRIED.len());
         // The newer record stays: gathering goes from the newest export back.
         assert_eq!(carry["stygian"], json!({ "records": [1] }));
 
@@ -108,6 +158,7 @@ mod tests {
                     "stygian": { "records": [1] },
                 },
                 "gi_tasks": { "bargains": { "at": 0, "fates": [] } },
+                "mg_theater": { "seasons": [4] },
             })
         );
         assert!(!fill(&mut fresh, &carry));
@@ -133,6 +184,65 @@ mod tests {
         let mut newer = json!({ "gi_tasks": { "bargains": { "at": 2, "fates": [] } } });
         assert!(!fill(&mut newer, &carry));
         assert_eq!(newer["gi_tasks"]["bargains"]["at"], json!(2));
+    }
+
+    #[test]
+    fn the_theaters_past_seasons_are_carried_beside_the_sections() {
+        let carry = held(&json!({ "mg_theater": { "seasons": [1] }, "mg_abyss": {} }));
+        assert_eq!(carry.len(), 1);
+        let mut fresh = json!({ "format": "GOOD" });
+        assert!(fill(&mut fresh, &carry));
+        assert_eq!(
+            fresh,
+            json!({ "format": "GOOD", "mg_theater": { "seasons": [1] } })
+        );
+    }
+
+    #[test]
+    fn the_theaters_seasons_read_before_stay_with_the_ones_read_again() {
+        let season = |season: u64, acts: u64| json!({ "season": season, "acts": acts });
+        let read = |seasons: Value| json!({ "mg_theater": { "seasons": seasons } });
+        let mut carry = held(&read(json!([season(8, 3), season(9, 6)])));
+        // The screen opened again: the season it lists no more stays, and the one it lists is
+        // as it is now.
+        let mut newer = read(json!([season(9, 10), season(10, 8)]));
+        assert!(fill(&mut newer, &carry));
+        let all = json!([season(8, 3), season(9, 10), season(10, 8)]);
+        assert_eq!(newer["mg_theater"]["seasons"], all);
+        assert!(!fill(&mut newer, &carry));
+        // The next login is given them all, and one that reads the screen keeps them.
+        carry.extend(held(&newer));
+        let mut fresh = json!({ "format": "GOOD" });
+        assert!(fill(&mut fresh, &carry));
+        assert_eq!(fresh["mg_theater"]["seasons"], all);
+        let mut later = read(json!([season(10, 8)]));
+        assert!(fill(&mut later, &carry));
+        assert_eq!(later["mg_theater"]["seasons"], all);
+        // A carried season without its number is not put in, and seasons that are no list are
+        // left as they are.
+        let odd = held(&read(json!([{ "acts": 3 }, 4])));
+        let mut own = read(json!([season(9, 10)]));
+        assert!(!fill(&mut own, &odd));
+        assert_eq!(own["mg_theater"]["seasons"], json!([season(9, 10)]));
+        let mut none = read(json!(4));
+        assert!(!fill(&mut none, &carry));
+        assert_eq!(none["mg_theater"]["seasons"], json!(4));
+    }
+
+    #[test]
+    fn the_theaters_seasons_are_gathered_from_every_export_looked_at() {
+        let season = |season: u64, acts: u64| json!({ "season": season, "acts": acts });
+        let read = |seasons: Value| json!({ "mg_theater": { "seasons": seasons } });
+        // The newest export was saved outside a session, with its own login's reading alone;
+        // the one before it has no reading, and the one before that the seasons added up.
+        let mut carry = Carry::new();
+        gather(&mut carry, &read(json!([season(9, 10), season(10, 8)])));
+        gather(&mut carry, &json!({ "format": "GOOD" }));
+        gather(&mut carry, &read(json!([season(8, 3), season(9, 6)])));
+        assert_eq!(
+            carry["mg_theater"]["seasons"],
+            json!([season(8, 3), season(9, 10), season(10, 8)])
+        );
     }
 
     #[test]

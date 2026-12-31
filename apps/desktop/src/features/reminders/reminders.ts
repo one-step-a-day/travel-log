@@ -3,7 +3,7 @@
 
 import type { Account } from "@/domain/account"
 import type { ActivityGroup } from "@/domain/activities"
-import { allStars, currentStygian } from "@/domain/challenges"
+import { currentAbyss, currentStygian, currentTheater } from "@/domain/challenges"
 import {
   currentBosses,
   currentCommissions,
@@ -24,8 +24,9 @@ import {
   type Zone,
 } from "@/domain/gameTime"
 import { lookup } from "@/domain/names"
-import { abyssPeriodAt, stygianSeasons, theaterEnd } from "@/domain/overviewData"
+import { stygianSeasons } from "@/domain/overviewData"
 import { type LeadSetting, leadMs, type ReminderSettings } from "@/domain/reminderSettings"
+import type { StandingTask } from "@/domain/standingTasks"
 import { isPending, onTodo, rowCountdown, rowName, type TasksDoc, taskRows } from "@/domain/tasks"
 import { HISTORY_KEPT, WAITING_LAST_CALL, WAITING_STALE, type WaitingWishes } from "@/domain/wishes"
 import { text } from "@/i18n"
@@ -49,7 +50,10 @@ export type ReminderInput = {
   /** The account's token, never its UID. */
   token: number
   settings: ReminderSettings
-  /** The account's to-do ticks and own tasks; none while not read, which leaves out the to-do's. */
+  /**
+   * The account's to-do ticks and own tasks; none while not read, which leaves out what comes
+   * only while its row is not done.
+   */
   tasks: TasksDoc | null
   /** The game's notices, for events only they list. */
   notices?: readonly GameNotice[]
@@ -85,12 +89,18 @@ export function reminders(input: ReminderInput): Reminder[] {
         title,
         body,
         at,
-        page: "overview",
+        page: "home",
         account: token,
       },
       until,
     })
   }
+  const rows = input.tasks ? taskRows(account, input.tasks, takenAt, now, input.notices) : []
+  /**
+   * The to-do's row of a task still to do: not done by the snapshot, nor ticked by hand. One the
+   * snapshot does not judge says nothing of its counts, which may be all done.
+   */
+  const due = (task: StandingTask) => rows.find(row => row.id === task && isPending(row))
   /** Before `end` by the setting's lead, but not before the period began. */
   const before = (setting: LeadSetting, start: number, end: number) =>
     Math.max(start, end - leadMs(setting.lead))
@@ -129,18 +139,23 @@ export function reminders(input: ReminderInput): Reminder[] {
   }
 
   const commissions = tasks?.commissions
-  if (s.commissions.on && commissions && commissions.total > 0) {
+  const commissionsRow = due("commissions")
+  if (s.commissions.on && commissions && commissions.total > 0 && commissionsRow) {
     const end = nextDailyReset(now, zone)
-    const { finished, total, claimed } = currentCommissions(commissions, takenAt, now, zone)
-    if (!claimed) {
-      remind(
-        `commissions:${end}`,
-        before(s.commissions, lastDailyReset(now, zone), end),
-        end,
-        finished >= total ? t.commissionsUnclaimed : t.commissionsLeft,
-        t.commissionsBody(finished, total, formatTime(end)),
-      )
-    }
+    const { finished, total } = currentCommissions(commissions, takenAt, now, zone)
+    remind(
+      `commissions:${end}`,
+      before(s.commissions, lastDailyReset(now, zone), end),
+      end,
+      !commissionsRow.judged
+        ? t.standingEnding(rowName(commissionsRow))
+        : finished >= total
+          ? t.commissionsUnclaimed
+          : t.commissionsLeft,
+      commissionsRow.judged
+        ? t.commissionsBody(finished, total, formatTime(end))
+        : t.standingBody(formatTime(end)),
+    )
   }
 
   const bosses = tasks?.weeklyBosses
@@ -214,61 +229,52 @@ export function reminders(input: ReminderInput): Reminder[] {
   }
 
   // A snapshot from an earlier period still shows the challenge is open to the account.
-  const abyss = tasks?.abyss
-  if (s.abyss.on && abyss) {
-    // The export ends a period a second before the table starts the next, so the table's
-    // period is taken where it has one: the same period keeps one id. The table's times are
-    // moved to the account's server, whose period starts with the export's.
-    const period = abyssPeriodAt(now, zone) ?? (abyss.end > now ? abyss : undefined)
-    const current = period?.start === abyss.start
-    if (period && !(current && allStars(abyss.stars, abyss.maxStars))) {
+  const abyssRow = due("abyss")
+  if (s.abyss.on && tasks?.abyss && abyssRow) {
+    const period = currentAbyss(tasks.abyss, now, zone)
+    const record = period?.record
+    if (period) {
       remind(
         `abyss:${period.end}`,
         before(s.abyss, period.start, period.end),
         period.end,
         t.abyssEnding,
-        current
-          ? t.starsBody(abyss.stars, abyss.maxStars, when(period.end))
-          : t.notReadBody(when(period.end)),
+        !abyssRow.judged
+          ? t.notDoneBody(when(period.end))
+          : record
+            ? t.starsBody(record.stars, record.maxStars, when(period.end))
+            : t.notReadBody(when(period.end)),
       )
     }
   }
 
-  const theater = account.endgame?.theater
-  if (s.theater.on && theater) {
-    let season = theater.season
-    let end = theaterEnd(season, zone)
-    while (end !== undefined && end <= now) {
-      season += 1
-      end = theaterEnd(season, zone)
-    }
-    const start = theaterEnd(season - 1, zone)
-    const record = season === theater.season ? theater : undefined
-    const done = record !== undefined && allStars(record.stars, record.maxStars)
-    if (end !== undefined && start !== undefined && !done) {
+  const theaterRow = due("theater")
+  if (s.theater.on && account.endgame?.theater && theaterRow) {
+    const season = currentTheater(account.endgame.theater, now, zone)
+    const record = season?.record
+    if (season) {
       remind(
-        `theater:${end}`,
-        before(s.theater, start, end),
-        end,
+        `theater:${season.end}`,
+        before(s.theater, season.start, season.end),
+        season.end,
         t.theaterEnding,
-        !record
-          ? t.notReadBody(when(end))
-          : record.acts === 0 || record.maxStars === 0
-            ? t.notStartedBody(when(end))
-            : t.starsBody(record.stars, record.maxStars, when(end)),
+        !theaterRow.judged
+          ? t.notDoneBody(when(season.end))
+          : !record
+            ? t.notReadBody(when(season.end))
+            : record.acts === 0
+              ? t.notStartedBody(when(season.end))
+              : record.stars === undefined || !record.maxStars
+                ? t.notDoneBody(when(season.end))
+                : t.starsBody(record.stars, record.maxStars, when(season.end)),
       )
     }
   }
 
   const stygian = account.endgame?.stygian
-  if (s.stygian.on && stygian) {
-    const { end, begin, cleared } = currentStygian(
-      stygian,
-      stygianSeasons(zone),
-      now,
-      account.events,
-    )
-    if (begin !== undefined && end !== undefined && !cleared) {
+  if (s.stygian.on && stygian && due("stygian")) {
+    const { end, begin } = currentStygian(stygian, stygianSeasons(zone), now, account.events)
+    if (begin !== undefined && end !== undefined) {
       remind(
         `stygian:${end}`,
         before(s.stygian, begin, end),
@@ -279,37 +285,36 @@ export function reminders(input: ReminderInput): Reminder[] {
     }
   }
 
-  if (input.tasks) {
-    for (const row of taskRows(account, input.tasks, now, input.notices)) {
-      const setting =
-        row.kind === "standing"
-          ? row.task === "arRewards"
+  for (const row of rows) {
+    const setting =
+      row.kind === "standing"
+        ? row.task === "battlePass" || row.task === "reputation" || row.task === "shop"
+          ? s[row.task]
+          : // Those above have reminders of their own; rank rewards never run out.
+            undefined
+        : row.kind === "event"
+          ? input.hiddenGroups.has(row.group)
             ? undefined
-            : s[row.task]
-          : row.kind === "event"
-            ? input.hiddenGroups.has(row.group)
-              ? undefined
-              : s.events
-            : s.custom
-      const end = rowCountdown(row)
-      if (!setting?.on || end === undefined || !onTodo(row) || !isPending(row)) continue
-      const name = rowName(row)
-      remind(
-        `task:${row.id}:${end}`,
-        before(setting, gameDayStart(Number(row.periodKey), zone), end),
-        end,
-        row.kind === "standing"
-          ? t.standingEnding(name)
-          : row.kind === "event"
-            ? t.eventEnding(name)
-            : t.customEnding(name),
-        row.kind === "standing"
-          ? t.standingBody(when(end))
-          : row.kind === "event"
-            ? t.eventBody(when(end))
-            : t.customBody(when(end)),
-      )
-    }
+            : s.events
+          : s.custom
+    const end = rowCountdown(row)
+    if (!setting?.on || end === undefined || !onTodo(row) || !isPending(row)) continue
+    const name = rowName(row)
+    remind(
+      `task:${row.id}:${end}`,
+      before(setting, gameDayStart(Number(row.periodKey), zone), end),
+      end,
+      row.kind === "standing"
+        ? t.standingEnding(name)
+        : row.kind === "event"
+          ? t.eventEnding(name)
+          : t.customEnding(name),
+      row.kind === "standing"
+        ? t.standingBody(when(end))
+        : row.kind === "event"
+          ? t.eventBody(when(end))
+          : t.customBody(when(end)),
+    )
   }
 
   return out

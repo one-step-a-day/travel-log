@@ -226,7 +226,7 @@ export function MaterialList({ title, materials, empty = t.noMaterials }: Materi
             return (
               <li
                 key={m.key}
-                className="flex items-center gap-2 rounded-[12px] bg-surface-secondary py-1 pr-3 pl-1"
+                className="flex items-center gap-2 soft-12 bg-surface-secondary py-1 pr-3 pl-1"
               >
                 <GameIcon
                   icon={icon}

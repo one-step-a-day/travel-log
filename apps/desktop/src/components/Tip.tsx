@@ -28,7 +28,7 @@ const MARGIN = 8
 const CURSOR = 20
 /** A tip's bubble, for a tip drawn apart from this one's trigger and timing. */
 export const BUBBLE_CLASS =
-  "mg-tip pointer-events-none fixed z-[calc(var(--z-index-overlay)+1)] flex flex-col rounded-[12px] border border-border bg-overlay px-3 py-2 text-[12px] text-foreground leading-[1.6] shadow-(--pop-shadow)"
+  "mg-tip pointer-events-none fixed z-[calc(var(--z-index-overlay)+1)] flex flex-col soft-12 border border-border bg-overlay px-3 py-2 text-[12px] text-foreground leading-[1.6] shadow-(--pop-shadow)"
 /** A plain text tip's bubble. */
 const TEXT_BUBBLE = "max-w-[300px] gap-1 whitespace-pre-line"
 
@@ -215,7 +215,7 @@ type TipProps = Omit<HTMLAttributes<HTMLElement>, "content"> & {
    * The element the tip is on; a span unless the layout needs another. Give
    * it the `contents` class to wrap a control without a box of its own.
    */
-  as?: "span" | "div" | "li" | "p" | "h2"
+  as?: "span" | "div" | "li" | "p" | "h2" | "h3"
   /** The bubble's width and padding, for content other than plain text. */
   bubbleClassName?: string
   /** For a name that may be cut short: opens only while it is. */

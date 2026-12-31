@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Capybara_sea
 
-/** Running as administrator, and applying gear, locking and starring artifacts in the game. */
+/** Running as administrator, and applying gear, locking, starring and enhancing artifacts in the game. */
 
 import type { Text } from "@/i18n"
 
@@ -42,7 +42,7 @@ export const ingame: Text["ingame"] = {
     steps: [
       "The game's window is 16:9, with HDR off.",
       "Auto sync is on and you are in the game world.",
-      'Once started, Travel Log switches to the game, opens the Artifacts tab of the Inventory and turns on "Show 5-star artifacts in order of acquisition". If the game explains locks or stars in a dialog, it ticks the box not to show it again and closes it. Let go of the mouse and leave it alone. Right-click or press Esc to stop at any time.',
+      "Once started, leave the mouse alone. Right-click or press Esc to stop at any time.",
     ],
     needElevation: "Travel Log has to run as administrator to send clicks to the game.",
     restart: "Restart as administrator",
@@ -64,7 +64,8 @@ export const ingame: Text["ingame"] = {
         "Could not open the Artifacts tab of the Inventory, so nothing was done. Go back to the game world and try again.",
       unknownScreen:
         "Could not tell what the game is showing, so it stopped. Go back to the game world or open the Inventory and try again.",
-      covered: "A dialog is open in the game, so nothing was done. Close it and try again.",
+      covered:
+        "A dialog appeared in the game, so it stopped. If it is still open, close it and try again.",
       notInOrder:
         'Could not turn on "Show 5-star artifacts in order of acquisition", so nothing was done.',
       noReply: "The game did not answer a click, so it stopped.",
@@ -93,8 +94,6 @@ export const ingame: Text["ingame"] = {
     button: "Find in the Inventory",
     label: (piece: string) => `Find "${piece}" in the Inventory`,
     title: (piece: string) => `Find "${piece}" in the Inventory`,
-    check:
-      "To make sure the right one is selected, Travel Log clicks its lock and clicks it back; the lock ends as it was. If the artifact is starred, it clicks the star back on too.",
     running: "Finding it in the game",
     done: "The artifact is selected in the Inventory.",
   },
@@ -106,9 +105,6 @@ export const ingame: Text["ingame"] = {
     removeTitle: (piece: string) => `Unstar "${piece}" in the game`,
     addNote: "Starring it locks it in the game too.",
     removeNote: "Unstarring it leaves its lock as it is.",
-    addCheck: "To make sure the right one is selected, Travel Log first clicks its lock.",
-    removeCheck:
-      "To make sure the right one is selected, Travel Log first clicks its lock and clicks it back.",
     added: "The artifact is starred in the game.",
     removed: "The artifact is no longer starred in the game.",
     changed: (piece: string) =>
@@ -129,9 +125,8 @@ export const ingame: Text["ingame"] = {
     separator: ", ",
     steps: [
       "The game's window is 16:9, with HDR off.",
-      "Auto sync is on and you are in the game world.",
-      "In the game, stand in the open world with no menu open, and not in a dialogue, a fight or a cutscene.",
-      "Once started, Travel Log switches to the game, finds the character on the character screen by filtering for its element and weapon, turns off the artifact list's set filter and resets its sort to the default, then finds each artifact by its place and equips it. To tell which character or artifact it is looking at, it clicks the lock and clicks it back, then clicks the star back on if the artifact is starred. If the game explains locks or stars in a dialog, it ticks the box not to show it again and closes it. Let go of the mouse and leave it alone. Right-click or press Esc to stop at any time.",
+      "Auto sync is on and you are in the open world: no menu open, and not in a dialogue, a fight or a cutscene.",
+      "Once started, leave the mouse alone. Right-click or press Esc to stop at any time.",
     ],
     running: (done: number, total: number) => `Equipped: ${done} / ${total}`,
     doneAll: (n: number) => `Equipped: ${n}.`,
@@ -161,6 +156,78 @@ export const ingame: Text["ingame"] = {
       "The lock or star of the weapon or artifact selected at that moment may have changed; check it in the game.",
     noData:
       "This snapshot lacks the IDs auto sync writes, so nothing can be equipped in the game. Turn on auto sync and try again.",
+  },
+  enhance: {
+    title: (name: string, n: number) =>
+      `Enhance ${n} ${n === 1 ? "artifact" : "artifacts"} for ${name} in the game`,
+    cost: "Enhancement materials and Mora spent cannot be brought back.",
+    steps: [
+      "The game's window is 16:9 with HDR off, and the game is in Simplified Chinese.",
+      "Auto sync is on and you are in the game world.",
+      "Artifacts of 4 stars and below that you want to keep are locked in the game. Those not locked are used up as material.",
+      "Once started, leave the mouse alone. Right-click or press Esc to stop at any time.",
+    ],
+    running: (at: number, n: number) => `Enhancing artifact ${at} / ${n}`,
+    levels: (from: number, to: number) => `+${from} → +${to}`,
+    judging: "Working the chance out again",
+    used: (n: string) => `Artifacts used up: ${n}`,
+    doneAll: (n: number) => `Done: ${n}.`,
+    outcomes: { top: "Max level", stopped: "Stopped", left: "Not finished" },
+    settled: {
+      dropped: "Marked to discard",
+      useful: "Still of use to other characters",
+      checking: "Checking",
+    },
+    spent: (n: string) => `Artifacts used up: ${n}.`,
+    spentMora: (n: string, mora: string) => `Artifacts used up: ${n}. Mora spent: ${mora}.`,
+    pending:
+      "Materials may be added and not yet used. Press Esc in the game to leave the enhance screen, which takes them out again.",
+    unread: "The last enhancement may have gone through. Check it in the game.",
+    settingsChanged: (nextTier: boolean, fiveStars: boolean) => {
+      const changes = [
+        ...(nextTier ? ['"Enhance to Next Tier" was activated'] : []),
+        ...(fiveStars
+          ? ['"Allow Auto Adding of 5-Star Artifacts as Enhancement Materials" was turned off']
+          : []),
+      ]
+      return `In "Input Settings", ${changes.join(" and ")}.`
+    },
+    nextTierClicked:
+      'The switch of "Enhance to Next Tier" in "Input Settings" was clicked, but not seen to be on. Check it in the game.',
+    fiveStarsClicked:
+      'The switch of "Allow Auto Adding of 5-Star Artifacts as Enhancement Materials" in "Input Settings" was clicked, but not seen to be off. Check it in the game.',
+    unlocked: (n: string) =>
+      `Artifacts of 4 stars and below picked for a build that are not locked, or not read yet: ${n}. Nothing was enhanced. Lock them in the game and try again once auto sync has caught up.`,
+    notRead: (n: string) =>
+      `Artifacts to enhance that auto sync has not read: ${n}. Nothing was enhanced. Try again once auto sync has caught up.`,
+    other: (piece: string) =>
+      `One enhancement went to "${piece}", not the artifact chosen; check it in the game.`,
+    otherUnknown: "One enhancement went to another artifact; check it in the game.",
+    failures: {
+      notBag:
+        "Could not open the Artifacts tab of the Inventory, so it stopped with no more materials added. Go back to the game world and try again.",
+      notInOrder:
+        'Could not turn on "Show 5-star artifacts in order of acquisition", so it stopped with no more materials added. Turn it on in the game yourself and try again.',
+      notEnhance:
+        "Could not tell the enhance screen, so it stopped. Check what the game shows and try again.",
+      unstaged:
+        'The button on the enhance screen is not "Enhance to Next Tier", so it stopped with no more materials added. Activate it in "Input Settings" yourself and try again.',
+      otherStars:
+        'Could not tell that the materials leave out 5-star artifacts, so it stopped with no more materials added. Choose 4-star and below, or fewer stars, to the left of "Enhance to Next Tier" and try again.',
+      settingsUnread:
+        'Could not read "Input Settings", so it stopped with no materials added. In the game, activate "Enhance to Next Tier" and turn off "Allow Auto Adding of 5-Star Artifacts as Enhancement Materials" yourself, close that window and try again.',
+      notTurnedOn:
+        'Could not tell that "Enhance to Next Tier" is on after a click, so it stopped with no materials added. Activate it in the game yourself, close "Input Settings" and try again.',
+      notTurnedOff:
+        'Could not tell that "Allow Auto Adding of 5-Star Artifacts as Enhancement Materials" is off after a click, so it stopped with no materials added. Turn it off in the game yourself, close "Input Settings" and try again.',
+      settingsOpen:
+        'Could not close "Input Settings", so it stopped with no materials added. Close it in the game yourself and try again.',
+      noLevel:
+        'The game did not answer the F key for "Enhance", so it stopped. Enhancement materials or Mora may have run out.',
+      otherLevelled: "The game enhanced another artifact than the one chosen, so it stopped.",
+      noVerdict:
+        "Whether to go on could not be worked out in time, so it stopped. No more materials were added.",
+    },
   },
   picker: {
     bar: "Lock or unlock in the game",

@@ -19,7 +19,7 @@ import type { Listed } from "./teamGroups"
 const t = text.gear.team
 /** The cards' own margin sets the rows apart, so that a closed panel between two takes no room. */
 const CARD =
-  "glass mb-2 flex min-w-0 items-center gap-2.5 rounded-[12px] border border-border bg-surface px-3 py-2 text-left"
+  "glass mb-2 flex min-w-0 items-center gap-2.5 soft-12 border border-border bg-surface px-3 py-2 text-left"
 
 /** A character before the pieces are worked out. */
 export function WaitingCard({ character }: Pick<Waiting, "character">) {

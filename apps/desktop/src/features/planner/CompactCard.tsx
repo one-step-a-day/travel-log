@@ -58,9 +58,7 @@ export function CompactCard(props: Props) {
       aria-labelledby={goalTitleId(goal.id)}
       className={cn(
         "group relative border border-border px-3 py-2 outline-none",
-        inset
-          ? "glass-inset rounded-[12px] bg-surface-secondary"
-          : "glass rounded-[16px] bg-surface",
+        inset ? "glass-inset soft-12 bg-surface-secondary" : "glass soft-16 bg-surface",
         selectedLook(selection),
       )}
     >

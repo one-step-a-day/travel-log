@@ -8,6 +8,7 @@ import { characterData, weaponData } from "@/domain/names"
 import {
   type CustomWeaponGoal,
   EMPTY_PLAN,
+  type Goal,
   materialTotals,
   type Plan,
   planCards,
@@ -16,11 +17,13 @@ import { DEFAULTS } from "@/domain/planDefaults"
 import { defaultOrder, plannerBag } from "@/domain/planner"
 import { text } from "@/i18n"
 import {
+  allPicked,
   batchGoals,
   characterOptions,
   customGoal,
   NO_FILTERS,
   type Option,
+  pickShown,
   shownOptions,
   weaponOptions,
   wieldedWeapon,
@@ -125,6 +128,45 @@ describe("several picked together", () => {
     ])
   })
 
+  it("bring the same weapons as adding the characters one after another", () => {
+    const options = characterOptions(EMPTY, EMPTY_PLAN)
+    const ids = ["TravelerAnemo", "HuTao", "TravelerGeo", "Ganyu", "Xiangling", "Keqing"]
+    const picked = ids.map(id => option(options, id))
+    const two = {
+      ...EMPTY,
+      weapons: [
+        { ...arm("DullBlade", "Traveler"), guid: "1" },
+        { ...arm("StaffOfHoma", "HuTao"), guid: "2" },
+        // The same weapon at a higher level, which a goal made before it was owned claims.
+        { ...arm("StaffOfHoma", "Xiangling"), level: 80, ascension: 5, guid: "3" },
+        { ...arm("StaffOfHoma", ""), guid: "4" },
+        arm("DullBlade", "Keqing"),
+        arm("SkywardHarp", "Ganyu"),
+      ],
+    }
+    const homa = option(weaponOptions(EMPTY, EMPTY_PLAN), "StaffOfHoma").goal()
+    const harp = wieldedWeapon(two, EMPTY_PLAN, "Ganyu")
+    if (!harp) throw new Error("no weapon")
+    const plan: Plan = {
+      ...EMPTY_PLAN,
+      goals: [
+        { ...homa, id: "a" },
+        { ...harp, id: "b" },
+      ],
+    }
+    const single: Goal[] = []
+    for (const character of picked) {
+      single.push({ ...character.goal(), id: "" })
+      const now = { ...plan, goals: [...plan.goals, ...single] }
+      const weapon = wieldedWeapon(two, now, character.id)
+      if (weapon) single.push({ ...weapon, id: "" })
+    }
+    const together = batchGoals(two, plan, picked, { withWeapon: true, boost: false })
+    expect(together.map(goal => ({ ...goal, id: "" }))).toEqual(single)
+    // The Traveler's, Hu Tao's and Keqing's; the other two are planned.
+    expect(together.filter(goal => goal.kind === "weapon")).toHaveLength(3)
+  })
+
   it("leave out a weapon planned already", () => {
     const weapon = wieldedWeapon(account, EMPTY_PLAN, "HuTao")
     if (!weapon) throw new Error("no weapon")
@@ -136,6 +178,23 @@ describe("several picked together", () => {
     const picked = weaponOptions(account, EMPTY_PLAN).slice(0, 2)
     const goals = batchGoals(account, EMPTY_PLAN, picked, { withWeapon: false, boost: true })
     expect(goals).toMatchObject([{ expBoost: true }, { expBoost: true }])
+  })
+
+  it("are all those the filters leave at once, then none of them, the others kept", () => {
+    const planned = option(characterOptions(EMPTY, EMPTY_PLAN), "HuTao").goal()
+    const plan: Plan = { ...EMPTY_PLAN, goals: [{ ...planned, id: "g" }] }
+    const pyro = shownOptions(characterOptions(EMPTY, plan), "", { ...NO_FILTERS, element: "pyro" })
+    const ids = pyro.map(o => o.id)
+    expect(ids.length).toBeGreaterThan(1)
+    expect(ids).not.toContain("HuTao")
+    // One of them and one the filters hide picked by hand before.
+    const some = new Set(["Ganyu", ...ids.slice(1, 2)])
+    expect(allPicked(some, pyro)).toBe(false)
+    const all = pickShown(some, pyro)
+    expect(all).toEqual(new Set(["Ganyu", ...ids]))
+    expect(allPicked(all, pyro)).toBe(true)
+    expect(pickShown(all, pyro)).toEqual(new Set(["Ganyu"]))
+    expect(allPicked(all, [])).toBe(false)
   })
 })
 

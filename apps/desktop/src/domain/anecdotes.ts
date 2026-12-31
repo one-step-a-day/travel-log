@@ -3,7 +3,7 @@
 
 /**
  * The anecdotes page's data: the game's anecdotes from the table `cargo xtask
- * gen-data` builds, with the hand-written rules for the ones that give other
+ * gen-data` fetches, with the hand-written rules for the ones that give other
  * than one seal, and what an account has of them.
  */
 

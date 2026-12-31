@@ -52,7 +52,7 @@ export function Notice({ title, detail, tone = "info", actions, children, onClos
       role="status"
       aria-label={title ?? detail}
       className={cn(
-        "glass flex flex-wrap items-start gap-3 rounded-[16px] border px-4 py-3 text-[13px]",
+        "glass flex flex-wrap items-start gap-3 soft-16 border px-4 py-3 text-[13px]",
         LOOK[tone],
       )}
     >

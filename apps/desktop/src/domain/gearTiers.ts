@@ -2,9 +2,9 @@
 // Copyright (c) 2026 Capybara_sea
 
 /**
- * The tiers characters are ranked in for gearing. They pick tier by tier from the first, and
- * within a tier by element, as the board that ranks them lays them out: a row for each tier, a
- * column for each element.
+ * The tiers characters are ranked in for gearing, as the board that ranks them lays them out: a
+ * row for each tier, a column for each element. They pick tier by tier from the first; within a
+ * tier the elements take turns, so that no element's third picks before another's first.
  */
 
 import { elementOf } from "./builds"
@@ -26,14 +26,18 @@ export function tierOf(tiers: Tiers, characterKey: string) {
   return tiers.findIndex(tier => tier.includes(characterKey))
 }
 
-/** A tier's characters as the board shows them: by column, each column in the order saved. */
-function byColumn(tier: readonly string[]) {
-  return COLUMNS.flatMap(column => tier.filter(key => columnOf(key) === column))
+/** A tier's characters: the first of each column from the left, then the second of each, and on. */
+function inTurns(tier: readonly string[]) {
+  const columns = COLUMNS.map(column => tier.filter(key => columnOf(key) === column))
+  return tier.flatMap((_, turn) => columns.flatMap(each => each.slice(turn, turn + 1)))
 }
 
-/** The ranked characters from the first to pick. */
-export function pickOrder(tiers: Tiers): string[] {
-  return tiers.flatMap(byColumn)
+/**
+ * The ranked characters from the first to pick, of those `there`: one ranked before the account
+ * has it takes up no turn.
+ */
+export function pickOrder(tiers: Tiers, there: ReadonlySet<string>): string[] {
+  return tiers.flatMap(tier => inTurns(tier.filter(key => there.has(key))))
 }
 
 /**

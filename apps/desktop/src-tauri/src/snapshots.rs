@@ -84,6 +84,26 @@ pub enum SnapshotError {
     Schedule(String),
 }
 
+/// Its own words where it has some, without the quotes of `Debug`: the error report leaves out
+/// what is quoted.
+impl std::fmt::Display for SnapshotError {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            Self::Invalid(why)
+            | Self::Storage(why)
+            | Self::Save(why)
+            | Self::OpenFolder(why)
+            | Self::OpenLink(why)
+            | Self::SiteView(why)
+            | Self::BetterGi(why)
+            | Self::Schedule(why) => f.write_str(why),
+            Self::NotGood | Self::UnsupportedVersion(_) | Self::NotLeyline | Self::NotKept => {
+                write!(f, "{self:?}")
+            }
+        }
+    }
+}
+
 impl From<ParseError> for SnapshotError {
     fn from(err: ParseError) -> Self {
         match err {
@@ -238,10 +258,10 @@ pub async fn delete_snapshot(storage: State<'_, Storage>, id: i64) -> Result<(),
 
 /// Deletes an account: all its snapshots and `snapshots`, those without a UID
 /// the list shows under it, with their sessions' batches; its wishes, challenge
-/// records and wish key; and its planner, tasks, reminder settings, followed items and
-/// artifact builds. `uid`
-/// `None` is the snapshots of no account. False, deleting nothing, while wishes
-/// are read or imported: they could write some of the account's back.
+/// records, kept theater seasons and Abyss chambers and wish key; and its planner, tasks,
+/// reminder settings, followed items and artifact builds. `uid` `None` is the snapshots of no
+/// account. False, deleting nothing, while wishes are read or imported: they could write some
+/// of the account's back.
 #[tauri::command]
 pub async fn delete_account(
     sync: State<'_, AutoSync>,
@@ -519,7 +539,7 @@ fn head_export(storage: &Storage, id: i64) -> Result<Option<String>, SnapshotErr
         &parts.content_hash,
     )
     .map_err(|err| {
-        tracing::error!(error = %err, batches, "rebuilding an export failed");
+        tracing::info!(error = %err, batches, "rebuilding an export failed");
         SnapshotError::Storage(err.to_string())
     })?;
     tracing::info!(batches, "export rebuilt");

@@ -124,12 +124,18 @@ export function friendshipsOf(
  * What the friendship's tip says: the level and how far into it, then below 10 the EXP left and
  * the days.
  */
-export function friendshipTip({ level, progress, estimate }: Friendship) {
+export function friendshipTip(friendship: Friendship) {
+  const { level, progress } = friendship
+  const head = text.characters.friendshipLevel(level, progress?.percent)
+  return [head, ...friendshipLines(friendship)].join("\n")
+}
+
+/** Below 10, the EXP left and, once the older exports are read, the days to 10. */
+export function friendshipLines({ progress, estimate }: Friendship) {
   const t = text.characters
-  const head = t.friendshipLevel(level, progress?.percent)
-  if (!progress) return head
-  const left = `${head}\n${t.friendshipLeft(MAX_FRIENDSHIP, formatNumber(progress.left))}`
-  if (estimate === undefined) return left
+  if (!progress) return []
+  const left = t.friendshipLeft(MAX_FRIENDSHIP, formatNumber(progress.left))
+  if (estimate === undefined) return [left]
   const days =
     "error" in estimate
       ? text.withReason(t.friendshipReadFailed, estimate.error)
@@ -138,5 +144,5 @@ export function friendshipTip({ level, progress, estimate }: Friendship) {
         : estimate.days > MOST_DAYS_SHOWN
           ? t.friendshipOverMonth(MAX_FRIENDSHIP)
           : t.friendshipDays(MAX_FRIENDSHIP, estimate.days)
-  return `${left}\n${days}`
+  return [left, days]
 }

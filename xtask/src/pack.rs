@@ -16,6 +16,11 @@
 //! - `formula-items.json`: the crafting formula each item that teaches one
 //!   does, by item id, from the same data set; upstream's crate has only the
 //!   formulas.
+//! - `collectibles.json`: the items picking up an oculus or a regional
+//!   collectible gives, by the gadget it lies in the world as, and the
+//!   gadgets that are chests, crude ones too, from the same data set;
+//!   upstream's crate lacks the items, and the chests whose `jsonName` it
+//!   does not know.
 //! - `item-names.json`: the Chinese (Simplified and Traditional), Japanese
 //!   and Korean names of characters and weapons by id, from the same data
 //!   set; upstream's crate has only the English ones.
@@ -42,13 +47,13 @@ use teyvatme_game_data::{AnimeGameData, Pinned};
 use crate::util;
 
 const OUT: &str = "apps/desktop/src-tauri/capture-pack";
-/// Where the tables are laid out for upstream's crate, next to the data
-/// generator's downloads.
+/// Where the tables are laid out for upstream's crate, next to the
+/// downloads.
 const TABLES: &str = "tools/datagen/.cache/capture-tables";
 /// Tables the database builder leaves empty without an error: any of them
 /// when AnimeGameData has obfuscated the name of a field it is read by, and
-/// the last five also when their files cannot be read.
-const CHECKED_TABLES: [&str; 15] = [
+/// the last six also when their files cannot be read.
+const CHECKED_TABLES: [&str; 16] = [
     "affix_map",
     "artifact_map",
     "character_map",
@@ -64,13 +69,14 @@ const CHECKED_TABLES: [&str; 15] = [
     "id_tables",
     "exploration",
     "endgame",
+    "chests",
 ];
 /// The fewest entries the tables keyed by id may have, about half of what
 /// the game had in 7.2. When the obfuscated field is the id, every row lands
 /// under one key: the table is not empty, only far too small. The skill types
 /// come from two fields, and two thirds of them (282 of 424) are left without
 /// `energySkill`, so their minimum is above that.
-const MINIMUM: [(&str, usize); 11] = [
+const MINIMUM: [(&str, usize); 12] = [
     ("affix_map", 150),
     ("artifact_map", 2000),
     ("character_map", 80),
@@ -82,6 +88,7 @@ const MINIMUM: [(&str, usize); 11] = [
     ("weapon_map", 130),
     ("spincrystals", 100),
     ("recipes", 140),
+    ("chests", 70),
 ];
 
 pub fn run(root: &Path) -> Result<()> {
@@ -129,6 +136,7 @@ pub fn run(root: &Path) -> Result<()> {
         "commission-cities.json",
         "commission-rewards.json",
         "formula-items.json",
+        "collectibles.json",
         "item-names.json",
     ] {
         fs::copy(tables.join(file), out.join(file))?;

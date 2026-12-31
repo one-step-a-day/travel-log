@@ -55,6 +55,7 @@ export type WishReadEnd = {
 }
 
 const BY_GAME = { radiance: "game" } as const
+const NOT_BY_GAME = { radiance: "gameNot" } as const
 const MARKED = { radiance: "marked" } as const
 const UNMARKED = { radiance: "unmarked" } as const
 
@@ -72,6 +73,7 @@ export function parseStoredWishes(text: unknown): StoredWishes {
   const radiance = new Set(Array.isArray(value.radiance) ? value.radiance : [])
   const marked = new Set(Array.isArray(value.marked) ? value.marked : [])
   const unmarked = new Set(Array.isArray(value.unmarked) ? value.unmarked : [])
+  const notRadiance = new Set(Array.isArray(value.notRadiance) ? value.notRadiance : [])
   const records = value.records.map((row): StoredWish => {
     if (!Array.isArray(row)) throw protocolError("wish record")
     const [id, gachaType, itemId, time, name] = row
@@ -86,11 +88,13 @@ export function parseStoredWishes(text: unknown): StoredWishes {
     }
     const mark = radiance.has(id)
       ? BY_GAME
-      : marked.has(id)
-        ? MARKED
-        : unmarked.has(id)
-          ? UNMARKED
-          : undefined
+      : notRadiance.has(id)
+        ? NOT_BY_GAME
+        : marked.has(id)
+          ? MARKED
+          : unmarked.has(id)
+            ? UNMARKED
+            : undefined
     return { id, gachaType, itemId, time, name, ...mark }
   })
   const live = (Array.isArray(value.live) ? value.live : []).map((row): StoredWish => {
@@ -101,12 +105,13 @@ export function parseStoredWishes(text: unknown): StoredWishes {
       !isNumber(itemId) ||
       !isNumber(time) ||
       !isNumber(place) ||
-      typeof radiant !== "boolean"
+      (radiant !== null && typeof radiant !== "boolean")
     ) {
       throw protocolError("live wish")
     }
     const id = `live:${gachaType}:${time}:${place}`
-    return { id, gachaType, itemId, time, name: "", live: true, ...(radiant && BY_GAME) }
+    const mark = radiant === null ? undefined : radiant ? BY_GAME : NOT_BY_GAME
+    return { id, gachaType, itemId, time, name: "", live: true, ...mark }
   })
   const ugc = (Array.isArray(value.ugc) ? value.ugc : []).map(row => {
     if (!Array.isArray(row)) throw protocolError("wish record")

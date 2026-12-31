@@ -42,7 +42,7 @@ export function PickBar({ rows, shown, uid }: Props) {
   return (
     <section
       aria-label={t.bar}
-      className="glass sticky top-3 z-10 flex flex-wrap items-center gap-2 rounded-[12px] border border-border bg-(--overlay-glass,var(--overlay)) p-2 pl-3 text-[13px] shadow-(--pop-shadow)"
+      className="glass sticky top-3 z-10 flex flex-wrap items-center gap-2 soft-12 border border-border bg-(--overlay-glass,var(--overlay)) p-2 pl-3 text-[13px] shadow-(--pop-shadow)"
     >
       <span role="status" className="tabular">
         {t.picked(picked.size)}

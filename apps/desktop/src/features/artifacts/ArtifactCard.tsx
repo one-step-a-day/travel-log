@@ -1,16 +1,20 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Capybara_sea
 
-import { Lock, Star } from "lucide-react"
+import { Lock, Snowflake, Star } from "lucide-react"
 import { TickBox } from "@/components/CheckboxField"
-import { GameIcon } from "@/components/GameIcon"
+import { GameIcon, initial } from "@/components/GameIcon"
+import { GradedScore } from "@/components/GradeTag"
 import { iconTone } from "@/components/RarityChip"
 import { SetEffectTooltip } from "@/components/SetEffectTooltip"
 import { SubstatHitBadge } from "@/components/SubstatHitBadge"
+import { tagClass } from "@/components/Tag"
 import { Tip } from "@/components/Tip"
+import { gradeOf } from "@/domain/artifactMark"
+import { upgradesLeft } from "@/domain/artifactValue"
 import { formatStat, mainStatValue } from "@/domain/builds"
-import type { Substat } from "@/domain/good"
-import { artifactIcon, statName } from "@/domain/names"
+import type { Artifact, Substat } from "@/domain/good"
+import { artifactIcon, statName, statShort } from "@/domain/names"
 import { substatHits } from "@/domain/rolls"
 import { text } from "@/i18n"
 import { cn } from "@/lib/cn"
@@ -29,96 +33,52 @@ type Props = {
 }
 
 /**
- * One artifact, as in the design. Plain markup but for the set's tooltip,
- * which is a span until it opens: a page can hold a great many.
+ * One artifact in four lines: main stat and level, the substats in two, then its set and what it
+ * scores for the character wearing it. Plain markup but for the tips, which are a span until
+ * they open: a page can hold a great many.
  */
 export function ArtifactCard({ row, pick, faded }: Props) {
-  const { artifact, setName, wielder } = row
-  const { slotKey, mainStatKey, level, rarity, totalRolls } = artifact
-  const main = mainStatValue(rarity, mainStatKey, level)
+  const { artifact, setName, mark } = row
   const hits = substatHits(artifact)
   return (
     // Cards out of view skip layout and paint: with every card loaded, showing
     // the page again took close to a second without it.
     <article
+      aria-label={`${setName} · ${text.game.slots[artifact.slotKey]}`}
       className={cn(
-        "glass relative flex min-w-0 flex-col gap-2 rounded-[16px] border border-border bg-surface p-3 [contain-intrinsic-size:auto_260px] [content-visibility:auto]",
+        "glass relative h-[106px] min-w-0 soft-12 border border-border bg-surface [contain-intrinsic-size:auto_106px] [content-visibility:auto]",
         pick?.picked && "border-accent",
-        // On the children: an ancestor of glass may not be translucent.
-        faded && "[&>*]:opacity-45",
       )}
     >
-      <div inert={pick !== undefined} className="contents">
-        <div className="flex items-center gap-3">
-          {pick && <TickBox checked={pick.picked} />}
-          {/* Hidden: the set and slot names next to it say the same. */}
-          <span aria-hidden className="contents">
-            <SetEffectTooltip setKey={artifact.setKey}>
-              <GameIcon
-                icon={artifactIcon(artifact.setKey, slotKey)}
-                label={setName}
-                className={cn("size-11 rounded-[8px] text-[16px]", iconTone(rarity))}
+      <div
+        inert={pick !== undefined}
+        // Here: an ancestor of glass may not be translucent.
+        className={cn("flex h-full items-center gap-3 px-3", faded && "opacity-45")}
+      >
+        <Icon row={row} pick={pick} />
+        <div className="flex min-w-0 flex-1 flex-col gap-1">
+          <MainStat artifact={artifact} />
+          <ul className="grid h-9 grid-cols-2 content-start gap-x-2.5 gap-y-0.5 whitespace-nowrap text-[12px] leading-[17px]">
+            {artifact.substats.map((substat, index) => (
+              <SubstatItem
+                key={substat.key}
+                substat={substat}
+                unscored={mark?.substats[index]?.points === 0}
+                hits={hits?.[index]}
               />
-            </SetEffectTooltip>
-          </span>
-          <div className="min-w-0 flex-1">
-            <Tip
-              as="h2"
-              whenCut
-              content={setName}
-              className="truncate font-semibold text-[14px] leading-[1.4]"
-            >
-              {setName}
-            </Tip>
-            <div className="text-[12px] text-muted">{text.game.slots[slotKey]}</div>
+            ))}
+            {artifact.unactivatedSubstats.map(substat => (
+              <SubstatItem key={`pending-${substat.key}`} substat={substat} pending />
+            ))}
+          </ul>
+          <div className="flex h-5 items-center justify-between gap-2">
+            <h2 className="min-w-0 text-[12px] text-muted">
+              <SetEffectTooltip setKey={artifact.setKey} className="block truncate">
+                {setName}
+              </SetEffectTooltip>
+            </h2>
+            {mark && <GradedScore score={mark.score} grade={gradeOf(mark.score)} />}
           </div>
-          <div className="flex flex-none items-center gap-1.5">
-            {artifact.astralMark && (
-              <Tip content={t.astralMark} className="flex text-(--gold-fg)">
-                <Star
-                  role="img"
-                  aria-label={t.astralMark}
-                  fill="currentColor"
-                  className="size-[15px]"
-                />
-              </Tip>
-            )}
-            {artifact.lock && (
-              <Tip content={t.locked} className="flex text-muted">
-                <Lock role="img" aria-label={t.locked} className="size-[15px]" />
-              </Tip>
-            )}
-            <span className="tabular rounded-[6px] bg-surface-secondary px-2 py-0.5 font-semibold text-[12px]">
-              {t.level(level)}
-            </span>
-          </div>
-        </div>
-        <div className="flex items-baseline justify-between gap-2">
-          <span className="text-[13px] text-muted">{statName(mainStatKey)}</span>
-          <span className="tabular font-semibold text-[20px]">
-            {main === undefined ? text.number.missing : formatStat(mainStatKey, main)}
-          </span>
-        </div>
-        <ul className="grid gap-1 text-[13px]">
-          {artifact.substats.map((substat, index) => (
-            <SubstatRow key={substat.key} substat={substat} hits={hits?.[index]} />
-          ))}
-          {artifact.unactivatedSubstats.map(substat => (
-            <SubstatRow key={`pending-${substat.key}`} substat={substat} pending />
-          ))}
-        </ul>
-        <div className="flex items-center justify-between gap-2 border-(--separator) border-t pt-2 text-[12px] text-muted">
-          <span className={cn("min-w-0 truncate", wielder && "text-foreground")}>
-            {wielder ? t.wielder(wielder) : t.unequipped}
-          </span>
-          <span className="flex flex-none items-center gap-1.5">
-            {artifact.elixirCrafted && (
-              <span className="rounded-[6px] bg-(--accent-soft) px-1.5 py-px text-(--accent-text)">
-                {t.elixir}
-              </span>
-            )}
-            {totalRolls !== undefined && <span className="tabular">{t.rolls(totalRolls)}</span>}
-          </span>
         </div>
       </div>
       {pick && (
@@ -127,32 +87,123 @@ export function ArtifactCard({ row, pick, faded }: Props) {
           checked={pick.picked}
           onChange={pick.onToggle}
           aria-label={pick.label}
-          className="absolute inset-0 size-full cursor-pointer appearance-none rounded-[inherit] focus-visible:outline-2 focus-visible:outline-(--focus) focus-visible:outline-offset-2"
+          className="absolute inset-0 size-full cursor-pointer appearance-none rounded-[inherit] [corner-shape:inherit] focus-visible:outline-2 focus-visible:outline-(--focus) focus-visible:outline-offset-2"
         />
       )}
     </article>
   )
 }
 
-function SubstatRow({
-  substat,
-  pending,
-  hits,
-}: {
-  substat: Substat
-  pending?: boolean
-  hits?: number
-}) {
-  const name = statName(substat.key)
+/** The piece on its rarity's color, with whoever wears it on the corner. */
+function Icon({ row: { artifact, wielder }, pick }: Pick<Props, "row" | "pick">) {
+  const { setKey, slotKey, rarity } = artifact
   return (
-    <li className={cn("flex items-center justify-between gap-2", pending && "text-muted")}>
-      <span>{pending ? `${name}${t.pending}` : name}</span>
-      <span className="tabular flex flex-none items-center gap-1">
-        {formatStat(substat.key, substat.value)}
-        <span className="flex w-[15px] flex-none justify-center">
-          <SubstatHitBadge hits={hits} />
+    <span className="relative flex-none">
+      {/* Hidden: the card's name says the same. */}
+      <span aria-hidden className="contents">
+        <GameIcon
+          icon={artifactIcon(setKey, slotKey)}
+          label={text.game.slots[slotKey]}
+          className={cn("size-14 rounded-[12px] text-[20px]", iconTone(rarity))}
+        />
+      </span>
+      {wielder && (
+        <GameIcon
+          icon={wielder.icon}
+          label={t.wielder(wielder.name)}
+          placeholder={initial(wielder.name)}
+          className="-right-1.5 -bottom-[5px] absolute size-[26px] rounded-full bg-overlay text-[11px] text-foreground ring-2 ring-(--overlay)"
+        />
+      )}
+      {pick && (
+        <TickBox
+          checked={pick.picked}
+          className={cn("-top-1 -left-1 absolute", !pick.picked && "bg-overlay")}
+        />
+      )}
+    </span>
+  )
+}
+
+const MARK = "size-3.5"
+
+/** The first line: the main stat, the level, and what else the piece is marked with. */
+function MainStat({ artifact }: { artifact: Artifact }) {
+  const { mainStatKey, level, rarity, totalRolls } = artifact
+  const value = mainStatValue(rarity, mainStatKey, level)
+  return (
+    <div className="flex h-5 min-w-0 items-center gap-1.5 whitespace-nowrap">
+      <span className="flex min-w-0 items-baseline gap-[5px]">
+        <Tip whenCut content={statName(mainStatKey)} className="truncate text-[12px] text-muted">
+          {statShort(mainStatKey, true)}
+        </Tip>
+        <span className="tabular font-semibold text-[15px] leading-5">
+          {value === undefined ? text.number.missing : formatStat(mainStatKey, value)}
         </span>
       </span>
-    </li>
+      <Tip
+        content={totalRolls !== undefined && t.rolls(totalRolls)}
+        className={cn(
+          tagClass({ tone: upgradesLeft(artifact) === 0 ? "gold" : "default" }),
+          "tabular px-[5px] font-semibold",
+        )}
+      >
+        {t.level(level)}
+      </Tip>
+      {artifact.elixirCrafted && (
+        <Tip content={t.elixir} className="flex flex-none text-(--accent-text)">
+          <Snowflake role="img" aria-label={t.elixir} className={MARK} />
+        </Tip>
+      )}
+      <span className="ml-auto flex flex-none items-center gap-[5px]">
+        {artifact.astralMark && (
+          <Tip content={t.astralMark} className="flex text-(--gold-fg)">
+            <Star role="img" aria-label={t.astralMark} fill="currentColor" className={MARK} />
+          </Tip>
+        )}
+        {artifact.lock && (
+          <Tip content={t.locked} className="flex text-muted">
+            <Lock role="img" aria-label={t.locked} className={MARK} />
+          </Tip>
+        )}
+      </span>
+    </div>
+  )
+}
+
+type SubstatProps = {
+  substat: Substat
+  /** Worth nothing to the character wearing the piece. */
+  unscored?: boolean
+  /** Not activated yet. */
+  pending?: boolean
+  /** How many upgrade rolls hit this substat. */
+  hits?: number
+}
+
+function SubstatItem({ substat: { key, value }, unscored, pending, hits }: SubstatProps) {
+  return (
+    <Tip
+      as="li"
+      content={pending && t.unactivated}
+      className={cn(
+        "flex min-w-0 justify-between gap-1",
+        (unscored || pending) && "text-muted",
+        pending && "underline decoration-dashed underline-offset-[3px]",
+      )}
+    >
+      <span className="truncate">
+        {statShort(key, true)}
+        {pending && <span className="sr-only">{t.pending}</span>}
+      </span>
+      <span className="tabular flex flex-none items-center gap-1">
+        {formatStat(key, value)}
+        {!pending && (
+          <span className="flex w-[15px] flex-none justify-center">
+            <SubstatHitBadge hits={hits} />
+          </span>
+        )}
+      </span>
+    </Tip>
   )
 }

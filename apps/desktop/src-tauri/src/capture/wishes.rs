@@ -498,10 +498,10 @@ impl Reader {
                             &storage, &net, &key, &banners, all, stopped, cancelled,
                         ))
                     }
-                    Err(_) => ReadEnd {
+                    Err(err) => ReadEnd {
                         uid: uid.unwrap_or(0),
                         added: Vec::new(),
-                        error: Some("failed"),
+                        error: Some(failed(err)),
                     },
                 };
                 if end.error == Some("expired") {
@@ -600,6 +600,12 @@ fn page_read(report: &Report, index: usize, uid: u32, page: u32, added: usize) {
     });
 }
 
+/// Logs why a read failed, of which the page only hears that it did.
+pub(super) fn failed(why: impl std::fmt::Display) -> &'static str {
+    tracing::warn!(error = %why, "wish history not read");
+    "failed"
+}
+
 /// Records how reading a banner ended; false when the read stops there.
 fn banner_done(
     report: &Report,
@@ -649,13 +655,25 @@ async fn read_banner<H: HttpGet, S: Sleeper>(
             .map_err(|error| match error {
                 FetchError::KeyExpired => "expired",
                 FetchError::Throttled => "busy",
-                FetchError::Failed(_) | FetchError::Refused { .. } => "failed",
+                FetchError::Refused { retcode, .. } => {
+                    failed(format!("the API refused ({retcode})"))
+                }
+                // serde's own words, which quote the value it could not read: the UID, maybe.
+                FetchError::Failed(why) if why.contains(" at line ") => {
+                    failed("an answer that does not read")
+                }
+                FetchError::Failed(why) => failed(why),
             })?;
         let full = read.records.len() >= PAGE_SIZE as usize;
         if uid.is_none()
             && let Some(first) = read.records.first()
         {
-            *uid = Some(first.uid.parse().map_err(|_| "failed")?);
+            *uid = Some(
+                first
+                    .uid
+                    .parse()
+                    .map_err(|_| failed("a record without a UID"))?,
+            );
         }
         // An empty banner of a link's account not learned yet: nothing to store.
         let Some(owner) = *uid else {
@@ -671,7 +689,7 @@ async fn read_banner<H: HttpGet, S: Sleeper>(
             .iter()
             .map(|record| wish(record, zone))
             .collect::<Option<_>>()
-            .ok_or("failed")?;
+            .ok_or_else(|| failed("a record that does not read"))?;
         if let Some(ids) = ItemIds::built_in() {
             ids.fill(&mut wishes);
         }
@@ -682,7 +700,7 @@ async fn read_banner<H: HttpGet, S: Sleeper>(
                     .map(|wish| db.has_wish(u64::from(owner), wish.id))
                     .collect::<anyhow::Result<Vec<bool>>>()
             })
-            .map_err(|_| "failed")?;
+            .map_err(|err| failed(err))?;
         let met = known.iter().any(|&known| known);
         for (wish, known) in wishes.into_iter().zip(known) {
             end_id = wish.id;
@@ -703,7 +721,7 @@ async fn read_banner<H: HttpGet, S: Sleeper>(
     };
     storage
         .with_db(|db| db.add_read_wishes(u64::from(owner), &new))
-        .map_err(|_| "failed")
+        .map_err(|err| failed(err))
 }
 
 /// The key a wish history link carries, as it arrives at `now`: `authkey`,
@@ -786,16 +804,18 @@ impl HttpGet for Http {
     fn get(&self, url: &reqwest::Url) -> impl Future<Output = Result<HttpReply, HttpError>> + Send {
         let request = self.0.get(url.clone());
         async move {
-            // Errors without their URL: it carries the key.
+            // Errors with their causes, and without their URL: it carries the key.
+            let told =
+                |err: reqwest::Error| format!("{:#}", anyhow::Error::from(err.without_url()));
             let response = request
                 .send()
                 .await
-                .map_err(|err| HttpError::Unreachable(err.without_url().to_string()))?;
+                .map_err(|err| HttpError::Unreachable(told(err)))?;
             let status = response.status();
             let body = response
                 .bytes()
                 .await
-                .map_err(|err| HttpError::CutOff(err.without_url().to_string()))?;
+                .map_err(|err| HttpError::CutOff(told(err)))?;
             Ok(HttpReply {
                 status: status.as_u16(),
                 status_text: status.to_string(),

@@ -209,7 +209,7 @@ function Goals({ view, goal, hits }: GoalsProps) {
   return (
     <aside
       aria-label={t.goals}
-      className="glass flex w-[280px] flex-none flex-col gap-0.5 rounded-[16px] border border-border bg-surface p-2 min-[1060px]:max-h-full min-[1060px]:overflow-y-auto"
+      className="glass flex w-[280px] flex-none flex-col gap-0.5 soft-16 border border-border bg-surface p-2 min-[1060px]:max-h-full min-[1060px]:overflow-y-auto"
     >
       {rows.map(row => {
         const current = row.id === goal

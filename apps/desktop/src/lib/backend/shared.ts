@@ -7,6 +7,7 @@
  */
 
 import { invoke } from "@tauri-apps/api/core"
+import { reportFailedCommand } from "@/lib/backend/uiErrors"
 
 export class BackendError extends Error {
   readonly kind: string
@@ -40,7 +41,9 @@ export async function call(command: string, args?: Record<string, unknown>): Pro
   try {
     return await invoke<unknown>(command, args)
   } catch (error) {
-    throw toBackendError(error)
+    const failed = toBackendError(error)
+    void reportFailedCommand(command, failed.kind, failed.message)
+    throw failed
   }
 }
 

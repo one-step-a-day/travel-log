@@ -2,7 +2,7 @@
 // Copyright (c) 2026 Capybara_sea
 
 /**
- * What the plan gives the overview's resin plan and the planner's upgrade panel: the domain materials still
+ * What the plan gives the resin card and the planner's side panels: the domain materials still
  * short that drop today, or tomorrow, and the next step each goal can take.
  */
 

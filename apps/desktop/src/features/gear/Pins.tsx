@@ -7,14 +7,15 @@ import { LinkButton } from "@/components/LinkButton"
 import { Tag } from "@/components/Tag"
 import { Tip } from "@/components/Tip"
 import { wielderKey } from "@/domain/builds"
-import { buildNeed, type GearBuild } from "@/domain/gear"
+import type { GearBuild } from "@/domain/gear"
 import { type IdlePin, idlePins, pinnedPiece, withoutPin, withPin } from "@/domain/gearPins"
 import type { Artifact, SlotKey } from "@/domain/good"
 import { characterData } from "@/domain/names"
 import { text } from "@/i18n"
 import { cn } from "@/lib/cn"
 import { useGearStore } from "@/stores/gearStore"
-import type { GearProps } from "./useSolo"
+import type { GearProps } from "@/stores/useSolo"
+import { isOffMain } from "./offMain"
 
 const t = text.gear.pins
 
@@ -61,10 +62,9 @@ export function PinButton({ account, gear, characterKey, piece }: Props) {
   )
 }
 
-/** That a pinned piece does not have a main stat of the build. */
+/** That a piece pinned or suggested does not have a main stat of the build. */
 export function OffMain({ build, piece }: { build?: GearBuild; piece: Artifact }) {
-  const mains = build && buildNeed(build).mains[piece.slotKey]
-  if (!mains || mains.length === 0 || mains.includes(piece.mainStatKey)) return null
+  if (!isOffMain(build, piece)) return null
   return <Tag tone="warn">{text.gear.pieces.offMain}</Tag>
 }
 

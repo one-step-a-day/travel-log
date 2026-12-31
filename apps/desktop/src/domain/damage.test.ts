@@ -3,8 +3,7 @@
 
 import { describe, expect, it } from "vitest"
 import { type Battle, battleOf, entryNamed, type Panel, resistance } from "./damage"
-import { builds as data } from "./gameBuilds"
-import { BY_WEIGHTS, goalOf, presetBuilds } from "./gear"
+import { BUNDLED_PRESETS, BY_WEIGHTS, goalOf, presetBuilds } from "./gear"
 import type { Character } from "./good"
 
 const hero = (key: string, constellation = 0): Character => ({
@@ -131,6 +130,43 @@ describe("battleOf", () => {
     expect(more("Kaeya", "BlizzardStrayer", 4)).toEqual([20, 20])
   })
 
+  it("counts the CRIT Rate others give in battle, and leaves the rest as it is", () => {
+    const at = (extraCrit: number, index: number, key = "KamisatoAyaka") =>
+      nth(battleOf(hero(key), undefined, [], extraCrit), index)
+    const [usual, more] = [at(0, 2), at(12, 2)]
+    expect(more?.critRate).toBe((usual?.critRate ?? 0) + 12)
+    expect(more?.value).toBeGreaterThan(usual?.value ?? 0)
+    const fought = usual?.fought?.()
+    expect(more?.fought?.()).toEqual({ ...fought, critRate_: (fought?.critRate_ ?? 0) + 12 })
+    const critRate = (extra?: number) =>
+      battleOf(hero("Qiqi"), undefined, [], extra)?.critRate(PANEL)
+    expect(critRate(12)).toBe((critRate() ?? 0) + 12)
+    // Bennett's healing.
+    expect(at(12, 2, "Bennett")?.critRate).toBeUndefined()
+    expect(at(12, 2, "Bennett")?.value).toBe(at(0, 2, "Bennett")?.value)
+  })
+
+  it("tells the numbers that count Cryo Resonance already", () => {
+    const having = (key: string) => {
+      const battle = battleOf(hero(key), undefined, [])
+      const entries = battle?.entries.map(entry => battle.hasCryoResonance(entry)) ?? []
+      return {
+        any: battle?.hasCryoResonance(),
+        some: entries.includes(true),
+        all: !entries.includes(false),
+      }
+    }
+    for (const key of ["KamisatoAyaka", "Qiqi", "Escoffier", "Skirk", "Sandrone", "Odette"]) {
+      expect(having(key)).toEqual({ any: true, some: true, all: true })
+    }
+    // Only for his Stellar-Conduct; and for her, all but Melt.
+    expect(having("Wriothesley")).toEqual({ any: false, some: true, all: false })
+    expect(having("Ganyu")).toEqual({ any: false, some: true, all: false })
+    for (const key of ["Anastasya", "Chongyun", "HuTao"]) {
+      expect(having(key)).toEqual({ any: false, some: false, all: false })
+    }
+  })
+
   it("tells damage, healing and shields apart", () => {
     const kind = (key: string, index: number) =>
       nth(battleOf(hero(key), undefined, []), index)?.kind
@@ -174,7 +210,7 @@ describe("battleOf", () => {
   })
 
   it("has every default build's entry at every constellation", () => {
-    const missing = Object.keys(data.gearPresets).flatMap(key =>
+    const missing = Object.keys(BUNDLED_PRESETS.byCharacter).flatMap(key =>
       [0, 1, 2, 4, 6].flatMap(constellation => {
         const entries = battleOf(hero(key, constellation), undefined, [])?.entries ?? []
         return presetBuilds(key).flatMap(build => {

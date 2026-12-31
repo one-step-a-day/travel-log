@@ -2,7 +2,7 @@
 // Copyright (c) 2026 Capybara_sea
 
 /**
- * The furnishing sets page's data: the game's sets from the table `cargo xtask gen-data` builds,
+ * The furnishing sets page's data: the game's sets from the table `cargo xtask gen-data` fetches,
  * and what an account has learned, holds in its bag and has collected of the companions' rewards.
  */
 

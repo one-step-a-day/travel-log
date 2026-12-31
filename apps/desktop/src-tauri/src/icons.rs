@@ -406,8 +406,9 @@ impl Host {
 /// `/meta.json` lists them, or `None` for the kinds it does not have:
 /// furnishings and profile frame icons among them.
 fn snap_dir(name: &str) -> Option<&'static str> {
-    const DIRS: [(&str, &str); 17] = [
+    const DIRS: [(&str, &str); 18] = [
         ("UI_AvatarIcon_", "AvatarIcon"),
+        ("UI_Gacha_AvatarImg_", "GachaAvatarImg"),
         // The game's question mark, apart from the other items' icons.
         ("UI_ItemIcon_None", "Bg"),
         ("UI_ItemIcon_", "ItemIcon"),
@@ -620,6 +621,7 @@ mod tests {
         assert_eq!(hosts("UI_AchievementIcon_A016"), [Snap, Yatta, Enka]);
         assert_eq!(hosts("UI_Home_Suite_Camp_01"), [Snap, Yatta, Enka]);
         assert_eq!(hosts("UI_AvatarIcon_Shougun"), [Snap, Enka, Yatta]);
+        assert_eq!(hosts("UI_Gacha_AvatarImg_Shougun"), [Snap, Enka, Yatta]);
         assert_eq!(hosts("UI_RelicIcon_15031_4"), [Snap, Enka, Yatta]);
         assert_eq!(hosts("Skill_A_Catalyst_MD"), [Snap, Enka, Yatta]);
     }
@@ -637,6 +639,10 @@ mod tests {
         assert_eq!(
             Host::Snap.url("UI_Talent_S_Shougun_01"),
             "https://static-tiny.snapgenshin.cn/Talent/UI_Talent_S_Shougun_01.png"
+        );
+        assert_eq!(
+            Host::Snap.url("UI_Gacha_AvatarImg_Shougun"),
+            "https://static-tiny.snapgenshin.cn/GachaAvatarImg/UI_Gacha_AvatarImg_Shougun.png"
         );
         assert_eq!(
             Host::Snap.url("Skill_A_00"),

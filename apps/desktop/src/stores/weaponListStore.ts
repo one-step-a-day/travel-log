@@ -3,26 +3,38 @@
 
 import { create } from "zustand"
 import type { WeaponType } from "@/domain/elements"
-import type { EquipFilter } from "@/domain/good"
+import type { EquipFilter, MaxFilter } from "@/domain/good"
 
 export type WeaponSort = "rarity" | "level" | "refinement"
 export type WeaponView = "cards" | "table"
 
+/** What the weapons are filtered by; null shows them all. */
+export type WeaponFilters = {
+  type: WeaponType | null
+  rarity: number | null
+  equip: EquipFilter
+  level: MaxFilter
+  refinement: MaxFilter
+  query: string
+}
+
+const NO_FILTERS: WeaponFilters = {
+  type: null,
+  rarity: null,
+  equip: "all",
+  level: null,
+  refinement: null,
+  query: "",
+}
+
 /** How the weapons are shown, filtered and sorted. */
 type WeaponListState = {
-  /** null shows every type. */
-  type: WeaponType | null
-  equip: EquipFilter
-  onlyUnleveled: boolean
-  query: string
+  filters: WeaponFilters
   sort: WeaponSort
   /** Highest first. */
   desc: boolean
   view: WeaponView
-  setType: (type: WeaponType | null) => void
-  setEquip: (equip: EquipFilter) => void
-  setOnlyUnleveled: (onlyUnleveled: boolean) => void
-  setQuery: (query: string) => void
+  setFilters: (change: Partial<WeaponFilters>) => void
   setSort: (sort: WeaponSort) => void
   setDesc: (desc: boolean) => void
   setView: (view: WeaponView) => void
@@ -31,19 +43,13 @@ type WeaponListState = {
 }
 
 export const useWeaponListStore = create<WeaponListState>(set => ({
-  type: null,
-  equip: "all",
-  onlyUnleveled: false,
-  query: "",
+  filters: NO_FILTERS,
   sort: "rarity",
   desc: true,
   view: "cards",
-  setType: type => set({ type }),
-  setEquip: equip => set({ equip }),
-  setOnlyUnleveled: onlyUnleveled => set({ onlyUnleveled }),
-  setQuery: query => set({ query }),
+  setFilters: change => set(s => ({ filters: { ...s.filters, ...change } })),
   setSort: sort => set({ sort }),
   setDesc: desc => set({ desc }),
   setView: view => set({ view }),
-  reset: () => set({ type: null, equip: "all", onlyUnleveled: false, query: "" }),
+  reset: () => set({ filters: NO_FILTERS }),
 }))

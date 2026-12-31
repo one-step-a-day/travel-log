@@ -4,10 +4,11 @@
 //! The game's locks for the tests: clicks it takes or not, and replies read
 //! at once, late or never.
 
+use std::cell::Cell;
 use std::collections::{HashMap, HashSet};
 use std::time::Duration;
 
-use super::lock::{Reply, Stop};
+use super::lock::{Reply, Stop, Stopped};
 use super::screen::Hint;
 
 /// What goes wrong with the clicks on locks and stars, each counted from 0.
@@ -25,12 +26,19 @@ pub struct Faults {
     pub hints: Vec<(usize, Duration)>,
     /// The box of a hint does not answer.
     pub no_tick: bool,
+    /// Hints come up with the box ticked, or with none.
+    pub ticked: bool,
+    /// A hint's box and button answer only this long after it shows.
+    pub deaf: Duration,
     /// A hint is still seen this long after it closed.
     pub lingers: Duration,
     /// So many clicks on a hint's button are lost first.
     pub confirms_missed: usize,
     /// The user stops it at this time.
     pub stop_at: Option<Duration>,
+    /// The user presses a stop key at this time and lets go at once: only the
+    /// first look after it finds the key down.
+    pub blip_at: Option<Duration>,
 }
 
 /// A hint's box and button at 1920 × 1080: left, right, top and bottom.
@@ -60,6 +68,9 @@ pub struct Locks {
     lingers: Duration,
     /// See [`Locks::hinted`].
     hinted: (usize, usize, usize),
+    /// Whether the key of `Faults::blip_at` was found down.
+    blipped: Cell<bool>,
+    stopped: Stopped,
 }
 
 impl Locks {
@@ -96,7 +107,7 @@ impl Locks {
         }
         let hints = self.faults.hints.iter().filter(|(by, _)| *by == click);
         self.hints
-            .extend(hints.map(|(_, after)| (self.now + *after, false)));
+            .extend(hints.map(|(_, after)| (self.now + *after, self.faults.ticked)));
         let was = (
             self.locked.get(&guid).copied().unwrap_or_default(),
             self.starred.contains(&guid),
@@ -144,7 +155,9 @@ impl Locks {
         let on = |[left, right, top, bottom]: [f64; 4]| {
             (left..=right).contains(&(at.0 * 1920.0)) && (top..=bottom).contains(&(at.1 * 1080.0))
         };
-        if on(BOX) {
+        if (on(BOX) || on(BUTTON)) && self.now < self.hints[open].0 + self.faults.deaf {
+            // Lost on it.
+        } else if on(BOX) {
             self.hints[open].1 ^= !self.faults.no_tick;
         } else if on(BUTTON) && self.faults.confirms_missed > 0 {
             self.faults.confirms_missed -= 1;
@@ -186,8 +199,17 @@ impl Locks {
         Ok(reply)
     }
 
-    /// Whether the user stopped it.
+    /// Whether the user stopped it, now or before, as the real game keeps it.
     pub fn check(&self) -> Result<(), Stop> {
+        self.stopped.keep(|| self.down())
+    }
+
+    /// Whether a stop key is down now.
+    fn down(&self) -> Result<(), Stop> {
+        let blip = self.faults.blip_at.is_some_and(|at| self.now >= at);
+        if blip && !self.blipped.replace(true) {
+            return Err(Stop::User);
+        }
         if self.faults.stop_at.is_some_and(|at| self.now >= at) {
             return Err(Stop::User);
         }

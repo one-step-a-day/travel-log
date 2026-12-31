@@ -9,6 +9,7 @@ import {
   formatAmounts,
   formatDate,
   formatDateTime,
+  formatDayTime,
   formatDelta,
   formatDuration,
   formatElapsed,
@@ -55,6 +56,15 @@ describe("formatWhen", () => {
     expect(formatWhen(at(11, 13, 21), now)).toBe("11-13")
     expect(formatWhen(at(12, 30, 8, 0, 2025), now)).toBe("2025-12-30")
     expect(formatWhen(now + 3 * 60_000, now)).toBe("11-17")
+  })
+})
+
+describe("formatDayTime", () => {
+  it("names today and tomorrow by the calendar, then writes the date", () => {
+    expect(formatDayTime(at(11, 17, 23, 38), now)).toBe(text.time.todayAt("23:38"))
+    expect(formatDayTime(at(11, 18, 0, 5), now)).toBe(text.time.tomorrowAt("00:05"))
+    expect(formatDayTime(at(11, 18, 23, 59), now)).toBe(text.time.tomorrowAt("23:59"))
+    expect(formatDayTime(at(11, 19, 1, 40), now)).toBe("11-19 01:40")
   })
 })
 

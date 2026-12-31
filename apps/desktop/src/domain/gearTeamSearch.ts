@@ -7,7 +7,7 @@
  * loads miao-plugin's entries, so only the gear worker imports it.
  */
 
-import { battleOf } from "./damage"
+import { battleOf, entryNamed } from "./damage"
 import {
   BY_WEIGHTS,
   buildNeed,
@@ -18,6 +18,7 @@ import {
   type GearNeed,
   goalOf,
   LIMIT_STATS,
+  partyFloorOf,
   wornWay,
 } from "./gear"
 import { giveBack } from "./gearGiveBack"
@@ -131,7 +132,9 @@ export function gearOne(
   if (!found) return undefined
   // A member is sent to the page, where pieces other than by their place would be copies.
   const { nearest: _, ...geared } = found
-  const goal = goalOf(character, goalBuild(builds, by, geared.by))
+  const used = goalBuild(builds, by, geared.by)
+  const goal = goalOf(character, used)
+  const partyFloor = used && partyFloorOf(used)
   const judge = geared.now.kind === BY_WEIGHTS ? undefined : judgeOf(bearer, goal)
   const scored = (pieces: readonly Artifact[]) =>
     scoredPieces(character, weapon, pieces, weights, expected)
@@ -143,6 +146,7 @@ export function gearOne(
     worn: scored(worn),
     picks: geared.picks && scored(geared.picks),
     useful: judge ? usefulStats(judge, geared.picks ?? worn, goal) : [...LIMIT_STATS],
+    ...(partyFloor !== undefined && { partyFloor }),
   }
 }
 
@@ -163,6 +167,8 @@ export type BuildGoal = {
    * nothing.
    */
   frozenCap?: number
+  /** Whether what it goes by counts Cryo Resonance already. */
+  hasCryoResonance: boolean
 }
 
 /** What four pieces of Blizzard Strayer add to CRIT Rate against frozen enemies. */
@@ -195,11 +201,15 @@ export function buildGoals(
   characterKey: string,
   { expected }: Pick<TeamOptions, "expected">,
 ): BuildGoals {
-  const each = gearable(account, gear).find(({ character }) => character.key === characterKey)
+  const each = gearable(account, gear, expected).find(
+    ({ character }) => character.key === characterKey,
+  )
   if (!each) return { entries: [], builds: {} }
   const { character, weapon, wielder } = each
   const pool = account.artifacts.filter(({ location }) => location === "" || location === wielder)
   const wanted = { ...bearerOf(account, each, expected), pool }
+  const battle = battleOf(character, weapon, [])
+  const entries = battle?.entries ?? []
   const builds = buildsOf(gear, characterKey).flatMap(build => {
     const goal = goalOf(character, build)
     const need = buildNeed(build)
@@ -209,8 +219,8 @@ export function buildGoals(
     const { entry, autoCap } = reading
     const read = found?.nearest ?? found?.picks
     const frozenCap = freezes(need, read) ? frozenCapOf(wanted, goal) : undefined
-    return [[build.id, { entry, autoCap, frozenCap }] as const]
+    const hasCryoResonance = battle?.hasCryoResonance(entryNamed(entries, entry)) ?? false
+    return [[build.id, { entry, autoCap, frozenCap, hasCryoResonance }] as const]
   })
-  const entries = battleOf(character, weapon, [])?.entries ?? []
   return { entries: entries.map(({ title }) => title), builds: Object.fromEntries(builds) }
 }

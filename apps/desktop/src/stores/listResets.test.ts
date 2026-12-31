@@ -20,31 +20,37 @@ import { useWishViewsStore } from "./wishViewsStore"
 describe("clearing a list's filters", () => {
   it("leaves the characters' and weapons' sort and view", () => {
     const characters = useCharacterListStore
-    characters.setState({ element: "pyro", set: "x", query: "x", sort: "rarity", view: "list" })
+    characters.setState({ sort: "rarity", view: "list" })
+    characters.getState().setFilters({ element: "pyro", weapon: "bow", rarity: 5, query: "x" })
+    characters.getState().setFilters({ level: "max", friendship: "below", constellation: "max" })
     characters.getState().reset()
     expect(characters.getState()).toMatchObject({
-      element: null,
-      set: null,
-      query: "",
+      filters: {
+        element: null,
+        weapon: null,
+        rarity: null,
+        level: null,
+        friendship: null,
+        constellation: null,
+        query: "",
+      },
       sort: "rarity",
       view: "list",
     })
     const weapons = useWeaponListStore
-    weapons.setState({
-      type: "bow",
-      equip: "equipped",
-      onlyUnleveled: true,
-      query: "x",
-      sort: "level",
-      desc: false,
-      view: "table",
-    })
+    weapons.setState({ sort: "level", desc: false, view: "table" })
+    weapons.getState().setFilters({ type: "bow", rarity: 5, equip: "equipped" })
+    weapons.getState().setFilters({ level: "max", refinement: "below", query: "x" })
     weapons.getState().reset()
     expect(weapons.getState()).toMatchObject({
-      type: null,
-      equip: "all",
-      onlyUnleveled: false,
-      query: "",
+      filters: {
+        type: null,
+        rarity: null,
+        equip: "all",
+        level: null,
+        refinement: null,
+        query: "",
+      },
       sort: "level",
       desc: false,
       view: "table",
@@ -53,16 +59,12 @@ describe("clearing a list's filters", () => {
 
   it("puts the artifacts', materials' and achievements' filters back", () => {
     useArtifactListStore.setState({
-      slot: "flower",
-      set: "x",
-      equip: "equipped",
+      filters: { slot: "flower", set: "x", main: "hp", subs: ["atk"], equip: "equipped" },
       sort: "substats",
     })
     useArtifactListStore.getState().reset()
     expect(useArtifactListStore.getState()).toMatchObject({
-      slot: null,
-      set: null,
-      equip: "all",
+      filters: { slot: null, set: null, main: null, subs: [], equip: "all" },
       sort: "substats",
     })
     useMaterialListStore.setState({ onlyChanged: true, query: "x", tab: "food" })

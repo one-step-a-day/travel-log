@@ -5,7 +5,7 @@ import { renderToStaticMarkup } from "react-dom/server"
 import { describe, expect, it } from "vitest"
 import type { Account } from "@/domain/account"
 import { convertShort } from "@/domain/convert"
-import { characterData, weaponData } from "@/domain/names"
+import { characterData, materialData, weaponData } from "@/domain/names"
 import {
   type Card,
   type CustomGoal,
@@ -22,6 +22,7 @@ import {
 } from "@/domain/plan"
 import { allocate, type Line, plannerBag } from "@/domain/planner"
 import { text } from "@/i18n"
+import { bossNames } from "./bossNames"
 import { CustomFields } from "./CustomFields"
 import { GoalCard, moraNote } from "./GoalCard"
 import { lineView, MaterialCell } from "./MaterialCell"
@@ -270,6 +271,24 @@ describe("the summary", () => {
       <SummaryPanel totals={byKey(total("HurricaneSeed", 2, 0), total("DvalinsPlume", 2, 0))} />,
     )
     expect(html.indexOf(t.weeklyBoss)).toBeLessThan(html.indexOf(t.worldBoss))
+  })
+})
+
+describe("the bosses a tip names", () => {
+  const dropping = (key: string) => (materialData(key).drops ?? []).map(drop => drop.name)
+
+  it("are each named once for all their forms, and every one of several", () => {
+    const kenki = dropping("MarionetteCore")
+    expect(kenki.length).toBeGreaterThan(1)
+    expect(bossNames("MarionetteCore")).toEqual(kenki.slice(0, 1))
+    const samples = dropping("AscendedSampleKnight")
+    expect(samples.length).toBeGreaterThan(1)
+    expect(bossNames("AscendedSampleKnight")).toEqual(samples)
+  })
+
+  it("are none for other monsters' drops and slots not known yet", () => {
+    expect(dropping("SlimeCondensate").length).toBeGreaterThan(0)
+    for (const key of ["SlimeCondensate", "?boss:0", "Mora"]) expect(bossNames(key)).toEqual([])
   })
 })
 

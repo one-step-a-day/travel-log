@@ -418,7 +418,9 @@ type Newest = { token: number; snapshot: Snapshot; account: Account }
 /**
  * An account's newest snapshot whose export is kept, whatever the pages show,
  * with its account once read. While a newer one is read (a head row every
- * 15 s while playing), the one read before stays, as the pages keep theirs.
+ * 15 s while playing), the one read before stays, as the pages keep theirs;
+ * `reading` while there is none yet, `error` when it could not be read. With
+ * neither and no account, no export is kept.
  */
 export function useNewestAccount(group: AccountGroup) {
   const newest = latestKept(group)
@@ -439,7 +441,12 @@ export function useNewestAccount(group: AccountGroup) {
   if (!read && !reading && kept) setKept(undefined)
   const shown = read ?? (reading && kept?.token === group.token ? kept : undefined)
   // Each account's newest is read anyway, for its name.
-  return { snapshot: shown?.snapshot, account: shown?.account }
+  return {
+    snapshot: shown?.snapshot,
+    account: shown?.account,
+    reading: reading && !shown,
+    error: entry?.status === "failed" ? entry.message : undefined,
+  }
 }
 
 /** An account's name where two or more are saved, else null: one needs no name. */

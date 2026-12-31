@@ -2,7 +2,7 @@
 // Copyright (c) 2026 Capybara_sea
 
 import { describe, expect, it } from "vitest"
-import { parseAccount } from "./account"
+import { parseAccount, theaterOf } from "./account"
 
 /** Parses a Leyline export with only the given `gi_*` parts. Every value is made up. */
 const leyline = (parts: Record<string, unknown>) =>
@@ -125,6 +125,26 @@ describe("parseAccount on a Leyline export", () => {
     expect(leyline({ mg_traveler: "10000007" }).traveler).toBeUndefined()
   })
 
+  it("reads the Abyss period's stars by chamber, which only Moongazer's sync writes", () => {
+    const floors = [
+      [3, 3, 3],
+      [3, 2, 0],
+      [0, 0, 0],
+      [0, 0, 0],
+    ]
+    expect(leyline({ mg_abyss: { start: 6_000, floors } }).abyssChambers).toEqual({
+      start: 6_000_000,
+      floors,
+    })
+    expect(leyline({}).abyssChambers).toBeUndefined()
+    // A part of them says nothing: a floor short, a chamber short, more stars than a chamber has.
+    const broken = [floors.slice(1), [[3, 3], ...floors.slice(1)], [[3, 3, 4], ...floors.slice(1)]]
+    for (const floors of broken) {
+      expect(leyline({ mg_abyss: { start: 6_000, floors } }).abyssChambers).toBeUndefined()
+    }
+    expect(leyline({ mg_abyss: { floors } }).abyssChambers).toBeUndefined()
+  })
+
   it("gives realm currency the highest Adeptal Energy among the realm layouts", () => {
     const { tasks } = leyline({
       gi_tasks: { realm: { value: 1_200, limit: 2_400 } },
@@ -227,7 +247,22 @@ describe("parseAccount on a Leyline export", () => {
           starredActs: [1, 3],
         },
         stygian: { records: [{ season: 501, difficulty: 6, at: 8_000, coop: false, fights }] },
-        abyss: { periods: [{ season: 120, floor: 12, chamber: 3, stars: 36, picked }] },
+        abyss: {
+          periods: [
+            {
+              season: 120,
+              floor: 12,
+              chamber: 3,
+              stars: 36,
+              picked,
+              defeats: { value: 61, by: "FakeTwo" },
+              strike: { value: 1_234_567, by: "FakeOne" },
+              skills: { value: 40 },
+              bursts: { by: "FakeOne" },
+            },
+            { season: 121, floor: 11, chamber: 2, stars: 27, picked: [{ times: 3 }, "FakeOne"] },
+          ],
+        },
       },
     })
     expect(endgame?.theater).toEqual({
@@ -248,7 +283,183 @@ describe("parseAccount on a Leyline export", () => {
     expect(period?.season).toBe(120)
     expect(period?.floor).toBe(12)
     expect(period?.chamber).toBe(3)
-    expect(period?.picked).toEqual(["FakeOne", "FakeTwo"])
+    expect(period?.stars).toBe(36)
+    expect(period?.picked).toEqual(picked)
+    // A figure the game sent empty is left out, and so is one without its number.
+    expect(period?.figures).toEqual({
+      defeats: { value: 61, by: "FakeTwo" },
+      strike: { value: 1_234_567, by: "FakeOne" },
+      skills: { value: 40 },
+    })
+    expect(endgame?.abyss?.[1]).toMatchObject({ stars: 27, picked: [], figures: {} })
+  })
+
+  it("reads a Stygian record's run kind, the account's own builds and each fight's figures", () => {
+    const build = (key: string, level: number, constellation: number) => ({
+      key,
+      level,
+      constellation,
+    })
+    const solo = {
+      season: 501,
+      difficulty: 5,
+      at: 8_000,
+      coop: false,
+      fights: [
+        {
+          time: 80,
+          done: true,
+          team: ["FakeOne", "FakeTwo"],
+          strike: { value: 900_000, by: "FakeOne" },
+          damage: { value: 12_000_000 },
+          players: [{ p: 1, team: [build("FakeOne", 90, 2), build("FakeTwo", 80, 0), "FakeBad"] }],
+        },
+      ],
+    }
+    const coop = {
+      season: 501,
+      difficulty: 4,
+      at: 9_000,
+      coop: true,
+      players: [
+        { p: 1, self: false, picture: 7, nickname: "FakeMate" },
+        { p: 2, self: true },
+      ],
+      fights: [
+        {
+          time: 70,
+          done: true,
+          team: ["FakeOne"],
+          players: [
+            { p: 1, team: [build("FakeOther", 90, 6)] },
+            { p: 2, team: [build("FakeOne", 95, 3)] },
+          ],
+        },
+      ],
+    }
+    const records = leyline({ gi_endgame: { stygian: { records: [solo, coop] } } }).endgame?.stygian
+    expect(records?.map(record => record.coop)).toEqual([false, true])
+    const [first] = records?.[0]?.fights ?? []
+    expect(first?.strike).toEqual({ value: 900_000, by: "FakeOne" })
+    expect(first?.damage).toEqual({ value: 12_000_000, by: undefined })
+    expect([...(first?.builds ?? [])]).toEqual([
+      ["FakeOne", { level: 90, constellation: 2 }],
+      ["FakeTwo", { level: 80, constellation: 0 }],
+    ])
+    // Of a co-op run only the account's own characters, and nothing of who else was in it.
+    const [shared] = records?.[1]?.fights ?? []
+    expect([...(shared?.builds ?? [])]).toEqual([["FakeOne", { level: 95, constellation: 3 }]])
+    expect(shared?.strike).toBeUndefined()
+    const kept = JSON.stringify(records, (_, value) => (value instanceof Map ? [...value] : value))
+    expect(kept).not.toContain("FakeMate")
+    expect(kept).not.toContain("FakeOther")
+  })
+
+  it("has no builds for a co-op run that does not say which player the account was", () => {
+    const players = [
+      { p: 1, team: [{ key: "FakeOther", level: 90 }] },
+      { p: 2, team: [{ key: "FakeOne", level: 90 }] },
+    ]
+    const fights = [{ time: 70, done: true, team: ["FakeOne"], players }]
+    const records = leyline({
+      gi_endgame: { stygian: { records: [{ season: 501, at: 9_000, coop: true, fights }] } },
+    }).endgame?.stygian
+    expect(records?.[0]?.fights[0]?.builds).toBeUndefined()
+  })
+
+  it("keeps of a co-op fight only what is the account's own", () => {
+    const record = {
+      season: 501,
+      at: 9_000,
+      coop: true,
+      players: [
+        { p: 1, self: false },
+        { p: 2, self: true },
+      ],
+      fights: [
+        {
+          time: 70,
+          done: true,
+          team: ["FakeOne"],
+          // The one player listed is not the account.
+          players: [{ p: 1, team: [{ key: "FakeOther", level: 90 }] }],
+          strike: { value: 5, by: "FakeOther" },
+          damage: { value: 9, by: "FakeOne" },
+        },
+        { time: 70, done: true, team: ["FakeOne"], strike: { value: 7 } },
+      ],
+    }
+    const fights = leyline({ gi_endgame: { stygian: { records: [record] } } }).endgame?.stygian?.[0]
+      ?.fights
+    expect(fights?.[0]?.builds).toBeUndefined()
+    // The figures are the whole party's: a teammate's is not kept, nor one that names no one.
+    expect(fights?.[0]?.strike).toBeUndefined()
+    expect(fights?.[0]?.damage).toEqual({ value: 9, by: "FakeOne" })
+    expect(fights?.[1]?.strike).toBeUndefined()
+  })
+
+  it("reads the theater's state on its own, as a kept export's has it", () => {
+    expect(theaterOf({ season: 30, level: 5, acts: 2, stars: 1, maxStars: 12 })).toEqual({
+      season: 30,
+      level: 5,
+      acts: 2,
+      stars: 1,
+      maxStars: 12,
+      starredActs: undefined,
+      arcana: undefined,
+    })
+    // Capture leaves the Stellas out where it could not tell them: they are not zero then.
+    expect(theaterOf({ season: 30, acts: 3, maxStars: 8 })).toMatchObject({
+      acts: 3,
+      stars: undefined,
+      maxStars: 8,
+    })
+    expect(theaterOf({ season: 30, acts: 7 })?.maxStars).toBeUndefined()
+    expect(theaterOf({ acts: 2 })).toBeUndefined()
+    expect(theaterOf("made up")).toBeUndefined()
+    expect(theaterOf(null)).toBeUndefined()
+  })
+
+  it("reads the theater's past seasons with their casts, where Moongazer's sync wrote them", () => {
+    const run = {
+      season: 30,
+      level: 5,
+      acts: 10,
+      stars: 11,
+      maxStars: 12,
+      starredActs: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10],
+      cast: ["FakeOne", "FakeTwo", 3],
+      trial: ["FakeThree"],
+      supporting: ["FakeFour"],
+      challenges: [
+        { won: true, team: ["FakeOne", "FakeFour"] },
+        { won: false, team: ["FakeTwo"] },
+        "made up",
+      ],
+    }
+    // The lists that are empty are left out, and a season without its number is none.
+    const plain = { season: 29, level: 4, acts: 10, stars: 10, maxStars: 10, cast: ["FakeOne"] }
+    const past = leyline({ mg_theater: { seasons: [run, { acts: 3 }, plain] } }).theaterPast
+    expect(past?.map(season => [season.season, season.stars])).toEqual([
+      [30, 11],
+      [29, 10],
+    ])
+    expect(past?.[0]?.cast).toEqual({
+      own: ["FakeOne", "FakeTwo"],
+      trial: ["FakeThree"],
+      supporting: ["FakeFour"],
+    })
+    expect(past?.[0]?.challenges).toEqual([
+      { won: true, team: ["FakeOne", "FakeFour"] },
+      { won: false, team: ["FakeTwo"] },
+    ])
+    expect(past?.[1]?.cast).toEqual({ own: ["FakeOne"], trial: [], supporting: [] })
+    expect(past?.[1]?.challenges).toEqual([])
+    expect(leyline({}).theaterPast).toBeUndefined()
+    expect(leyline({ mg_theater: "made up" }).theaterPast).toBeUndefined()
+    // The running season's state tells no cast.
+    expect(theaterOf({ season: 30, acts: 2 })?.cast).toBeUndefined()
+    expect(theaterOf({ season: 30, acts: 2 })?.challenges).toBeUndefined()
   })
 
   it("tells the Lunar Arcana not read from none held", () => {
@@ -284,6 +495,7 @@ describe("parseAccount on a Leyline export", () => {
     expect(endgame?.stygian?.[0]?.fights.length).toBe(0)
     expect(endgame?.abyss?.map(period => period.season)).toEqual([121])
     expect(endgame?.abyss?.[0]?.floor).toBe(0)
+    expect(endgame?.abyss?.[0]?.stars).toBe(0)
     expect(endgame?.abyss?.[0]?.picked.length).toBe(0)
     expect(leyline({ gi_endgame: { theater: { season: 30 } } }).endgame?.stygian).toBeUndefined()
   })
@@ -305,8 +517,8 @@ describe("parseAccount on a Leyline export", () => {
     })
     expect(collections?.quests).toEqual(new Set([6020, 76117]))
     expect(collections?.tcgCards).toBe(3)
-    expect(collections?.recipes).toBe(2)
-    expect(collections?.blueprints).toBe(4)
+    expect(collections?.recipeLevels?.size).toBe(2)
+    expect(collections?.blueprintIds?.size).toBe(4)
     expect(collections?.activeQuests).toEqual(new Set([6021]))
     expect(collections?.hangouts).toEqual({ claimed: 3, total: 5 })
     expect(collections?.hangoutEndings?.get(101402)).toEqual({ claimed: 1, total: 2 })
@@ -323,7 +535,7 @@ describe("parseAccount on a Leyline export", () => {
     expect(collections?.activeQuests).toBeUndefined()
     expect(collections?.hangouts).toBeUndefined()
     expect(collections?.hangoutEndings).toBeUndefined()
-    expect(collections?.recipes).toBeUndefined()
+    expect(collections?.recipeLevels).toBeUndefined()
   })
 
   it("reads the parties set up in the game by slot, and the one in use", () => {

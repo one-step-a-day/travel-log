@@ -76,9 +76,11 @@ const OFFERINGS: Record<string, string> = overview.offerings
 const OFFERING_CITY: Record<string, string> = Object.fromEntries(
   Object.entries(CITIES).flatMap(([id, city]) => city.offerings.map(o => [String(o), id])),
 )
-const AREAS: Record<string, { city: number; total: number }> = overview.areas
+const AREAS: Record<string, { city: number; total: number; name: string }> = overview.areas
 /** The game's own name for each area, by area id; what the report shows them by. */
-const AREA_NAMES: Record<string, string> = overview.areaNames
+const AREA_NAMES: Record<string, string> = Object.fromEntries(
+  Object.entries(overview.areas).map(([id, area]) => [id, area.name]),
+)
 const ABYSS: Record<string, number> = overview.abyss
 const THEATER: Record<string, number> = overview.theater
 

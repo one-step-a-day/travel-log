@@ -13,7 +13,7 @@
  * code generated into damageRules.ts; only the gear worker loads them.
  */
 
-import * as rules from "@/generated/damageRules"
+import * as rules from "@/generated/code/damageRules"
 import { talentLevels } from "./builds"
 import {
   BY_TITLE,
@@ -96,6 +96,7 @@ type Raw = Record<string, unknown>
 type Apply = (attr: Attr, value: number, panel: Panel) => void
 /** One bonus in battle: when it applies, and what it adds, worked out from what is there so far. */
 type Buff = {
+  isCryoResonance: boolean
   check?: (context: Context) => unknown
   adds: readonly { apply: Apply; value: unknown }[]
 }
@@ -270,6 +271,8 @@ export type Battle = {
   outcome: (entry: Entry, panel: Panel) => Outcome
   /** The CRIT Rate in battle that no entry is asked for, as on the panel with every bonus. */
   critRate: (panel: Panel) => number
+  /** Whether Cryo Resonance is in the entry's number already, or in that CRIT Rate for none. */
+  hasCryoResonance: (entry?: Entry) => boolean
 }
 
 const CHINESE: Record<string, string> = {
@@ -291,24 +294,29 @@ const WEAPON_TYPES: Record<string, string> = {
 const ENEMY_LEVEL = 103
 
 const MELT = /\u878d\u5316/
+/** What the rule files call Cryo Resonance: a few count it for characters usually played with it. */
+const CRYO_RESONANCE = "\u53cc\u51b0\u5171\u9e23"
 /**
  * The CRIT Rate against frozen enemies that Ganyu's file leaves out: it names Melt for every entry,
  * which keeps Blizzard Strayer's from all of them, and has no Cryo Resonance. For the entries that
  * are not of Melt, the resonance's 15% and the set's other 20% while frozen are added here.
  */
 const frozenCrit = (sets: readonly (readonly [setKey: string, count: number])[]) => ({
+  title: CRYO_RESONANCE,
   check: ({ frozen }: Context) => frozen,
   data: { cpct: sets.some(([key, count]) => key === "BlizzardStrayer" && count >= 4) ? 35 : 15 },
 })
 
 /**
  * A character ready to have its entries worked out: with its level, constellation and talents,
- * its weapon, and these sets worn. None for one miao-plugin has no entries for.
+ * its weapon, and these sets worn. `extraCrit` is the CRIT Rate it has in battle from others, in
+ * percent. None for one miao-plugin has no entries for.
  */
 export function battleOf(
   character: Character,
   weapon: Weapon | undefined,
   sets: Iterable<readonly [setKey: string, count: number]>,
+  extraCrit = 0,
 ): Battle | undefined {
   const rule = Object.hasOwn(rules.characters, character.key)
     ? rules.characters[character.key]
@@ -355,6 +363,7 @@ export function battleOf(
     ...weaponBuffs(weapon?.key ?? "", refine),
     ...worn.flatMap(([key, count]) => setBuffs(key, count)),
     ...(freezes ? [frozenCrit(worn)] : []),
+    { data: { cpct: extraCrit } },
   ]
   // A name alone is the reaction the character is played with, which a set asks about.
   meta.mastery = raw.find(buff => typeof buff === "string")
@@ -371,6 +380,7 @@ export function battleOf(
     .sort((a, b) => num(a.sort ?? 1) - num(b.sort ?? 1))
     .map(
       (buff): Buff => ({
+        isCryoResonance: String(buff.title).startsWith(CRYO_RESONANCE),
         check: asFunction(buff.check),
         adds: Object.entries(buff.data as Raw).flatMap(([key, value]) => {
           const apply = applier(key)
@@ -385,19 +395,24 @@ export function battleOf(
     const attr = attrOf(panel, String(rule.name))
     const context: Context = { ...meta, attr, params: own, currentTalent, frozen }
     if (frozen) context.mastery = undefined
-    for (const { check, adds } of buffs) {
+    for (const { isCryoResonance, check, adds } of buffs) {
       if (check && !check(context)) continue
+      if (isCryoResonance) context.isCryoResonance = true
       for (const { apply, value } of adds) {
         apply(attr, num(typeof value === "function" ? value(context) : value), panel)
       }
     }
     return context
   }
-  const work = ({ title, run, raw }: Way, panel: Panel): Outcome | undefined => {
+  const contextFor = ({ raw }: Way, panel: Panel) => {
     const extra = settled(raw.params, meta)
     const own = isObject(extra) ? { ...params, ...extra } : params
     const frozen = freezes && !MELT.test(String(raw.title))
-    const context = contextOf(panel, own, String(raw.talent ?? ""), frozen)
+    return contextOf(panel, own, String(raw.talent ?? ""), frozen)
+  }
+  const work = (way: Way, panel: Panel): Outcome | undefined => {
+    const { title, run, raw } = way
+    const context = contextFor(way, panel)
     const check = asFunction(raw.check)
     if (check && !check(context)) return undefined
     const { hit, seen, fought } = hitter(context.attr, panel, level, element)
@@ -443,6 +458,11 @@ export function battleOf(
     usual: details[Math.max(at, 0)] ?? entries[0],
     outcome,
     critRate: panel => contextOf(panel, params, "").attr.cpct.valueOf(),
+    hasCryoResonance: entry => {
+      const [way] = entry?.ways ?? []
+      const context = way ? contextFor(way, EMPTY) : contextOf(EMPTY, params, "")
+      return context.isCryoResonance === true
+    },
   }
 }
 

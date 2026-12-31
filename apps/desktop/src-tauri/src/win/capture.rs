@@ -250,6 +250,11 @@ pub fn exit_code(process: &OwnedHandle, wait: Duration) -> Option<u32> {
     Some(code)
 }
 
+/// An exit code as the log has it: in hexadecimal, as Windows' own codes are written.
+pub fn hex(code: Option<u32>) -> String {
+    code.map_or_else(|| "none".to_owned(), |code| format!("{code:#x}"))
+}
+
 /// Makes DLLs load from System32 only. The capture mode calls it first:
 /// pktmon loads PktMonApi.dll by bare name, which would otherwise be looked
 /// for next to the exe first. `/DEPENDENTLOADFLAG` (build.rs) does the same

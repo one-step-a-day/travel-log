@@ -851,13 +851,15 @@ function Pinned({ keys, endAccount, startAccount, onOpen, onPin }: PinnedProps) 
         </span>
       </div>
       <ul className="-m-1 grid max-h-[290px] grid-cols-[repeat(auto-fill,minmax(220px,1fr))] gap-2 overflow-y-auto overscroll-contain p-1 transition-[max-height] duration-450 ease-(--mg-ease-resize) motion-reduce:transition-none [@media(max-height:899px)]:max-h-[144px]">
-        {rows.map(row => (
+        {rows.map((row, index) => (
           <PinnedCard
             key={row.key}
             row={row}
             onOpen={onOpen}
             onPin={onPin}
             trend={trends?.get(row.key)}
+            index={index}
+            drag={undefined}
           />
         ))}
       </ul>

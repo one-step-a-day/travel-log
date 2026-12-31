@@ -21,13 +21,15 @@ use account::Export;
 use account::delta::{self, Change};
 use serde::Serialize;
 use serde_json::Value;
-use storage::Session;
+use storage::{Session, WorldNews};
 use tauri::{AppHandle, Emitter, Manager};
 use teyvatme_core::decode::KeyReport;
 use teyvatme_protocol::KeyState;
 
 use super::carry::{self, Carry};
 use super::causes::Cause;
+#[cfg(windows)]
+pub use super::decoder::Ask;
 pub use super::decoder::GameEvent;
 use super::decoder::{Account, Decoder, Exported};
 use super::ipc::{Command, Report};
@@ -86,9 +88,15 @@ const NO_KEY_GRACE: Duration = Duration::from_secs(15);
 pub(super) const LOGIN_BURST_FRAMES: u64 = 300;
 /// How long the capture mode gets to exit after a goodbye.
 const EXIT_WAIT: Duration = Duration::from_secs(5);
+/// How long after its pipe closed the capture mode's exit code is waited for: the pipe goes a
+/// few milliseconds before the process.
+const EXIT_CODE_WAIT: Duration = Duration::from_secs(1);
 /// How long an export for a snapshot may take (a key search can hold the
 /// decoding thread for seconds).
 const EXPORT_WAIT: Duration = Duration::from_secs(20);
+/// How long a run that ends waits for its decoder to send what its login still had to tell of the
+/// world.
+const LAST_WORLD_WAIT: Duration = Duration::from_secs(2);
 /// A login not read this long after its key, with pktmon's real-time stream
 /// missing writes from `MISSED_BEFORE_LOGIN` before the key on, lost packets
 /// to the copies pktmon's components report: pktmon moves to the network
@@ -223,6 +231,9 @@ enum Event {
     /// Where the gear changes the game confirms go from now on.
     #[cfg(windows)]
     WatchGame(Sender<GameEvent>),
+    /// A question about the account as it is read now.
+    #[cfg(windows)]
+    Ask(Ask),
     /// Reading the wish history was turned on or off.
     WishAutoRead(bool),
     /// Auto save's interval in minutes changed; 0 turns it off.
@@ -358,6 +369,13 @@ impl AutoSync {
         rx
     }
 
+    /// Asks about the account as it is read now. No answer comes while no
+    /// login is read.
+    #[cfg(windows)]
+    pub fn ask_game(&self, ask: Ask) {
+        let _ = self.events.send(Event::Ask(ask));
+    }
+
     /// Stores what the game changed since the last snapshot, waiting up to
     /// `wait` for it.
     #[cfg(windows)]
@@ -382,7 +400,7 @@ impl AutoSync {
             return true;
         }
         answer
-            .recv_timeout(EXPORT_WAIT + EXIT_WAIT + Duration::from_secs(1))
+            .recv_timeout(EXPORT_WAIT + LAST_WORLD_WAIT + EXIT_WAIT + Duration::from_secs(1))
             .unwrap_or(false)
     }
 
@@ -666,6 +684,8 @@ struct Supervisor {
     /// Auto save's interval while it is on, and when the next save is due.
     auto_save: Option<Duration>,
     next_auto_save: Option<Instant>,
+    /// Saving the world seen failed last time: logged once until it works again.
+    world_failed: bool,
 }
 
 /// How long between auto saves; `None` when off.
@@ -693,6 +713,7 @@ impl Supervisor {
             game_tap: None,
             auto_save,
             next_auto_save: auto_save.map(|interval| Instant::now() + interval),
+            world_failed: false,
             wishes: Reader::new(
                 settings::wish_auto_read(&app),
                 Box::new(CredentialStore::new(&app.config().identifier)),
@@ -773,10 +794,28 @@ impl Supervisor {
             }
             Event::Shutdown(reply) => {
                 let exited = self.stop();
+                // The app may exit on the answer: what the run sent of the world as it ended is
+                // kept first. All else that waits is handled after it, as it would have been.
+                let mut later = Vec::new();
+                while let Ok(event) = self.rx.try_recv() {
+                    match event {
+                        Event::Decoded(_, Output::World(news, uid)) => self.on_world(&news, uid),
+                        other => later.push(other),
+                    }
+                }
                 let _ = reply.send(exited);
+                for event in later {
+                    self.handle(event);
+                }
             }
             #[cfg(windows)]
             Event::WatchGame(tap) => self.game_tap = Some(tap),
+            #[cfg(windows)]
+            Event::Ask(ask) => {
+                if let Some(input) = self.run.as_ref().and_then(|run| run.decoder.as_ref()) {
+                    let _ = input.send(Input::Ask(ask));
+                }
+            }
             Event::UpdateFailed => {
                 if self.run.is_none() {
                     self.status.problem = Some(Problem::UpdateFailed);
@@ -855,6 +894,9 @@ impl Supervisor {
             Event::Report(run, report) if self.is_current(run) => self.on_report(report),
             Event::LinkClosed(run) if self.is_current(run) => self.on_link_closed(),
             Event::Decoded(run, output) if self.is_current(run) => self.on_decoded(output),
+            // What was learned of the world is told once and names its account: what a run sent
+            // before it ended is kept as well.
+            Event::Decoded(_, Output::World(news, uid)) => self.on_world(&news, uid),
             Event::DecoderGone { run, panicked } if self.is_current(run) => {
                 if panicked {
                     tracing::error!("decoding stopped on an error");
@@ -993,7 +1035,7 @@ impl Supervisor {
                     // hears about on its own.
                     let _ = frames.send(Input::Frame(frame, at_ms));
                 }
-                Some(Report::Log(line)) => tracing::info!(line = %line, "capture mode"),
+                Some(Report::Log(line)) => log_helper(&line),
                 Some(report) => {
                     let _ = events.send(Event::Report(id, report));
                 }
@@ -1031,9 +1073,9 @@ impl Supervisor {
             frames: frame_count,
             raw: RawSockets::default(),
         });
-        if started.is_err() {
+        if let Err(err) = started {
             // The pipe broke already: the reader reports the closed link.
-            tracing::warn!("the start command did not get through");
+            tracing::warn!(error = %err, "the start command did not get through");
         }
         self.key = None;
         self.unreadable = false;
@@ -1060,7 +1102,8 @@ impl Supervisor {
                     panicked: result.is_err(),
                 });
             });
-        if spawned.is_err() {
+        if let Err(err) = spawned {
+            tracing::error!(error = %err, "the decoding thread did not start");
             let _ = self.events.send(Event::DecoderGone {
                 run,
                 panicked: true,
@@ -1099,6 +1142,15 @@ impl Supervisor {
             self.clear_login();
         }
         self.wishes.new_login();
+        // What the login still had to tell of the world comes as the rest did, and is kept though
+        // the run is over. The wait is for it to be on its way before the app may exit; a decoder
+        // that takes longer sends it all the same.
+        if let Some(input) = &run.decoder {
+            let (done, sent) = mpsc::channel();
+            if input.send(Input::LastWorld(done)).is_ok() {
+                let _ = sent.recv_timeout(LAST_WORLD_WAIT);
+            }
+        }
         // Dropping the input ends the decoding thread.
         drop(run.decoder);
         let exited = run.link.close(EXIT_WAIT);
@@ -1128,14 +1180,17 @@ impl Supervisor {
         let Some(run) = &self.run else {
             return;
         };
-        let code = run.link.exit_code();
-        tracing::warn!(exit_code = ?code, "the capture mode went away");
+        let code = wait_for_code(|| run.link.exit_code());
+        // In hexadecimal, as Windows' own codes are written.
+        let code = code.map(|code| format!("{code:#x}"));
+        tracing::warn!(exit_code = code, "the capture mode went away");
         self.save(true);
         self.status.problem = Some(Problem::HelperExited);
         self.end_run(true);
     }
 
     fn on_report(&mut self, report: Report) {
+        let start = self.start_command();
         let Some(run) = &mut self.run else {
             return;
         };
@@ -1158,7 +1213,9 @@ impl Supervisor {
                     .saturating_mul(1 << run.failures.min(4))
                     .min(RETRY_MAX);
                 run.failures += 1;
-                tracing::warn!(reason = %reason, retry_in = ?wait, "capture failed");
+                let raw = matches!(run.capture, Capture::Running) && run.raw.without_pktmon;
+                let way = way_name(&start, raw);
+                tracing::warn!(way, reason = %reason, retry_in_s = wait.as_secs(), "capture failed");
                 run.capture = Capture::Failed {
                     retry_at: Instant::now() + wait,
                 };
@@ -1236,6 +1293,19 @@ impl Supervisor {
                     }
                 }
             }
+            Output::World(news, uid) => self.on_world(&news, uid),
+        }
+    }
+
+    /// Saves what was learned of the world an account plays in.
+    fn on_world(&mut self, news: &WorldNews, uid: u32) {
+        let storage = self.app.state::<snapshots::Storage>();
+        let saved = storage.with_db(|db| db.add_world_news(uid.into(), news));
+        let failed_before = std::mem::replace(&mut self.world_failed, saved.is_err());
+        if let Err(err) = saved
+            && !failed_before
+        {
+            tracing::error!(error = ?err, "saving the world seen failed");
         }
     }
 
@@ -1336,6 +1406,16 @@ impl Supervisor {
             narrow: self.narrow,
             etw: self.etw,
             npcap: self.method == Method::Npcap,
+        }
+    }
+
+    /// How the game is read now, for the error report.
+    fn capturing(&self) -> &'static str {
+        match &self.run {
+            Some(run) if matches!(run.capture, Capture::Running) => {
+                way_name(&self.start_command(), run.raw.without_pktmon)
+            }
+            _ => crate::report::NOT_CAPTURING,
         }
     }
 
@@ -1441,9 +1521,9 @@ impl Supervisor {
         self.app.state::<snapshots::Storage>().forget_old_causes();
     }
 
-    /// The account's last challenge records and shop, from its newest kept exports.
-    /// Exports carry them on once they are found, so only the first few
-    /// are read: an account that never had them costs no more.
+    /// The account's last challenge records and shop, from its newest kept exports:
+    /// each from the newest that has it. All of them are read, since one saved
+    /// outside a session lacks the Theater seasons the others carry.
     fn carry_for(&self, uid: Option<u32>) -> Carry {
         const LOOKBACK: usize = 10;
         let mut carry = Carry::new();
@@ -1455,9 +1535,7 @@ impl Supervisor {
             let Ok(export) = serde_json::from_slice::<Value>(&raw) else {
                 continue;
             };
-            if carry::gather(&mut carry, &export) {
-                break;
-            }
+            carry::gather(&mut carry, &export);
         }
         carry
     }
@@ -1789,6 +1867,7 @@ impl Supervisor {
 
     /// Works the status out and sends it on when it changed.
     fn publish(&mut self) {
+        crate::report::set_capture(self.capturing());
         let status = self.derive();
         let before = self.status_shared();
         if status == before {
@@ -1976,6 +2055,49 @@ pub fn needs_elevation(method: Method, npcap_admin_only: impl FnOnce() -> bool) 
     method != Method::Npcap || npcap_admin_only()
 }
 
+/// What the error report calls the way `start` has the capture mode capture; "compatible" is
+/// raw sockets. Those that could not be opened leave the capture to pktmon's ETW path, which
+/// only the log says.
+fn way_name(start: &Command, without_pktmon: bool) -> &'static str {
+    match start {
+        _ if cfg!(target_os = "linux") => "af-packet",
+        Command::Start { npcap: true, .. } => "npcap",
+        _ if without_pktmon => "compatible",
+        Command::Start {
+            compatible: true,
+            etw: false,
+            ..
+        } => "compatible",
+        Command::Start {
+            compatible: true, ..
+        } => "etw",
+        Command::Start { narrow: true, .. } => "pktmon-narrow",
+        _ => "pktmon",
+    }
+}
+
+/// The exit code that `read` gives once the process is gone; none when that takes too long.
+fn wait_for_code(read: impl Fn() -> Option<u32>) -> Option<u32> {
+    let since = Instant::now();
+    loop {
+        let code = read();
+        if code.is_some() || since.elapsed() >= EXIT_CODE_WAIT {
+            return code;
+        }
+        std::thread::sleep(Duration::from_millis(10));
+    }
+}
+
+/// Logs a line of the capture mode's log. An error of its own is one here too, which the error
+/// report counts: it says why the capture mode went away.
+fn log_helper(line: &str) {
+    if line.starts_with("ERROR moongazer") {
+        tracing::error!(line = %line, "capture mode");
+    } else {
+        tracing::info!(line = %line, "capture mode");
+    }
+}
+
 /// Whether a login with its key at `login_at` was lost to pktmon's missed
 /// writes, the last at `missed_at` (unix ms): still unread `NARROW_AFTER`
 /// after the key, with writes missed from `MISSED_BEFORE_LOGIN` before it on.
@@ -2016,6 +2138,86 @@ mod tests {
         assert_eq!(auto_save_interval(0), None);
         assert_eq!(auto_save_interval(5), Some(Duration::from_secs(300)));
         assert_eq!(auto_save_interval(30), Some(Duration::from_secs(1800)));
+    }
+
+    #[cfg(windows)]
+    #[test]
+    fn each_way_of_capturing_has_a_name_for_the_error_report() {
+        let way = |compatible, narrow, etw, npcap, without_pktmon| {
+            let start = Command::Start {
+                compatible,
+                narrow,
+                etw,
+                npcap,
+            };
+            way_name(&start, without_pktmon)
+        };
+        let names = [
+            way(false, false, false, false, false),
+            way(false, true, true, false, false),
+            way(false, false, false, false, true),
+            way(true, true, false, false, false),
+            way(true, false, true, false, false),
+            way(true, false, true, false, true),
+            way(true, true, true, true, false),
+        ];
+        assert_eq!(
+            names,
+            [
+                "pktmon",
+                "pktmon-narrow",
+                "compatible",
+                "compatible",
+                "etw",
+                "compatible",
+                "npcap"
+            ]
+        );
+    }
+
+    #[test]
+    fn an_exit_code_that_comes_a_little_late_is_still_read() {
+        let asked = std::cell::Cell::new(0);
+        let code = wait_for_code(|| {
+            asked.set(asked.get() + 1);
+            (asked.get() > 3).then_some(4)
+        });
+        assert_eq!((code, asked.get()), (Some(4), 4));
+        // One that never comes holds nothing up for long.
+        let since = Instant::now();
+        assert_eq!(wait_for_code(|| None), None);
+        assert!(since.elapsed() < EXIT_CODE_WAIT * 2);
+    }
+
+    #[test]
+    fn only_the_capture_modes_own_errors_are_errors_here() {
+        use tracing_subscriber::fmt::MakeWriter;
+        static LINES: Mutex<Vec<u8>> = Mutex::new(Vec::new());
+        // As the capture mode writes its log (`log_to` in helper.rs).
+        let helper = tracing_subscriber::fmt()
+            .with_writer(|| LINES.make_writer())
+            .with_ansi(false)
+            .without_time()
+            .finish();
+        tracing::subscriber::with_default(helper, || {
+            tracing::error!(target: "moongazer::capture::helper", "its own");
+            tracing::warn!(target: "moongazer::capture::helper", "a warning");
+            tracing::error!(target: "pktmon::realtime", "a library's");
+        });
+        let log = crate::logging::logged(|| {
+            let lines = LINES.lock().unwrap().clone();
+            String::from_utf8(lines)
+                .unwrap()
+                .lines()
+                .for_each(log_helper);
+        });
+        let errors: Vec<&str> = log
+            .lines()
+            .filter(|line| line.contains("ERROR moongazer::capture::service"))
+            .collect();
+        assert_eq!(log.lines().count(), 3);
+        assert_eq!(errors.len(), 1, "{log}");
+        assert!(errors[0].contains("its own"));
     }
 
     #[cfg(windows)]

@@ -5,6 +5,7 @@
 //! data before it requests a missing or changed index. No player selections are sent.
 
 mod manifest;
+pub(crate) use manifest::post_errors;
 pub use manifest::start;
 
 use std::collections::{BTreeMap, HashSet};
@@ -34,6 +35,13 @@ pub enum Dataset {
     Spincrystals,
     Characters,
     Gear,
+    Teams,
+    /// The wish banners, with their names in Chinese.
+    #[serde(rename = "zh.wishes")]
+    ZhWishes,
+    /// The same, with their names in English.
+    #[serde(rename = "en.wishes")]
+    EnWishes,
 }
 
 impl Dataset {
@@ -42,6 +50,9 @@ impl Dataset {
             Self::Spincrystals => "maps/spincrystals",
             Self::Characters => "guides/characters",
             Self::Gear => "gear/presets",
+            Self::Teams => "gear/teams",
+            Self::ZhWishes => "zh/wishes",
+            Self::EnWishes => "en/wishes",
         }
     }
 
@@ -50,6 +61,9 @@ impl Dataset {
             Self::Spincrystals => "spincrystals",
             Self::Characters => "characters",
             Self::Gear => "gear presets",
+            Self::Teams => "gear teams",
+            Self::ZhWishes => "wishes in Chinese",
+            Self::EnWishes => "wishes in English",
         }
     }
 
@@ -58,7 +72,15 @@ impl Dataset {
             Self::Spincrystals => "spincrystals.json",
             Self::Characters => "characters.json",
             Self::Gear => "gear-presets.json",
+            Self::Teams => "gear-teams.json",
+            Self::ZhWishes => "zh-wishes.json",
+            Self::EnWishes => "en-wishes.json",
         }
+    }
+
+    /// The app comes with a copy of its own.
+    fn bundled(self) -> bool {
+        !matches!(self, Self::Spincrystals | Self::Characters)
     }
 }
 
@@ -88,6 +110,18 @@ pub enum Index {
         /// As received: the version covers fields this app does not know too. The page reads them.
         presets: serde_json::Map<String, serde_json::Value>,
     },
+    Teams {
+        version: String,
+        updated_at: String,
+        /// As received, like the presets, and in the server's order.
+        teams: Vec<serde_json::Value>,
+    },
+    Wishes {
+        version: String,
+        updated_at: String,
+        /// As received, like the presets.
+        wishes: serde_json::Map<String, serde_json::Value>,
+    },
 }
 
 fn valid_id(value: &str) -> bool {
@@ -108,14 +142,18 @@ impl Index {
     fn version(&self) -> &str {
         let (Self::Map { version, .. }
         | Self::Characters { version, .. }
-        | Self::Gear { version, .. }) = self;
+        | Self::Gear { version, .. }
+        | Self::Teams { version, .. }
+        | Self::Wishes { version, .. }) = self;
         version
     }
 
     fn updated_at(&self) -> Option<chrono::DateTime<chrono::FixedOffset>> {
         let (Self::Map { updated_at, .. }
         | Self::Characters { updated_at, .. }
-        | Self::Gear { updated_at, .. }) = self;
+        | Self::Gear { updated_at, .. }
+        | Self::Teams { updated_at, .. }
+        | Self::Wishes { updated_at, .. }) = self;
         chrono::DateTime::parse_from_rfc3339(updated_at).ok()
     }
 
@@ -147,6 +185,12 @@ impl Index {
             }
             (Dataset::Gear, Self::Gear { presets, .. }) => {
                 !presets.is_empty() && matches_version(self.version(), presets)
+            }
+            (Dataset::Teams, Self::Teams { teams, .. }) => {
+                !teams.is_empty() && matches_version(self.version(), teams)
+            }
+            (Dataset::ZhWishes | Dataset::EnWishes, Self::Wishes { wishes, .. }) => {
+                !wishes.is_empty() && matches_version(self.version(), wishes)
             }
             _ => false,
         }
@@ -193,7 +237,7 @@ struct Cached {
 }
 
 /// None for a missing file. Anything else is an error, so a broken cache leaves a log line.
-fn read_json<T: DeserializeOwned>(path: &Path, limit: usize) -> Result<Option<T>> {
+pub(crate) fn read_json<T: DeserializeOwned>(path: &Path, limit: usize) -> Result<Option<T>> {
     let len = match fs::metadata(path) {
         Ok(meta) => meta.len(),
         Err(err) if err.kind() == io::ErrorKind::NotFound => return Ok(None),
@@ -217,7 +261,7 @@ fn read(path: &Path, kind: Dataset) -> Option<Cached> {
     })
 }
 
-fn store(path: &Path, cached: &impl Serialize) -> Result<()> {
+pub(crate) fn store(path: &Path, cached: &impl Serialize) -> Result<()> {
     let dir = path.parent().context("missing cache directory")?;
     fs::create_dir_all(dir)?;
     let mut file = tempfile::NamedTempFile::new_in(dir)?;
@@ -379,8 +423,8 @@ async fn load_index(
     }
     slot.save(path, kind);
     let expected = service.target(kind, slot.cached.as_ref(), notify).await;
-    // These come with the app, so a server that does not list them is not asked on the chance.
-    if expected.is_none() && matches!(kind, Dataset::Gear) && service.lacks(kind) {
+    // A server that does not list what comes with the app is not asked on the chance.
+    if expected.is_none() && kind.bundled() && service.lacks(kind) {
         return Ok(None);
     }
     let url = service
@@ -388,7 +432,7 @@ async fn load_index(
         .join(kind.suffix())
         .map_err(|_| PublicDataError::Unavailable)?;
     let latest = download(
-        &service.client,
+        service.client(crate::report::on()),
         url,
         kind,
         slot.cached.clone(),

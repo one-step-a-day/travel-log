@@ -14,6 +14,7 @@ import { characterData } from "@/domain/names"
 import { text } from "@/i18n"
 import { useGearStore } from "@/stores/gearStore"
 import { useGearViewStore } from "@/stores/gearViewStore"
+import { type GearProps, useAlone } from "@/stores/useSolo"
 import { ChoiceBox, KeepChoice } from "./ChoiceBox"
 import { kindName, sizeText } from "./changes"
 import { EquipButton } from "./EquipButton"
@@ -24,7 +25,6 @@ import { MatchNotes } from "./Readings"
 import { SlotRow, Unrated } from "./SlotRow"
 import { StatsCompare } from "./StatsCompare"
 import type { Listed } from "./teamGroups"
-import { type GearProps, useAlone } from "./useSolo"
 
 const t = text.gear.team
 
@@ -91,7 +91,7 @@ export function MemberDetails(props: MemberProps) {
       : undefined
   const boxed = kept || listed.lower
   return (
-    <div className="mb-2 flex flex-col gap-3 rounded-[12px] border border-border bg-surface p-4">
+    <div className="mb-2 flex flex-col gap-3 soft-12 border border-border bg-surface p-4">
       <div className="flex flex-wrap items-center gap-2">
         <strong className="mr-1 font-semibold text-[14px]">
           {entryName((next ?? now).title ?? (next ?? now).entry)}
@@ -111,7 +111,7 @@ export function MemberDetails(props: MemberProps) {
           )}
         </div>
       </div>
-      <MatchNotes member={member} builds={builds} />
+      <MatchNotes member={member} builds={builds} five={five} />
       <IdlePins account={account} gear={gear} characterKey={key} />
       {boxed && (
         <ChoiceBox
@@ -126,7 +126,7 @@ export function MemberDetails(props: MemberProps) {
       <div className="grid items-start gap-3 min-[1180px]:grid-cols-[minmax(0,1fr)_264px]">
         <section
           aria-label={text.gear.pieces.list}
-          className="glass-inset flex min-w-0 flex-col rounded-[12px] bg-surface-secondary px-3 py-1"
+          className="glass-inset flex min-w-0 flex-col soft-12 bg-surface-secondary px-3 py-1"
         >
           {SLOTS.map(slot => {
             const old = at(worn, slot)
@@ -134,6 +134,9 @@ export function MemberDetails(props: MemberProps) {
             const isSame = old === best
             const piece = best ?? old
             const isPinned = best && best === pinnedPiece(gear.pins, key, slot, account.artifacts)
+            const offMain = best && (isPinned || !isSame) && (
+              <OffMain build={builds.find(({ id }) => id === member.by)} piece={best} />
+            )
             return (
               <GearPieceMenu
                 key={slot}
@@ -148,16 +151,19 @@ export function MemberDetails(props: MemberProps) {
                   old={old}
                   next={best}
                   note={!isSame && <GoesTo piece={old} from={key} givenTo={givenTo} />}
-                  // One left to choose may go to a character after it.
-                  nextNote={<GoesTo piece={best} from={key} givenTo={givenTo} />}
+                  nextNote={
+                    <>
+                      <span className="flex">{offMain}</span>
+                      {/* One left to choose may go to a character after it. */}
+                      <GoesTo piece={best} from={key} givenTo={givenTo} />
+                    </>
+                  }
                 >
                   <span className={isSame ? "text-muted" : "font-semibold"}>
                     {isSame ? text.gear.pieces.stays : text.gear.pieces.swap}
                   </span>
                   {slot === "goblet" && isSame && member.unrated && <Unrated />}
-                  {isPinned && (
-                    <OffMain build={builds.find(({ id }) => id === member.by)} piece={best} />
-                  )}
+                  {isSame && offMain}
                 </SlotRow>
                 {!kept && (
                   <PinButton account={account} gear={gear} characterKey={key} piece={best} />

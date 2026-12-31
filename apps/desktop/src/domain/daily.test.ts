@@ -4,7 +4,7 @@
 import { describe, expect, it } from "vitest"
 import { parseAccount } from "@/domain/account"
 import { CHINA } from "@/domain/gameTime"
-import data from "@/generated/overview.json"
+import data from "@/generated/zh/overview.json"
 import { text } from "@/i18n"
 import {
   currentBosses,
@@ -15,6 +15,7 @@ import {
   projectResin,
   ratio,
   realmFullNote,
+  resinUntil,
   transformerState,
 } from "./daily"
 
@@ -50,6 +51,15 @@ describe("resin", () => {
   it("leaves resin at or above the cap as it is", () => {
     expect(projectResin({ value: 230 }, nextAt)).toEqual({ value: 230, fullAt: undefined })
     expect(projectResin({ value: 200, nextAt }, nextAt + MINUTE).value).toBe(200)
+  })
+
+  it("counts what comes back by the reset, past the cap", () => {
+    const reset = nextAt + 70 * 8 * MINUTE + 1
+    expect(resinUntil({ value: 120, nextAt }, nextAt - 1, reset)).toBe(191)
+    expect(resinUntil({ value: 180, nextAt }, nextAt + 16 * MINUTE, reset)).toBe(251)
+    expect(resinUntil({ value: 120, nextAt }, nextAt - 2, nextAt - 1)).toBe(120)
+    expect(resinUntil({ value: 200 }, nextAt, nextAt + 17 * MINUTE)).toBe(202)
+    expect(resinUntil({ value: 120 }, nextAt, reset)).toBe(120)
   })
 
   it("says how long until full in hours or minutes", () => {

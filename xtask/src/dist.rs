@@ -230,7 +230,7 @@ fn build(root: &Path, options: &Options, release: &Release) -> Result<()> {
     }
     fs::create_dir_all(&out)?;
 
-    // The data generator downloads files, and the frontend and Tauri builds
+    // The data scripts download files, and the frontend and Tauri builds
     // run package scripts; none of them sees the signing key.
     // tauri.conf.json turns off the bundler's own signing
     // (createUpdaterArtifacts).

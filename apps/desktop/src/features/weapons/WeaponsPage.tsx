@@ -3,16 +3,15 @@
 
 import { LayoutGrid, List, type LucideIcon } from "lucide-react"
 import { useMemo } from "react"
-import { CheckboxField } from "@/components/CheckboxField"
 import { ClearFilters, EmptyState } from "@/components/EmptyState"
-import { EquipSelect } from "@/components/EquipSelect"
-import { FilterChip } from "@/components/FilterChip"
+import { FilterBar } from "@/components/FilterBar"
+import type { FilterGroup } from "@/components/FilterGroups"
+import { filterOptions } from "@/components/filterOption"
 import { GlyphIcon } from "@/components/GlyphIcon"
 import { LabeledSelect } from "@/components/LabeledSelect"
 import { Notice } from "@/components/Notice"
 import { PageHeader } from "@/components/PageHeader"
 import { SearchBox } from "@/components/SearchBox"
-import { ShownCount } from "@/components/ShownCount"
 import { SnapshotLine } from "@/components/SnapshotLine"
 import { SortDirection } from "@/components/SortDirection"
 import { ViewToggle } from "@/components/ViewToggle"
@@ -20,14 +19,17 @@ import { WEAPON_TYPE_ICONS, WEAPON_TYPES } from "@/domain/elements"
 import { useEmptyBody } from "@/features/overview/emptyBody"
 import { text } from "@/i18n"
 import { formatNumber } from "@/lib/format"
-import { useCurrentAccount } from "@/stores/accountStore"
+import { useBatches, windowful } from "@/lib/useBatches"
+import { useAccountStore, useCurrentAccount } from "@/stores/accountStore"
 import { useSnapshotStore } from "@/stores/snapshotStore"
-import { useWeaponListStore, type WeaponView } from "@/stores/weaponListStore"
-import { visibleWeapons, WEAPON_SORTS, type WeaponRow, weaponRows } from "./order"
+import { useWeaponListStore, type WeaponFilters, type WeaponView } from "@/stores/weaponListStore"
+import { countWith, visibleWeapons, WEAPON_SORTS, type WeaponRow, weaponRows } from "./order"
 import { WeaponCards } from "./WeaponCards"
 import { WeaponTable } from "./WeaponTable"
 
 const t = text.weapons
+/** A card at its narrowest and its height, each with the gap after it, in px. */
+const CARD = [262, 90] as const
 
 const VIEWS: readonly { value: WeaponView; label: string; icon: LucideIcon }[] = [
   { value: "cards", label: text.views.cards, icon: LayoutGrid },
@@ -35,9 +37,8 @@ const VIEWS: readonly { value: WeaponView; label: string; icon: LucideIcon }[] =
 ]
 
 /**
- * The weapons: header, type filter, the equipped select and level toggle, sort and view,
- * then the table or the cards. Blocks are direct children of the page's root
- * so they rise in one after another.
+ * The weapons: header, filter bar, search, sort and view, then the table or the cards. Blocks
+ * are direct children of the page's root so they rise in one after another.
  */
 export function WeaponsPage() {
   const snapshots = useSnapshotStore(s => s.snapshots)
@@ -71,76 +72,127 @@ function subtitle(rows: readonly WeaponRow[]) {
   return t.summary(formatNumber(equipped), formatNumber(rows.length))
 }
 
-/** The toolbar and the table or the cards. */
+/** The toolbar and the table or the cards, drawn in batches as the page scrolls. */
 function Weapons({ rows }: { rows: readonly WeaponRow[] }) {
-  const type = useWeaponListStore(s => s.type)
-  const equip = useWeaponListStore(s => s.equip)
-  const onlyUnleveled = useWeaponListStore(s => s.onlyUnleveled)
-  const query = useWeaponListStore(s => s.query)
+  const token = useAccountStore(s => s.shownAccount)
+  const chosen = useAccountStore(s => s.shownSelected)
+  const stored = useWeaponListStore(s => s.filters)
   const sort = useWeaponListStore(s => s.sort)
   const desc = useWeaponListStore(s => s.desc)
   const view = useWeaponListStore(s => s.view)
-  const shown = useMemo(
-    () => visibleWeapons(rows, { type, equip, onlyUnleveled, query, sort, desc }),
-    [rows, type, equip, onlyUnleveled, query, sort, desc],
+  const rarities = useMemo(
+    () => [...new Set(rows.flatMap(row => row.rarity ?? []))].sort((a, b) => b - a),
+    [rows],
   )
-  const { setEquip, setOnlyUnleveled, setQuery, setSort, setDesc, setView, reset } =
-    useWeaponListStore.getState()
+  const filters = useMemo(() => {
+    // A rarity picked in another snapshot may be missing here.
+    const missing = stored.rarity !== null && !rarities.includes(stored.rarity)
+    return missing ? { ...stored, rarity: null } : stored
+  }, [stored, rarities])
+  const shown = useMemo(
+    () => visibleWeapons(rows, filters, sort, desc),
+    [rows, filters, sort, desc],
+  )
+  const groups = useMemo(() => filterGroups(rows, rarities, filters), [rows, rarities, filters])
+  const { visible, more, sentinel } = useBatches(shown, [token, chosen, stored, sort, desc, view], {
+    first: view === "cards" ? windowful(...CARD) : undefined,
+  })
+  const { setFilters, setSort, setDesc, setView, reset } = useWeaponListStore.getState()
+  const { equip, query, ...others } = filters
+  const searched = query.trim() !== ""
+  const onlyFree = equip === "free" && !searched && Object.values(others).every(it => it === null)
   return (
     <>
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <TypeFilter />
-        <div className="ml-auto flex flex-wrap items-center gap-3">
-          <SearchBox value={query} label={t.search} onChange={setQuery} />
-          <EquipSelect value={equip} onChange={setEquip} />
-          <CheckboxField
-            checked={onlyUnleveled}
-            label={t.onlyUnleveled}
-            onChange={setOnlyUnleveled}
-          />
-          <LabeledSelect
-            label={t.sort}
-            value={sort}
-            options={WEAPON_SORTS.map(option => ({ value: option, label: t.sorts[option] }))}
-            onChange={value => {
-              const picked = WEAPON_SORTS.find(option => option === value)
-              if (picked) setSort(picked)
-            }}
-          />
-          <SortDirection desc={desc} onChange={setDesc} />
-          <ViewToggle label={text.views.label} value={view} options={VIEWS} onChange={setView} />
-          <ShownCount shown={shown.length} total={rows.length} format={t.shown} />
-        </div>
-      </div>
+      <FilterBar
+        groups={groups}
+        shown={shown.length}
+        total={rows.length}
+        format={t.shown}
+        searched={searched}
+        onClear={reset}
+      >
+        <SearchBox
+          value={query}
+          label={t.search}
+          onChange={query => setFilters({ query })}
+          className="w-[140px] min-[1200px]:w-[200px]"
+        />
+        <LabeledSelect
+          label={t.sort}
+          value={sort}
+          options={WEAPON_SORTS.map(option => ({ value: option, label: t.sorts[option] }))}
+          onChange={value => {
+            const picked = WEAPON_SORTS.find(option => option === value)
+            if (picked) setSort(picked)
+          }}
+        />
+        <SortDirection desc={desc} onChange={setDesc} />
+        <ViewToggle label={text.views.label} value={view} options={VIEWS} onChange={setView} />
+      </FilterBar>
       {shown.length > 0 ? (
         view === "cards" ? (
-          <WeaponCards rows={shown} />
+          <WeaponCards rows={visible} />
         ) : (
-          <WeaponTable rows={shown} />
+          <WeaponTable rows={visible} />
         )
-      ) : equip === "free" && !onlyUnleveled && type === null && query.trim() === "" ? (
+      ) : onlyFree ? (
         <EmptyState>{t.allEquipped}</EmptyState>
       ) : (
         <EmptyState action={<ClearFilters onPress={reset} />}>{t.none}</EmptyState>
       )}
+      {more && <div ref={sentinel} aria-hidden className="h-px" />}
     </>
   )
 }
 
-function TypeFilter() {
-  const type = useWeaponListStore(s => s.type)
-  const { setType } = useWeaponListStore.getState()
-  return (
-    <fieldset aria-label={t.byType} className="flex flex-wrap gap-1.5">
-      <FilterChip pressed={type === null} onPress={() => setType(null)}>
-        {t.all}
-      </FilterChip>
-      {WEAPON_TYPES.map(option => (
-        <FilterChip key={option} pressed={type === option} onPress={() => setType(option)}>
-          <GlyphIcon icon={WEAPON_TYPE_ICONS[option]} className="size-5" />
-          {text.game.weaponTypes[option]}
-        </FilterChip>
-      ))}
-    </fieldset>
+/** What the weapons can be filtered by, each choice with how many it leaves. */
+function filterGroups(
+  rows: readonly WeaponRow[],
+  rarities: readonly number[],
+  filters: WeaponFilters,
+): FilterGroup[] {
+  const option = filterOptions(
+    filters,
+    change => countWith(rows, filters, change),
+    useWeaponListStore.getState().setFilters,
   )
+  return [
+    {
+      label: t.columns.type,
+      quick: "size-5",
+      options: WEAPON_TYPES.map(type => ({
+        ...option("type", type, text.game.weaponTypes[type], null),
+        icon: <GlyphIcon icon={WEAPON_TYPE_ICONS[type]} className="size-full" />,
+      })),
+    },
+    {
+      label: t.columns.rarity,
+      short: true,
+      options: rarities.map(stars => option("rarity", stars, text.game.rarity(stars), null)),
+    },
+    {
+      label: text.equip.label,
+      short: true,
+      options: [
+        option("equip", "equipped", text.equip.equipped, "all"),
+        option("equip", "free", text.equip.free, "all"),
+      ],
+    },
+    {
+      label: t.columns.level,
+      short: true,
+      options: [
+        option("level", "max", text.filters.maxLevel, null),
+        option("level", "below", text.filters.belowMaxLevel, null),
+      ],
+    },
+    {
+      label: t.columns.refinement,
+      short: true,
+      options: [
+        option("refinement", "max", t.maxRefinement, null),
+        option("refinement", "below", t.belowMaxRefinement, null),
+      ],
+    },
+  ]
 }

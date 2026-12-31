@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Capybara_sea
 
-import { ChevronLeft, ChevronRight } from "lucide-react"
+import { CalendarDays, ChevronLeft, ChevronRight } from "lucide-react"
 import { type ReactNode, useMemo, useState } from "react"
 import { CardHeader } from "@/components/CardHeader"
 import { Delta } from "@/components/Delta"
@@ -14,7 +14,7 @@ import { formatAmount, formatMonthDay, formatNumber, signedDelta } from "@/lib/f
 import { type Cell, monthBounds, monthRows } from "./month"
 
 const COLUMNS =
-  "grid grid-cols-[64px_minmax(110px,1fr)_minmax(130px,1fr)_minmax(170px,1.4fr)_minmax(110px,1fr)] gap-3"
+  "grid grid-cols-[48px_minmax(80px,1fr)_minmax(96px,1fr)_minmax(144px,1.4fr)_minmax(80px,1fr)] gap-2"
 
 /** Day by day in one month: Primogems, Mora, 4★ and 3★ artifacts and Sanctifying Essence. */
 export function MonthTable({ snapshots }: { snapshots: Snapshot[] }) {
@@ -29,7 +29,7 @@ export function MonthTable({ snapshots }: { snapshots: Snapshot[] }) {
 
   return (
     <Panel aria-label={text.month.title} className="gap-3 px-4 py-3">
-      <CardHeader title={text.month.title}>
+      <CardHeader title={text.month.title} icon={CalendarDays}>
         <div className="flex items-center gap-1">
           <StepButton
             label={text.month.previous}
@@ -54,7 +54,7 @@ export function MonthTable({ snapshots }: { snapshots: Snapshot[] }) {
         <EmptyLine className="px-0">{text.month.empty}</EmptyLine>
       ) : (
         <div className="overflow-x-auto">
-          <div className="min-w-[640px] text-[13px]">
+          <div className="min-w-[496px] text-[13px]">
             <div
               className={cn(
                 COLUMNS,

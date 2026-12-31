@@ -377,11 +377,10 @@ fn log_to(up: &Up) {
         )
         .try_init();
     std::panic::set_hook(Box::new(|info| {
-        // The location is a path on the build machine; the message is enough.
-        tracing::error!(
-            message = info.payload_as_str().unwrap_or(""),
-            "capture mode panicked"
-        );
+        // Two lines: the app reports the second, which has a library's panic without its words.
+        tracing::info!("panicked: {}", info.payload_as_str().unwrap_or(""));
+        let (at, said) = crate::report::panic_told(info);
+        tracing::error!(at, "capture mode panicked: {said}");
     }));
 }
 

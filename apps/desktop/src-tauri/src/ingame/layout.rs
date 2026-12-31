@@ -4,6 +4,8 @@
 //! Where the game's controls are, as fractions of its client area, read off
 //! the game at 1920 × 1080: the same on any 16:9 window.
 
+use super::shape::Shape;
+
 /// The bag's artifact grid and the lock in the details beside it.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Bag {
@@ -122,6 +124,133 @@ impl Bag {
         tab: (0.35, 0.04),
         in_order: (0.64, 0.13),
     };
+}
+
+/// The screen that levels an artifact.
+pub struct Enhance {
+    /// The button that puts materials in: "Auto Add", or "Enhance to Next
+    /// Tier" with that setting of the game on.
+    pub quick_add: (f64, f64),
+    /// The words on "Enhance", which uses them, in Simplified Chinese: looked
+    /// for right before its key is pressed.
+    pub confirm_words: Shape,
+    /// The settings button beside "Auto Add", which tells the screen of a
+    /// piece that can be levelled.
+    pub shown: Shape,
+    /// The first two characters of "Enhance to Next Tier" on the button, in
+    /// Simplified Chinese: "Auto Add" ends in the same two as it does, which
+    /// would make the two look alike.
+    pub staged: Shape,
+    /// The digit each choice without 5-star materials starts with, in the list
+    /// beside the settings button, which picks how rare the materials put in
+    /// may be: "1-star", then "2-star and below" to "4-star and below".
+    pub stars: [Shape; 4],
+    /// That list open, by its first row: it hangs over the materials put in.
+    pub list: Shape,
+    /// The middle of the settings button.
+    pub settings: (f64, f64),
+    /// The title of the window it opens, "Input Settings", in Simplified
+    /// Chinese.
+    pub settings_title: Shape,
+    /// Its first two settings: "Enhance to Next Tier", and right under it the
+    /// one that lets 5-star artifacts be materials.
+    pub next_tier: SettingRow,
+    pub five_stars: SettingRow,
+    /// The window's close button.
+    pub settings_close: (f64, f64),
+    /// The "MAX" beside the level of a piece at its highest.
+    pub maxed: Shape,
+}
+
+/// One of the settings in that window.
+pub struct SettingRow {
+    /// The start of its name, in Simplified Chinese.
+    pub name: Shape,
+    /// Its switch, on and off, and its middle.
+    pub on: Shape,
+    pub off: Shape,
+    pub switch: (f64, f64),
+}
+
+impl Enhance {
+    /// Cut from screenshots of the game's window at 2000 × 1125. Of the
+    /// choices without 5-star materials those show the list at "4-star and
+    /// below" alone: the other three digits are its open list's own, where it
+    /// would show them closed. The settings show there with "Enhance to Next
+    /// Tier" on and the other off: each one's switch the other way is the
+    /// other's, moved to its row.
+    pub const SIXTEEN_NINE: Self = Self {
+        quick_add: at(1764.0, 768.0),
+        confirm_words: Shape {
+            at: (1715.0, 1005.0),
+            cell: 2.0,
+            rows: include_str!("templates/enhance_confirm.txt"),
+        },
+        shown: Shape {
+            at: (1590.0, 749.0),
+            cell: 2.0,
+            rows: include_str!("templates/enhance.txt"),
+        },
+        staged: Shape {
+            at: (1716.0, 754.0),
+            cell: 2.0,
+            rows: include_str!("templates/enhance_staged.txt"),
+        },
+        stars: [
+            star(include_str!("templates/enhance_one_star.txt")),
+            star(include_str!("templates/enhance_two_star.txt")),
+            star(include_str!("templates/enhance_three_star.txt")),
+            star(include_str!("templates/enhance_four_star.txt")),
+        ],
+        list: Shape {
+            at: (1193.0, 803.0),
+            cell: 2.0,
+            rows: include_str!("templates/enhance_list.txt"),
+        },
+        settings: at(1608.0, 768.0),
+        settings_title: Shape {
+            at: (882.0, 281.0),
+            cell: 2.0,
+            rows: include_str!("templates/enhance_settings.txt"),
+        },
+        next_tier: setting(377.8, include_str!("templates/enhance_next_tier.txt")),
+        five_stars: setting(445.0, include_str!("templates/enhance_five_stars.txt")),
+        settings_close: at(1346.0, 300.0),
+        maxed: Shape {
+            at: (1272.0, 138.0),
+            cell: 2.0,
+            rows: include_str!("templates/enhance_maxed.txt"),
+        },
+    };
+}
+
+const fn star(rows: &'static str) -> Shape {
+    Shape {
+        at: (1193.0, 755.0),
+        cell: 2.0,
+        rows,
+    }
+}
+
+/// The setting whose name has its top at `top`.
+const fn setting(top: f64, name: &'static str) -> SettingRow {
+    const fn switch(top: f64, rows: &'static str) -> Shape {
+        Shape {
+            at: (1180.0, top - 5.0),
+            cell: 2.0,
+            rows,
+        }
+    }
+    SettingRow {
+        name: Shape {
+            at: (608.0, top),
+            cell: 2.0,
+            rows: name,
+        },
+        on: switch(top, include_str!("templates/enhance_switch_on.txt")),
+        off: switch(top, include_str!("templates/enhance_switch_off.txt")),
+        switch: at(1224.0, top + 13.0),
+    }
 }
 
 /// "Confirm" in the dialog with that one button (see `Game::hint`), and the

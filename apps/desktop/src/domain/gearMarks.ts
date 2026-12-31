@@ -35,6 +35,11 @@ export function toggleMark(
   return { ...Object.fromEntries(left), ...(before !== mark && { [artifact.guid]: mark }) }
 }
 
+/** Marks a piece to let go, whatever it was marked before: doing it again changes nothing. */
+export function markDropped(marks: Marks, artifacts: readonly Artifact[], artifact: Artifact) {
+  return markOf(marks, artifact) === "drop" ? marks : toggleMark(marks, artifacts, artifact, "drop")
+}
+
 /** A character's pieces worth levelling without those marked to let go. */
 export function withoutDropped(found: CharacterSeeds, marks: Marks): CharacterSeeds {
   const isDropped = (artifact: Artifact) => markOf(marks, artifact) === "drop"

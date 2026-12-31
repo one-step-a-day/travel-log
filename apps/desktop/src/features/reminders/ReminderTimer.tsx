@@ -6,7 +6,7 @@ import type { Account } from "@/domain/account"
 import { type AccountGroup, latestKept } from "@/domain/accounts"
 import { serverZone } from "@/domain/gameTime"
 import { regionOf } from "@/domain/notices"
-import { CARD_REMINDERS } from "@/domain/reminderSettings"
+import { cardReminders } from "@/domain/reminderSettings"
 import { parseTasksDoc, type TasksDoc } from "@/domain/tasks"
 import { getTasksData } from "@/lib/backend"
 import { useAccountStore } from "@/stores/accountStore"
@@ -87,10 +87,10 @@ function AccountReminders({ group, uid }: { group: AccountGroup; uid: number }) 
   const settings = saved?.status === "ready" ? saved.settings : null
   const tasks = useTasksDoc(
     uid,
-    settings !== null && CARD_REMINDERS.todo.some(key => settings[key].on),
+    settings !== null && cardReminders("todo").some(key => settings[key].on),
   )
   const [prefs] = useTodoPrefs()
-  // As read for the home page or the overview; not read for this alone.
+  // As read for the home page; not read for this alone.
   const notices = useNoticeStore(s => (s.region === regionOf(uid) ? s.notices : undefined))
 
   const { token } = group

@@ -3,7 +3,7 @@
 
 /**
  * The achievements page's data: the game's achievements from the table `cargo
- * xtask gen-data` builds, and what an account has finished of them.
+ * xtask gen-data` fetches, and what an account has finished of them.
  */
 
 import { collection as data } from "@/domain/gameData"

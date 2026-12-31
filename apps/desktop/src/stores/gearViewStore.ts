@@ -7,6 +7,7 @@ import { CHANCES } from "@/domain/gearSeeds"
 import { KEEP_CHANCES, KEEP_GRADES, type KeepGrade, type TidyGroup } from "@/domain/gearTidy"
 import type { Artifact, SlotKey } from "@/domain/good"
 import { readStored, writeStored } from "@/lib/storage"
+import { useAccountStore } from "./accountStore"
 
 export const GEAR_VIEWS = ["solo", "team", "party", "builds", "seeds", "tidy"] as const
 /**
@@ -50,6 +51,13 @@ type GearViewState = {
   character: string | null
   /** The party shown, by its id; null for the one in use in the game, else the first. */
   party: string | null
+  /**
+   * The recommended party opened, by its id; null for their list. Any party shown closes it, and so
+   * does showing another account.
+   */
+  preset: string | null
+  /** The character the recommended parties listed are to have, by key; null for any. */
+  wanted: string | null
   /** The filters of the list beside those tabs, shared by them, and each tab's own. */
   rail: RailFilters
   status: Record<RailTab, string | null>
@@ -60,7 +68,10 @@ type GearViewState = {
   fought: boolean
   /** Whether a character may take pieces worn by those that pick after it. Kept between runs. */
   fromOthers: boolean
-  /** Whether a piece below its highest level counts by what levelling is expected to give. Kept between runs. */
+  /**
+   * Whether what is below its highest level counts as at it: a weapon, and a piece by what levelling
+   * is expected to give. Kept between runs.
+   */
   expected: boolean
   /** Whether the tiers show the characters the account does not have. Kept between runs. */
   unowned: boolean
@@ -82,10 +93,16 @@ type GearViewState = {
   setView: (view: GearView) => void
   setCharacter: (character: string) => void
   setParty: (party: string | null) => void
+  setPreset: (preset: string | null) => void
+  setWanted: (wanted: string | null) => void
   /** Shows a character geared alone. */
   showSolo: (character: string) => void
   /** Shows a character's builds. */
   showBuilds: (character: string) => void
+  /** Shows the pieces worth levelling for a character. */
+  showSeeds: (character: string) => void
+  /** Shows a party by its id; null for the one in use in the game, else the first. */
+  showParty: (party: string | null) => void
   setRail: (filters: Partial<RailFilters>) => void
   setStatus: (tab: RailTab, status: string | null) => void
   /** Puts the filters of a tab's list of characters back. */
@@ -132,6 +149,8 @@ export const useGearViewStore = create<GearViewState>(update => ({
   view: "solo",
   character: null,
   party: null,
+  preset: null,
+  wanted: null,
   rail: NO_FILTERS,
   status: NO_STATUS,
   teamFilters: NO_TEAM_FILTERS,
@@ -151,9 +170,13 @@ export const useGearViewStore = create<GearViewState>(update => ({
   valuedFor: storedKeys(),
   setView: view => update({ view }),
   setCharacter: character => update({ character }),
-  setParty: party => update({ party }),
+  setParty: party => update({ party, preset: null }),
+  setPreset: preset => update({ preset }),
+  setWanted: wanted => update({ wanted }),
   showSolo: character => update({ view: "solo", character }),
   showBuilds: character => update({ view: "builds", character }),
+  showSeeds: character => update({ view: "seeds", character }),
+  showParty: party => update({ view: "party", party, preset: null }),
   setRail: filters => update(({ rail }) => ({ rail: { ...rail, ...filters } })),
   setStatus: (tab, picked) => update(({ status }) => ({ status: { ...status, [tab]: picked } })),
   resetRail: tab =>
@@ -213,3 +236,9 @@ export const useGearViewStore = create<GearViewState>(update => ({
     }),
   reset: () => update({ slot: null, set: null, main: null, levels: "all" }),
 }))
+
+// A recommended party is opened for one account: once the pages show another, their list is
+// shown. Here, not in the gear page, which is not mounted the whole time.
+useAccountStore.subscribe((state, previous) => {
+  if (state.shownAccount !== previous.shownAccount) useGearViewStore.setState({ preset: null })
+})

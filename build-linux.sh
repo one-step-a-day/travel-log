@@ -3,9 +3,9 @@
 set -euo pipefail
 cd "$(dirname "$0")"
 
-# The frontend imports tables generated from the pinned game data; they are
-# not checked in upstream. Regenerate them so a rebuilt binary matches the
-# source tree rather than whatever an earlier checkout left behind.
+# The frontend imports the game data, which is fetched rather than checked in.
+# Fetched every time, so a rebuilt binary has the data this source tree pins
+# rather than whatever an earlier checkout left behind.
 cargo xtask gen-data
 
 # Auto sync reads the capture pack, which is generated rather than checked in.

@@ -44,14 +44,13 @@ export function CharacterRail({
     scrolled.current = true
   }, [selected])
 
-  // Fits below the title bar, the page's padding and the header row with its gap
-  // (33 + 24 + 32 + 16 + 24 px), where the column starts before the page scrolls.
-  // Taller, it would end below the window and hide the avatar the effect scrolls to.
+  // No taller than fits below the header row: it would end below the window and hide the avatar the
+  // effect scrolls to.
   return (
     <nav
       ref={nav}
       aria-label={text.characterDetail.switcher}
-      className="glass sticky top-6 flex max-h-[calc(100vh-129px)] w-[74px] flex-none flex-col items-center gap-2 overflow-y-auto overflow-x-hidden rounded-[16px] border border-border bg-surface px-2 py-2 [scrollbar-width:none]!"
+      className="glass sticky top-6 flex max-h-(--pane) w-[60px] flex-none flex-col items-center gap-2 overflow-y-auto overflow-x-hidden soft-12 border border-border bg-surface py-2 [scrollbar-width:none]!"
     >
       {characters.map(character => {
         const name = characterData(character.key).name
@@ -68,10 +67,8 @@ export function CharacterRail({
               aria-pressed={on}
               onClick={() => navigate("characters", character.key)}
               className={cn(
-                "flex flex-none cursor-pointer rounded-[12px] transition-shadow duration-150 motion-reduce:transition-none",
-                on
-                  ? "shadow-[0_0_0_2px_var(--accent),0_0_0_4px_var(--accent-soft)]"
-                  : "hover:shadow-[0_0_0_2px_var(--border)]",
+                "flex flex-none cursor-pointer rounded-[10px] outline-2 outline-offset-2 transition-[outline-color] duration-200 ease-[ease] focus-visible:outline-(--focus) motion-reduce:transition-none",
+                on ? "outline-(--accent)" : "outline-transparent hover:outline-(--border)",
               )}
             >
               <CharacterAvatar characterKey={character.key} size="rail" />

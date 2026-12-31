@@ -1005,7 +1005,11 @@ fn data(texts: &mut Texts) -> Result<Vec<Entry>> {
             name: "Snap.Metadata".to_owned(),
             license: Some("MIT".to_owned()),
             copyright: vec!["Copyright (c) 2022 DGP Studio".to_owned()],
-            note: Some("Some names and event schedules in the program's game data.".to_owned()),
+            note: Some(
+                "In the program's game data: the event banners, the version that added each \
+                 achievement and what some monsters drop."
+                    .to_owned(),
+            ),
             texts: vec![texts.standard("MIT")?],
             links: vec!["https://github.com/wangdage12/Snap.Metadata".to_owned()],
             ..Entry::default()

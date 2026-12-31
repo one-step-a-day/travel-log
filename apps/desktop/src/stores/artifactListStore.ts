@@ -6,30 +6,34 @@ import type { EquipFilter, SlotKey } from "@/domain/good"
 
 export type ArtifactSort = "level" | "substats" | "acquired"
 
+/** What the artifacts are filtered by; null shows them all. */
+export type ArtifactFilters = {
+  slot: SlotKey | null
+  /** A set key. */
+  set: string | null
+  /** A main stat's key. */
+  main: string | null
+  /** Substat keys: a piece has to hold every one of them, activated or not. */
+  subs: readonly string[]
+  equip: EquipFilter
+}
+
+const NO_FILTERS: ArtifactFilters = { slot: null, set: null, main: null, subs: [], equip: "all" }
+
 /** How the artifact cards are filtered and sorted. */
 type ArtifactListState = {
-  /** null shows every slot. */
-  slot: SlotKey | null
-  /** A set key; null shows every set. */
-  set: string | null
-  equip: EquipFilter
+  filters: ArtifactFilters
   sort: ArtifactSort
-  setSlot: (slot: SlotKey | null) => void
-  setSet: (set: string | null) => void
-  setEquip: (equip: EquipFilter) => void
+  setFilters: (change: Partial<ArtifactFilters>) => void
   setSort: (sort: ArtifactSort) => void
   /** Puts the filters back; the sort stays. */
   reset: () => void
 }
 
-export const useArtifactListStore = create<ArtifactListState>(update => ({
-  slot: null,
-  set: null,
-  equip: "all",
+export const useArtifactListStore = create<ArtifactListState>(set => ({
+  filters: NO_FILTERS,
   sort: "level",
-  setSlot: slot => update({ slot }),
-  setSet: set => update({ set }),
-  setEquip: equip => update({ equip }),
-  setSort: sort => update({ sort }),
-  reset: () => update({ slot: null, set: null, equip: "all" }),
+  setFilters: change => set(s => ({ filters: { ...s.filters, ...change } })),
+  setSort: sort => set({ sort }),
+  reset: () => set({ filters: NO_FILTERS }),
 }))

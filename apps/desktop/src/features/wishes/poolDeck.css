@@ -57,7 +57,8 @@
   content: "";
   position: absolute;
   inset: 0;
-  border-radius: 14px;
+  border-radius: var(--soft-14);
+  corner-shape: superellipse(1.5);
   background: var(--deck-dim);
   opacity: calc(var(--dim, 0) * 1.15);
   pointer-events: none;

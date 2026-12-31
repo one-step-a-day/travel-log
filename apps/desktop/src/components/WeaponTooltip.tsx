@@ -11,6 +11,8 @@ import { RarityChip } from "./RarityChip"
 type Props = {
   weaponKey: string
   refinement: number
+  /** The children's layout. */
+  className?: string
   children: ReactNode
 }
 
@@ -18,11 +20,12 @@ type Props = {
  * A weapon's passive at its refinement and the game's description of it,
  * shown after the pointer rests on the children.
  */
-export function WeaponTooltip({ weaponKey, refinement, children }: Props) {
+export function WeaponTooltip({ weaponKey, refinement, className, children }: Props) {
   return (
     <HoverPreview
       preview={<WeaponPreview weaponKey={weaponKey} refinement={refinement} />}
       previewClassName="w-[320px] gap-1.5"
+      className={className}
     >
       {children}
     </HoverPreview>

@@ -87,6 +87,21 @@ const WEEKLY_BOSS = new Map(
   data.convert.weekly.flatMap((boss, i) => boss.members.map(key => [key, i] as const)),
 )
 
+/** Which weekly boss drops `key`, if one does. */
+export function weeklyBossOf(key: string) {
+  return WEEKLY_BOSS.get(key)
+}
+
+/** What resin buys `key` from; nothing when it costs none, or comes along with other drops. */
+export function resinSourceOf(key: string): ResinSource | undefined {
+  if (key === "Mora") return "mora"
+  if (key === CHARACTER_EXP) return "exp"
+  if (BOOKS.has(key)) return "book"
+  if (WEAPON_MATERIALS.has(key)) return "weapon"
+  if (WORLD_BOSS.has(key)) return "worldBoss"
+  return WEEKLY_BOSS.has(key) ? "weeklyBoss" : undefined
+}
+
 /** The sources each option covers: a Domain gives talent books or weapon materials. */
 const COVERS: Record<ResinOption, readonly ResinSource[]> = {
   mora: ["mora"],
@@ -132,7 +147,28 @@ export type ResinEstimate = {
 }
 
 /** Rounded up, a whole number that floating point put a hair above itself kept. */
-const whole = (runs: number) => Math.ceil(runs - 1e-9)
+export const whole = (runs: number) => Math.ceil(runs - 1e-9)
+
+/** The runs, not rounded, that `short` of a domain's or a world boss's material takes. */
+export function runsFor(
+  source: "book" | "weapon" | "worldBoss",
+  key: string,
+  short: number,
+  worldLevel?: number,
+) {
+  const pieces = source === "worldBoss" ? short : short * 3 ** tierOf(key)
+  return pieces / dropsAt(worldLevel)[source]
+}
+
+/** The runs of one weekly boss, one a week, that being short of `shorts` of its materials takes. */
+export function weeklyRuns(
+  shorts: readonly number[],
+  { worldLevel, convertWeekly }: Pick<ResinTerms, "worldLevel" | "convertWeekly">,
+) {
+  // Without converting, a claim gives a third of its drops of each of the boss's three materials.
+  const pieces = convertWeekly ? shorts.reduce((sum, n) => sum + n, 0) : Math.max(...shorts) * 3
+  return whole(pieces / weeklyDrops(worldLevel))
+}
 
 /**
  * The resin for `runs` of each weekly boss, one a week each from this week on:
@@ -160,21 +196,17 @@ export function estimateResin(
   let mora = 0
   for (const { key, need, have } of lines) {
     const short = need - have
-    if (short <= 0) continue
-    const boss = WEEKLY_BOSS.get(key)
-    if (key === "Mora") mora = short
-    else if (key === CHARACTER_EXP) runs.exp += short / drops.exp
-    else if (BOOKS.has(key)) runs.book += (short * 3 ** tierOf(key)) / drops.book
-    else if (WEAPON_MATERIALS.has(key)) runs.weapon += (short * 3 ** tierOf(key)) / drops.weapon
-    else if (WORLD_BOSS.has(key)) runs.worldBoss += short / drops.worldBoss
-    else if (boss !== undefined) bosses.set(boss, [...(bosses.get(boss) ?? []), short])
+    const source = resinSourceOf(key)
+    if (short <= 0 || !source) continue
+    if (source === "mora") mora = short
+    else if (source === "exp") runs.exp += short / drops.exp
+    else if (source === "weeklyBoss") {
+      const boss = weeklyBossOf(key) ?? 0
+      bosses.set(boss, [...(bosses.get(boss) ?? []), short])
+    } else runs[source] += runsFor(source, key, short, worldLevel)
   }
-  // Without converting, a claim gives a third of its drops of each of the boss's three materials.
   const weekly = [...bosses.values()].map(shorts =>
-    whole(
-      (convertWeekly ? shorts.reduce((sum, n) => sum + n, 0) : Math.max(...shorts) * 3) /
-        drops.weeklyBoss,
-    ),
+    weeklyRuns(shorts, { worldLevel, convertWeekly }),
   )
   runs.weeklyBoss = weekly.reduce((sum, n) => sum + n, 0)
   for (const source of skips.flatMap(option => COVERS[option])) runs[source] = 0

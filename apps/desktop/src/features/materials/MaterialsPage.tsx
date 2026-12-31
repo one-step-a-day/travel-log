@@ -18,6 +18,7 @@ import { useEmptyBody } from "@/features/overview/emptyBody"
 import { text } from "@/i18n"
 import { formatNumber } from "@/lib/format"
 import { useBatches } from "@/lib/useBatches"
+import { useDragOrder } from "@/lib/useDragOrder"
 import { useListGlide } from "@/lib/useListGlide"
 import { useNow } from "@/lib/useNow"
 import { useAccountStore, useCurrentAccount, usePreviousAccount } from "@/stores/accountStore"
@@ -148,6 +149,9 @@ export function MaterialsPage() {
               account={account}
               compared={compared ?? null}
               actions={actions}
+              onMove={(from, to) => {
+                if (uid !== null) usePinnedMaterialsStore.getState().move(uid, from, to)
+              }}
             />
           )}
         </PinnedFrame>
@@ -178,19 +182,25 @@ function PinnedFrame({ shown, children }: { shown: string; children: ReactNode }
 }
 
 type PinnedProps = {
-  /** Oldest pinned first, as they show. */
+  /** In the order they show. */
   keys: readonly string[]
   account: Account
   compared: Account | null
   actions: CardActions
+  /** Puts the card at `from` at `to`. */
+  onMove: (from: number, to: number) => void
 }
 
 /**
  * The pinned items, whatever the tab and the filters, each with a small line
- * of its recent days once the kept exports are read.
+ * of its recent days once the kept exports are read. Dragging a card, or the
+ * arrow keys on it, moves it among the others.
  */
-function Pinned({ keys, account, compared, actions }: PinnedProps) {
-  const history = useMaterialHistory(keys)
+function Pinned({ keys, account, compared, actions, onMove }: PinnedProps) {
+  // Sorted: the same items in another order are not read again.
+  const asked = useMemo(() => keys.toSorted(), [keys])
+  const history = useMaterialHistory(asked)
+  const drag = useDragOrder(onMove)
   const now = useNow()
   const trends = useMemo(() => {
     if (history.status !== "ready") return undefined
@@ -210,7 +220,7 @@ function Pinned({ keys, account, compared, actions }: PinnedProps) {
     <section
       data-glide
       aria-label={t.pinned}
-      className="glass relative flex flex-col gap-2 rounded-[16px] border border-border bg-(--overlay-glass,var(--overlay)) p-3 shadow-(--pop-shadow)"
+      className="glass relative flex flex-col gap-2 soft-16 border border-border bg-(--overlay-glass,var(--overlay)) p-3 shadow-(--pop-shadow)"
     >
       <div className="flex items-baseline gap-2">
         <h2 className="font-semibold text-[16px]">{t.pinned}</h2>
@@ -220,18 +230,25 @@ function Pinned({ keys, account, compared, actions }: PinnedProps) {
         Two rows of cards (136 px each, with the gap and the room kept around
         them for the focus ring), one in a window under 900 px high, where two
         would cover half the list, sliding between the two; more scroll inside.
+        The list clips its cards: one fading or sliding in from past its edge
+        would otherwise be more to scroll to, and the scrollbar that shows
+        meanwhile narrows the columns or takes one away.
       */}
-      <ul className="-m-1 grid max-h-[290px] grid-cols-[repeat(auto-fill,minmax(220px,1fr))] gap-2 overflow-y-auto overscroll-contain p-1 transition-[max-height] duration-450 ease-(--mg-ease-resize) motion-reduce:transition-none [@media(max-height:899px)]:max-h-[144px]">
-        {rows.map(row => (
-          <Card
-            key={row.key}
-            row={row}
-            onOpen={actions.onOpen}
-            onPin={actions.onPin}
-            trend={trends?.get(row.key)}
-          />
-        ))}
-      </ul>
+      <div className="-m-1 max-h-[290px] overflow-y-auto overscroll-contain transition-[max-height] duration-450 ease-(--mg-ease-resize) motion-reduce:transition-none [@media(max-height:899px)]:max-h-[144px]">
+        <ul className="grid grid-cols-[repeat(auto-fill,minmax(220px,1fr))] gap-2 overflow-clip p-1">
+          {rows.map((row, index) => (
+            <Card
+              key={row.key}
+              row={row}
+              onOpen={actions.onOpen}
+              onPin={actions.onPin}
+              trend={trends?.get(row.key)}
+              index={index}
+              drag={rows.length > 1 ? drag : undefined}
+            />
+          ))}
+        </ul>
+      </div>
     </section>
   )
 }

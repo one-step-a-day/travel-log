@@ -20,11 +20,13 @@ enum Answer {
     Status(u16),
     Retcode(i32),
     Offline,
+    /// One record, its UID a number instead of text.
+    NumberedUid,
     /// Comes only after this long.
     Late(Duration),
     Never,
 }
-use Answer::{Late, Never, Offline, Page, Retcode, Status};
+use Answer::{Late, Never, NumberedUid, Offline, Page, Retcode, Status};
 
 struct FakeHttp(Mutex<VecDeque<Answer>>);
 
@@ -34,11 +36,16 @@ impl HttpGet for FakeHttp {
         let mut records = 0;
         let mut status = 200;
         let mut retcode = 0;
+        let mut uid = json!(UID.to_string());
         let answer = lock(&self.0).pop_front();
         match answer {
             Some(Page(count)) => records = count,
             Some(Status(code)) => status = code,
             Some(Retcode(code)) => retcode = code,
+            Some(NumberedUid) => {
+                records = 1;
+                uid = json!(UID);
+            }
             Some(Offline) => return Err(HttpError::Unreachable("no connection".to_owned())),
             Some(Late(by)) => tokio::time::sleep(by).await,
             Some(Never) => std::future::pending().await,
@@ -48,7 +55,7 @@ impl HttpGet for FakeHttp {
         let list: Vec<Value> = (1..=records)
             .map(|index| {
                 json!({
-                    "uid": UID.to_string(),
+                    "uid": uid,
                     "gacha_type": kind.to_string(),
                     "op_gacha_type": kind.to_string(),
                     "schedule_id": "1",
@@ -496,7 +503,7 @@ fn opening_the_history_reads_by_itself_only_while_a_wish_waits_for_its_record() 
             time: 1,
             gacha_type: 301,
             items: vec![11_301],
-            radiance: false,
+            radiance: None,
         };
         storage
             .with_db(|db| db.add_live_wish(u64::from(uid), &wish))
@@ -531,4 +538,41 @@ fn a_read_not_asked_for_is_held_back_without_a_word() {
     assert!(reader.held_back(now).is_none());
     reader.cancel();
     assert!(reader.held_back(now).is_none());
+}
+
+#[test]
+fn a_uid_in_an_answer_that_does_not_read_stays_out_of_the_log() {
+    let log = crate::logging::logged(|| {
+        assert_eq!(run([NumberedUid], None, None).end.error, Some("failed"));
+        assert_eq!(run([Retcode(-502)], None, None).end.error, Some("failed"));
+    });
+    assert!(!log.contains(&UID.to_string()), "{log}");
+    assert!(
+        log.contains("not read error=an answer that does not read"),
+        "{log}"
+    );
+    assert!(
+        log.contains("not read error=the API refused (-502)"),
+        "{log}"
+    );
+}
+
+#[test]
+fn a_request_that_fails_says_why_and_not_its_address() {
+    // A port nothing listens on any more.
+    let port = {
+        let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+        listener.local_addr().unwrap().port()
+    };
+    let url = format!("http://127.0.0.1:{port}/made-up?secret=made-up-key");
+    let url = url.parse().unwrap();
+    let _ = rustls::crypto::ring::default_provider().install_default();
+    // Not `Http::new`, which goes through the PC's proxy.
+    let http = Http(reqwest::Client::builder().no_proxy().build().unwrap());
+    let answer = tauri::async_runtime::block_on(http.get(&url));
+    let Err(HttpError::Unreachable(why)) = answer else {
+        panic!("something answered");
+    };
+    assert!(why.contains("(os error "), "{why}");
+    assert!(!why.contains("made-up"), "{why}");
 }

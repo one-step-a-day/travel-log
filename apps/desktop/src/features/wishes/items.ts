@@ -2,15 +2,37 @@
 // Copyright (c) 2026 Capybara_sea
 
 import type { Account } from "@/domain/account"
-import { lookup } from "@/domain/names"
-import { itemOf, type Luck, type PoolSummary } from "@/domain/wishes"
+import { lookup, unnamed } from "@/domain/names"
+import { itemOf, type Luck, type PoolSummary, rankOf } from "@/domain/wishes"
+import { wishTable } from "@/domain/wishTable"
+import { text } from "@/i18n"
 
-/** An item of a wish record by id: its name and icon, or the record's own name. */
+/**
+ * An item of a wish record by id: its name and icon, or the record's own name for one this version
+ * has no name for.
+ */
 export function itemView(itemId: number, fallback = "") {
   const item = itemOf(itemId)
   if (!item) return { name: fallback || String(itemId), icon: undefined, kind: undefined }
   const { name, icon } = lookup(item.kind, item.key)
-  return { name, icon, kind: item.kind }
+  const own = fallback !== "" && unnamed(item.kind, [item.key]).length > 0
+  return { name: own ? fallback : name, icon, kind: item.kind }
+}
+
+/**
+ * The name, type and rank an export writes by item id: of every item, as a read under way may have
+ * stored records newer than those shown. One this version has no name for is left out: of its
+ * records the export has the item id alone, or the name of those stored without an id.
+ */
+export function exportedItems() {
+  const items: Record<number, [string, string, number]> = {}
+  for (const itemId of Object.keys(wishTable().items).map(Number)) {
+    const item = itemOf(itemId)
+    const rank = rankOf(itemId)
+    if (!item || rank === 0 || unnamed(item.kind, [item.key]).length > 0) continue
+    items[itemId] = [lookup(item.kind, item.key).name, text.wishes.itemTypes[item.kind], rank]
+  }
+  return items
 }
 
 /** A pity number's color by luck. */

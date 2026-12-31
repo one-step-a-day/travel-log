@@ -6,7 +6,7 @@
 import { type GearData, type Presets, setPresets } from "./gear"
 import type { ShownParty } from "./gearParties"
 import { type PackedParty, type PartyOptions, partyGear } from "./gearParty"
-import { seedsOf } from "./gearSeedSearch"
+import { goesOn, seedsOf } from "./gearSeedSearch"
 import { type PackedSeeds, packSeeds } from "./gearSeeds"
 import { type PackedSolo, packSolo, type SoloMark, type SoloOptions } from "./gearSolo"
 import { soloGear, soloMarks } from "./gearSoloSearch"
@@ -52,12 +52,17 @@ export type GearJobs = {
     /** None for a character without a score. */
     answer: PackedSeeds | null
   }
+  goesOn: {
+    /** `piece` is by its place among the account's artifacts; `least` the least chance to go on. */
+    ask: { account: Source; gear: GearData; character: string; piece: number; least: number }
+    answer: { go: boolean }
+  }
   used: {
     ask: {
       account: Source
       gear: GearData
       options: TeamOptions
-      teams: Pick<ShownParty, "members" | "main" | "builds">[]
+      teams: Pick<ShownParty, "members" | "main" | "builds" | "floors">[]
     }
     answer: [number, string[]][]
   }
@@ -92,6 +97,10 @@ function answerTo(ask: GearAsk): GearJobs[keyof GearJobs]["answer"] {
     case "seeds": {
       const seeds = seedsOf(account, gear, ask.character)
       return seeds ? packSeeds(seeds, account.artifacts) : null
+    }
+    case "goesOn": {
+      const piece = account.artifacts[ask.piece]
+      return { go: !!piece && goesOn(account, gear, ask.character, piece, ask.least) }
     }
     case "used":
       return usedOf(account, gear, ask.options, ask.teams)

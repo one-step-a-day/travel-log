@@ -13,6 +13,7 @@ import { usePublicDataStore, usePublicIndex } from "@/stores/publicDataStore"
 
 const CHARACTER_GUIDE_SITES = ["miyoushe", "hoyolab"] as const
 
+/** The character's guides on the sites turned on, at the strip's right end; none without any. */
 export function GuideLinks({ characterKey }: { characterKey: string }) {
   const id = itemIdOf("characters", characterKey)
   const enabled = useGuideStore(s => s.sites)
@@ -26,7 +27,8 @@ export function GuideLinks({ characterKey }: { characterKey: string }) {
   if (links.length === 0) return null
 
   return (
-    <span className="inline-flex shrink-0 items-center gap-0.5">
+    <span className="ml-auto inline-flex shrink-0 items-center gap-2">
+      {text.characterDetail.identity.guides}
       {links.map(({ site, topic }) => {
         const label = text.characterDetail.openGuide(text.settings.guideNames[site])
         return (
@@ -34,7 +36,7 @@ export function GuideLinks({ characterKey }: { characterKey: string }) {
             <button
               type="button"
               aria-label={label}
-              className="flex size-6 cursor-pointer items-center justify-center rounded-[6px] text-muted transition-colors duration-150 hover:bg-default/60 hover:text-foreground focus-visible:outline-2 focus-visible:outline-(--focus) motion-reduce:transition-none"
+              className="flex size-8 cursor-pointer items-center justify-center rounded-[8px] border border-border text-muted transition-colors duration-150 hover:bg-default/60 hover:text-foreground focus-visible:outline-2 focus-visible:outline-(--focus) motion-reduce:transition-none"
               onClick={() => {
                 openCharacterGuide(site, topic).catch((error: unknown) => {
                   toast(text.collection.searchFailed, {

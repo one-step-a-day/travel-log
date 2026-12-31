@@ -18,7 +18,7 @@ export type ReminderEntry = {
 
 /**
  * Each account's reminder settings, kept by UID in the database and read as
- * they are needed: by the reminders of every account and by the overview's
+ * they are needed: by the reminders of every account and by the home page's
  * bells. Every change is saved at once; settings that could not be read are
  * never overwritten.
  */

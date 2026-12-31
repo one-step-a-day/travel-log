@@ -81,7 +81,7 @@ export function SyncPanel({ now }: { now: number }) {
         <div
           role="note"
           data-rise
-          className="flex gap-2 rounded-[12px] border border-(--warn) px-3 py-2 text-[12px]"
+          className="flex gap-2 soft-12 border border-(--warn) px-3 py-2 text-[12px]"
         >
           <TriangleAlert aria-hidden className="mt-px size-4 flex-none text-(--warn)" />
           <span className="select-text">{note}</span>
@@ -148,7 +148,7 @@ function AccountBlock({ status, now }: { status: CaptureStatus; now: number }) {
     account.adventureRank !== null && t.adventureRank(account.adventureRank),
   ].filter(part => typeof part === "string")
   return (
-    <div className="glass-inset flex items-center gap-3 rounded-[12px] bg-surface-secondary px-3 py-3">
+    <div className="glass-inset flex items-center gap-3 soft-12 bg-surface-secondary px-3 py-3">
       <ProfileAvatar
         picture={face?.picture}
         frame={face?.frame}
@@ -284,7 +284,7 @@ function Changes({ savedAt }: { savedAt: number | null }) {
           <span className="text-muted tabular">{t.lastSaved(formatTime(savedAt))}</span>
         )}
       </div>
-      <ul className="glass-inset flex flex-col gap-1.5 rounded-[12px] bg-surface-secondary px-3 py-2 text-[12px]">
+      <ul className="glass-inset flex flex-col gap-1.5 soft-12 bg-surface-secondary px-3 py-2 text-[12px]">
         {rows.length === 0 && <li className="text-muted">{t.noChanges}</li>}
         {rows.slice(0, SHOWN_ROWS).map(row => (
           <li key={row.second} data-rise className="flex items-baseline gap-2 tabular">

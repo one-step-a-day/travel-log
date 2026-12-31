@@ -1,15 +1,19 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Capybara_sea
 
-/** The overview cards' reminder bells, and the reminders they bring to the message center. */
+/** The home page's reminder bells, and the reminders they bring to the message center. */
 
 export const reminders = {
-  titles: { daily: "日常提醒", challenges: "挑战提醒", todo: "待办提醒" },
+  titles: { resin: "体力提醒", todo: "待办提醒" },
+  /** Over the to-do's two groups: when theirs come. */
+  groups: { ready: "到点时", deadline: "截止前，还没做完时" },
   hint: "按此账号最新的快照推算。到达提醒时间后记入消息中心，旅行日志在后台运行时另发系统通知。",
   noUid: "此快照不含 UID，无法设置提醒。",
   loading: "读取中…",
   loadFailed: (error: string) => `提醒设置读取失败：${error}`,
   saveFailed: (error: string) => `提醒设置保存失败：${error}`,
+  resin: "原粹树脂",
+  bosses: "周本减半",
   events: "活动",
   custom: "自定义任务",
   reach: "达到",
@@ -52,16 +56,16 @@ export const reminders = {
     transformer: "",
     welkin: "",
     realm: "超过上限时按存满计算",
-    commissions: "未完成或奖励未领取时提醒",
-    bosses: "仍有剩余次数时提醒",
-    abyss: "未满星时提醒",
-    theater: "未满星时提醒",
-    stygian: "未以难度 5 及以上全部通过时提醒",
-    battlePass: "未完成时提醒",
-    reputation: "未完成时提醒",
-    shop: "未完成时提醒",
-    events: "未完成时提醒，“显示的任务”中关闭的活动除外",
-    custom: "未完成时提醒，仅限按开始日计算的任务",
+    commissions: "未完成或奖励未领取时",
+    bosses: "还有剩余次数时",
+    abyss: "未满星时",
+    theater: "未得全部星章时",
+    stygian: "未以难度 5 及以上全部通过时",
+    battlePass: "",
+    reputation: "",
+    shop: "",
+    events: "所有活动共用，“显示的任务”中关闭的除外",
+    custom: "所有自定义任务共用，仅限按开始日计算的",
   },
   units: { hours: "小时", days: "天" },
   amountLabel: (name: string) => `${name}：提醒的数量`,
@@ -102,6 +106,7 @@ export const reminders = {
     starsBody: (stars: number, max: number, at: string) =>
       `本期 ${stars}\u00a0/\u00a0${max} 星，${at} 重置。`,
     notReadBody: (at: string) => `尚未读取到本期记录，${at} 重置。`,
+    notDoneBody: (at: string) => `尚未完成，${at} 重置。`,
     stygianBody: (at: string) => `尚未完成，${at} 结束。`,
     standingEnding: (name: string) => `${name}即将刷新`,
     standingBody: (at: string) => `尚未完成，${at} 刷新。`,

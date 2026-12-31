@@ -8,8 +8,14 @@ export type BannerFilter = "all" | "character" | "weapon" | "chronicled"
 export type HistoryKind = "characters" | "weapons"
 export type HistoryStar = "5" | "4"
 export type HistorySort = "gap" | "recent" | "count"
-/** A change to a five-star's Capturing Radiance that waits for the user's yes. */
-export type RadianceAsk = { id: string; name: string; time: number; edit: RadianceEdit }
+/** A change to a five-star's Capturing Radiance that waits for the user's answer; `maybe` as on the pull. */
+export type RadianceAsk = {
+  id: string
+  name: string
+  time: number
+  edit: RadianceEdit
+  maybe?: number
+}
 
 /** The wish views' filters, kept while another view or page shows, not across restarts; and the change being asked about. */
 type WishViewsState = {

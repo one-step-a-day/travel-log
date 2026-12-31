@@ -3,8 +3,16 @@
 
 import { describe, expect, it } from "vitest"
 import { battleOf } from "./damage"
-import { builds as data } from "./gameBuilds"
-import { ANY, BY_WEIGHTS, buildsOf, CURRENT, EMPTY_GEAR, type GearData, type Limits } from "./gear"
+import {
+  ANY,
+  BUNDLED_PRESETS,
+  BY_WEIGHTS,
+  buildsOf,
+  CURRENT,
+  EMPTY_GEAR,
+  type GearData,
+  type Limits,
+} from "./gear"
 import {
   changeBy,
   groupOf,
@@ -96,6 +104,25 @@ describe("buildGoals", () => {
     expect(goals("Ganyu", "BlizzardStrayer", [], plain?.title)?.frozenCap).toBeUndefined()
   })
 
+  it("lowers both by the CRIT Rate a build has from others, and tells what is counted already", () => {
+    const goals = (key: string, extraCrit?: number) => {
+      const mains = { sands: [], goblet: [], circlet: [] }
+      const build = { id: "f", name: "", sets: ["BlizzardStrayer"], mains, extraCrit }
+      const data = gear({ builds: { [key]: [build] } })
+      const artifacts = five("BlizzardStrayer", CRIT)
+      const source = { characters: [hero(key)], weapons: [], artifacts }
+      return buildGoals(source, data, key, OWN).builds.f
+    }
+    const usual = goals("Kaeya")
+    expect(goals("Kaeya", 15)).toEqual({
+      ...usual,
+      autoCap: (usual?.autoCap ?? 0) - 15,
+      frozenCap: (usual?.frozenCap ?? 0) - 15,
+    })
+    expect(usual?.hasCryoResonance).toBe(false)
+    expect(goals("KamisatoAyaka")?.hasCryoResonance).toBe(true)
+  })
+
   it("leaves that room where a build with sets to pick from comes to the set", () => {
     const goals = (artifacts: Artifact[], limits?: Limits) => {
       const sets = ["GladiatorsFinale", "BlizzardStrayer"]
@@ -139,8 +166,16 @@ describe("teamGear", () => {
       ...five("GladiatorsFinale", LOW, "Arlecchino"),
       ...five("BloodstainedChivalry", CRIT),
     ])
-    const team = teamGear(pieces, gear({ tiers: [["Durin", "HuTao"], ["Arlecchino"]] }), OWN)
-    expect(team).toEqual(teamGear(pieces, gear({ tiers: [["HuTao"], ["Arlecchino"]] }), OWN))
+    // Durin takes no turn of Pyro's, which would let Furina pick before Hu Tao.
+    const tiers = [["Durin", "HuTao", "Furina"], ["Arlecchino"]]
+    const team = teamGear(pieces, gear({ tiers }), OWN)
+    expect(team.members.map(({ character }) => character.key)).toEqual([
+      "HuTao",
+      "Furina",
+      "Arlecchino",
+    ])
+    const others = gear({ tiers: [["HuTao", "Furina"], ["Arlecchino"]] })
+    expect(team).toEqual(teamGear(pieces, others, OWN))
   })
 
   it("ranks the characters without a place by what they score now", () => {
@@ -289,7 +324,8 @@ describe("teamGear", () => {
     const mains = { sands: [], goblet: [], circlet: [] }
     const data = (order: string[]) =>
       gear({
-        tiers: [order],
+        // A tier each, so that they pick in this order.
+        tiers: order.map(key => [key]),
         picked: { HuTao: ANY, Furina: "b" },
         builds: { Furina: [preset, { id: "b", name: "", sets: [set], mains }] },
       })
@@ -407,7 +443,7 @@ describe("teamGear", () => {
         .map(([key, value]) => ({ key, value: value * (1 + below(most)) }))
       return { ...piece, mainStatKey: from(mains[piece.slotKey] ?? []), substats }
     }
-    const keys = Object.keys(data.gearPresets)
+    const keys = Object.keys(BUNDLED_PRESETS.byCharacter)
     const chosen = [OWN, ALL].map(options => {
       let count = 0
       for (let start = options.fromOthers ? 0 : 6; start < keys.length; start += 12) {
@@ -475,6 +511,22 @@ describe("teamGear", () => {
     expect(
       members.map(({ character, kept, scored }) => ({ character, kept, worn: scored })),
     ).toEqual(team.members.map(({ character, kept, worn }) => ({ character, kept, worn })))
+  })
+
+  it("counts a weapon as at its highest level only along with the pieces", () => {
+    const pieces = [...five("GladiatorsFinale", LOW, "HuTao"), ...five("NoblesseOblige", CRIT)]
+    const by = (level: number, ascension: number, expected: boolean) => {
+      const weapon = { key: "StaffOfHoma", level, ascension, refinement: 1, lock: false }
+      const source = { ...account(pieces), weapons: [{ ...weapon, location: "HuTao" }] }
+      const options = { fromOthers: false, expected }
+      return {
+        team: teamGear(source, gear(), options),
+        goals: buildGoals(source, gear(), "HuTao", options),
+      }
+    }
+    expect(by(20, 1, true)).toEqual(by(90, 6, true))
+    const [low, top] = [by(20, 1, false), by(90, 6, false)].map(({ team }) => team.members[0]?.now)
+    expect(low?.value).toBeLessThan(top?.value ?? 0)
   })
 
   it("comes back from the worker with the account's own pieces", () => {

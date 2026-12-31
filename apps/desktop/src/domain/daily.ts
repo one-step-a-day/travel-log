@@ -49,6 +49,17 @@ export function projectResin(resin: Resin, now: number) {
   return { value: Math.min(RESIN_CAP, value + gained), fullAt: resinReachesAt(resin, RESIN_CAP) }
 }
 
+/**
+ * What there is to spend from `now` to `reset`: the resin there is and what comes back by then,
+ * the cap aside, as it is spent on the way. Full, it comes back from now on.
+ */
+export function resinUntil(resin: Resin, now: number, reset: number) {
+  const { value } = projectResin(resin, now)
+  if (value >= RESIN_CAP) return value + Math.floor((reset - now) / RESIN_EVERY)
+  if (resin.nextAt === undefined || reset < resin.nextAt) return value
+  return resin.value + 1 + Math.floor((reset - resin.nextAt) / RESIN_EVERY)
+}
+
 /** When resin comes to `amount` (at most the cap); none when it is there already or never comes. */
 export function resinReachesAt({ value, nextAt }: Resin, amount: number) {
   const target = Math.min(amount, RESIN_CAP)

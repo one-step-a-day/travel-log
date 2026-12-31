@@ -63,9 +63,8 @@ const ASSET_DIRS: &[&str] = &[
 ];
 /// Where CJK text may appear: the Chinese README (and the English one, for the
 /// link to it) and the Chinese changelog, both the default `.md` files, the
-/// Chinese UI strings, the installer hooks' message, the game names the data
-/// generator adds by hand, the default artifact builds' damage entry titles, and
-/// the bilingual issue forms. Entries ending in `/` cover a whole directory.
+/// Chinese UI strings, the installer hooks' message, and the bilingual issue
+/// forms. Entries ending in `/` cover a whole directory.
 const CJK_ALLOWLIST: &[&str] = &[
     ".github/ISSUE_TEMPLATE/",
     "README.md",
@@ -74,9 +73,6 @@ const CJK_ALLOWLIST: &[&str] = &[
     "apps/desktop/src/i18n/",
     "apps/desktop/src-tauri/src/text.rs",
     "apps/desktop/src-tauri/installer-hooks.nsh",
-    "tools/datagen/gearPresets.json",
-    "tools/datagen/src/damageEntries.ts",
-    "tools/datagen/src/manual.ts",
     "xtask/release-download.md",
     // Fork delta: the bag statistics page and the section table generated from
     // the icon library both carry Chinese item names and category words.
@@ -91,6 +87,8 @@ const CJK_ALLOWLIST: &[&str] = &[
     "apps/desktop/src-tauri/src/report.rs",
     "apps/desktop/src-tauri/src/sections.rs",
     "tools/datagen/src/bagstatSections.ts",
+    "tools/datagen/src/manual.ts",
+    "tools/datagen/sync-bagstat-rules.mjs",
     "tools/datagen/build-bagstat-sections.py",
     // Fork delta: the icon pack is built from the library's Chinese folders.
     "tools/report-icons/build.py",
@@ -1061,7 +1059,6 @@ mod tests {
         assert!(listed(CJK_ALLOWLIST, "CHANGELOG.md"));
         assert!(!listed(CJK_ALLOWLIST, "CHANGELOG.en.md"));
         assert!(!listed(CJK_ALLOWLIST, "apps/desktop/src/app/App.tsx"));
-        assert!(listed(CJK_ALLOWLIST, "tools/datagen/src/manual.ts"));
         assert!(!listed(CJK_ALLOWLIST, "tools/datagen/src/main.ts"));
         assert!(listed(
             CJK_ALLOWLIST,

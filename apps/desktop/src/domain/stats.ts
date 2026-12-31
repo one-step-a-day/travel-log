@@ -64,7 +64,7 @@ export const OTHER_STATS = [
 export type OtherStatKey = (typeof OTHER_STATS)[number]
 
 /** What every character starts with. */
-const STARTING: Record<OtherStatKey, number> = {
+export const STARTING: Record<OtherStatKey, number> = {
   eleMas: 0,
   critRate_: 5,
   critDMG_: 50,
@@ -113,6 +113,18 @@ export function weaponStats(weapon: Weapon): WeaponStats | undefined {
     atk: grown(entry.atk, table.weaponCurves, level, ascension),
     sub: sub && { key: sub.key, value: grown(sub, table.weaponCurves, level, ascension) },
   }
+}
+
+/** A weapon as at its highest level, its refinement as it is; the same one where it is there already. */
+export function maxedWeapon(weapon: Weapon): Weapon {
+  const entry = Object.hasOwn(table.weaponStats, weapon.key)
+    ? table.weaponStats[weapon.key]
+    : undefined
+  if (!entry) return weapon
+  // 1- and 2-star weapons have four ascensions, not six, and stop at level 70.
+  const ascension = (entry.atk.ascension?.length ?? 1) - 1
+  const level = ascension < 6 ? 70 : 90
+  return weapon.level >= level ? weapon : { ...weapon, level, ascension }
 }
 
 /**

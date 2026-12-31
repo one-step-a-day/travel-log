@@ -65,7 +65,7 @@ export function Pager({ page, pages, onPage, inDialog }: Props) {
     <nav
       aria-label={t.label}
       className={cn(
-        "sticky bottom-3 z-10 flex flex-wrap items-center gap-1 self-center rounded-[12px] border border-border p-1.5 shadow-(--pop-shadow)",
+        "sticky bottom-3 z-10 flex flex-wrap items-center gap-1 self-center soft-12 border border-border p-1.5 shadow-(--pop-shadow)",
         inDialog ? "bg-(--overlay)" : "glass bg-(--overlay-glass,var(--overlay))",
       )}
     >

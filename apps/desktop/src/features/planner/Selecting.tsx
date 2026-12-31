@@ -20,7 +20,7 @@ export function SelectLayer({ name, selection }: { name: string; selection: Sele
       checked={selection.selected}
       onChange={selection.toggle}
       aria-label={t.select.goal(name)}
-      className="absolute inset-0 size-full cursor-pointer appearance-none rounded-[inherit] focus-visible:outline-2 focus-visible:outline-(--focus) focus-visible:outline-offset-2"
+      className="absolute inset-0 size-full cursor-pointer appearance-none rounded-[inherit] [corner-shape:inherit] focus-visible:outline-2 focus-visible:outline-(--focus) focus-visible:outline-offset-2"
     />
   )
 }

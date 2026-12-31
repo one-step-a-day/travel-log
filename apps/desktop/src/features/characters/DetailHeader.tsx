@@ -3,7 +3,9 @@
 
 import { Button } from "@heroui/react"
 import { ChevronLeft, ChevronRight } from "lucide-react"
+import type { ReactNode } from "react"
 import { BackRow } from "@/components/BackRow"
+import { Tip } from "@/components/Tip"
 import { text } from "@/i18n"
 import { navigate } from "@/lib/route"
 import type { Neighbors } from "./detail"
@@ -11,35 +13,42 @@ import type { Neighbors } from "./detail"
 const t = text.characterDetail
 
 /**
- * The way back to the list, and on the right the character's place in the list with the
- * previous and next buttons. Without an order only the way back shows.
+ * The way back to the list, the tabs (`children`), and on the right the character's place in the
+ * list with the previous and next buttons. Without an order only the way back shows.
  */
-export function DetailHeader({ order }: { order?: Neighbors }) {
+export function DetailHeader({ order, children }: { order?: Neighbors; children?: ReactNode }) {
   return (
     <BackRow label={t.back} onPress={() => navigate("characters")}>
+      {children}
       {order && (
-        <div className="flex items-center gap-2">
+        <div className="ml-auto flex items-center gap-3">
           <span className="tabular text-[12px] text-muted">
             {t.position(order.at, order.total)}
           </span>
-          <Button
-            variant="outline"
-            onPress={() => navigate("characters", order.previous)}
-            className="btn-s min-w-0 gap-0.5 pr-2 pl-1.5"
-          >
+          <Step label={t.previous} to={order.previous}>
             <ChevronLeft aria-hidden />
-            {t.previous}
-          </Button>
-          <Button
-            variant="outline"
-            onPress={() => navigate("characters", order.next)}
-            className="btn-s min-w-0 gap-0.5 pr-1.5 pl-2"
-          >
-            {t.next}
+          </Step>
+          <Step label={t.next} to={order.next}>
             <ChevronRight aria-hidden />
-          </Button>
+          </Step>
         </div>
       )}
     </BackRow>
+  )
+}
+
+function Step({ label, to, children }: { label: string; to: string; children: ReactNode }) {
+  return (
+    <Tip content={label} className="contents">
+      <Button
+        variant="outline"
+        isIconOnly
+        size="sm"
+        aria-label={label}
+        onPress={() => navigate("characters", to)}
+      >
+        {children}
+      </Button>
+    </Tip>
   )
 }

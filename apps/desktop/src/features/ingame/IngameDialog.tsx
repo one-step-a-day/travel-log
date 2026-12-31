@@ -70,14 +70,12 @@ export function IngameDialog() {
             title: ts.addTitle,
             button: ts.add,
             note: ts.addNote,
-            check: ts.addCheck,
             done: ts.added,
           }
         : {
             title: ts.removeTitle,
             button: ts.remove,
             note: ts.removeNote,
-            check: ts.removeCheck,
             done: ts.removed,
           }
   const one = starText ?? (locate ? tl : null)
@@ -162,13 +160,7 @@ export function IngameDialog() {
                       <li key={step}>{step}</li>
                     ))}
                   </ol>
-                  {locate && <p className="text-muted">{tl.check}</p>}
-                  {starText && (
-                    <>
-                      <p className="text-muted">{starText.note}</p>
-                      <p className="text-muted">{starText.check}</p>
-                    </>
-                  )}
+                  {starText && <p className="text-muted">{starText.note}</p>}
                   {!elevated && <p className="text-(--warn)">{t.needElevation}</p>}
                   {!elevated && elevationError?.on === null && (
                     <p className="select-text text-(--err)">

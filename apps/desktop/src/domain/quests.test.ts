@@ -120,6 +120,72 @@ describe("questView", () => {
     expect(view?.rows.find(r => r.info === single)?.parts).toBeUndefined()
   })
 
+  describe("an entry whose achievements are all done", () => {
+    const entryOf = (first: number) => {
+      const info = QUESTS.find(q => q.quests[0] === first)
+      if (!info?.achievements || !info.parts) throw new Error(`no such entry: ${first}`)
+      return info
+    }
+    const rowOfQuests = (
+      info: (typeof QUESTS)[number],
+      quests: { finished: number[]; active?: number[] },
+      achievements = info.achievements ?? [],
+    ) =>
+      questView(
+        parseAccount({
+          format: "GOOD",
+          gi_achievements: achievements,
+          gi_collections: { quests },
+        }),
+      )?.rows.find(r => r.info === info)
+    const without = (info: (typeof QUESTS)[number], ...parts: number[]) =>
+      info.quests.filter((_, i) => !parts.includes(i + 1))
+
+    // The parts players had done, which the game's list lacked or had as accepted.
+    it.each([
+      { first: 75149, lacks: [8], accepted: false },
+      { first: 75149, lacks: [9], accepted: false },
+      { first: 75149, lacks: [8, 9], accepted: false },
+      { first: 74072, lacks: [2], accepted: true },
+    ])("is done with its last quest: $first without $lacks", ({ first, lacks, accepted }) => {
+      const info = entryOf(first)
+      const finished = without(info, ...lacks)
+      const active = accepted ? lacks.map(part => info.quests[part - 1] ?? 0) : []
+      const row = rowOfQuests(info, { finished, active })
+      expect(row).toMatchObject({ status: "done", done: info.quests.length })
+      expect(row?.parts?.every(p => p.status === "done")).toBe(true)
+      const oneShort = rowOfQuests(info, { finished, active }, info.achievements?.slice(1))
+      expect(oneShort).toMatchObject({ status: "progress", done: finished.length })
+    })
+
+    it("is under way until its last quest is done", () => {
+      // An Unfinished Comedy, whose achievements come with its first two quests.
+      const info = entryOf(74025)
+      expect(rowOfQuests(info, { finished: without(info, 3) })).toMatchObject({
+        status: "progress",
+        done: 2,
+        total: 3,
+      })
+    })
+
+    it("leaves a choice's other quest not chosen", () => {
+      const choice = QUESTS.filter(q => q.choice && q.achievements)
+      const [taken, other] = choice.filter(q => q.choice === choice[0]?.choice)
+      if (!taken || !other) throw new Error("the bundled table has no such choice")
+      expect(rowOfQuests(other, { finished: taken.quests }, taken.achievements)).toMatchObject({
+        status: "todo",
+        chosen: "done",
+      })
+    })
+
+    it("does not change one that gives none", () => {
+      const plain = QUESTS.find(q => (q.parts?.length ?? 0) > 2 && !q.achievements)
+      if (!plain) throw new Error("the bundled table has no such entry")
+      const row = rowOfQuests(plain, { finished: without(plain, 1) })
+      expect(row).toMatchObject({ status: "progress", done: plain.quests.length - 1 })
+    })
+  })
+
   it("says which of an entry's achievements are done, where the snapshot has them", () => {
     const info = QUESTS.find(q => (q.achievements?.length ?? 0) > 2)
     const [done = 0, todo = 0, later = 0] = info?.achievements ?? []
@@ -525,7 +591,34 @@ describe("questView", () => {
       ).toEqual(tea)
     })
 
-    it("count what they leave out", () => {
+    it("leave what needs characters the account has not got out of its series' count", () => {
+      const needing = QUESTS.filter(q => q.series && q.needs?.characters?.length === 1)
+      const mates = (series?: string) => needing.filter(q => q.series === series)
+      const series = needing.find(
+        q =>
+          new Set(mates(q.series).map(m => m.needs?.characters?.[0])).size > 2 &&
+          mates(q.series).length === QUESTS.filter(o => o.series === q.series).length,
+      )?.series
+      const [first, second, ...others] = mates(series)
+      if (!first || !second) throw new Error("the bundled table has no such series")
+      const view = questView(
+        parseAccount({
+          format: "GOOD",
+          characters: [first, second].flatMap(q =>
+            (q.needs?.characters ?? []).map(key => ({ key, level: 90 })),
+          ),
+          gi_collections: { quests: { finished: [...first.quests, ...second.quests] } },
+        }),
+      )
+      if (!view) throw new Error("no view")
+      const item = (onlyOwned: boolean) =>
+        questItems(view, { ...none, kind: first.kind, onlyOwned }).find(i => i.series === series)
+      expect(item(false)).toMatchObject({ status: "progress", done: 2, total: 2 + others.length })
+      expect(item(true)).toMatchObject({ status: "done", done: 2, total: 2 })
+      expect(item(true)?.rows.map(r => r.info)).toEqual([first, second])
+    })
+
+    it("count what they leave out among all quests", () => {
       const view = questView(
         parseAccount({
           format: "GOOD",

@@ -32,6 +32,7 @@ import { formatMonthDay, formatTime } from "@/lib/format"
 import { useDragOrder } from "@/lib/useDragOrder"
 import { useListGlide } from "@/lib/useListGlide"
 import { usePlannerStore } from "@/stores/plannerStore"
+import { bossNames } from "./bossNames"
 import {
   amountTip,
   cellLabel,
@@ -126,7 +127,7 @@ export function TotalCell({ total }: { total: MaterialTotal }) {
       : total.need - total.have
   const { amount, lines, recipe } = totalTip(total, useBagHolds(total.key))
   const tip = useTip<HTMLLIElement>(
-    materialTip(view.name, amount, lines, total.goals, recipe, view.drops),
+    materialTip(view.name, amount, lines, total.goals, recipe, view.drops, bossNames(total.key)),
   )
   return (
     <li {...tip.props} data-glide className="flex w-[48px] flex-col items-center gap-0.5">
@@ -199,7 +200,7 @@ function Weekdays({ today }: { today: number }) {
 /** In the weekdays' place while every domain is open, when the weekday does not matter. */
 function AllOpen({ until }: { until: number }) {
   return (
-    <div className="flex items-center gap-2 rounded-[12px] bg-(--accent-soft) px-3 py-2">
+    <div className="flex items-center gap-2 soft-12 bg-(--accent-soft) px-3 py-2">
       <DoorOpen aria-hidden size={20} className="flex-none text-(--accent-text)" />
       <div className="flex min-w-0 flex-col">
         <span className="font-semibold text-[13px]">{t.allOpen}</span>
@@ -271,7 +272,7 @@ export function SummaryPanel({ totals, order, resin }: SummaryProps) {
             key={id}
             {...(ids.length > 1 ? drag.item(index) : {})}
             data-glide
-            className="relative -mx-2 -my-1 flex flex-col gap-1.5 rounded-[12px] px-2 py-1 transition-[background-color] duration-200 ease-(--ease-out-soft) data-dragging:bg-overlay motion-reduce:transition-none"
+            className="relative -mx-2 -my-1 flex flex-col gap-1.5 soft-12 px-2 py-1 transition-[background-color] duration-200 ease-(--ease-out-soft) data-dragging:bg-overlay motion-reduce:transition-none"
           >
             <div className="flex items-center gap-2">
               <h3 className="flex min-w-0 items-center gap-0.5 text-[12px] text-muted">

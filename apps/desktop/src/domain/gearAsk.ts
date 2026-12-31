@@ -32,6 +32,12 @@ export const askSeeds = (ask: GearJobs["seeds"]["ask"]) =>
   seedWorker.ask<GearJobs["seeds"]["answer"]>(withPresets({ job: "seeds", ...ask }))
 export const endSeeds = seedWorker.end
 
+/** Kept while artifacts are levelled in the game: the game waits for each answer. */
+const goesOnWorker = lastingWorker(make)
+export const askGoesOn = (ask: GearJobs["goesOn"]["ask"]) =>
+  goesOnWorker.ask<GearJobs["goesOn"]["answer"]>(withPresets({ job: "goesOn", ...ask }))
+export const endGoesOn = goesOnWorker.end
+
 export const askUsed = (ask: GearJobs["used"]["ask"]) =>
   askWorker<GearJobs["used"]["answer"]>(make, withPresets({ job: "used", ...ask }))
 

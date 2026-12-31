@@ -3,7 +3,7 @@
 
 import { describe, expect, it } from "vitest"
 import { EMPTY_GEAR, parseGear } from "./gear"
-import { markOf, toggleMark, withoutDropped } from "./gearMarks"
+import { markDropped, markOf, toggleMark, withoutDropped } from "./gearMarks"
 import type { CharacterSeeds, Seed } from "./gearSeeds"
 import type { Artifact } from "./good"
 
@@ -47,6 +47,16 @@ describe("toggleMark", () => {
   it("leaves pieces without an id alone", () => {
     expect(toggleMark({}, [piece()], piece(), "drop")).toEqual({})
     expect(markOf({}, piece())).toBeUndefined()
+  })
+})
+
+describe("markDropped", () => {
+  const [old, fresh] = [piece("9"), piece("10")]
+
+  it("marks a piece to let go, and leaves it so when done again", () => {
+    const once = markDropped({ "9": "keep" }, [old, fresh], old)
+    expect(once).toEqual({ "9": "drop" })
+    expect(markDropped(once, [old, fresh], old)).toBe(once)
   })
 })
 

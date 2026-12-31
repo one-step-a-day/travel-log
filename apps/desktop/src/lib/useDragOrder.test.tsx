@@ -5,7 +5,7 @@ import type { KeyboardEvent } from "react"
 import { renderToStaticMarkup } from "react-dom/server"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import { moveItem } from "./dragGeometry"
-import { useDragOrder } from "./useDragOrder"
+import { scrollParent, useDragOrder } from "./useDragOrder"
 
 const ROW = 100
 
@@ -23,6 +23,8 @@ class Item {
   readonly marks = new Set<string>()
   readonly slides: Slide[] = []
   readonly reads: boolean[] = []
+  /** How many items lay before it each time it was brought into view. */
+  readonly shown: number[] = []
   readonly parentNode: Column
   constructor(column: Column) {
     this.parentNode = column
@@ -34,6 +36,9 @@ class Item {
     this.marks.delete(name)
   }
   focus() {}
+  scrollIntoView() {
+    this.shown.push(this.parentNode.items.indexOf(this))
+  }
   drawnAt() {
     const at = this.parentNode.items.indexOf(this) * ROW
     return at + (this.slides.findLast(slide => !slide.cancelled)?.y ?? 0)
@@ -162,5 +167,60 @@ describe("useDragOrder", () => {
     expect(column.items.indexOf(a)).toBe(2)
     expect(a.drawnAt()).toBe(0)
     expect(a.slides.map(slide => slide.cancelled)).toEqual([true, false])
+  })
+})
+
+describe("the arrow keys", () => {
+  it("bring the place an item goes to into view before it moves", () => {
+    const { column, press } = setUp(3)
+    const [a, b, c] = column.items
+    if (!a || !b || !c) throw new Error("no items")
+    press("ArrowDown", a)
+    press("ArrowDown", a)
+    press("ArrowDown", a)
+    expect(column.items).toEqual([b, c, a])
+    // Each still in the place the item moved was to take; none at the end, with nowhere to go.
+    expect([b.shown, c.shown, a.shown]).toEqual([[1], [2], []])
+  })
+})
+
+describe("scrollParent", () => {
+  /** A box in the page, with as much of its style as is read. */
+  type Fake = {
+    parentElement: Fake | null
+    overflowY: string
+    position: string
+    scrollHeight: number
+    clientHeight: number
+  }
+  const inside = (parentElement: Fake | null, style: Partial<Fake> = {}): Fake => ({
+    parentElement,
+    overflowY: "visible",
+    position: "static",
+    scrollHeight: 100,
+    clientHeight: 100,
+    ...style,
+  })
+  const find = (el: Fake) => scrollParent(el as unknown as HTMLElement)
+
+  beforeEach(() => {
+    vi.stubGlobal("getComputedStyle", (el: Fake) => el)
+  })
+
+  it("finds the nearest box with more to scroll to", () => {
+    const page = inside(null, { overflowY: "auto", scrollHeight: 900 })
+    const list = inside(page, { overflowY: "auto" })
+    expect(find(inside(list))).toBe(page)
+    list.scrollHeight = 300
+    expect(find(inside(list))).toBe(list)
+  })
+
+  it("finds none past a panel that sticks, which the page does not move", () => {
+    const page = inside(null, { overflowY: "auto", scrollHeight: 900 })
+    const panel = inside(page, { position: "sticky" })
+    const list = inside(panel, { overflowY: "auto" })
+    expect(find(inside(list))).toBeNull()
+    list.scrollHeight = 300
+    expect(find(inside(list))).toBe(list)
   })
 })

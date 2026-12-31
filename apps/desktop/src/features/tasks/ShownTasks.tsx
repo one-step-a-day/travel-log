@@ -2,7 +2,7 @@
 // Copyright (c) 2026 Capybara_sea
 
 import { Button, Popover } from "@heroui/react"
-import { ListChecks, Pencil } from "lucide-react"
+import { Pencil, SlidersHorizontal } from "lucide-react"
 import { type ReactNode, useState } from "react"
 import { Switch } from "@/components/Switch"
 import { Tip } from "@/components/Tip"
@@ -39,7 +39,7 @@ export function ShownTasks({ prefs, onChange, custom, editable, onEdit }: Props)
           aria-label={t.shown}
           className="btn-s min-w-0 flex-none text-muted hover:text-foreground"
         >
-          <ListChecks aria-hidden size={16} />
+          <SlidersHorizontal aria-hidden size={16} />
         </Button>
       </Tip>
       <Popover.Content

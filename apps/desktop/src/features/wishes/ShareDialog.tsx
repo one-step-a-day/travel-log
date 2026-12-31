@@ -204,7 +204,7 @@ function ShareForm({ uid, records, ugc, onClose }: Omit<Props, "open">) {
         <div
           {...handlers}
           className={cn(
-            "flex h-[min(560px,60vh)] min-w-0 flex-1 select-none overflow-auto rounded-[12px] border border-(--separator) bg-surface-secondary p-3 [scrollbar-width:thin]",
+            "flex h-[min(560px,60vh)] min-w-0 flex-1 select-none overflow-auto soft-12 border border-(--separator) bg-surface-secondary p-3 [scrollbar-width:thin]",
             ready && (dragging ? "cursor-grabbing" : "cursor-grab"),
           )}
         >

@@ -3,7 +3,7 @@
 
 import { useSyncExternalStore } from "react"
 
-/** The page lives in the URL hash: #/home, #/overview, #/characters/<key>, #/collection/<part>, #/wishes/<view>, #/planner, #/gear, #/gallery, #/settings. */
+/** The page lives in the URL hash: #/home, #/home/timeline, #/overview, #/characters/<key>, #/challenges/<view>, #/bagstat, #/collection/<part>, #/wishes/<view>, #/planner, #/gear, #/gallery, #/settings. */
 export const PAGE_KEYS = [
   "home",
   "overview",
@@ -12,6 +12,7 @@ export const PAGE_KEYS = [
   "artifacts",
   "materials",
   "bagstat",
+  "challenges",
   "collection",
   "wishes",
   "planner",

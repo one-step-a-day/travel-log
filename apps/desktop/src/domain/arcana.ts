@@ -2,7 +2,7 @@
 // Copyright (c) 2026 Capybara_sea
 
 /**
- * The Lunar Arcana page's data: the 22 cards from the table `cargo xtask gen-data` builds, how
+ * The Lunar Arcana page's data: the 22 cards from the table `cargo xtask gen-data` fetches, how
  * many of each an account holds, and the Box code the Lunar Arcana exchange site imports.
  */
 

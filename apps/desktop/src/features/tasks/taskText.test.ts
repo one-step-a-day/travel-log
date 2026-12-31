@@ -14,7 +14,16 @@ import {
   type StandingRow,
 } from "@/domain/tasks"
 import { text } from "@/i18n"
-import { dayInput, formatCountdown, parseDayInput, repeatText, rowDetail } from "./taskText"
+import { formatMonthDay, formatTime } from "@/lib/format"
+import {
+  dayInput,
+  formatCountdown,
+  parseDayInput,
+  repeatText,
+  rowStatus,
+  rowTime,
+  statusTip,
+} from "./taskText"
 
 const t = text.tasks
 const MINUTE = 60_000
@@ -30,7 +39,6 @@ function standing(task: StandingTask, detail?: StandingDetail, auto: Auto = "not
     judged: false,
     done: false,
     task,
-    period: "weekly",
     endsAt: NOW + HOUR,
     detail,
   }
@@ -77,7 +85,7 @@ describe("standing rows", () => {
   })
 
   it("says a task the snapshot did not have was not read", () => {
-    expect(rowDetail(standing("shop", undefined, "notRead"))).toBe(text.snapshot.notRead)
+    expect(rowStatus(standing("shop", undefined, "notRead"))).toBe(text.snapshot.notRead)
   })
 
   it("names each Fate in the shop", () => {
@@ -85,17 +93,78 @@ describe("standing rows", () => {
       task: "shop",
       fates: [{ item: "IntertwinedFate", bought: 2, limit: 5 }],
     })
-    expect(rowDetail(row)).toBe(t.detail.fate(lookup("materials", "IntertwinedFate").name, 2, 5))
+    expect(rowStatus(row)).toBe(t.detail.fate(lookup("materials", "IntertwinedFate").name, 2, 5))
   })
 
   it("counts the Adventure Rank rewards left to claim", () => {
-    expect(rowDetail(standing("arRewards", { task: "arRewards", claimable: 2 }))).toBe(
+    expect(rowStatus(standing("arRewards", { task: "arRewards", claimable: 2 }))).toBe(
       t.detail.arRewards(2),
     )
   })
 
+  it("says who is back from expeditions, not that all are out", () => {
+    const back = { doneAt: NOW - HOUR, done: true }
+    const out = { doneAt: NOW + HOUR, done: false }
+    expect(rowStatus(standing("expeditions", { task: "expeditions", out: [back, out] }))).toBe(
+      t.detail.toCollect(1),
+    )
+    const away = standing("expeditions", { task: "expeditions", out: [out] }, "waiting")
+    expect(rowStatus(away)).toBeUndefined()
+    expect(rowStatus(standing("expeditions", { task: "expeditions", out: [] }))).toBe(
+      text.daily.noExpeditions,
+    )
+  })
+
+  it("writes realm currency as an amount till it is full", () => {
+    const realm = (value: number) =>
+      rowStatus(standing("realm", { task: "realm", value, limit: 2400 }))
+    expect(realm(1680)).toBe(t.detail.count("1,680", "2,400"))
+    expect(realm(2400)).toBe(text.daily.realmFull)
+  })
+
+  it("tips a theater run's Stellas only where the snapshot tells them", () => {
+    const run = (stars?: number) =>
+      statusTip(standing("theater", { task: "theater", acts: 3, stars, maxStars: 8 }), NOW, CHINA)
+    expect(run(3)).toBe(text.challenges.stars(3, 8))
+    expect(run()).toBeUndefined()
+  })
+
   it("has nothing to say of a task exports never have", () => {
-    expect(rowDetail(standing("battlePass"))).toBeUndefined()
+    expect(rowStatus(standing("battlePass"))).toBeUndefined()
+  })
+})
+
+describe("a row's time", () => {
+  const waiting = (task: "expeditions" | "transformer" | "realm", dueAt: number): StandingRow => ({
+    ...standing(task, undefined, "waiting"),
+    endsAt: undefined,
+    dueAt,
+  })
+
+  it("is the time left till the period ends", () => {
+    expect(rowTime(standing("battlePass"), NOW)?.label).toBe(formatCountdown(HOUR))
+  })
+
+  it("is the moment a waiting task comes due, or about how long for realm currency", () => {
+    const at = NOW + 5 * HOUR
+    expect(rowTime(waiting("expeditions", at), NOW)?.label).toBe(formatTime(at))
+    expect(rowTime(waiting("transformer", at), NOW)?.label).toBe(
+      `${formatMonthDay(at)} ${formatTime(at)}`,
+    )
+    expect(rowTime(waiting("realm", at), NOW)?.label).toBe(t.times.aboutHours(5))
+    expect(rowTime(waiting("realm", NOW + 30 * HOUR), NOW)?.label).toBe(t.times.aboutDays(1))
+    expect(rowTime(waiting("realm", NOW + HOUR - 1), NOW)?.label).toBe(t.times.withinHour)
+  })
+
+  it("is the next one back while some are back from expeditions", () => {
+    const at = NOW + HOUR
+    const row = { ...waiting("expeditions", at), auto: "notDone" as const }
+    expect(rowTime(row, NOW)?.label).toBe(t.times.rest(formatTime(at)))
+  })
+
+  it("is not shown once the Welkin Moon is claimed", () => {
+    expect(rowTime(standing("welkin"), NOW)).toBeDefined()
+    expect(rowTime({ ...standing("welkin"), done: true }, NOW)).toBeUndefined()
   })
 })
 
@@ -137,14 +206,13 @@ describe("events and custom tasks", () => {
   it("numbers an event without a name, and counts its claimed tiers", () => {
     const row = event({ progress: { claimed: 2, total: 5 } })
     expect(rowName(row)).toBe(t.eventUnnamed(1))
-    expect(rowDetail(row)).toBe(t.detail.count(2, 5))
-    expect(rowDetail(event({}))).toBeUndefined()
+    expect(rowStatus(row)).toBe(t.detail.count(2, 5))
+    expect(rowStatus(event({}))).toBeUndefined()
   })
 
-  it("says how a custom task repeats, when it starts and its note", () => {
-    const startDay = gameDayOf(2026, 11, 22)
-    const task = fakeTask({ repeat: "days", days: 3, anchor: "done", note: "Fake note", startDay })
-    const startsAt = gameDayStart(startDay, CHINA)
+  it("says how a custom task repeats, and when one not started does", () => {
+    const task = fakeTask({ repeat: "days", days: 3, anchor: "done" })
+    const startsAt = gameDayStart(gameDayOf(2026, 11, 22), CHINA)
     const row: CustomRow = {
       kind: "custom",
       id: "custom:fake",
@@ -156,9 +224,8 @@ describe("events and custom tasks", () => {
       startsAt,
     }
     expect(repeatText(task)).toBe(`${t.repeat.days(3)}${t.byDone}`)
-    expect(rowDetail(row)).toBe(
-      [repeatText(task), t.startsOn(11, 22), "Fake note"].join(t.detail.separator),
-    )
+    expect(rowStatus(row)).toBe(repeatText(task))
+    expect(rowTime(row, NOW)?.label).toBe(`${formatMonthDay(startsAt)} ${formatTime(startsAt)}`)
   })
 })
 

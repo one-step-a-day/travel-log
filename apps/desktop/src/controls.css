@@ -412,6 +412,18 @@
       .mg-fold-arrow {
         transition: rotate 350ms var(--mg-ease-soft);
       }
+
+      /*
+       * The settings page's groups column (features/settings/SettingsNav.tsx): where it is
+       * icons alone, its names open over the page.
+       */
+      .mg-rail-item {
+        transition:
+          color 200ms ease,
+          background-color 200ms ease,
+          grid-template-columns 300ms var(--mg-ease-resize),
+          column-gap 300ms var(--mg-ease-resize);
+      }
       /* Content that takes another's place in a block sliding to its height. */
       .mg-appear {
         animation: mg-fade-in 200ms var(--mg-ease-soft) backwards;

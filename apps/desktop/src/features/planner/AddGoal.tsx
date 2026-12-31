@@ -8,13 +8,16 @@ import { SearchBox } from "@/components/SearchBox"
 import type { Account } from "@/domain/account"
 import type { Goal, Plan } from "@/domain/plan"
 import { text } from "@/i18n"
+import { useFitWidth } from "@/lib/useFitWidth"
 import {
+  allPicked,
   batchGoals,
   characterOptions,
   customGoal,
   type Filters,
   type NewGoal,
   NO_FILTERS,
+  pickShown,
   shownOptions,
   weaponOptions,
   wieldedWeapon,
@@ -69,6 +72,8 @@ export function AddGoal({ adding, account, plan, onClose, onPick, onPickMany }: 
   }
   // Auto sync may have taken some away since.
   const picked = [...(many ?? [])].flatMap(id => options.find(o => o.id === id) ?? [])
+  const listed = shownOptions(options, query, filters)
+  const fit = useFitWidth()
   const toggle = (id: string) => {
     const next = new Set(many)
     if (!next.delete(id)) next.add(id)
@@ -100,13 +105,29 @@ export function AddGoal({ adding, account, plan, onClose, onPick, onPickMany }: 
                 {kind && (replacing ? t.replace[kind] : t.addTitle[kind])}
               </AlertDialog.Heading>
               {!replacing && (
-                // The body's gray, as the checkboxes there.
-                <div className="text-muted">
-                  <CheckboxField
-                    checked={many !== null}
-                    label={t.pickMany}
-                    onChange={on => setMany(on ? new Set() : null)}
-                  />
+                <div className="flex items-center gap-2">
+                  {many && (
+                    <Button
+                      size="sm"
+                      variant="ghost"
+                      data-fit="end"
+                      isDisabled={listed.length === 0}
+                      onPress={() => setMany(pickShown(many, listed))}
+                      className="text-(--accent-text)"
+                    >
+                      <span ref={fit} className="mg-fit">
+                        {allPicked(many, listed) ? t.select.none : t.select.all}
+                      </span>
+                    </Button>
+                  )}
+                  {/* The body's gray, as the checkboxes there. */}
+                  <div className="text-muted">
+                    <CheckboxField
+                      checked={many !== null}
+                      label={t.pickMany}
+                      onChange={on => setMany(on ? new Set() : null)}
+                    />
+                  </div>
                 </div>
               )}
             </AlertDialog.Header>
@@ -146,7 +167,7 @@ export function AddGoal({ adding, account, plan, onClose, onPick, onPickMany }: 
                   </div>
                   <GoalPicker
                     kind={kind}
-                    options={shownOptions(options, query, filters)}
+                    options={listed}
                     filters={filters}
                     onFilters={setFilters}
                     onClear={

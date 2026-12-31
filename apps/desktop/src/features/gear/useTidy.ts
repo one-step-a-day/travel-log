@@ -20,9 +20,9 @@ import { travelerGains } from "@/domain/travelerGains"
 import { useGearSeedStore } from "@/stores/gearSeedStore"
 import { useGearReachStore, useGearUsedStore } from "@/stores/gearTidyStore"
 import { useGearViewStore } from "@/stores/gearViewStore"
+import { useSeeds } from "@/stores/useSeeds"
+import type { GearProps } from "@/stores/useSolo"
 import { useGearKeys } from "./CharacterTab"
-import { useSeeds } from "./useSeeds"
-import type { GearProps } from "./useSolo"
 import { countedWearers, type RankedRow, rankRows, type ValueTable } from "./values"
 
 /** A piece with whether it is kept and why, and what to change about its lock. */
@@ -110,12 +110,14 @@ function useFound(props: GearProps, keys: readonly string[], counted: readonly s
     }),
     [account],
   )
-  useSeeds(props, keys)
+  const isShown = useGearViewStore(s => s.view === "seeds" || s.view === "tidy")
+  useSeeds(props, keys, undefined, isShown)
   useEffect(() => {
-    const teams = partiesOf(account, gear).saved.map(({ members, main, builds }) => ({
+    const teams = partiesOf(account, gear).saved.map(({ members, main, builds, floors }) => ({
       members,
       main,
       builds,
+      floors,
     }))
     const options = { fromOthers, expected }
     useGearUsedStore.getState().work(owner, { account: source, gear, options, teams })

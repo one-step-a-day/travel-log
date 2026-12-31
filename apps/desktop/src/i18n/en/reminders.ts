@@ -5,14 +5,17 @@ import type { Text } from "@/i18n"
 
 const plural = (n: number, one: string, many: string) => (n === 1 ? one : many)
 
-/** The overview cards' reminder bells, and the reminders they bring to the message center. */
+/** The home page's reminder bells, and the reminders they bring to the message center. */
 export const reminders: Text["reminders"] = {
-  titles: { daily: "Daily reminders", challenges: "Challenge reminders", todo: "To-do reminders" },
+  titles: { resin: "Resin reminders", todo: "To-do reminders" },
+  groups: { ready: "When ready", deadline: "Before the deadline, if not done" },
   hint: "Calculated from this account's newest snapshot. When due, they go to the message center, and also go out as Windows notifications while Travel Log runs in the background.",
   noUid: "This snapshot has no UID, so reminders cannot be set.",
   loading: "Loading…",
   loadFailed: (error: string) => `Could not read the reminder settings: ${error}`,
   saveFailed: (error: string) => `Could not save the reminder settings: ${error}`,
+  resin: "Original Resin",
+  bosses: "Weekly boss discounts",
   events: "Events",
   custom: "Custom tasks",
   reach: "At",
@@ -57,11 +60,11 @@ export const reminders: Text["reminders"] = {
     abyss: "When not all stars are won",
     theater: "When not all stars are won",
     stygian: "When not every fight is won at difficulty 5 or higher",
-    battlePass: "When not done",
-    reputation: "When not done",
-    shop: "When not done",
-    events: 'When not done; not for events turned off in "Shown tasks"',
-    custom: "When not done; only tasks counted from the start date",
+    battlePass: "",
+    reputation: "",
+    shop: "",
+    events: 'For all events but those turned off in "Shown tasks"',
+    custom: "For all custom tasks counted from the start date",
   },
   units: { hours: "hours", days: "days" },
   amountLabel: (name: string) => `${name}: amount to remind at`,
@@ -107,6 +110,7 @@ export const reminders: Text["reminders"] = {
     starsBody: (stars: number, max: number, at: string) =>
       `${stars}\u00a0/\u00a0${max} stars this season; resets ${at}.`,
     notReadBody: (at: string) => `No record read for this season yet; resets ${at}.`,
+    notDoneBody: (at: string) => `Not done yet; resets ${at}.`,
     stygianBody: (at: string) => `Not done yet; ends ${at}.`,
     standingEnding: (name: string) => `Resetting soon: ${name}`,
     standingBody: (at: string) => `Not done yet; resets ${at}.`,

@@ -4,7 +4,7 @@
 import { readFileSync } from "node:fs"
 import { describe, expect, it } from "vitest"
 import { collection, names } from "@/domain/gameData"
-import namesTable from "@/generated/names.json"
+import namesTable from "@/generated/zh/names.json"
 import {
   BAGSTAT_SECTIONS,
   type BagStatRules,

@@ -7,8 +7,10 @@ import { CARD_CLICK } from "@/components/Panel"
 import { iconTone } from "@/components/RarityChip"
 import { Tip } from "@/components/Tip"
 import type { Bucket } from "@/domain/trend"
+import { text } from "@/i18n"
 import { cn } from "@/lib/cn"
 import { formatNumber, signedDelta } from "@/lib/format"
+import type { useDragOrder } from "@/lib/useDragOrder"
 import type { MaterialRow } from "./order"
 import { PinButton } from "./PinButton"
 import { Sparkline } from "./Sparkline"
@@ -21,23 +23,30 @@ type Props = {
   onPin: (key: string) => void
   /** The recent days, drawn once read. */
   trend: readonly Bucket[] | undefined
+  /** Its place among the cards, and what reorders them; none for a card alone. */
+  index: number
+  drag: ReturnType<typeof useDragOrder> | undefined
 }
 
 /**
  * A pinned material: its icon, name, count and change in a row, and its
  * recent days in a row below. One line of each, so every card is as tall and
- * two rows of them fit their panel. The card opens its trend.
+ * two rows of them fit their panel. The card opens its trend; dragged, or
+ * with the arrow keys on it, it moves among the others.
  */
-export function MaterialCard({ row, onOpen, onPin, trend }: Props) {
+export function MaterialCard({ row, onOpen, onPin, trend, index, drag }: Props) {
   const { key } = row
   return (
-    <li data-glide className="group relative min-w-0">
+    // The margin: scrolled to, it keeps the room around it for the focus ring.
+    <li {...drag?.item(index)} data-glide className="group relative min-w-0 scroll-m-1 soft-12">
       <button
         type="button"
+        {...drag?.handle(index)}
         aria-haspopup="dialog"
+        aria-description={drag && text.materials.orderHint}
         onClick={() => onOpen(key)}
         className={cn(
-          "glass flex size-full min-w-0 flex-col gap-2 rounded-[12px] border border-border bg-surface px-3 py-2",
+          "glass flex size-full min-w-0 flex-col gap-2 soft-12 border border-border bg-surface px-3 py-2",
           CARD_CLICK,
         )}
       >

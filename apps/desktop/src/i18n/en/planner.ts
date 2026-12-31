@@ -59,7 +59,7 @@ export const planner: Text["planner"] = {
     goal: (name: string) => `Select ${name}`,
     count: (count: number) => `${n(count)} selected`,
     all: "Select all",
-    none: "Clear selection",
+    none: "Deselect all",
     first: "To front",
     last: "To end",
     off: "Disable",

@@ -327,15 +327,16 @@ fn read_reports(up: UnixStream, mut deliver: impl FnMut(Option<Report>)) {
         Ok(Some(Report::Hello { protocol })) if protocol == PROTOCOL => {}
         Ok(Some(Report::Hello { protocol })) => {
             tracing::warn!(
-                protocol,
-                expected = PROTOCOL,
+                %protocol,
+                expected = %PROTOCOL,
                 "the capture mode is from another build"
             );
             deliver(None);
             return;
         }
-        _ => {
-            tracing::warn!("the capture mode did not say hello");
+        other => {
+            let error = other.err().map(|err| err.to_string());
+            tracing::warn!(error, "the capture mode did not say hello");
             deliver(None);
             return;
         }

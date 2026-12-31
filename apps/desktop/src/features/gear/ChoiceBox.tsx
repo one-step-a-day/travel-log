@@ -56,7 +56,7 @@ export function ChoiceBox({ keptLine, reason: given, onKeepSets, ...props }: Box
   return (
     <div
       className={cn(
-        "flex flex-wrap items-center justify-between gap-x-4 gap-y-2 rounded-[12px] px-3 py-1.5 text-[13px]",
+        "flex flex-wrap items-center justify-between gap-x-4 gap-y-2 soft-12 px-3 py-1.5 text-[13px]",
         reason ? "bg-[color-mix(in_srgb,var(--warn)_14%,transparent)]" : "bg-surface-secondary",
       )}
     >

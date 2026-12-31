@@ -3,46 +3,64 @@
 
 import { describe, expect, it } from "vitest"
 import type { Character } from "@/domain/good"
-import { type ListInfos, setOptions, shownSet, visibleCharacters } from "./order"
+import { type CharacterFilters, NO_FILTERS } from "@/stores/characterListStore"
+import { countWith, type ListInfos, visibleCharacters } from "./order"
 
-function character(key: string, level: number): Character {
+function character(key: string, level: number, constellation = 0): Character {
   return {
     key,
     level,
     ascension: 6,
-    constellation: 0,
+    constellation,
     talent: { auto: 1, skill: 1, burst: 1 },
   }
 }
 
-function set(key: string, count: number) {
-  return { key, name: key, rarity: 5, count }
-}
-
-const roster = [character("FakeHeroA", 90), character("FakeHeroB", 80)]
-const all = { element: null, rarity: null, set: null, query: "", sort: "level" } as const
 const none: ListInfos = new Map()
 const keys = (list: readonly Character[]) => list.map(c => c.key)
+const filtered = (
+  list: readonly Character[],
+  change: Partial<CharacterFilters>,
+  infos: ListInfos = none,
+) => keys(visibleCharacters(list, { ...NO_FILTERS, ...change }, "level", infos))
 
 describe("visibleCharacters", () => {
-  it("keeps every character when no rarity is chosen", () => {
-    expect(visibleCharacters(roster, all, none)).toHaveLength(2)
+  // Bundled names, for their element, weapon and rarity.
+  const known = [character("HuTao", 90), character("Xiangling", 80), character("Amber", 70)]
+
+  it("keeps every character without filters, those the data lacks included", () => {
+    expect(filtered([...known, character("FakeHeroA", 1)], {})).toHaveLength(4)
   })
 
-  it("leaves out characters of the other rarity", () => {
-    expect(visibleCharacters(roster, { ...all, rarity: 5 }, none)).toEqual([])
+  it("keeps the chosen element, weapon type and rarity", () => {
+    expect(filtered(known, { element: "pyro" })).toHaveLength(3)
+    expect(filtered(known, { element: "hydro" })).toEqual([])
+    expect(filtered(known, { weapon: "polearm" })).toEqual(["HuTao", "Xiangling"])
+    expect(filtered(known, { weapon: "polearm", rarity: 4 })).toEqual(["Xiangling"])
   })
 
-  it("keeps the characters whose card shows the chosen set", () => {
+  it("counts 90 and past as the top level", () => {
+    const roster = [character("A", 100), character("B", 90), character("C", 89)]
+    expect(filtered(roster, { level: "max" })).toEqual(["A", "B"])
+    expect(filtered(roster, { level: "below" })).toEqual(["C"])
+  })
+
+  it("keeps friendship 10 or below it, and neither for a character without one", () => {
+    const roster = [character("A", 3), character("B", 2), character("C", 1)]
     const infos: ListInfos = new Map([
-      ["FakeHeroA", { sets: [set("FakeSetX", 2), set("FakeSetY", 2)] }],
-      ["FakeHeroB", { sets: [set("FakeSetY", 4)] }],
+      ["A", { friendship: 10 }],
+      ["B", { friendship: 9 }],
+      ["C", {}],
     ])
-    expect(keys(visibleCharacters(roster, { ...all, set: "FakeSetX" }, infos))).toEqual([
-      "FakeHeroA",
-    ])
-    expect(visibleCharacters(roster, { ...all, set: "FakeSetY" }, infos)).toHaveLength(2)
-    expect(visibleCharacters(roster, { ...all, set: "FakeSetZ" }, infos)).toEqual([])
+    expect(filtered(roster, {}, infos)).toEqual(["A", "B", "C"])
+    expect(filtered(roster, { friendship: "max" }, infos)).toEqual(["A"])
+    expect(filtered(roster, { friendship: "below" }, infos)).toEqual(["B"])
+  })
+
+  it("keeps C6 or the others", () => {
+    const roster = [character("A", 2, 6), character("B", 1, 5)]
+    expect(filtered(roster, { constellation: "max" })).toEqual(["A"])
+    expect(filtered(roster, { constellation: "below" })).toEqual(["B"])
   })
 
   it("sorts by artifact score, highest first, the characters without one last", () => {
@@ -59,7 +77,7 @@ describe("visibleCharacters", () => {
       character("FakeHeroD", 80),
       character("FakeHeroE", 1),
     ]
-    expect(keys(visibleCharacters(party, { ...all, sort: "mark" }, infos))).toEqual([
+    expect(keys(visibleCharacters(party, NO_FILTERS, "mark", infos))).toEqual([
       "FakeHeroC",
       "FakeHeroA",
       "FakeHeroD",
@@ -69,31 +87,16 @@ describe("visibleCharacters", () => {
   })
 })
 
-describe("shownSet", () => {
-  const infos: ListInfos = new Map([
-    ["FakeHeroA", { sets: [set("FakeSetX", 2)] }],
-    ["FakeHeroB", {}],
-  ])
-
-  it("keeps a set some card shows", () => {
-    expect(shownSet(infos, "FakeSetX")).toBe("FakeSetX")
-  })
-
-  it("drops a set no card shows, as one picked in another snapshot", () => {
-    expect(shownSet(infos, "FakeSetZ")).toBeNull()
-  })
-})
-
-describe("setOptions", () => {
-  it("lists each set on the cards once, by name, with how many characters show it", () => {
-    const infos: ListInfos = new Map([
-      ["FakeHeroA", { sets: [set("FakeSetY", 2), set("FakeSetX", 2)] }],
-      ["FakeHeroB", { sets: [set("FakeSetY", 4)] }],
-      ["FakeHeroC", {}],
-    ])
-    expect(setOptions(infos)).toEqual([
-      { value: "FakeSetX", label: "FakeSetX", count: 1 },
-      { value: "FakeSetY", label: "FakeSetY", count: 2 },
-    ])
+describe("countWith", () => {
+  it("counts what a choice leaves with the other filters and the search as they are", () => {
+    const roster = [
+      character("FakeHeroA", 90, 6),
+      character("FakeHeroB", 90),
+      character("Other", 90, 6),
+    ]
+    const filters: CharacterFilters = { ...NO_FILTERS, constellation: "max", query: "fakehero" }
+    expect(countWith(roster, filters, none, { level: "max" })).toBe(1)
+    expect(countWith(roster, filters, none, { constellation: "below" })).toBe(1)
+    expect(countWith(roster, filters, none, { level: "below" })).toBe(0)
   })
 })

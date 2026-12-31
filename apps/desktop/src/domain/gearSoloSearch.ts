@@ -20,6 +20,7 @@ import {
 import { better, type Judge, judgeOf, type Reading, readPieces } from "./gearJudge"
 import { heldPins } from "./gearPins"
 import { goalBuild } from "./gearSearch"
+import { makeupOf } from "./gearShares"
 import type { Candidate, SoloGear, SoloMark, SoloOptions, SoloSlot } from "./gearSolo"
 import {
   bearerOf,
@@ -99,7 +100,9 @@ export function soloGear(
   options: SoloOptions,
   tries: readonly Artifact[] = [],
 ): SoloGear | undefined {
-  const each = gearable(account, gear).find(({ character }) => character.key === characterKey)
+  const each = gearable(account, gear, options.expected).find(
+    ({ character }) => character.key === characterKey,
+  )
   if (!each) return undefined
   const held = heldPins(gear, account)
   const { pool, member } = alone(account, gear, held, each, options)
@@ -121,6 +124,7 @@ export function soloGear(
         next: read(five),
       },
     }),
+    makeup: makeupOf(judge, worn, five),
     // Nothing to set beside a goblet whose worth the number cannot tell.
     slots: SLOTS.filter(slot => slot !== "goblet" || !member.unrated).map(slot =>
       slotOf(slot, search),
@@ -220,7 +224,7 @@ export function soloMarks(
   options: SoloOptions,
 ): Record<string, SoloMark> {
   const held = heldPins(gear, account)
-  const marks = gearable(account, gear)
+  const marks = gearable(account, gear, options.expected)
     .filter(({ character }) => characterKeys.includes(character.key))
     .flatMap(each => {
       const { member } = alone(account, gear, held, each, options)

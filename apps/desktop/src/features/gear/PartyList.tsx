@@ -2,7 +2,7 @@
 // Copyright (c) 2026 Capybara_sea
 
 import { Button } from "@heroui/react"
-import { Plus } from "lucide-react"
+import { Plus, Sparkles } from "lucide-react"
 import { Panel } from "@/components/Panel"
 import { Tag } from "@/components/Tag"
 import { Tip } from "@/components/Tip"
@@ -10,19 +10,19 @@ import type { ShownParty } from "@/domain/gearParties"
 import { text } from "@/i18n"
 import { cn } from "@/lib/cn"
 import { Face } from "./Face"
-import { DRAFT, partyName } from "./parties"
+import { DRAFT, partyName, RECOMMENDED } from "./parties"
 
 const t = text.gear.party
 
 type Props = {
   saved: readonly ShownParty[]
   game: readonly ShownParty[]
-  /** The id of the one shown beside the list. */
+  /** The id of the one shown beside the list, or RECOMMENDED. */
   shown: string
   onPick: (id: string) => void
 }
 
-/** The parties beside the one shown: the player's, then those of the game's. */
+/** The parties beside the one shown: the player's, then those of the game's; and the way to the recommended ones. */
 export function PartyList({ saved, game, shown, onPick }: Props) {
   const groups = [
     { label: t.saved, parties: saved },
@@ -33,6 +33,19 @@ export function PartyList({ saved, game, shown, onPick }: Props) {
       <Button variant="tertiary" className="w-full" onPress={() => onPick(DRAFT.id)}>
         <Plus aria-hidden className="size-4" />
         {t.create}
+      </Button>
+      <Button
+        variant="tertiary"
+        aria-pressed={shown === RECOMMENDED}
+        className={cn(
+          "w-full",
+          shown === RECOMMENDED &&
+            "text-(--accent-text) shadow-[0_0_0_1px_var(--accent)] [--button-bg-hover:var(--accent-soft)] [--button-bg:var(--accent-soft)]",
+        )}
+        onPress={() => onPick(RECOMMENDED)}
+      >
+        <Sparkles aria-hidden className="size-4" />
+        {t.recommended.entry}
       </Button>
       <div className="flex max-h-[240px] flex-col gap-2 overflow-y-auto min-[900px]:max-h-[calc(100vh-240px)]">
         {groups.map(

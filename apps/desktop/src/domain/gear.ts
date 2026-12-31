@@ -9,10 +9,11 @@
  * player's parties.
  */
 
+import bundledPresets from "@/generated/gear/presets.json"
+import versions from "@/generated/gearVersions.json"
 import { WEIGHTED } from "./artifactMark"
 import type { Weights } from "./artifactMarkCharacters"
 import { elementOf, wielderKey } from "./builds"
-import { builds as data } from "./gameBuilds"
 import { type Marks, parseMarks } from "./gearMarks"
 import { type Pins, parsePins } from "./gearPins"
 import type { Artifact, Character, SlotKey } from "./good"
@@ -40,6 +41,16 @@ export type GearBuild = {
   entry?: string
   /** The range each stat on the panel has to be in; what it leaves out follows the default. */
   limits?: Limits
+  /**
+   * The CRIT Rate, in percent, that the character has in battle from what is not its own: Cryo
+   * Resonance, others in the party. None of it is on the panel, so the ranges do not count it.
+   */
+  extraCrit?: number
+  /**
+   * Never saved: the least Energy Recharge the party it is geared for asks of its character, in
+   * place of the default build's; 0 for none. Every build of the character has it there.
+   */
+  erFloor?: number
 }
 
 /** Picks pieces by stat weights instead of an entry. */
@@ -105,8 +116,8 @@ export type Presets = {
 }
 /** Those this version came with. */
 export const BUNDLED_PRESETS: Presets = {
-  ...data.gearPresetsSource,
-  byCharacter: data.gearPresets,
+  ...versions.presets,
+  byCharacter: bundledPresets,
 }
 let presets = BUNDLED_PRESETS
 let byId = presetsById(presets)
@@ -164,6 +175,8 @@ export type Party = {
   main?: string
   /** By character key: a build's id, CURRENT or ANY, where that is not how it is geared elsewhere. */
   builds: Record<string, string>
+  /** The recommended party it was made from, by its id, and the slot of it each member stands in. */
+  from?: { team: string; slots: Record<string, string> }
 }
 
 export type GearData = {
@@ -186,6 +199,11 @@ export type GearData = {
   pins: Pins
   parties: Party[]
   marks: Marks
+  /**
+   * Never saved: the least Energy Recharge the party these are for asks of its members, by
+   * character key; 0 for none.
+   */
+  floors?: Record<string, number>
 }
 export const EMPTY_GEAR: GearData = {
   builds: {},
@@ -237,7 +255,9 @@ export type GearGoal = {
   fallback?: string
   /** The ranges the player set: pieces that leave one of them are not picked. */
   limits?: Limits
-  /** The default build's least Energy Recharge: come as close to as the pieces allow. */
+  /** The build's CRIT Rate in battle from others. */
+  extraCrit?: number
+  /** The party's or the default build's least Energy Recharge: come as close to as the pieces allow. */
   erFloor?: number
   /** The constellation that floor is for; none for one that is the same at any. */
   floorFrom?: number
@@ -265,19 +285,23 @@ export function goalOf(
     alike.find(each => wearOf(each).pieces === piecesOf(build)) ??
     alike[0]
   const reached = preset?.erFloorAt?.findLast(each => each.constellation <= constellation)
-  const erFloor = defaultFloor(build.limits?.enerRech_, (reached ?? preset)?.erFloor)
+  const ofParty = build.erFloor !== undefined
+  // A party that asks for none says 0.
+  const asked = ofParty ? build.erFloor || undefined : (reached ?? preset)?.erFloor
+  const erFloor = defaultFloor(build.limits?.enerRech_, asked)
   return {
     entry: build.entry ?? preset?.entry,
     fallback: preset?.entry,
     limits: build.limits,
+    extraCrit: build.extraCrit,
     erFloor,
-    floorFrom: erFloor === undefined ? undefined : reached?.constellation,
+    floorFrom: erFloor === undefined || ofParty ? undefined : reached?.constellation,
     weights: preset?.weights,
     purpose: preset?.tags?.find(tag => tag === "damage" || tag === "support"),
   }
 }
 
-/** The default's least Energy Recharge, unless the player set one or allows no more than less. */
+/** The least Energy Recharge asked for, unless the player set one or allows no more than less. */
 function defaultFloor({ min, max }: Limit = {}, erFloor: number | undefined) {
   if (min !== undefined || (max !== undefined && erFloor !== undefined && max < erFloor)) return
   return erFloor
@@ -290,14 +314,42 @@ export function rangesOf({ limits = {}, erFloor }: Pick<GearGoal, "limits" | "er
     : { ...limits, enerRech_: { ...limits.enerRech_, min: erFloor } }
 }
 
+/**
+ * A build without a stat's range. `hasFloor`: a default build has a least Energy Recharge for it,
+ * which would be back with the range just left out; it is none instead.
+ */
+export function withoutLimit(build: GearBuild, stat: LimitStat, hasFloor: boolean): GearBuild {
+  const { [stat]: _, ...rest } = build.limits ?? {}
+  const isNone = stat === "enerRech_" && hasFloor
+  return { ...build, limits: isNone ? { ...rest, enerRech_: { min: null } } : rest }
+}
+
 /** Whether a range has room for something. */
 export const isRange = ({ min, max }: Limit) => !min || max === undefined || min <= max
 
-/** The character's builds: the player's when saved, else the default ones. */
+/**
+ * The character's builds: the player's when saved, else the default ones. Geared for a party, each
+ * comes with the least Energy Recharge it asks of the character: that is for its place there,
+ * whatever it is geared by.
+ */
 export function buildsOf(gear: GearData, characterKey: string): readonly GearBuild[] {
-  return Object.hasOwn(gear.builds, characterKey)
+  const builds = Object.hasOwn(gear.builds, characterKey)
     ? (gear.builds[characterKey] ?? [])
     : presetBuilds(characterKey)
+  const floor =
+    gear.floors && Object.hasOwn(gear.floors, characterKey) ? gear.floors[characterKey] : undefined
+  return floor === undefined ? builds : builds.map(build => ({ ...build, erFloor: floor }))
+}
+
+/**
+ * The party's least Energy Recharge a build is held to, 0 for none; undefined where that is the
+ * player's own or the default build's.
+ */
+export function partyFloorOf({ erFloor, limits }: GearBuild): number | undefined {
+  const { min, max } = limits?.enerRech_ ?? {}
+  return erFloor === undefined || min !== undefined || (max !== undefined && max < erFloor)
+    ? undefined
+    : erFloor
 }
 
 /** The player's own weights for the character, if any. */
@@ -413,20 +465,35 @@ function parseParties(saved: unknown): Party[] {
         members,
         ...(typeof item.main === "string" && members.includes(item.main) && { main: item.main }),
         builds: parsePicked(item.builds),
+        ...parseFrom(item.from, members),
       },
     ]
   })
 }
+
+/** The recommended party a saved one was made from, with the slots of the members it still has. */
+function parseFrom(saved: unknown, members: readonly string[]): Pick<Party, "from"> {
+  if (!isRecord(saved) || typeof saved.team !== "string") return {}
+  const slots = Object.fromEntries(
+    Object.entries(parsePicked(saved.slots)).filter(([key]) => members.includes(key)),
+  )
+  return Object.keys(slots).length > 0 ? { from: { team: saved.team, slots } } : {}
+}
+
+/** Whether a stat can be set to this. */
+const isAmount = (stat: LimitStat, value: unknown): value is number =>
+  typeof value === "number" && value > 0 && value <= limitTop(stat)
 
 function parseLimits(saved: Record<string, unknown>): Limits {
   const limits: Limits = {}
   for (const stat of LIMIT_STATS) {
     const limit = saved[stat]
     if (!isRecord(limit)) continue
-    const fits = (value: unknown): value is number =>
-      typeof value === "number" && value > 0 && value <= limitTop(stat)
     const { min, max } = limit
-    const own = { ...((min === null || fits(min)) && { min }), ...(fits(max) && { max }) }
+    const own = {
+      ...((min === null || isAmount(stat, min)) && { min }),
+      ...(isAmount(stat, max) && { max }),
+    }
     if (isRange(own)) limits[stat] = own
   }
   return limits
@@ -463,6 +530,7 @@ export function parseGear(saved: unknown): GearData {
           },
           ...(typeof item.entry === "string" && item.entry !== "" && { entry: item.entry }),
           ...(isRecord(item.limits) && { limits: parseLimits(item.limits) }),
+          ...(isAmount("critRate_", item.extraCrit) && { extraCrit: item.extraCrit }),
         },
       ]
     })

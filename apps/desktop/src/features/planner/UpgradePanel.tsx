@@ -63,7 +63,7 @@ function Upgrade({ row }: { row: UpgradeRow }) {
       <button
         type="button"
         onClick={() => navigate("planner", goal.id)}
-        className="flex w-full cursor-pointer items-start gap-2 rounded-[12px] px-2 py-1.5 text-left transition-colors duration-150 hover:bg-default/40 motion-reduce:transition-none"
+        className="flex w-full cursor-pointer items-start gap-2 soft-12 px-2 py-1.5 text-left transition-colors duration-150 hover:bg-default/40 motion-reduce:transition-none"
       >
         {/* The name follows; the portrait would say it twice. */}
         <span aria-hidden className="contents">

@@ -6,7 +6,7 @@ import { EMPTY_TASKS, parseTasksDoc, type TasksDoc } from "@/domain/tasks"
 import { getTasksData, saveTasksData, toBackendError } from "@/lib/backend"
 
 /**
- * The overview's custom tasks and ticks of one account, kept by UID in the
+ * The to-do's custom tasks and ticks of one account, kept by UID in the
  * database. Every change is saved at once; a failed load leaves editing off,
  * so tasks that could not be read are never overwritten.
  */

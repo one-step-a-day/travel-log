@@ -4,11 +4,11 @@
 /**
  * Every user-facing string of the web UI. Besides this directory, the
  * repository guard allows Chinese text only in src-tauri/src/text.rs, the
- * installer hooks, the data generator's hand-written names, the READMEs and
- * CHANGELOG.md.
+ * installer hooks, the READMEs and CHANGELOG.md.
  */
 
 import { bettergi } from "./bettergi"
+import { challengePage } from "./challenges"
 import {
   achievementPage,
   anecdotePage,
@@ -76,6 +76,9 @@ const statsShort: Record<string, string> = {
   geo_dmg_: "岩伤",
 }
 
+/** The Stygian Onslaught's difficulties as the game names them, from the first. */
+const stygianLevels = ["普通", "进阶", "困难", "险恶", "无畏", "绝境"]
+
 /** How to import, in the pages' line before the first snapshot. */
 const importHint = "在“总览”点击“导入文件”，选择 Leyline 文件（可多选）"
 
@@ -102,15 +105,16 @@ export const zh = {
   nav: {
     label: "主菜单",
     home: "首页",
-    accountGroup: "账号数据",
+    accountGroup: "账号",
     overview: "总览",
     characters: "角色",
     weapons: "武器",
     artifacts: "圣遗物",
     materials: "背包",
     bagstat: "旅行日志",
+    challenges: "挑战",
     collection: "收集",
-    growGroup: "养成",
+    toolGroup: "工具",
     planner: "规划",
     gear: "配装",
     galleryGroup: "资料",
@@ -120,7 +124,6 @@ export const zh = {
     siteObservatory: "观测枢",
     siteKongying: "空荧酒馆",
     siteGroup: "网站",
-    toolGroup: "工具",
     siteWiki: "原神wiki",
     siteMiyoushe: "米游社",
     siteSpine: "Spine素材库",
@@ -150,16 +153,28 @@ export const zh = {
     importFile: "导入 Leyline 文件",
     latest: "最新快照",
     openOverview: "查看总览",
+    /** In place of today's resin and the to-do, with the reason. */
+    noToday: "无法显示今日体力和待办",
+    summariesOnly:
+      "已保存的快照仅保留摘要（时间、数量、摩拉和原石）。自动同步或导入新的快照后即可显示。",
     date: (month: number, day: number, weekday: number) =>
       `今天 · ${month} 月 ${day} 日 周${planner.weekdays[weekday] ?? ""}`,
     dailyReset: "每日刷新还有",
     weeklyReset: "每周刷新还有",
     versionUpdate: "版本更新还有",
     versionTip: (when: string) => `预计 ${when} 开始维护（按每 42 天一个版本推算）`,
-    tasksLeft: (n: number) => `待办剩余 ${n} 项`,
-    tasksDone: "待办均已完成",
+    /** The sub-page with the notices on a timeline, and the link to it. */
+    timeline: "活动时间轴",
+    wishes: {
+      title: "祈愿",
+      left: (time: string) => `剩 ${time}`,
+      starts: (date: string) => `${date} 开始`,
+      startsIn: (time: string) => `${time}后`,
+      /** After a wish's faces: its other five-stars. */
+      more: (count: number) => `+${count}`,
+      none: "暂无进行中的祈愿",
+    },
     notices: {
-      title: "当前活动",
       source: "来自游戏内公告，每 3 小时读取一次",
       readAt: (when: string) => `${when} 读取`,
       stale: (when: string) => `读取失败，显示 ${when} 的内容`,
@@ -188,6 +203,19 @@ export const zh = {
       none: "开启自动同步后，将按每次登录记录游戏时长。",
       spans: { today: "今日", week: "本周", month: "本月", total: "累计" },
       logins: (n: number, since: string) => `自 ${since} 起共登录 ${n} 次`,
+      /** When the server's day begins, in local time. */
+      byReset: (reset: string) => `按服务器每日刷新（${reset}）分天`,
+      /** The heat map of the days. */
+      heat: {
+        /** Beside every other row, from Monday. */
+        weekdays: ["一", "三", "五", "日"],
+        day: (month: number, day: number, weekday: number) =>
+          `${month} 月 ${day} 日 周${planner.weekdays[weekday] ?? ""}`,
+        played: (duration: string, logins: number) => `${duration} · 登录 ${logins} 次`,
+        none: "无记录",
+        less: "少",
+        more: "多",
+      },
     },
   },
   overview: {
@@ -212,10 +240,9 @@ export const zh = {
       syncOn
         ? `自动同步已开启，进入提瓦特后将自动保存第一份快照。也可${importHint}。`
         : `在首页点击“开始同步”，登录游戏时将自动读取账号数据并保存快照；也可${importHint}。`,
+    showLatest: "查看最新快照",
     loadFailed: "读取快照失败",
     recent: "最近快照",
-    latestOnly: "待办和体力规划仅在查看最新快照时显示。",
-    showLatest: "查看最新快照",
     showAll: "全部",
     showLess: "收起",
     unchanged: "总数未变",
@@ -236,7 +263,7 @@ export const zh = {
       artifacts: "圣遗物",
     },
   },
-  equip: { label: "装备", all: "全部", equipped: "已装备", free: "未装备" },
+  equip: { label: "装备", equipped: "已装备", free: "未装备" },
   views: {
     label: "显示方式",
     cards: "卡片",
@@ -250,6 +277,15 @@ export const zh = {
     searched: (name: string) => `筛选：${name}（已搜索）`,
     /** A list's first column header with the rows shown. */
     counted: (name: string, count: string) => `${name} · ${count}`,
+    /** Under a filter bar's choices: how many are picked, or that none is. */
+    pickedCount: (count: number) => `已选 ${count} 项`,
+    unfiltered: "未筛选",
+    /** Those picked that do not fit on the filter bar. */
+    more: (count: number) => `+${count}`,
+    remove: (name: string) => `移除筛选：${name}`,
+    shown: (shown: string, total: string) => `${shown} / ${total}`,
+    maxLevel: "已满级",
+    belowMaxLevel: "未满级",
   },
   pager: {
     label: "分页",
@@ -265,6 +301,11 @@ export const zh = {
     sortOrder: (order: string) => `排序方向：${order}`,
     sortDesc: "从高到低",
     sortAsc: "从低到高",
+  },
+  failed: {
+    title: "界面出错",
+    detail: "此处无法显示。已保存的数据和自动同步不受影响。",
+    reload: "重新加载",
   },
   setEffects: {
     title: "套装效果",
@@ -296,12 +337,8 @@ export const zh = {
     hideUid: "隐藏 UID",
     ar: "冒险等阶",
     wl: "世界等级",
-    achievements: "成就总数",
-    maxFriendship: "好感满级的角色",
-    abyss: "深境螺旋",
-    abyssStars: (stars: number) => `${stars}★`,
-    birthday: "生日",
-    birthdayValue: (month: number, day: number) => `${month} 月 ${day} 日`,
+    birthday: (month: number, day: number) =>
+      `生日 ${String(month).padStart(2, "0")}-${String(day).padStart(2, "0")}`,
   },
   accounts: {
     title: "账号",
@@ -315,69 +352,58 @@ export const zh = {
     follows: "游戏登录时自动切换账号",
     none: "无账号",
     noneHint: (syncOn: boolean) => (syncOn ? "等待首次同步" : "请先导入或同步"),
+    copyUid: (name: string) => `复制「${name}」的 UID`,
+    uidCopied: "已复制 UID",
     deleteLabel: (name: string) => `删除账号「${name}」`,
     deleteSyncing: "此账号正在同步，请先停止同步",
     deleteTitle: "删除此账号？",
     deleteBody: (name: string, uid: string, snapshots: number) =>
-      `将删除「${name}」（UID ${uid}）的全部 ${snapshots.toLocaleString("en-US")} 份快照、同步时间线（含引起变化的游戏消息）、祈愿记录，以及此账号的规划、待办和提醒设置。删除后无法恢复。`,
+      `将删除「${name}」（UID ${uid}）的全部 ${snapshots.toLocaleString("en-US")} 份快照、同步时间线（含引起变化的游戏消息）、祈愿记录、往期挑战记录、宝箱等收集物和走过地方的记录，以及此账号的规划、待办、配装方案和队伍、关注的物品和提醒设置。删除后无法恢复。`,
     deleteFailed: "删除失败",
     deleteReading: "正在读取或导入祈愿记录，请等结束后再删除。",
   },
-  tiles: {
-    label: "数量",
+  /** Mora and Primogems as the overview's head and trend chart name and note them. */
+  stock: {
     mora: "摩拉",
     primogems: "原石",
+    borrowed: (when: string) => `沿用 ${when} 的快照`,
+  },
+  roster: {
+    label: "角色、武器和圣遗物",
     characters: "角色",
     weapons: "武器",
     artifacts: "圣遗物",
-    lowArtifacts: "4★ / 3★ 圣遗物",
-    pair: (a: string, b: string) => `${a} / ${b}`,
-    /** After the change: "+12.6万 较上一份". */
-    sincePrevious: "较上一份",
-    borrowed: (when: string) => `沿用 ${when} 的快照`,
-    first: "第一份快照",
-    notIncluded: "导出未包含",
-    notIncludedHint:
+    allCharacters: "全部角色",
+    allWeapons: "全部武器",
+    allArtifacts: "全部圣遗物",
+    maxFriendship: "好感满级",
+    refinementFive: "精炼 5 阶",
+    equipped: "已装备",
+    /** The four bands of a card's bar, the best first. A character can be raised past 90. */
+    levels: ["90+ 级", "80–89", "70–79", "更低"],
+    weaponLevels: ["90 级", "80–89", "70–79", "更低"],
+    enhanced: ["+20", "+16–19", "+1–15", "未强化"],
+    lowerLeftOut: "4★、3★ 导出未包含",
+    lowerLeftOutHint:
       "此导出不含任何 4★、3★ 圣遗物，可能是导出时按星级过滤所致，请检查导出工具的设置。",
   },
   daily: {
-    title: "日常",
-    asOf: (when: string) => `截至快照 ${when}`,
-    resin: "原粹树脂",
-    resinFullIn: (duration: string) => `约 ${duration}后回满`,
-    resinFull: "已回满",
-    commissions: "每日委托",
     commissionsLeft: (n: number) => `剩余 ${n} 个`,
     commissionsClaimable: "可领奖励",
     commissionsClaimed: "已领奖励",
     commissionsNotRead: "返回标题界面并重新进入即可读取。",
-    realm: "洞天宝钱",
-    realmRoom: (n: string) => `可再存 ${n}`,
     realmFull: "已存满",
     realmFullIn: (duration: string) => `约 ${duration}后存满`,
     realmFullWithinHour: "1 小时内存满",
     realmRateTip: (comfort: string, perHour: number) =>
       `按洞天仙力 ${comfort} 估算，每小时 ${perHour} 个`,
-    bosses: "周本减半",
-    bossesUsed: (n: number) => `本周已用 ${n} 次`,
-    bossesLeft: (left: number, limit: number) => `剩余 ${left} / ${limit}`,
     expeditions: "探索派遣",
-    expeditionDone: "已完成",
-    expeditionsDone: (done: number, total: number) => `${done} / ${total} 完成`,
     noExpeditions: "暂无派遣",
-    transformer: "参量质变仪",
     transformerReady: "可用",
     transformerCooling: "冷却中",
-    transformerReadyAt: (when: string) => `${when} 可用`,
-    transformerReadySince: "冷却已结束",
-    welkin: "空月祝福",
-    welkinDays: (n: number) => `${n} 天`,
     welkinUntil: (date: string) => `${date} 到期（按剩余天数推算）`,
-    welkinNone: "未生效",
-    welkinClaimed: "今日已领",
     welkinUnclaimed: "今日未领",
     welkinGuess: (reset: string) => `按快照时间推算：每日 ${reset} 刷新后首次登录时发放`,
-    reset: "快照之后已过重置时间",
     duration: {
       minutes: (n: number) => `${n} 分钟`,
       hours: (n: number) => `${n} 小时`,
@@ -386,7 +412,7 @@ export const zh = {
     },
   },
   challenges: {
-    title: "当前挑战",
+    title: "挑战",
     abyss: "深境螺旋",
     theater: "幻想真境剧诗",
     stygian: "幽境危战",
@@ -405,17 +431,24 @@ export const zh = {
     theaterAct: (n: number) => `第 ${n} 幕`,
     stygianNote: (done: number, total: number) =>
       done === total ? `${total} 场全部通过` : `通过 ${done} / ${total} 场`,
-    stygianDifficulty: (n: number) => `难度 ${n}`,
+    stygianDifficulty: (n: number) => stygianLevels[n - 1] ?? `难度 ${n}`,
     stygianMissing: "需先在游戏中打开幽境危战的「战绩回顾」",
     notStarted: "本期未挑战",
+    notCleared: "未通过",
     done: "已完成",
-    blessing: "本期月相",
-    elements: "元素",
+    /** The Spiral Abyss card's rows. */
+    moon: "月相",
+    fielded: "出战",
+    past: "往期",
+    pastLink: "往期记录",
+    pastFull: (full: number, of: number) => `近 ${of} 期 ${full} 期满星`,
+    pastPeriod: (date: string, stars: string) => `${date} 开始的一期 · ${stars}`,
+    /** The Imaginarium Theater card's rows. */
+    stella: "星章",
+    elements: "本期元素",
     guests: "特邀",
     openers: "开幕",
-    best: "最佳记录",
     deepest: "最深抵达",
-    fastest: "最快",
     totalTime: "总耗时",
     floorChamber: (floor: number, chamber: number) => `${floor}-${chamber}`,
     seconds: (n: number) => `${n} 秒`,
@@ -426,31 +459,24 @@ export const zh = {
       passed: (n: number) => `第 ${n} 幕，未获得星章`,
       ahead: (n: number) => `第 ${n} 幕，未通过`,
     },
+    /** Lunar Mode's Arcana Challenges, each with its Stella won or not. */
+    arcanaStates: { starred: "圣牌挑战，已获得星章", missed: "圣牌挑战，未获得星章" },
   },
   regions: {
-    title: "地区探索",
-    hint: "百分比按各区域探索点数估算，可能与游戏内显示略有出入。",
-    statue: (level: number) => `神像 Lv.${level}`,
-    reputation: (level: number) => `声望 Lv.${level}`,
-    offering: (name: string, level: number) => `${name} Lv.${level}`,
-    noOffering: "无供奉",
+    title: "探索",
+    hint: "百分比按各区探索点数估算",
+    /** On a region's card, before the level. */
+    statue: "神像",
+    reputationShort: "声望",
+    explored: (percent: string) => `探索度 ${percent}`,
+    statueOfTheSeven: "七天神像",
+    reputation: "声望",
+    level: (level: number) => `${level} 级`,
+    areas: "各区探索度",
+    areasFull: (areas: number, full: number) => `${areas} 个区，${full} 个已满`,
     unknownPercent: "—",
   },
-  anecdotes: {
-    title: "游逸旅闻",
-    open: "查看详情",
-    recorded: "已记录逸闻",
-    detail: (waiting: number) => (waiting > 0 ? `还有 ${waiting} 条待完成` : "暂无待完成"),
-    seals: "逸闻印签",
-    sealsDetail: (left: number, claimed: number, primogems: number) =>
-      left > 0
-        ? `再记录 ${left} 条可领取原石 ×${primogems} · 已领取 ${claimed} 次`
-        : `可领取原石 ×${primogems}，领取后才会出现新旅闻 · 已领取 ${claimed} 次`,
-    claimable: "可领取",
-    lastWish: "上次许愿",
-    lastWishNote: "快照时的记录",
-    never: "尚未许愿",
-  },
+  challengePage,
   collection,
   gallery,
   bettergi,
@@ -477,10 +503,9 @@ export const zh = {
     outfits: "衣装",
     gliders: "风之翼",
     tcgCards: "七圣召唤卡牌",
-    recipes: "食谱",
-    blueprints: "摆设图纸",
-    hangouts: "邀约结局",
     livingBeings: "生物志",
+    /** On the anecdotes' tile while the seals' reward waits. */
+    sealsFull: "印签可领取",
   },
   trend: {
     title: "摩拉与原石",
@@ -556,8 +581,12 @@ export const zh = {
     rarity: (stars: number) => `${stars}★`,
     all: "全部",
     search: "搜索角色",
-    set: "套装",
-    allSets: "全部",
+    /** The filter bar's groups and options that have no name elsewhere. */
+    groups: { element: "元素", constellation: "命之座" },
+    friendshipMax: { label: "已满", token: "好感已满" },
+    friendshipBelow: { label: "未满", token: "好感未满" },
+    maxConstellation: "满命",
+    belowMaxConstellation: "未满命",
     sort: "排序",
     sorts: { level: "等级", rarity: "星级", constellation: "命座", mark: "评分" },
     shown: (shown: string, total: string) => `显示 ${shown} / ${total}`,
@@ -587,9 +616,6 @@ export const zh = {
   weapons: {
     title: "武器",
     summary: (equipped: string, total: string) => `已装备 ${equipped} / ${total}`,
-    byType: "按类型筛选",
-    all: "全部",
-    onlyUnleveled: "仅显示未满级",
     sort: "排序",
     sorts: { rarity: "星级", level: "等级", refinement: "精炼" },
     search: "搜索武器",
@@ -606,6 +632,9 @@ export const zh = {
       lock: "锁定",
     },
     levelCap: (cap: number) => ` / ${cap}`,
+    maxRefinement: "已满精",
+    belowMaxRefinement: "未满精",
+    baseAtk: "基础攻击力",
     unequipped: "未装备",
     locked: "已锁定",
     none: "无符合条件的武器",
@@ -615,10 +644,15 @@ export const zh = {
   artifacts: {
     title: "圣遗物",
     summary: (equipped: string, total: string) => `已装备 ${equipped} / ${total}`,
-    bySlot: "按部位筛选",
-    all: "全部",
+    /** The filter bar's groups that have no name elsewhere. */
+    groups: { slot: "部位", main: "主词条", subs: "副词条" },
     set: "套装",
     allSets: "全部",
+    allSetsCount: (count: string) => `全部 ${count} 套`,
+    /** Those picked, on the filter bar. */
+    mainIs: (name: string) => `主词条 ${name}`,
+    hasSub: (name: string) => `含 ${name}`,
+    subsHint: "副词条可多选，须同时含有",
     sort: "排序",
     sorts: { level: "等级", substats: "词条数", acquired: "获得时间" },
     shown: (shown: string, total: string) => `显示 ${shown} / ${total}`,
@@ -627,6 +661,7 @@ export const zh = {
     astralMark: "星标",
     locked: "已锁定",
     pending: "（待激活）",
+    unactivated: "待激活",
     wielder: (name: string) => `装备于 ${name}`,
     unequipped: "未装备",
     elixir: "祝圣之霜定制",
@@ -662,6 +697,7 @@ export const zh = {
     pinned: "关注",
     pin: "关注",
     unpin: "取消关注",
+    orderHint: "拖动排序，也可用方向键移动",
     pinsFailed: "关注的物品读取失败",
     pinsSaveFailed: "关注的物品保存失败",
     trendCount: "数量",
@@ -671,6 +707,29 @@ export const zh = {
     trendBasis: (count: string, since: string) =>
       `依据保留完整数据的 ${count} 份快照，最早为 ${since}。`,
     close: "关闭",
+  },
+  shares: {
+    titles: {
+      damage: "伤害构成",
+      heal: "治疗量构成",
+      shield: "护盾量构成",
+      other: "数值构成",
+      weights: "有效词条构成",
+    },
+    alone: "单人计算，不含队友增益",
+    aloneWith: (crit: number) => `单人计算，队友增益仅含额外暴击率 ${crit}%`,
+    byWeights: "按词条权重",
+    base: "基础",
+    otherElement: "元素伤",
+    sets: "套装效果",
+    part: (name: string, amount: string, share: string) => `${name} ${amount}，占 ${share}`,
+    rolls: (amount: string) => `${amount} 条`,
+    now: "当前",
+    next: "推荐",
+    tried: "自选",
+    change: "变化",
+    total: "合计",
+    floor: (rates: string, least: string) => `充能 ${rates}，建议不低于 ${least}`,
   },
   gear: {
     title: "配装",
@@ -726,7 +785,8 @@ export const zh = {
         fought: "触发天赋、武器、套装效果后，计算时实际使用的属性",
       },
       idle: "对该数值无影响",
-      foughtBy: (entry: string) => `按“${entry}”计，含天赋、武器、套装效果`,
+      foughtBy: (entry: string, crit?: number) =>
+        `按“${entry}”计，含天赋、武器、套装效果${crit === undefined ? "" : `和额外暴击率 ${crit}%`}`,
       floor: (amount: string) => `充能建议不低于 ${amount}`,
       overflow: "暴击率超出 100% 的部分无效",
       overflowIn: (rates: string) => `暴击率战斗中 ${rates}，超出 100% 的部分无效`,
@@ -828,7 +888,7 @@ export const zh = {
       fromOthers: "可换下排在后面的角色的圣遗物",
       fromOthersHint: "未开启时仅从未装备的圣遗物中挑选。",
       expected: "未满级按满级期望计算",
-      expectedHint: "未开启时按当前等级计算。",
+      expectedHint: "圣遗物按升满后的平均结果计算，武器按满级计算。未开启时按当前等级计算。",
       same: "已是最佳",
       change: (n: number) => `更换 ${n} 件`,
       build: "方案",
@@ -840,6 +900,8 @@ export const zh = {
       shortOther: (sets: string, by: string, byPins: boolean) =>
         `${byPins ? "受固定的圣遗物限制，" : ""}无法组成“${sets}”，按“${by}”挑选。`,
       kinds: { damage: "伤害", heal: "治疗", shield: "护盾", other: "效果", weights: "有效词条" },
+      offMain: (slots: readonly string[]) =>
+        `无法按方案的主词条配齐，${slots.join("、")}改用其他主词条。`,
       noMatch: "无符合组合",
       noMatchLine: (closest: readonly string[], byPins: boolean, rest: boolean) =>
         `${byPins ? "受固定的圣遗物限制，" : ""}没有符合属性范围的组合，${rest ? "其余" : ""}保持现有圣遗物。最接近的一套：${closest.join("；")}。`,
@@ -869,6 +931,7 @@ export const zh = {
       none: "暂无队伍。可新建队伍，或使用旅行日志的自动同步登录游戏后读取游戏内保存的队伍。",
       few: "请至少选择两名角色。",
       level: (constellation: number, level: number) => `${constellation} 命 · 等级 ${level}`,
+      levelAlone: (level: number) => `等级 ${level}`,
       main: "主要输出角色",
       mainTip: "设为主要输出角色：分配时优先保证其数值。",
       add: "添加角色",
@@ -885,9 +948,48 @@ export const zh = {
       noLoss: "无损失",
       behindMain: (amount: string) => `（主要输出角色先挑时 ${amount}）`,
       once: "效果不叠加",
+      recommended: {
+        title: "推荐队伍",
+        entry: "推荐队伍",
+        count: (whole: number, listed: number) => `可组 ${whole} / 共 ${listed}`,
+        wanted: "想使用的角色",
+        filter: "角色",
+        clear: "清除所选角色",
+        missing: (count: number) => `缺 ${count} 人`,
+        use: "使用",
+        open: "查看",
+        few: "至少需要两名已拥有的角色。",
+        slot: (place: number, name: string) => `位置 ${place}：${name}`,
+        picks: "人选（按推荐先后）",
+        picksShort: "人选",
+        seated: (names: readonly string[]) => names.join("、"),
+        standIn: "替代人选",
+        vacant: "空缺",
+        withState: (name: string, state: string) => `${name}（${state}）`,
+        unowned: "未拥有",
+        needs: (constellation: number) => `${constellation} 命`,
+        needsTip: (constellation: number) => `需要 ${constellation} 命`,
+        roles: {
+          main: "主要输出",
+          sub: "副输出",
+          buff: "增益",
+          apply: "元素附着",
+          sustain: "生存",
+          flex: "自由位",
+          battery: "充能辅助",
+          driver: "驱动",
+        },
+        none: "已拥有的角色暂无可组成的推荐队伍。",
+        tag: "推荐",
+        from: (name: string) => `来自推荐队伍“${name}”，成员的充能下限按该队伍调整。`,
+        floor: (amount: string) =>
+          `此队伍的充能下限为 ${amount}，取代方案的默认值；方案中自行填写充能下限后按所填数值。`,
+        noFloor: "此队伍不设充能下限；方案中自行填写充能下限后按所填数值。",
+        unlimited: "不限",
+      },
     },
     priority: {
-      line: "角色按梯队从上到下、同一梯队从左到右的顺序挑选圣遗物。将角色拖入梯队即可排序，也可选中后用方向键移动；未排序的角色排在最后。",
+      line: "角色按梯队从上到下挑选圣遗物；同一梯队中各元素从左到右轮流，先是每格的第一位，再是第二位。将角色拖入梯队即可排序，也可选中后用方向键移动；未排序的角色排在最后。",
       tier: (tier: number) => `T${tier}`,
       pool: "未排序",
       other: "其他",
@@ -937,8 +1039,15 @@ export const zh = {
       otherElements: "其他元素…",
       owned: (n: string) => `背包中 ${n} 件`,
       entry: "按什么算",
+      extraCrit: "额外暴击率",
+      noExtraCrit: "无",
+      removeExtraCrit: "删除额外暴击率",
+      extraCritLine: (isResonanceIn: boolean, byWeights: boolean) =>
+        `${isResonanceIn ? "双冰共鸣 15% 已计入，此处仅填写战斗中队友提供的暴击率。" : "按单人计算，不含战斗中元素共鸣、队友提供的暴击率，如双冰共鸣 15%。"}${byWeights ? "按词条权重计算时，填写后仅降低暴击率上限：战斗中超过 100% 的部分不计。" : "填写后计入伤害和暴击率上限，面板不变。"}`,
+      extraCritIdle: "所选的计算方式不含暴击，此项不影响结果。",
       limits: "面板属性范围",
       addLimit: "添加属性",
+      removeLimit: (stat: string) => `删除${stat}的范围`,
       limitsLine: "不在范围内的组合会被排除。",
       minOf: (stat: string) => `${stat}下限`,
       maxOf: (stat: string) => `${stat}上限`,
@@ -967,7 +1076,7 @@ export const zh = {
       exp: "所需经验",
       otherBuild: (by: string) => `无法满足所选方案，以按“${by}”推荐的五件为基准。`,
       incomplete: "该角色尚未配齐五件圣遗物，请先在“单人”中配装。",
-      current: "当前",
+      current: "推荐",
       currentTip: (set: string) => `当前推荐：${set}`,
       count: (n: number) => `${n} 件候选`,
       none: "暂无候选",
@@ -979,6 +1088,45 @@ export const zh = {
         "仅更换此件的提升概率低于下限，与其他候选一起升满并更换后更强。平均提升为更换整套后的结果。",
       locked: "已锁定",
       unlocked: "未锁定",
+    },
+    enhance: {
+      button: "一键强化",
+      flow: {
+        add: "放入素材",
+        enhance: "强化",
+        read: "读取结果",
+        stop: (chance: string) => `提升概率低于 ${chance} 时停止`,
+      },
+      checking: (done: string, total: string) => `正在检查应保留的圣遗物 ${done} / ${total}`,
+      checkFailed: "未能检查应保留的圣遗物",
+      locked: "应保留的五星圣遗物均已锁定",
+      toLock: (n: string) => `建议先锁定 ${n} 件应保留的五星圣遗物，以免误作强化素材`,
+      lock: "在游戏中加锁",
+      lowToLock: (n: string) =>
+        `${n} 件配装选用的四星及以下圣遗物未锁定，可能被当作强化素材。请在游戏中手动锁定，同步后再开始`,
+      lowWorn: (n: string) =>
+        `建议在游戏中手动锁定 ${n} 件装备中的四星及以下圣遗物，以免误作强化素材`,
+      notNewest: "当前显示的是旧快照，仅在查看最新快照时可以开始强化",
+      enough: (exp: string) => `可用强化素材约 ${exp} 经验`,
+      short: (exp: string) => `可用强化素材约 ${exp} 经验，可能不足，用完即停止`,
+      moraShort: "摩拉可能不足，用完即停止",
+      pick: (piece: string) => `强化“${piece}”`,
+      noStop: "不自动停止",
+      noStopTip:
+        "祝圣之霜制作的圣遗物必定提升两次所选副词条，提升概率未计入这两次，因此一直强化到满级。",
+      need: (exp: string) => `最多消耗 ${exp} 经验、等量摩拉`,
+      have: (exp: string) => `可用约 ${exp}`,
+      collapse: "收起",
+      start: (n: number) => `开始强化 ${n} 件`,
+      held: {
+        label: "暂不能开始",
+        notNewest: "当前显示的是旧快照",
+        checking: "正在检查应保留的圣遗物",
+        lowToLock: (n: string) => `${n} 件四星及以下圣遗物须先锁定`,
+        noneTicked: "尚未勾选圣遗物",
+      },
+      caption: "按 Esc、鼠标右键或移动鼠标即停止。消耗的强化素材和摩拉无法恢复。",
+      none: "暂无可强化的圣遗物",
     },
     marks: {
       tools: "标记",
@@ -1409,17 +1557,33 @@ export const zh = {
     next: "下一个",
     switcher: "切换角色",
     info: "基本信息",
-    joined: (date: string) => `${date} 加入`,
     level: "等级",
     levelCap: (cap: number) => ` / ${cap}`,
     ascension: "突破",
-    ascended: (n: number) => `已突破（${n} / 6）`,
     constellation: "命座",
     friendship: "好感",
     constellations: "命之座",
-    vision: (name: string, element: string) => `${name} · ${element}`,
-    visionDefault: "神之眼",
-    constellationName: (name: string) => `命之座 · ${name}`,
+    /** What the strip names; `vision` where the character's has no name of its own. */
+    identity: {
+      title: "称号",
+      vision: "神之眼",
+      constellation: "命之座",
+      joined: "加入",
+      guides: "攻略",
+    },
+    friendshipLevel: (n: number) => `好感 ${n}`,
+    friendshipMax: "已满",
+    nameCardOwned: "名片已获得",
+    nameCardAhead: "好感 10 级时获得名片",
+    /** What is left to raise. */
+    need: {
+      title: "养成所需",
+      goal: "至 90 级、天赋 10 级",
+      /** Read out between a row's two levels. */
+      to: "至",
+      done: "已全部满级",
+      of: (have: string, need: string) => `${have} / ${need}`,
+    },
     activated: (n: number) => `已激活 ${n} / 6`,
     constellationLevel: (n: number) => `第 ${n} 层`,
     constellationActive: "已激活",
@@ -1429,17 +1593,33 @@ export const zh = {
     unlockAt: (phase: number) => `${phase} 阶突破解锁`,
     unlockDefault: "默认解锁",
     passiveLocked: "未解锁",
-    stats: "属性",
+    unlockByQuest: "任务解锁",
+    unlockAfter: (quest: string) => `完成任务“${quest}”后解锁`,
+    enhancedWhole: "强化后",
+    enhancedOn: "已生效",
+    /** For an effect not activated (a constellation) or unlocked (a passive talent) itself. */
+    enhancedOnce: { activated: "激活后生效", unlocked: "解锁后生效" },
+    enhancedAfter: (quest: string) => `完成任务“${quest}”后生效`,
+    enhancedAfterBoth: {
+      activated: (quest: string) => `激活并完成任务“${quest}”后生效`,
+      unlocked: (quest: string) => `解锁并完成任务“${quest}”后生效`,
+    },
+    panel: "面板",
     statsHint: "按游戏数据推算，不含战斗中才生效的加成",
     noStats: "暂无该角色的属性数据",
     statBonus: (value: string) => `+${value}`,
     talents: "天赋",
     maxed: "满级",
     boosted: "命座 +3",
+    raise: "+3",
+    /** Read out for the two constellations that raise a talent. */
+    raises: (talent: string) => `（${talent} +3）`,
     talentLevel: (n: number) => `Lv.${n}`,
     weapon: "武器",
-    weaponLine: (level: number, cap: number, ascension: number, refinement: number) =>
-      `Lv.${level} / ${cap} · 突破 ${ascension} · 精炼 ${refinement}`,
+    weaponLine: (level: number, cap: number, ascension: number) =>
+      `Lv.${level} / ${cap} · 突破 ${ascension}`,
+    passive: "特效",
+    refinementRank: (n: number) => `精炼 ${n}`,
     locked: "已锁定",
     artifacts: "圣遗物",
     artifactLevel: (n: number) => `+${n}`,
@@ -1455,7 +1635,36 @@ export const zh = {
     markRolls: (n: string) => `约 ${n} 词条`,
     markNone: "不计分",
     viewLabel: "角色详情视图",
-    views: { overview: "概览", artifacts: "圣遗物" },
+    views: { overview: "概览", artifacts: "圣遗物", growth: "养成" },
+    calculating: "计算中…",
+    noBuild: "暂无配装方案。",
+    swappable: "可换",
+    /** The entry a number is of. */
+    sharesBy: (entry: string) => `按“${entry}”计`,
+    /** The build's own weights, not those the score goes by. */
+    sharesByWeights: "按配装方案的词条权重计",
+    sharesByOwn: "按自定义权重计",
+    /** The overview's numbers. */
+    tiles: {
+      swap: (n: number) => `换 ${n} 件`,
+      noPieces: "暂无圣遗物",
+      notWhole: "未配齐五件",
+      by: (entry: string) => `按“${entry}”`,
+      met: "达标",
+      floor: (amount: string) => `方案下限 ${amount}`,
+      /** After the number of them. */
+      worth: "件值得强化",
+      chance: (chance: string) => `最高 ${chance} 的概率更强`,
+    },
+    /** The overview's ways to other pages. */
+    links: {
+      party: "队伍",
+      plan: "规划",
+      notPlanned: "未加入养成规划",
+      wish: "祈愿",
+      /** After the date. */
+      obtained: "获得",
+    },
     addToPlan: "加入养成规划",
     inPlan: "已在养成规划中",
     inPlanHint: "点击前往养成规划",
@@ -1470,6 +1679,11 @@ export const zh = {
     rollsWeight: "权重",
     rollsCount: "词条数",
     rollsEffective: "有效词条",
+    rollsShort: "有效",
+    /** What the bars of the table stand for. */
+    rollsKeys: { longer: "越长词条越多", fainter: "越淡权重越低" },
+    /** After the effective ones: how many rolls there are in all. */
+    rollsOf: (count: string) => `/ ${count} 条`,
     rollsMainOnly: "仅主词条",
     rollsTotal: "合计",
     rollStart: "初始",
@@ -1752,6 +1966,7 @@ export const zh = {
       hoyolab: "HoYoLAB",
     },
     title: "设置",
+    groups: "设置分组",
     sync: "自动同步",
     autoStart: "打开旅行日志时自动开启",
     autoStartHint: "打开旅行日志后自动开始同步。",
@@ -1823,6 +2038,9 @@ export const zh = {
     snapshots: "快照",
     snapshotsHint:
       "登录后自动保存，退出游戏时如有变化会再保存一份。每个账号最近 100 份保留完整数据，更早的仅保留摘要。",
+    report: "发送设备统计和错误报告",
+    reportHint:
+      "向旅行日志的公共服务发送设备标识（本机硬件编号的哈希值）和错误报告（旅行日志和系统的版本、是否为便携版、是否以管理员身份运行、自动同步的读取方式、出错位置、去除路径和链接等内容后的错误信息、次数），用于统计在线设备数和排查问题。",
     icons: "提前下载图标",
     iconsHint: "下载全部图标（约 145 MB），浏览时无需等待。",
     iconsProgress: (done: string, total: string) => `正在下载：${done} / ${total}`,
@@ -1869,6 +2087,8 @@ export const zh = {
     hoursAgo: (n: number) => `${n} 小时前`,
     yesterday: "昨天",
     dayBefore: "前天",
+    todayAt: (time: string) => `今天 ${time}`,
+    tomorrowAt: (time: string) => `明天 ${time}`,
     hoursMinutes: (hours: number, minutes: string) => `${hours} 小时 ${minutes} 分`,
     minutes: (n: number) => `${n} 分`,
   },
@@ -1958,6 +2178,20 @@ export const zh = {
     failedToast: "可能是网络问题，下次检查更新时将重试。",
     retry: "重试",
     later: "稍后",
+  },
+  onlineData: {
+    title: "部分在线数据读取失败",
+    body: (names: string[]) =>
+      `${names.join("、")}暂时无法更新，显示的可能不是最新内容，稍后将自动重试。`,
+    retry: "重试",
+    names: {
+      notices: "游戏公告",
+      wishes: "卡池信息",
+      gear: "默认配装方案",
+      teams: "推荐队伍",
+      spincrystals: "旋曜玉帛点位",
+      characters: "角色攻略",
+    },
   },
   messages: {
     title: "消息",

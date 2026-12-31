@@ -4,7 +4,9 @@
 import { useEffect } from "react"
 import { create } from "zustand"
 import { BUNDLED_PRESETS, setPresets } from "@/domain/gear"
+import { BUNDLED_PARTY_PRESETS, partySourceFrom, setPartySource } from "@/domain/gearPartyPresets"
 import { presetsFrom } from "@/domain/gearPresets"
+import { BUNDLED_WISHES, setWishTable, wishTableFrom } from "@/domain/wishTable"
 import {
   type Dataset,
   type Guides,
@@ -12,31 +14,64 @@ import {
   onManifestCheck,
   publicIndex,
 } from "@/lib/backend/publicData"
+import { reportUiError } from "@/lib/backend/uiErrors"
+import { RETRY, retryAfter } from "@/lib/retry"
 import { useVisible } from "@/lib/useVisible"
 
-const RETRY = 5 * 60 * 1000
 type State = {
   check: number
   markers: Locations
   guides: Guides
   /** The version of the default gear builds gone by; domain/gear.ts holds them. */
   presets: string
+  /** The version of the recommended parties gone by; domain/gearPartyPresets.ts holds them. */
+  teams: string
+  /** The version of the wish data gone by; domain/wishTable.ts holds it. */
+  wishes: string
   reading: Record<Dataset, boolean>
   failed: Record<Dataset, boolean>
+  /** How many reads in a row failed. `failed` alone also means that no check can be listened for. */
+  misses: Record<Dataset, number>
   load: (kind: Dataset, check?: number) => Promise<void>
+  /** Reads it now, however lately that failed. */
+  retry: (kind: Dataset) => Promise<void>
 }
 
-const lastCheck = { spincrystals: -1, characters: -1, gear: -1 }
-const nextRead = { spincrystals: 0, characters: 0, gear: 0 }
+const lastCheck = { spincrystals: -1, characters: -1, gear: -1, teams: -1, wishes: -1 }
+const nextRead = { spincrystals: 0, characters: 0, gear: 0, teams: 0, wishes: 0 }
+const NONE = { spincrystals: false, characters: false, gear: false, teams: false, wishes: false }
 
-type Held = Pick<State, "markers" | "guides" | "presets">
-const isHeld = (kind: Dataset, { markers, guides, presets }: Held) =>
+type Held = Pick<State, "markers" | "guides" | "presets" | "teams" | "wishes">
+const isHeld = (kind: Dataset, { markers, guides, presets, teams, wishes }: Held) =>
   kind === "gear"
     ? presets !== BUNDLED_PRESETS.version
-    : Object.keys(kind === "spincrystals" ? markers : guides).length > 0
+    : kind === "teams"
+      ? teams !== BUNDLED_PARTY_PRESETS.version
+      : kind === "wishes"
+        ? wishes !== BUNDLED_WISHES.version
+        : Object.keys(kind === "spincrystals" ? markers : guides).length > 0
 
-/** What an index changes; the default gear builds are gone by at once. */
+/**
+ * What an index changes; the default gear builds, the recommended parties and the wish data are
+ * gone by at once.
+ */
 function taken(index: NonNullable<Awaited<ReturnType<typeof publicIndex>>>): Partial<Held> {
+  if ("teams" in index) {
+    const teams = partySourceFrom(index.teams)
+    setPartySource(teams)
+    return { teams: teams.version }
+  }
+  if ("wishes" in index) {
+    try {
+      const wishes = wishTableFrom(index.wishes)
+      setWishTable(wishes)
+      return { wishes: wishes.version }
+    } catch (error) {
+      // Those gone by stay. Nothing the player can see to, so it only goes to the log.
+      void reportUiError(error)
+      return {}
+    }
+  }
   if (!("gear" in index)) return index
   const presets = presetsFrom(index.gear)
   setPresets(presets)
@@ -49,11 +84,15 @@ export const usePublicDataStore = create<State>((set, get) => ({
   markers: {},
   guides: {},
   presets: BUNDLED_PRESETS.version,
-  reading: { spincrystals: false, characters: false, gear: false },
-  failed: { spincrystals: false, characters: false, gear: false },
+  teams: BUNDLED_PARTY_PRESETS.version,
+  wishes: BUNDLED_WISHES.version,
+  reading: NONE,
+  failed: NONE,
+  misses: { spincrystals: 0, characters: 0, gear: 0, teams: 0, wishes: 0 },
   load: async (kind, check = get().check) => {
     if (typeof document !== "undefined" && document.hidden) return
-    if (get().reading[kind] || (lastCheck[kind] === check && Date.now() < nextRead[kind])) return
+    const isDue = Date.now() >= nextRead[kind]
+    if (get().reading[kind] || (lastCheck[kind] === check && !isDue)) return
     set(s => ({ reading: { ...s.reading, [kind]: true } }))
     lastCheck[kind] = check
     try {
@@ -67,13 +106,25 @@ export const usePublicDataStore = create<State>((set, get) => ({
       }
       const index = await publicIndex(kind, true)
       if (index) set(taken(index))
-      set(s => ({ failed: { ...s.failed, [kind]: false } }))
+      set(s => ({
+        failed: { ...s.failed, [kind]: false },
+        misses: { ...s.misses, [kind]: 0 },
+      }))
     } catch {
-      set(s => ({ failed: { ...s.failed, [kind]: true } }))
+      // A new check can have it read again right after it failed, which is no second try yet.
+      const isSame = get().misses[kind] === 1 && !isDue
+      set(s => ({
+        failed: { ...s.failed, [kind]: true },
+        misses: { ...s.misses, [kind]: s.misses[kind] + (isSame ? 0 : 1) },
+      }))
     } finally {
-      nextRead[kind] = Date.now() + RETRY
+      nextRead[kind] = Date.now() + retryAfter(get().misses[kind])
       set(s => ({ reading: { ...s.reading, [kind]: false } }))
     }
+  },
+  retry: kind => {
+    nextRead[kind] = 0
+    return get().load(kind)
   },
 }))
 
@@ -83,7 +134,9 @@ export function watchPublicData() {
     usePublicDataStore.setState(s => ({ check: s.check + 1 }))
   }).catch(() => {
     // The next visit can still read the manifest directly through the backend.
-    usePublicDataStore.setState({ failed: { spincrystals: true, characters: true, gear: true } })
+    usePublicDataStore.setState({
+      failed: { spincrystals: true, characters: true, gear: true, teams: true, wishes: true },
+    })
   })
 }
 

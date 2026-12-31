@@ -3,7 +3,7 @@
 
 /**
  * The quests page's data: the Archon Quests' and story quests' acts, the world quests and the
- * hangouts from the table `cargo xtask gen-data` builds, and which of them an account has done.
+ * hangouts from the table `cargo xtask gen-data` fetches, and which of them an account has done.
  */
 
 import { collection as data } from "@/domain/gameData"
@@ -65,6 +65,12 @@ export const QUESTS: QuestInfo[] = data.quests.flatMap(q =>
   isKind(q.kind) ? [{ ...q, kind: q.kind }] : [],
 )
 
+/** What a main quest goes by in the game's journal: its act, or its title where it has none. */
+export function questName(id: number): string | undefined {
+  const info = QUESTS.find(({ quests }) => quests.includes(id))
+  return info?.act ?? info?.title
+}
+
 export type QuestStatus = "done" | "progress" | "todo" | "missed"
 
 /** One of an entry's main quests. */
@@ -108,9 +114,10 @@ export type QuestView = {
 
 /**
  * An act or world quest is done when all its main quests are, under way when one is done or
- * accepted; a hangout act is done when all its endings are claimed, under way when one is.
- * A choice counts once, done when one of its quests is. A quest that can no longer be done is
- * missed and not counted. Undefined when the snapshot has no quest list.
+ * accepted; with its last quest done and every achievement it gives, the others count as done
+ * too. A hangout act is done when all its endings are claimed, under way when one is. A choice
+ * counts once, done when one of its quests is. A quest that can no longer be done is missed and
+ * not counted. Undefined when the snapshot has no quest list.
  */
 export function questView(account: Account): QuestView | undefined {
   const finished = account.collections?.quests
@@ -147,9 +154,16 @@ export function questView(account: Account): QuestView | undefined {
       const status = total > 0 && claimed === total ? "done" : claimed > 0 ? "progress" : "todo"
       return { info, status, done: claimed, total }
     }
-    const done = info.quests.filter(id => finished.has(id)).length
-    const total = info.quests.length
     const accepted = info.quests.some(id => active?.has(id))
+    const gives = given(info)
+    // The game leaves some quests of a finished entry without a record, or accepted. The
+    // achievements alone do not tell: some entries give all of theirs before the last quest.
+    const last = info.quests.at(-1)
+    const proven =
+      last !== undefined && finished.has(last) && gives.achievements?.every(a => a.done)
+    const isDone = (id: number) => proven || finished.has(id)
+    const done = info.quests.filter(isDone).length
+    const total = info.quests.length
     const passed =
       (info.missedAfter !== undefined && finished.has(info.missedAfter)) ||
       (info.missedWith !== undefined && weapons.has(info.missedWith))
@@ -160,7 +174,7 @@ export function questView(account: Account): QuestView | undefined {
       return {
         id,
         name,
-        status: finished.has(id) ? "done" : active?.has(id) ? "progress" : "todo",
+        status: isDone(id) ? "done" : active?.has(id) ? "progress" : "todo",
       }
     })
     return {
@@ -169,7 +183,7 @@ export function questView(account: Account): QuestView | undefined {
       done,
       total,
       ...(parts ? { parts } : {}),
-      ...given(info),
+      ...gives,
       ...met(info),
     }
   })
@@ -210,7 +224,7 @@ export type QuestFilters = {
   query: string
   /** Leaves out a choice's quests not taken once one of them is done. */
   onlyChosen: boolean
-  /** Leaves out what is not done and needs characters the account has not got. */
+  /** Leaves out what is not done and needs characters the account has not got, a series' count too. */
   onlyOwned: boolean
   /** Shows every summary, so the search looks in all of them. */
   peekAll: boolean
@@ -218,6 +232,10 @@ export type QuestFilters = {
 
 /** Whether a choice's quest is done by another of its quests instead. */
 export const notChosen = (r: QuestRow) => r.chosen === "done" && r.status !== "done"
+
+/** Whether the tick for quests whose characters the account has leaves the entry out. */
+const outOfReach = (r: QuestRow, filters: QuestFilters) =>
+  filters.onlyOwned && r.lacks === true && r.status !== "done"
 
 /** Whether the entry's summary is no spoiler: it is done or under way itself. */
 export const summaryKnown = (r: QuestRow) => r.status === "done" || r.status === "progress"
@@ -239,13 +257,13 @@ export function foundInParts({ info }: QuestRow, query: string) {
  * summary shows.
  */
 export function listedQuests(view: QuestView, filters: QuestFilters) {
-  const { kind, city, status, query, onlyChosen, onlyOwned, peekAll } = filters
+  const { kind, city, status, query, onlyChosen, peekAll } = filters
   const q = query.trim().toLowerCase()
   return view.rows.filter(
     r =>
       (kind === "all" || r.info.kind === kind) &&
       !(onlyChosen && notChosen(r)) &&
-      !(onlyOwned && r.lacks && r.status !== "done") &&
+      !outOfReach(r, filters) &&
       fitsPicks(city, c => c === (r.info.city ?? "other")) &&
       fitsPicks(status, s => s === statusOf(r)) &&
       (q === "" ||
@@ -276,7 +294,10 @@ export type QuestItem = {
   city?: number
   /** For a series, made of its entries' as one entry's is of its quests. */
   status?: QuestStatus
-  /** A series' entries done of all but the missed; an entry's quests or endings. */
+  /**
+   * A series' entries done of all but the missed and those `onlyOwned` leaves out; an entry's
+   * quests or endings.
+   */
   done: number
   total: number
 }
@@ -332,7 +353,7 @@ export function questItems(view: QuestView, filters: QuestFilters): QuestItem[] 
       continue
     }
     const cities = new Set(all.map(m => m.info.city))
-    const counted = all.filter(m => m.status !== "missed")
+    const counted = all.filter(m => m.status !== "missed" && !outOfReach(m, filters))
     const done = counted.filter(m => m.status === "done").length
     const status = counted.some(m => !m.status)
       ? undefined

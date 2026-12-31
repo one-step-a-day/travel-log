@@ -7,7 +7,7 @@ import { averagePiece, levelled, upgradesLeft } from "./artifactValue"
 import { type GearData, type GearNeed, wearsSets } from "./gear"
 import { type Judge, plus, type Rate, type Reading, readPieces, setsOf } from "./gearJudge"
 import { heldPins } from "./gearPins"
-import type { CharacterSeeds, Seed, SeedGain, SeedSlot } from "./gearSeeds"
+import { type CharacterSeeds, isSeed, type Seed, type SeedGain, type SeedSlot } from "./gearSeeds"
 import { alone, basisOf } from "./gearSoloSearch"
 import { changeBy, gearable, type Source, suggestedFive } from "./gearTeam"
 import { type Artifact, SLOTS } from "./good"
@@ -54,12 +54,17 @@ const randomFor = (characterKey: string, { guid, ...artifact }: Artifact) => {
   return randomOf([characterKey, guid, setKey, slotKey, mainStatKey, level, ...lines].join())
 }
 
-/** The pieces worth levelling for a character; none for one without a score. */
+/**
+ * The pieces worth levelling for a character, with `only` no other piece than that one tried; none
+ * for a character without a score.
+ */
 export function seedsOf(
   account: Source,
   gear: GearData,
   characterKey: string,
+  only?: Artifact,
 ): CharacterSeeds | undefined {
+  // Only the pieces are to be levelled here: the weapon counts at its level throughout.
   const each = gearable(account, gear).find(({ character }) => character.key === characterKey)
   if (!each) return undefined
   const held = heldPins(gear, account)
@@ -86,6 +91,7 @@ export function seedsOf(
     const candidates = pool.filter(
       artifact =>
         artifact !== current &&
+        (only === undefined || artifact === only) &&
         artifact.slotKey === slot &&
         artifact.rarity === 5 &&
         upgradesLeft(artifact) > 0 &&
@@ -99,6 +105,24 @@ export function seedsOf(
   })
   const inOrder = SLOTS.flatMap(slot => slots.filter(each => each.slot === slot))
   return { ...none, kind: from.kind, slots: inOrder }
+}
+
+/**
+ * Whether a piece being levelled is still worth going on with for a character: it is the piece
+ * suggested for its slot, or one worth levelling by the least chance, alone or along with others.
+ */
+export function goesOn(
+  account: Source,
+  gear: GearData,
+  characterKey: string,
+  artifact: Artifact,
+  least: number,
+) {
+  const found = seedsOf(account, gear, characterKey, artifact)
+  if (!found) return false
+  if (found.five.includes(artifact)) return true
+  const seeds = found.slots.flatMap(slot => slot.seeds)
+  return seeds.some(seed => seed.artifact === artifact && isSeed(seed, least))
 }
 
 type Search = {

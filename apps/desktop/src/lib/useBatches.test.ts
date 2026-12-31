@@ -2,7 +2,7 @@
 // Copyright (c) 2026 Capybara_sea
 
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
-import { useBatches } from "./useBatches"
+import { type KeptBatches, useBatches, windowful } from "./useBatches"
 
 type Mount = {
   slots: unknown[]
@@ -68,6 +68,7 @@ const SENTINEL = { parentElement: null, closest: () => null }
 type Probe = Mount & {
   items: number[]
   resetOn: unknown[]
+  options?: Parameters<typeof useBatches>[2]
   batches: ReturnType<typeof useBatches<number>>
 }
 
@@ -77,11 +78,11 @@ function Probed(probe: Probe) {
   hooks.current = probe
   probe.at = 0
   probe.effects = []
-  probe.batches = useBatches(probe.items, probe.resetOn)
+  probe.batches = useBatches(probe.items, probe.resetOn, probe.options)
   hooks.current = before
 }
 
-function mount(items: number[], resetOn: unknown[]) {
+function mount(items: number[], resetOn: unknown[], options?: Probe["options"]) {
   const probe: Probe = {
     slots: [],
     at: 0,
@@ -95,6 +96,7 @@ function mount(items: number[], resetOn: unknown[]) {
     },
     items,
     resetOn,
+    options,
     batches: { visible: [], more: false, sentinel: { current: null } },
   }
   probe.render()
@@ -157,5 +159,32 @@ describe("useBatches", () => {
     scrollToEnd(probe)
     rerender(probe, numbers(200), [2, "done"])
     expect(probe.batches.visible).toHaveLength(60)
+  })
+
+  it("comes back with as many drawn after its page showed something else, unless the filters changed", () => {
+    const kept: KeptBatches = { current: undefined }
+    const probe = mount(numbers(200), [1, "all"], { kept })
+    scrollToEnd(probe)
+    for (const effect of probe.effects) effect()
+
+    expect(mount(numbers(200), [1, "all"], { kept }).batches.visible).toHaveLength(120)
+    expect(mount(numbers(200), [1, "done"], { kept }).batches.visible).toHaveLength(60)
+  })
+
+  it("draws as many at first, and again under another filter, as fill the window", () => {
+    vi.stubGlobal("window", {
+      addEventListener() {},
+      removeEventListener() {},
+      innerWidth: 2560,
+      innerHeight: 1440,
+    })
+    const first = windowful(250, 100)
+    expect(first).toBe(150)
+    const probe = mount(numbers(400), [1, "all"], { first })
+    expect(probe.batches.visible).toHaveLength(150)
+    scrollToEnd(probe)
+    expect(probe.batches.visible).toHaveLength(210)
+    rerender(probe, numbers(400), [1, "done"])
+    expect(probe.batches.visible).toHaveLength(150)
   })
 })

@@ -8,7 +8,7 @@
  * five-stars and four-stars stays within the pity counted across all of them.
  */
 
-import { wishes as data } from "@/domain/gameData"
+import { type UgcItem, wishTable } from "@/domain/wishTable"
 
 export type UgcRecord = {
   /** The game's record id, as text: it does not fit a number. */
@@ -24,17 +24,15 @@ export type UgcRecord = {
   name: string
 }
 
-export type UgcItem = { name: string; rank: number; icon?: string }
-
-const ITEMS: Record<string, UgcItem> = data.ugcItems
-
 export function ugcItem(itemId: number): UgcItem | undefined {
-  return ITEMS[itemId]
+  return wishTable().ugcItems[itemId]
 }
 
 /** Every Wonderland item's rank by id, for an export to fill in what the game's history left empty. */
 export function ugcRanks(): Record<number, number> {
-  return Object.fromEntries(Object.entries(ITEMS).map(([id, item]) => [id, item.rank]))
+  return Object.fromEntries(
+    Object.entries(wishTable().ugcItems).map(([id, item]) => [id, item.rank]),
+  )
 }
 
 export const UGC_POOLS = ["event", "standard"] as const

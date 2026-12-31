@@ -8,17 +8,20 @@ import { WhatsNewDialog } from "@/features/about/WhatsNewDialog"
 import { NewerStateToast } from "@/features/accounts/NewerStateToast"
 import { ArtifactsPage } from "@/features/artifacts/ArtifactsPage"
 import { BagStatPage } from "@/features/bagstat/BagStatPage"
+import { ChallengesPage } from "@/features/challenges/ChallengesPage"
 import { CharactersPage } from "@/features/characters/CharactersPage"
 import { CollectionPage } from "@/features/collection/CollectionPage"
 import { GalleryPage } from "@/features/gallery/GalleryPage"
 import { GearPage } from "@/features/gear/GearPage"
 import { HomePage } from "@/features/home/HomePage"
 import { ElevationResume } from "@/features/ingame/ElevationResume"
+import { EnhanceDialog } from "@/features/ingame/EnhanceDialog"
 import { EquipDialog } from "@/features/ingame/EquipDialog"
 import { IngameDialog } from "@/features/ingame/IngameDialog"
 import { LauncherEvents } from "@/features/launcher/LauncherEvents"
 import { MaterialsPage } from "@/features/materials/MaterialsPage"
 import { BackgroundEvents } from "@/features/messages/BackgroundEvents"
+import { OnlineReadToast } from "@/features/messages/OnlineReadToast"
 import { OverviewPage } from "@/features/overview/OverviewPage"
 import { PlannerPage } from "@/features/planner/PlannerPage"
 import { ReminderTimer } from "@/features/reminders/ReminderTimer"
@@ -49,6 +52,7 @@ export function App() {
           artifacts: <ArtifactsPage key={numbers} />,
           materials: <MaterialsPage key={numbers} />,
           bagstat: <BagStatPage key={numbers} />,
+          challenges: <ChallengesPage key={numbers} />,
           collection: <CollectionPage key={numbers} />,
           wishes: <WishesPage key={numbers} />,
           planner: <PlannerPage key={numbers} />,
@@ -61,6 +65,7 @@ export function App() {
       <ToastProvider placement="bottom end" width={360} gap={8} maxVisibleToasts={3} isExpanded />
       <UpdateToasts />
       <NewerStateToast />
+      <OnlineReadToast />
       <RestartDialog />
       <AutoStartDialog />
       <WhatsNewDialog />
@@ -69,6 +74,7 @@ export function App() {
       {WINDOWS && <ElevationResume />}
       {WINDOWS && <IngameDialog />}
       {WINDOWS && <EquipDialog />}
+      {WINDOWS && <EnhanceDialog />}
       <ReminderTimer />
       <BackgroundEvents />
       <SyncEvents />

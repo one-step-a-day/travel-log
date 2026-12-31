@@ -4,6 +4,7 @@
 import { describe, expect, it } from "vitest"
 import { ANY, EMPTY_GEAR, type GearBuild, type GearData, goalOf } from "./gear"
 import { judgeOf, readPieces } from "./gearJudge"
+import type { Share } from "./gearShares"
 import { aheadAlone, packSolo, type SoloGear, type SoloMark, unpackSolo } from "./gearSolo"
 import { soloGear, soloMarks } from "./gearSoloSearch"
 import { changeBy, groupOf, swaps } from "./gearTeam"
@@ -147,6 +148,19 @@ describe("soloGear", () => {
     expect(flower?.reading.value).toBe(direct?.value)
   })
 
+  it("tells what makes up the numbers of those worn and of those tried", () => {
+    const worn = five("NoblesseOblige", LOW, "HuTao")
+    const pieces = account([...worn, ...five("BloodstainedChivalry", HIGH)])
+    const total = (shares: readonly Share[] = []) =>
+      shares.reduce((sum, { amount }) => sum + amount, 0)
+    const suggested = known(soloGear(pieces, gear(), "HuTao", OWN))
+    expect(total(suggested.makeup.now)).toBeCloseTo(suggested.now.value, 6)
+    expect(total(suggested.makeup.next)).toBeCloseTo(suggested.next.value, 6)
+    const { makeup, tried } = known(soloGear(pieces, gear(), "HuTao", OWN, worn.slice(2)))
+    expect(total(makeup.next)).toBeCloseTo(tried?.next.value ?? 0, 6)
+    expect(soloGear(pieces, gear(), "HuTao", OWN, worn)?.makeup).toEqual({ now: makeup.now })
+  })
+
   it("tells the candidates that do not go with the build apart", () => {
     // The sands worn have another main stat; the bag holds one of the set with the build's.
     const set = five("CrimsonWitchOfFlames", LOW, "HuTao").map(piece =>
@@ -224,6 +238,34 @@ describe("soloMarks", () => {
     const { now, next } = known(soloGear(pieces, gear(), "Arlecchino", OWN))
     expect(marks.Arlecchino).toMatchObject({ group: "change", by: changeBy(now, next) })
     expect(marks.HuTao?.group).toBe("stay")
+  })
+})
+
+describe("a weapon below its highest level", () => {
+  const pieces = [...five("GladiatorsFinale", LOW, "HuTao"), ...five("NoblesseOblige", HIGH)]
+  const holding = (level: number, ascension: number) => ({
+    ...account(pieces),
+    weapons: [
+      { key: "StaffOfHoma", level, ascension, refinement: 1, location: "HuTao", lock: false },
+    ],
+  })
+  const [low, top] = [holding(20, 1), holding(90, 6)]
+
+  it("counts as at that level along with the pieces, and as it is without", () => {
+    const by = (source: typeof low, expected: boolean) =>
+      soloGear(source, gear(), "HuTao", { lend: false, expected })
+    expect(by(low, true)).toEqual(by(top, true))
+    expect(by(top, true)?.member.now).toEqual(by(top, false)?.member.now)
+    const [now, then] = [known(by(low, false)).now, known(by(low, true)).now]
+    expect(now.stats.atk).toBeLessThan(then.stats.atk)
+    expect(now.value).toBeLessThan(then.value)
+  })
+
+  it("counts the same in the list of characters", () => {
+    const by = (source: typeof low, expected: boolean) =>
+      soloMarks(source, gear(), ["HuTao"], { lend: false, expected })
+    expect(by(low, true)).toEqual(by(top, true))
+    expect(by(low, false).HuTao?.next.value).toBeLessThan(by(top, false).HuTao?.next.value ?? 0)
   })
 })
 

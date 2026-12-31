@@ -159,13 +159,13 @@ pub fn connect<const N: usize>(
         }
     };
     let _ = waiting.join();
-    let exited = exited();
+    let code = sys::hex(exited());
     match outcome {
         Some(Ok(())) => {}
         Some(Err(err)) => {
-            return Err(anyhow!(err).context(format!("connecting (exit code {exited:?})")));
+            return Err(anyhow!(err).context(format!("connecting (exit code {code})")));
         }
-        None => bail!("no connection came in time (exit code {exited:?})"),
+        None => bail!("no connection came in time (exit code {code})"),
     }
     Arc::into_inner(pipes).context("the pipes are still shared")
 }
@@ -178,15 +178,16 @@ fn read_reports(up: File, mut deliver: impl FnMut(Option<Report>)) {
         Ok(Some(Report::Hello { protocol })) if protocol == PROTOCOL => {}
         Ok(Some(Report::Hello { protocol })) => {
             tracing::warn!(
-                protocol,
-                expected = PROTOCOL,
+                %protocol,
+                expected = %PROTOCOL,
                 "the capture mode is from another build"
             );
             deliver(None);
             return;
         }
-        _ => {
-            tracing::warn!("the capture mode did not say hello");
+        other => {
+            let error = other.err().map(|err| err.to_string());
+            tracing::warn!(error, "the capture mode did not say hello");
             deliver(None);
             return;
         }

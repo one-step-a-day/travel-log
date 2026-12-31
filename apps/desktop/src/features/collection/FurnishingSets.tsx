@@ -3,6 +3,7 @@
 
 import { ChevronRight } from "lucide-react"
 import { ColumnHeader } from "@/components/ColumnHeader"
+import { CopyLink } from "@/components/CopyLink"
 import { DoneBadge } from "@/components/DoneBadge"
 import { ClearFilters, EmptyLine } from "@/components/EmptyState"
 import { Fold } from "@/components/Fold"
@@ -75,21 +76,28 @@ export function SetList({ view }: { view: FurnishingView }) {
         const opened = open === row.info.id
         return (
           <div key={row.info.id} className="border-border border-b last:border-b-0">
-            <button
-              type="button"
-              aria-expanded={opened}
-              aria-controls={`set-${row.info.id}`}
+            {/* biome-ignore lint/a11y/noStaticElementInteractions: the button in it is for the keyboard and screen readers */}
+            {/* biome-ignore lint/a11y/useKeyWithClickEvents: likewise */}
+            <div
               onClick={() => setOpen(opened ? null : row.info.id)}
               className={cn(
                 GRID,
-                "w-full cursor-pointer items-center rounded-[12px] px-3 py-2 text-left transition-colors hover:bg-surface-secondary motion-reduce:transition-none",
+                "relative cursor-pointer items-center soft-12 px-3 py-2 transition-colors hover:bg-surface-secondary motion-reduce:transition-none",
               )}
             >
-              <GameIcon
-                icon={row.info.icon}
-                label={row.info.name}
-                className={cn("size-11 rounded-[8px]", iconTone(4))}
-              />
+              {/* Its click is the line's; its focus ring goes around the line. */}
+              <button
+                type="button"
+                aria-expanded={opened}
+                aria-controls={`set-${row.info.id}`}
+                className="cursor-pointer outline-none after:pointer-events-none after:absolute after:inset-0 after:soft-12 focus-visible:after:outline-2 focus-visible:after:outline-(--focus) focus-visible:after:-outline-offset-2"
+              >
+                <GameIcon
+                  icon={row.info.icon}
+                  label={row.info.name}
+                  className={cn("size-11 rounded-[8px]", iconTone(4))}
+                />
+              </button>
               <SetName row={row} />
               <SetState row={row} bag={view.bag} />
               <span className="flex flex-wrap justify-end gap-1.5">
@@ -105,7 +113,7 @@ export function SetList({ view }: { view: FurnishingView }) {
                 aria-hidden
                 className={cn("mg-fold-arrow text-muted", opened && "rotate-90")}
               />
-            </button>
+            </div>
             <Fold open={opened} id={`set-${row.info.id}`}>
               <SetDetail row={row} bag={view.bag} coins={view.coins} />
             </Fold>
@@ -163,7 +171,15 @@ function SetName({ row }: { row: SetRow }) {
   const pieces = row.units.reduce((sum, u) => sum + u.need, 0)
   return (
     <span className="flex min-w-0 flex-col">
-      <span className="truncate font-semibold text-[14px]">{row.info.name}</span>
+      {/* As wide as the name: a click beside it is the line's. */}
+      <span className="flex">
+        <CopyLink
+          value={row.info.name}
+          label={t.copyName}
+          copiedLabel={t.copied}
+          className="font-semibold text-[14px] text-inherit"
+        />
+      </span>
       <span
         className={cn("truncate text-[12px] tabular", row.learned ? "text-muted" : "text-(--warn)")}
       >

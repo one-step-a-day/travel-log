@@ -84,7 +84,7 @@ function Categories({ view, category }: { view: CodexView; category: string | nu
   return (
     <aside
       aria-label={t.categories}
-      className="glass flex max-w-[288px] flex-[1_1_260px] flex-col gap-2 rounded-[16px] border border-border bg-surface p-2"
+      className="glass flex max-w-[288px] flex-[1_1_260px] flex-col gap-2 soft-16 border border-border bg-surface p-2"
     >
       <button
         type="button"
@@ -109,7 +109,7 @@ function Categories({ view, category }: { view: CodexView; category: string | nu
               aria-pressed={on}
               onClick={() => setFilters({ category: on ? null : name })}
               className={cn(
-                "flex cursor-pointer flex-col gap-1 rounded-[12px] border px-3 py-2 text-left transition-colors duration-150 motion-reduce:transition-none",
+                "flex cursor-pointer flex-col gap-1 soft-12 border px-3 py-2 text-left transition-colors duration-150 motion-reduce:transition-none",
                 on ? "border-accent bg-(--accent-soft)" : "border-transparent hover:bg-default/60",
               )}
             >

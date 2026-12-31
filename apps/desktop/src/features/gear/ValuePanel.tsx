@@ -123,7 +123,10 @@ export function ValuePanel({ table, tidy, grade, uid, onMark }: Props) {
       <ArtifactSubstats artifact={artifact} short />
       <div className="flex flex-col gap-2 border-(--separator) border-t pt-3">
         <div className="flex items-start gap-2 text-[12px]">
-          <ReasonMark {...tidy} grade={grade} />
+          {/* Kept whole beside a long sentence, which would squeeze its faces onto it. */}
+          <span className="flex-none">
+            <ReasonMark {...tidy} grade={grade} />
+          </span>
           <span className="min-w-0 text-muted leading-5">{reasonText(tidy.reason, grade)}</span>
         </div>
         {lockable(artifact) && (

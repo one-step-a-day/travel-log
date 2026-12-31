@@ -24,6 +24,7 @@ import { text } from "@/i18n"
 import { cn } from "@/lib/cn"
 import { formatAmount } from "@/lib/format"
 import { useCurrentAccount } from "@/stores/accountStore"
+import { bossNames } from "./bossNames"
 import { FaceGroup, goalFace } from "./FaceGroup"
 
 const t = text.planner
@@ -234,7 +235,8 @@ export function recipeNote(item: MadeUp & { need: number; have: number }, bag?: 
 
 /**
  * A material's tip: its name with `amount` beside it, then each of `lines` given, then `recipe`,
- * then the goals that need it, then the monsters that drop it.
+ * then the goals that need it, then the monsters that drop it, by name too when they are
+ * `bosses`.
  */
 export function materialTip(
   name: string,
@@ -243,6 +245,7 @@ export function materialTip(
   goals: readonly Goal[],
   recipe?: ReactNode,
   drops?: readonly Drop[],
+  bosses: readonly string[] = [],
 ) {
   return (
     <>
@@ -263,6 +266,7 @@ export function materialTip(
               label={t.droppedBy}
               faces={drops.map(drop => ({ key: drop.name, icon: drop.icon, label: drop.name }))}
               max={FACES}
+              note={bosses.join(t.listSeparator)}
             />
           )}
         </span>
@@ -317,6 +321,7 @@ export function MaterialCell({ line, goals, note }: CellProps) {
       goals,
       recipe,
       view.drops,
+      bossNames(line.key),
     ),
   )
   return (

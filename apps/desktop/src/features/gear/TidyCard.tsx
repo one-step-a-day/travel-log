@@ -47,7 +47,7 @@ export function TidyCard({ row, artifacts, grade, selected, onSelect }: Props) {
         onClick={() => onSelect(id)}
         // Cards out of view skip layout and paint, as the artifact list's.
         className={cn(
-          "glass flex w-full min-w-0 flex-col gap-2 rounded-[16px] border border-border bg-surface p-3 [contain-intrinsic-size:auto_150px] [content-visibility:auto]",
+          "glass flex w-full min-w-0 flex-col gap-2 soft-16 border border-border bg-surface p-3 [contain-intrinsic-size:auto_150px] [content-visibility:auto]",
           CARD_CLICK,
           selected && "border-accent hover:border-accent",
         )}

@@ -3,7 +3,7 @@
 
 /**
  * The spincrystals page's data: the game's spincrystals from the table `cargo xtask gen-data`
- * builds, and which of them an account has placed in the realm or holds in its bag.
+ * fetches, and which of them an account has placed in the realm or holds in its bag.
  */
 
 import { collection as data } from "@/domain/gameData"

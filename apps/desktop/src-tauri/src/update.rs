@@ -52,7 +52,7 @@ pub struct AppInfo {
 }
 
 /// The release's identifier, as in tauri.conf.json.
-const RELEASE_IDENTIFIER: &str = "io.github.capybara-sea.moongazer";
+pub const RELEASE_IDENTIFIER: &str = "io.github.capybara-sea.moongazer";
 
 /// This fork's identifier, as in tauri.conf.json. It is a release of its own:
 /// the app keeps its data under this name and must not wear the test-build
@@ -140,7 +140,7 @@ pub async fn check_update(
         // One alone has no time limit unless asked: there is nothing to give way to.
         [endpoint] => check_source(&app, mode.portable, endpoint.clone(), quick)
             .await
-            .map_err(|err| UpdateError::Check(err.to_string()))?,
+            .map_err(|err| UpdateError::Check(failed(update_route::source_of(endpoint), err)))?,
         _ => check_all(&app, mode.portable, endpoints).await?,
     };
     Ok(keep_found(&pending, found))
@@ -167,16 +167,13 @@ async fn check_all(
         .collect();
     let mut found = Vec::new();
     let mut current = false;
-    let mut failed = None;
+    let mut reason = None;
     for check in checks {
         match check.await {
             Ok((_, Ok(Some(update)))) => found.push(update),
             Ok((_, Ok(None))) => current = true,
-            Ok((source, Err(err))) => {
-                tracing::warn!(?source, error = %err, "update source failed");
-                failed = Some(err.to_string());
-            }
-            Err(err) => failed = Some(err.to_string()),
+            Ok((source, Err(err))) => reason = Some(failed(source, err)),
+            Err(err) => reason = Some(err.to_string()),
         }
     }
     let newest = found
@@ -200,9 +197,18 @@ async fn check_all(
         Some(update) => Ok(Some(update)),
         None if current => Ok(None),
         None => Err(UpdateError::Check(
-            failed.unwrap_or_else(|| "no update source".to_owned()),
+            reason.unwrap_or_else(|| "no update source".to_owned()),
         )),
     }
+}
+
+/// What the page shows of a source that failed. The log has its causes too: a request's own
+/// words do not say why it failed.
+fn failed(source: update_route::Source, err: tauri_plugin_updater::Error) -> String {
+    let shown = err.to_string();
+    let error = format!("{:#}", anyhow::Error::from(err));
+    tracing::warn!(?source, error, "update source failed");
+    shown
 }
 
 async fn check_source(

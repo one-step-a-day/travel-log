@@ -3,7 +3,7 @@
 
 /**
  * The game's events by the activity id `gi_events` gives, from the table
- * `cargo xtask gen-data` builds, and the group the to-do card files each under.
+ * `cargo xtask gen-data` fetches, and the group the to-do card files each under.
  */
 
 import { activities as data } from "@/domain/gameData"

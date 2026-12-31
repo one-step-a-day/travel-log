@@ -10,7 +10,8 @@ import { usePublicDataStore } from "@/stores/publicDataStore"
 /**
  * The builds of the account shown, read the first time a page asks: those of no account, and
  * what stands for them while they are read, are the empty ones. Another object once the default
- * builds change, which characters without builds of their own go by.
+ * builds change, which characters without builds of their own go by, or the recommended parties,
+ * which those made from them go by.
  */
 export function useGear(): GearData {
   const uid = useCurrentSnapshot().snapshot?.uid ?? null
@@ -20,6 +21,7 @@ export function useGear(): GearData {
     void useGearStore.getState().load(uid)
   }, [uid])
   const presets = usePublicDataStore(s => s.presets)
-  // biome-ignore lint/correctness/useExhaustiveDependencies: made anew for other default builds
-  return useMemo(() => ({ ...data }), [data, presets])
+  const teams = usePublicDataStore(s => s.teams)
+  // biome-ignore lint/correctness/useExhaustiveDependencies: made anew for other default data
+  return useMemo(() => ({ ...data }), [data, presets, teams])
 }

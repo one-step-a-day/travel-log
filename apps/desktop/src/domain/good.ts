@@ -44,12 +44,18 @@ export const SLOT_ICONS: Record<SlotKey, string> = {
   circlet: "UI_BtnIcon_RelicType5",
 }
 
-export const EQUIP_FILTERS = ["all", "equipped", "free"] as const
 /** Which weapons or artifacts a list shows by whether they are equipped. */
-export type EquipFilter = (typeof EQUIP_FILTERS)[number]
+export type EquipFilter = "all" | "equipped" | "free"
 
 export function passesEquipFilter(location: string, filter: EquipFilter) {
   return filter === "all" || (location !== "") === (filter === "equipped")
+}
+
+/** Keeps what is at its top (level, refinement, ...) or what is below it; null keeps both. */
+export type MaxFilter = "max" | "below" | null
+
+export function passesMaxFilter(atMax: boolean, filter: MaxFilter) {
+  return filter === null || atMax === (filter === "max")
 }
 
 export type Substat = { key: string; value: number }

@@ -110,19 +110,100 @@ Delete buttons use the error palette (`--danger`), one red with the error text.
 - Rarity frames: a gradient to the bottom right, `--rarity-N-from` → `--rarity-N-to`
   (5: `#945c2c` → `#b27330`, 4: `#5e5789` → `#9c75b7`, 3: `#567496` → `#5392b8`,
   2: `#4b6c67` → `#519072`, 1 and none: `#6a6d74` → `#868586`); 50% transparent in dark.
+  `--rarity-N-tint` (5 to 3) is washed over the corner of a weapon's card.
 - Rarity tags: 5-star gold (`--gold-fg` / `--gold-bg`), 4-star purple (`--purple-fg` /
   `--purple-bg`), 3-star accent (`--accent-soft` / `--accent-text`).
 - Wish marks: UP gold; Capturing Radiance the pale pink to blue of Acquaint Fate. On a picture's
   corner both are solid (`--deck-gold`, `--fate-from` → `--fate-to` with `--fate-ink`); elsewhere
   they are tags, Radiance's a wash (`--fate-bg-from` → `--fate-bg-to`) with `--fate-fg` and the
   border `--fate-line`. A mark the user changed by hand has a 1 px dashed outline, in the tag's
-  text color, or outside a corner badge in the foreground color.
+  text color, or outside a corner badge in the foreground color. An UP the records cannot tell
+  from Capturing Radiance ends in a question mark.
+- Capturing Radiance's counter is nine steps, 12 high with 3 px between them: the first five
+  gray (`--fate-fg` at 62%, 18% while empty), the last four from `--fate-pink` to `--fate-blue`
+  and outlined while empty; a step the counter may or may not have reached is striped. A 10 px
+  scale under them names the chance each of the last four gives. Its badge on the character
+  banner's card says that chance alone and grows stronger with it: an outline in `--border` with
+  muted text at none, Radiance's wash at 1%, the pink washed over it at 14% and 30% for the next
+  two, and solid `--fate-pink` → `--fate-blue` with `--fate-solid-fg` when certain; two arrows
+  come before the chance while a guarantee comes first.
 - Elements: `--el-<element>` (text), `--el-<element>-bg`, `--el-<element>-line`, for pyro,
   hydro, anemo, electro, dendro, cryo and geo. Their icons use `--el-<element>-glyph`, `-glow`
   and `-edge`.
+- A wish's tile on the home page is a wash of one color mixed into `--surface-secondary`, 14% at
+  the left to 42% at the right: the character's `--el-<element>`, `--rarity-5-tint` for a weapon
+  wish, `--muted` for any other. Words over the splash art carry a glow in `--background`.
+- Bars of a challenge's periods (`features/challenges/period.tsx`): `--gold-fill` where the
+  period is done (every star of the Spiral Abyss, every Stella of the Imaginarium Theater, every
+  fight of the Stygian Onslaught won at difficulty 5 or harder), `--accent-hover` below, hatched
+  where the value is not the last word (the Abyss period or Theater season the shown snapshot
+  was taken in, an older snapshot's too; a Stygian Onslaught season with a fight lost). A value
+  the snapshot does not tell has no bar and a dash for its number. A
+  Stygian Onslaught season's row has the game's medal (an empty box of the same size without one)
+  and the total time, in `--gold-fg` where the season is done; where a fight was lost, the fights
+  won in `--muted`. A chamber's stars of an Abyss period are `--gold-fg`, one not won
+  `--muted` at 30%. A figure's bars over all periods are the foreground at
+  16%, the shown period's `--accent-hover`. A character's bar, box or line-up cell takes their
+  element's color (`--el-*`), a cell from 30% to full by how often they were picked. `--gold-fg`
+  is for text: as a large fill it turns brown in the light theme.
+- A Theater season's cast (`features/challenges/TheaterCast.tsx`): round faces of 48 with the
+  name below. The ring is `--gold-fg` for the season's Special Guest Stars and `--accent-text`
+  for a friend's Supporting Cast character. The friend's character and a trial one carry a pill
+  over the face's bottom edge, 15 px high with 10 px text, on `--overlay` with a 1 px ring in
+  `--border`: "Supporting" in `--accent-text`, "Trial" in `--muted`. An Arcana Challenge is
+  an inset box (`glass-inset` on `--surface-secondary`, radius 12) with a 20 px star and its
+  team's faces of 40: the star is filled `--gold-fg` where the challenge won its Stella, an
+  outline in `--muted` at 60% where it did not.
 - Currencies: `--c-mora`, `--c-primo`.
-- Friendship: a heart in `--err`, filled from the bottom as far into the level as the
-  character is. The one red that does not mean an error, by the maintainer's choice.
+- Time played on a day (`features/home/PlayHeat.tsx`), five steps: the foreground at 8% for none,
+  `--accent-hover` at 26%, 50% and 82%, and `--heat-top`, which stands out most from the page in
+  either theme (paler in dark, darker in light). A day before the first record is an outline.
+- What a stat makes of a number (`ShareBar`): `--stat-<stat>`, soft like the elements' colors. A
+  family shares a hue and differs in lightness: HP, ATK and DEF; CRIT Rate and CRIT DMG; Elemental
+  and Physical DMG Bonus. The color goes with the stat, never with its rank. Text on them is
+  `--stat-ink`, white on DEF, Physical DMG Bonus and set effects, and `--stat-heal-ink` on healing.
+  The same colors tell apart the effective rolls of a character (`EffectiveRolls`), where rolls that
+  count for nothing are gray.
+
+  | Part                                  | Variable           | Dark                     | Light                   |
+  | ------------------------------------- | ------------------ | ------------------------ | ----------------------- |
+  | Base, what is there without any stats | `--stat-base`      | `rgb(170 195 245 / .16)` | `rgb(68 108 197 / .12)` |
+  | HP                                    | `--stat-hp`        | `#f4c1a5`                | `#f2b18e`               |
+  | ATK                                   | `--stat-atk`       | `#e77f3e`                | `#d56b23`               |
+  | DEF                                   | `--stat-def`       | `#a45c31`                | `#89502e`               |
+  | Elemental Mastery                     | `--stat-mastery`   | `#a8e3a9`                | `#96e098`               |
+  | CRIT Rate                             | `--stat-crit-rate` | `#3e96ea`                | `#318bde`               |
+  | CRIT DMG                              | `--stat-crit-dmg`  | `#a6cffa`                | `#8cbbed`               |
+  | Elemental DMG Bonus                   | `--stat-bonus`     | `#009f91`                | `#26ab9e`               |
+  | Physical DMG Bonus                    | `--stat-physical`  | `#00695f`                | `#00544f`               |
+  | Healing Bonus                         | `--stat-heal`      | `#e095c7`                | `#b8527d`               |
+  | Energy Recharge                       | `--stat-recharge`  | `#d0b650`                | `#c3a730`               |
+  | Set effects                           | `--stat-sets`      | `#825eb9`                | `#704ea4`               |
+- A level past 90 on a character's card: lights in `--gold-lit` with a glow in `--gold-fg`.
+- Friendship: a heart in `--err`: full at 10 and empty below beside a level in a row, filled from
+  the bottom as far into the level as the character is on the Friendship card; white on the splash
+  art. The one red that does not mean an error, by the maintainer's choice.
+- A character's splash art is dark at its edges in both themes, so its block carries the `dark`
+  class and everything on it takes the dark theme's colors; `--art-shade-top` and `--art-shade`
+  darken it behind the name and behind the levels, and icons on it sit on `--art-inset`.
+- The same goes for a character's name card: `--name-card-ground` darkens it behind the whole card
+  in the character list and `--name-card-strip` once more behind the last row, with labels in
+  `--name-card-muted` and accented numbers in `--name-card-accent`; `--name-card-foot` is behind
+  the line on the Friendship card's picture. Plain text on a name card keeps 4.5:1 at the
+  lightest spot of every card; tags keep their own colors.
+- A card tinted by one color (the overview's challenge cards, a past period's result on the
+  challenges page and the characters picked in an Abyss period, each in their element's color)
+  sets it as `--hue` and mixes it into
+  its ground: 20% at the top left running out into `--surface-secondary`, with an inner line of the
+  color at 36%. Its icon box (the color at 24%), its bar and the lines between its rows (16%) take
+  the same color. The challenges' colors are the app's own: `--accent-hover`, `--gold-fg` and
+  `--purple-fg`. The overview's collection tiles set a `--hue` each as well, for their bar alone:
+  gold for the achievements, purple for the Lunar Arcana, an element's color for each of the others.
+- A region's card on the overview is dark in both themes, with or without its art: the region's
+  color (`--hue`: an element's, or `--region-nod-krai`) mixed into `--art-ground`, the region's
+  name card over that once it has loaded, and on top the color mixed into `--region-shade-top`
+  running down to `--region-shade-bottom`; its text is white, labels in `--name-card-muted`. The
+  details it opens take the color at 13% over `--overlay`, with the art faint at the right.
 
 ### Background glows
 
@@ -150,42 +231,57 @@ each frame, even when the window is minimized, and games running beside the app 
   "Microsoft YaHei", sans-serif. Moongazer Sarasa is the bundled Sarasa UI SC (regular up to
   500, semibold from 600; there is no 700 in the app). Moongazer Digits is the system's Segoe UI,
   used only for `0-9` and `-`, which Sarasa spaces wide.
-- Sizes are only 10, 11, 12, 13, 14, 16, 20, 24, 32 and 44; weights only 400 and 600 (the
+- Sizes are only 10, 11, 12, 13, 14, 15, 16, 20, 22, 24, 32 and 44, with 15 only on list cards and
+  in a character's details and 22 only in a character's details; weights only 400 and 600 (the
   bundled fonts render 500 as 400, so it is never written).
 - Counts, pagers and secondary lines use tabular figures (the `tabular` class).
 
-| Level                       | Size / weight | Use                                                                                                                               |
-| --------------------------- | ------------- | --------------------------------------------------------------------------------------------------------------------------------- |
-| Page title (`h1`)           | 20 / 600      | Outside the cards; the first-run home and the About card use 24 with 0.04em tracking, as does a character's name in their details |
-| Dialog title                | 16 / 400      | The sync panel's title is 16 / 600                                                                                                |
-| Section title               | 16 / 600      | Inside a card, via `CardHeader`                                                                                                   |
-| Settings row title, sidebar | 14 / 400      |                                                                                                                                   |
-| Body, controls              | 13            | Default, dialog body included                                                                                                     |
-| Hints, counts               | 12            | Also group headings in select lists (gray)                                                                                        |
-| Small tags                  | 11            | Rarity, group labels                                                                                                              |
-| Corner badge                | 10            | Dev-build badge                                                                                                                   |
+| Level                       | Size / weight | Use                                                                                                                                                                                              |
+| --------------------------- | ------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Page title (`h1`)           | 20 / 600      | Outside the cards; the first-run home and the About card use 24 with 0.04em tracking; a character's name on their splash art is 20, and 24 from 1400 px                                          |
+| Dialog title                | 16 / 400      | The sync panel's title is 16 / 600                                                                                                                                                               |
+| Section title               | 16 / 600      | Inside a card, via `CardHeader`; 13 / 600 on the cards of a character's details (`DetailCard`), the home page's latest snapshot strip and the parts of a card on the challenges page (`Section`) |
+| Lead number                 | 32 / 600      | The count on the overview's character, weapon and artifact cards; 24 / 600 in the resin block and on the challenge cards                                                                         |
+| List card headline          | 15 / 600      | A character's name and an artifact's main stat on their list cards; a weapon's name on its card is 14 / 600                                                                                      |
+| Settings row title, sidebar | 14 / 400      |                                                                                                                                                                                                  |
+| Body, controls              | 13            | Default, dialog body included                                                                                                                                                                    |
+| Hints, counts               | 12            | Also group headings in select lists (gray)                                                                                                                                                       |
+| Small tags                  | 11            | Rarity, group labels                                                                                                                                                                             |
+| Corner badge                | 10            | Dev-build badge                                                                                                                                                                                  |
 
 ## Shape and size
 
 ### Corner radius
 
-| Radius | Use                                                                                                     |
-| ------ | ------------------------------------------------------------------------------------------------------- |
-| 6      | Tags, menu items, sidebar items, check boxes, segment items and the selected block, view toggle buttons |
-| 8      | Buttons, inputs, selects, segmented track, pager buttons, small icon boxes                              |
-| 12     | Popovers, menus, tips, toasts, pager bar, inset boxes, stat tiles                                       |
-| 16     | Cards, dialogs, notices, the empty-state dashed box                                                     |
-| Full   | Filter chips, switches, status dots, avatars, progress bars, info pills beside a title                  |
+| Radius | Use                                                                                                                                              |
+| ------ | ------------------------------------------------------------------------------------------------------------------------------------------------ |
+| 4      | The banded bar on the overview's character, weapon and artifact cards                                                                            |
+| 6      | Tags, menu items, sidebar items, check boxes, segment items and the selected block, view toggle buttons, the icon box of a card's header         |
+| 8      | Buttons, inputs, selects, segmented track, pager buttons, small icon boxes, dashed rows inside a card                                            |
+| 10     | A character's square icon and the frame around the picked one in the details' column, a material's icon in the details                           |
+| 12     | Popovers, menus, tips, toasts, pager bar, inset boxes, stat tiles, the cards of the character, weapon and artifact lists                         |
+| 14     | The cards of a character's details (`DetailCard`, and the tiles, link rows, pieces and total score drawn like it) and the splash art beside them |
+| 16     | Cards, dialogs, notices, the empty-state dashed box                                                                                              |
+| Full   | Filter chips, switches, status dots, avatars, progress bars, info pills beside a title                                                           |
+
+The corners of 12, 14 and 16 on cards, dialogs, popovers and the boxes in them are soft: a curve
+that eases into the edges (`corner-shape: superellipse(1.5)`) on a radius a quarter larger (15,
+17.5 and 20), as the larger one looks as round. Write `soft-12`, `soft-14` or `soft-16`
+(`index.css`), not a `rounded-*`; a stylesheet of its own takes `@apply soft-12` or
+`var(--soft-12)` with `corner-shape`. A layer over such a box that inherits its radius takes its
+shape too (`rounded-[inherit] [corner-shape:inherit]`). Everything else keeps plain arcs: buttons,
+inputs, tags, avatars, item icons, pictures and full rounds. Where `corner-shape` is missing
+(Chromium before 139), the soft corners are plain arcs of 12, 14 and 16.
 
 Chart marks (bars, the wish history cells) are pictures and keep their own small radii.
 
 ### Control sizes
 
-| Size | Height | Radius | Padding | Text | Icon | Use                                                                                                                                            |
-| ---- | ------ | ------ | ------- | ---- | ---- | ---------------------------------------------------------------------------------------------------------------------------------------------- |
-| L    | 36     | 8      | 14      | 13   | 16   | Toolbar controls, dialog buttons, page actions (HeroUI default)                                                                                |
-| M    | 32     | 8      | 12      | 13   | 16   | Segments, buttons inside popovers, menu rows, pager (`size="sm"`)                                                                              |
-| S    | 28     | 8      | 10      | 13   | 14   | Buttons in a card header, toast buttons, table header funnels, a character's back row (`btn-s`); the controls of a form in a card (`size="s"`) |
+| Size | Height | Radius | Padding | Text | Icon | Use                                                                                                          |
+| ---- | ------ | ------ | ------- | ---- | ---- | ------------------------------------------------------------------------------------------------------------ |
+| L    | 36     | 8      | 14      | 13   | 16   | Toolbar controls, dialog buttons, page actions (HeroUI default)                                              |
+| M    | 32     | 8      | 12      | 13   | 16   | Segments, buttons inside popovers, menu rows, pager, a character's back row (`size="sm"`)                    |
+| S    | 28     | 8      | 10      | 13   | 14   | Buttons in a card header, toast buttons, table header funnels; the controls of a form in a card (`size="s"`) |
 
 Buttons are rectangles in these three heights with five variants: tertiary (gray fill, the
 default for ordinary actions and Cancel), primary (one per area), outline, ghost (icon buttons
@@ -193,25 +289,52 @@ and text links in the accent color) and danger. `btn-pill` rounds one fully (the
 beside a page title, S outline). Set the size, never a height or radius at the call site;
 HeroUI's own text size and padding are overridden to these. Every control in a toolbar is 36
 high, filter chips included; chips in dialogs are 32 (`size="sm"`), those of a form in a card 28 with 12 px text (`size="s"`). Switches are 44 x 24.
-Progress bars are 6 high.
+Progress bars are 6 high; a talent's, the Friendship card's, a to-do row's, those of the
+overview's challenge cards and collection tiles and those of the challenges page's number tiles,
+rankings and picked characters are 4, and those on list cards are 3. Those on list
+cards, a talent's and those of the tiles on a character's overview tab run over a fainter track in
+the dark theme (`Bar` with `faint`). The overview's character, weapon and artifact cards show what
+their number is made of as one bar of four bands, 12 high, over a legend; Condensed Resin is five
+pieces, 6 high.
 
 ### Spacing
 
-Spacing uses only 2, 4, 6, 8, 12, 16, 24 and 32 (2 and 6 only inside small elements). A card's
-horizontal padding of 20 is the one exception. Control padding follows the control sizes above.
+Spacing uses 2, 4, 6, 8, 12, 16, 24 and 32 (2 and 6 only inside small elements), and 20 for a
+card's horizontal padding. Dense cards add 10 and 14: a character's card and details, the filter
+bar's block, the challenge cards, the boxes of the challenges page. Small pictures (pips, marks,
+the gaps of a legend) are spaced by their own few pixels. Control padding follows the control
+sizes above.
 
-| Where                                                                                       | Value                                |
-| ------------------------------------------------------------------------------------------- | ------------------------------------ |
-| Page padding / gap between blocks                                                           | 24 / 16                              |
-| Card padding / gap / header min height                                                      | 16 vertical, 20 horizontal / 12 / 36 |
-| Toolbar: between chips / between controls / wrapped rows                                    | 6 / 12 / 12                          |
-| Sidebar sync block padding, inset boxes, stat tiles                                         | 8 x 12                               |
-| Settings row: vertical padding / text to switch                                             | 12 / 24                              |
-| Table cells                                                                                 | 8 x 12; dense tables 6 x 12          |
-| Dialog: padding / icon to title / title to body / body to buttons / between buttons         | 24 / 12 / 8 / 24 / 8                 |
-| Menu padding / content popover padding and row gap / gap to trigger (menus and selects too) | 4 / 12, 8 / 6                        |
-| Toast: padding / column gap / between toasts / window edge / width                          | 12 12 12 16 / 12 / 8 / 16 / 360      |
-| Tip: padding / gap to trigger / window edge / max width                                     | 8 x 12 / 8 / 8 / 300                 |
+| Where                                                                                                                   | Value                                                               |
+| ----------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------- |
+| Page padding / gap between blocks                                                                                       | 24 / 16                                                             |
+| Card padding / gap / header min height                                                                                  | 16 vertical, 20 horizontal / 12 / 36                                |
+| The home page's cards: padding / gap                                                                                    | 12 above, 16 at the sides, 8 or 12 below / none                     |
+| Toolbar: between chips / between controls (right of a filter bar 8) / wrapped rows                                      | 6 / 12 / 12                                                         |
+| Sidebar sync block padding, inset boxes, stat tiles                                                                     | 8 x 12                                                              |
+| Tinted blocks in a card: challenge cards / a region's details                                                           | 14 above, 16 at the sides, 8 below / 12 x 16                        |
+| The challenges page's boxes: number tiles / figure and fight tiles / a result / a picked character, an Arcana Challenge | 10 x 14 / 12 x 14 / 14 x 16 / 10 x 12                               |
+| Settings row: vertical padding / text to switch                                                                         | 12 / 24                                                             |
+| Table cells                                                                                                             | 8 x 12; dense tables 6 x 12; the character and weapon tables 8 x 16 |
+| Dialog: padding / icon to title / title to body / body to buttons / between buttons                                     | 24 / 12 / 8 / 24 / 8                                                |
+| Menu padding / content popover padding and row gap / gap to trigger (menus and selects too)                             | 4 / 12, 8 / 6                                                       |
+| Toast: padding / column gap / between toasts / window edge / width                                                      | 12 12 12 16 / 12 / 8 / 16 / 360                                     |
+| Tip: padding / gap to trigger / window edge / max width                                                                 | 8 x 12 / 8 / 8 / 300                                                |
+
+A character's details are denser, so that a tab fits a window of 1280 x 800 without scrolling: 12
+between the page's blocks, 10 between the cards, and cards (`DetailCard`) with a padding of 10 x 14
+and a header of 24. The column of avatars, the splash art and the last cards of the tab all end
+24 above the window's lower edge. In a larger window the art and the cards are drawn larger as a
+whole (`detailZoom.ts`, up to 1.7 times, by whichever of the window's width and height has less
+room) instead of having their lines pulled apart; the sizes here are those at 1. The details'
+overview tab opens with four tiles, each a button with an arrow to where its number comes from or
+is set: 104 high (112 in a window from 1400 px wide), a 12 px label with its icon, the number in
+20 / 600 (22 from 1400 px) or a word in 16 / 600, a progress bar, and one 12 px line that is cut
+short and told in full by a tip. The small cards of the details (these tiles, the link rows, the
+five pieces, the total score) have a padding of 10 x 12. On the artifacts tab a piece the optimizer
+would change has a green border (`--ok` at 55%) and, across its top edge, a green pill with how
+much more the change does. A table's bars (`RollsCard`) are 8 high with a radius of 2: longer for
+more, fainter for what counts less.
 
 ### Shadows and layers
 
@@ -223,22 +346,23 @@ horizontal padding of 20 is the one exception. Control padding follows the contr
 
 - The shell is a custom title bar (window buttons from tauri-plugin-decorum, which keep their
   system glyphs) and a sidebar; the page area scrolls beside them.
-- Sidebar items are 36 high, 32 in windows under 740 high and 28 under 650, so that the account
-  block and the launch button (size L, full width) below them still fit the smallest window. An
+- Sidebar items are 36 high, 32 in windows under 800 high and 28 under 745, and up to 645 they
+  close their gaps and the group labels move up, so that the account block and the launch button
+  (size L, full width) below them still fit the smallest window. An
   8px `--warn` dot at an item's right end says its page has something to see to.
 - A page starts with one of three headers. **Standard** (`components/PageHeader.tsx`): the
   20 px `h1`, one gray sub line that is always 18 high, and one slot on the right holding one kind
   of thing only: the page's tabs, page actions (at most one primary), stat tiles (`StatTile`, up
   to four) or the home page's countdowns. **Sub-page**: the same with the title as a breadcrumb,
   "parent › title" (`PageHeader`'s `parent`; the parent in 20 px gray goes back): the
-  collection pages and the About sub-pages. A character's details have a back row instead
-  (`BackRow`, an S ghost "‹ Characters" with previous and next), since their info card is their
-  title. **First run**: the home page before
-  any account, centered, logo, 24 px title and the letter. The About page's top card is its own and
-  follows no template.
-- Tabs that switch the whole page (wishes, furnishings, the optimizer) always sit in the
-  header's slot, on the right; wishes' title is always Wishes. A character's details keep their
-  tabs in a row under the info card.
+  collection pages, the event timeline and the About sub-pages. A character's details have a back row instead
+  (`BackRow`, an S ghost "‹ Characters", the tabs, then previous and next), since the name on their
+  splash art is their title. **First run**: the home page before any account, centered, logo,
+  24 px title and the letter. The About page's top card is its own and follows no template.
+- Tabs that switch the whole page (wishes, furnishings, the optimizer, the challenges) always sit
+  in the header's slot, on the right; wishes' title is always Wishes. A character's details keep
+  their tabs in the back row. The challenges' gray line takes the width of the widest of its
+  three views' lines, so that the tabs do not move as the view changes.
 - Counts: at most two numbers, or numbers the content already shows, go in the gray line (a hint
   on a `Tip` that keyboard focus reaches too). Stat tiles are for three or more numbers that are
   the page's focus: in the header's slot, or on a page with tabs (whose slot holds them) as a
@@ -253,15 +377,34 @@ horizontal padding of 20 is the one exception. Control padding follows the contr
   option with its done/total. A table page whose only controls would be search and the shown
   count has no toolbar: the name column's filter holds the search (`ColumnHeader`'s
   `searchBy`), and the first column's header the count ("No. · 31 / 214", `count`).
-- Data pages fill the window (characters, weapons, artifacts, the bag, wishes, the planner and the
-  collection's tables); the others are centered at 1240 at most. Long lists load in batches as
-  they scroll; paging is only for dialogs. The achievements and anecdotes pages have two panes that
-  scroll on their own from 1060 wide.
+- A list filtered by several things at once (the characters, the weapons, the artifacts) has a
+  filter bar (`FilterBar`) at the left end of its toolbar instead of chips, dropdowns and
+  checkboxes; it takes the width the search, sort and view leave, and holds the shown count.
+- The cards of such a list are all of one height and fill a grid of as many columns as fit
+  (`auto-fill`): a character's card at least 290 wide, a weapon's and an artifact's 250, 12 apart.
+- Data pages fill the window (characters and their details, weapons, artifacts, the optimizer, the
+  bag, wishes, the planner and the collection's tables); the others are centered at 1240 at most,
+  margins included, and the home page with an account, the overview and the challenges at 1768
+  (1720 of content: one column, two from 760 of content, three from 1280, and on the overview a
+  widest from 1560; a card moved by `order` sits in a `reading-flow` grid; the challenges keep a
+  narrow list, 200 wide and 236 from 760, that stays beside its details at every width while they
+  scroll). Their blocks size themselves by the page's content width (a container query on the
+  page's root), not the window's; a card may size its own insides by a container query on itself
+  in the same way. Long lists load in batches as they scroll; paging is only for dialogs. The
+  achievements and anecdotes pages have two panes that scroll on their own from 1060 wide.
 - After the header come blocks. A block is one card (`Panel`) with its title
   inside, top left, through `CardHeader`: one line, title on the left, a gray note or buttons on
-  the right, nothing on a line of its own under the title. A block made of many small tiles
-  (regions, collections, achievement categories) is one card whose tiles are inset boxes
-  (`glass-inset rounded-[12px] bg-surface-secondary`), not glass cards of their own.
+  the right, nothing on a line of its own under the title save the to-do card's tabs, a track as
+  wide as the card (from 800 of card they sit beside the title, and its rows run in two columns).
+  A block made of many small tiles (collections, achievement
+  categories) is one card whose tiles are inset boxes (`glass-inset soft-12
+  bg-surface-secondary`), not glass cards of their own. A tile with a ground of its own (the
+  challenge cards, a region's card and details, a wish tile on the home page) has the same corners
+  without `glass-inset`, and draws its own line.
+- Inside an inset box, a card to click (a recommended party in its lead's box) has a `--separator`
+  border, 8 px corners and no fill, and takes `--surface-secondary` under the pointer in place of
+  `CARD_CLICK`'s fill; a frame that sets a part apart (the build in a recommended party's slot) has
+  8 px corners and `--surface`.
 - The gray line under an account page's `h1` is `components/SnapshotLine.tsx`. It ends in the
   snapshot's time, left out while auto sync reads the account and the newest is shown, and in
   `--warn` for an older one. It keeps its height when empty.
@@ -275,26 +418,32 @@ Use these instead of writing the look at the call site.
 
 | Need                                                                   | Use                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       |
 | ---------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| A block                                                                | `components/Panel.tsx`; a whole-card click target uses `CARD_CLICK` (brighter on hover, border `--field-hover`, focus ring, no press scale)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                               |
+| A block                                                                | `components/Panel.tsx`; a whole-card click target uses `CARD_CLICK` (brighter on hover, border `--field-hover`, focus ring, no press scale). A tile to press inside a card answers the pointer in its own colors instead: a collection tile's ground takes 6% of the text color, a region's card draws its line in the region's full color                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                |
 | Page header, back row, stat tiles                                      | `components/PageHeader.tsx`, `BackRow.tsx`, `StatTile.tsx` (see Layout)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   |
 | A "More ›" link                                                        | `components/LinkButton.tsx` (S ghost, accent text, chevron)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                               |
 | Display settings of a list                                             | `components/ShowSettings.tsx` with `ShowOption` rows; sort direction `components/SortDirection.tsx`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       |
-| A block's title line                                                   | `components/CardHeader.tsx`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                               |
+| A block's title line                                                   | `components/CardHeader.tsx`; `icon` puts a 14 px icon in a 24 px box (radius 6, `--accent-soft`; gold for wishes) before the title                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        |
 | Small tags ("pity", source labels, tags on anecdotes and achievements) | `components/Tag.tsx` (`<Tag>` or `tagClass()`): tones default, accent, ok, warn, err, gold, purple, fate (Radiance); `outline`, `plain`, `small`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          |
 | A notice bar                                                           | `components/Notice.tsx`, `tone` info (default), ok, warn, err, optional close; read or save failures use err. Not HeroUI's `Alert`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        |
 | Empty list                                                             | `components/EmptyState.tsx` (dashed box); inside a card, one gray line (`EmptyLine`) instead                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              |
+| A card with nothing in it yet                                          | `components/CardEmpty.tsx`: in its middle, a gray 24 px icon, what is missing in bold, one gray sentence and a link to where to add it                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    |
+| A page that failed to draw                                             | `components/ErrorBoundary.tsx`, around each page and around the whole app: a `CardEmpty` in a `Panel` in the middle, with a Reload button                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 |
 | Clear filters                                                          | `ClearFilters` in the empty state's `action`, only when a filter or search emptied the list                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                               |
-| Result count                                                           | `components/ShownCount.tsx` at the right end of the toolbar: "Showing N / total"; a table page without a toolbar puts it in its first column header (`ColumnHeader` `count`)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              |
-| Search                                                                 | `components/SearchBox.tsx`: width 180 (only dialogs, a column filter's popover and the optimizer's set picker may stretch it; the Characters toolbar narrows it to 128 in Chinese to fit one row at 1280), clear button and Esc built in; case-insensitive, current UI language only; placeholder "Search" + the object                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   |
+| Result count                                                           | `components/ShownCount.tsx` at the right end of the toolbar: "Showing N / total", or "N / total" in the filter bar; a table page without a toolbar puts it in its first column header (`ColumnHeader` `count`)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            |
+| Search                                                                 | `components/SearchBox.tsx`: width 180 (only dialogs, a column filter's popover and the optimizer's set picker may stretch it; beside a filter bar it is 200, and 150 (140 on the Weapons page) in windows under 1200 wide), clear button and Esc built in; case-insensitive, current UI language only; placeholder "Search" + the object                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  |
 | Other text inputs                                                      | the `mg-field` class (`controls.css`): border, hover and focus ring; errors through `aria-invalid="true"` (`data-invalid` on a frame around the input), with the message in 12 px `--err`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 |
-| Filter chips                                                           | `components/FilterChip.tsx`: surface fill and border, blue fill (`--default`) on hover, solid accent with white semibold text when selected; 36 high, 32 in dialogs. Those of a form in a card (`size="s"`, 28 high) have no border and, at rest, no fill: a light one (`--surface-secondary`) on hover, and a light accent one with accent text when selected. A group is single-choice with an "All" chip; the character list's rarity chips are the exception, toggles that clear when pressed again. A chip's number is collection progress x / y, never a result count; the status chips of the optimizer's list of characters are the exception, they show how many characters each leaves. The wish pool chips above the cards mark the cards in view, so several can be pressed at once; pressed, they take the soft fill (`--accent-soft`) with an accent border and accent text |
+| Filter chips                                                           | `components/FilterChip.tsx`: surface fill and border, blue fill (`--default`) on hover, solid accent with white semibold text when selected; 36 high, 32 in dialogs. Those of a form in a card (`size="s"`, 28 high) have no border and, at rest, no fill: a light one (`--surface-secondary`) on hover, and a light accent one with accent text when selected. A group is single-choice with an "All" chip; the filter bar has none, and its chips are toggles which clear when they are pressed again. A chip's number is collection progress x / y, never a result count, except in the filter bar and on the status chips of the optimizer's list of characters: how many pressing it leaves. The wish pool chips above the cards mark the cards in view, so several can be pressed at once; pressed, they take the soft fill (`--accent-soft`) with an accent border and accent text |
+| Filter bar                                                             | `components/FilterBar.tsx`, a list's filters in one line that opens into a block over the list; see below the table. In the block 30 high chips with how many each would leave; on the line what is picked as 24 high pills (`--accent-soft`) with an ×                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   |
 | Kinds beside a long list in a popover                                  | The optimizer's set picker (`Kinds` in `features/gear/SetsPicker.tsx`): a column left of the list, a line between them; rows 28 high with radius 6, "All" first, each with how many of the list are its own in 12 px gray, as the search leaves them. Picking a row lists only its own and gives it the soft fill (`--accent-soft`); it ticks nothing. The popover is 680 wide and keeps one height whatever is listed                                                                                                                                                                                                                                                                                                                                                                                                                                                                    |
+| A long page's groups beside it                                         | The settings page's column (`features/settings/SettingsNav.tsx`): a glass card left of the page's cards that stays in view as they scroll and scrolls on its own in a window too low for it; rows 36 high with radius 6, a 16 px icon and the name. The group the page is at has the soft fill (`--accent-soft`), which slides to it, and an accent icon. Picking a row scrolls its card to the top (the first row: the page to its top), moves focus to the card and shows the card's outline a moment (`data-flash`: 2 px `--accent`, 3 px off, 1.6 s), as a link to the group from another page does. Under 760 of content the column is icons alone in a slot as wide as they are, and floats (`--overlay-glass`, `--pop-shadow`): its names open over the cards once the pointer has rested on it, or while keyboard focus is in it                                                  |
 | Segments and tabs                                                      | `components/Segmented.tsx`; tab content in `components/TabFrame.tsx` (`mode="tab"`, `idBase`)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             |
-| Collapsible rows                                                       | `components/Fold.tsx`; the row's arrow is a right chevron with `mg-fold-arrow` that turns 90 degrees when open; padding and text size follow the list's density; no glass inside                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          |
+| Collapsible rows                                                       | `components/Fold.tsx`; the row's arrow is a right chevron with `mg-fold-arrow` that turns 90 degrees when open; padding and text size follow the list's density; no glass inside. A card that opens what is below it (a region's card on the overview, the filter bar's line) has a down chevron at its right end, which turns half round                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 |
+| A list that scrolls in its card                                        | `features/tasks/ScrollList.tsx`: while rows are left below, the last 44 px fade out and a pill at the bottom says how many ("13 more"); pressing it scrolls a page. The scrollbar takes the card's padding, not the rows' width                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           |
+| Capturing Radiance's counter                                           | `features/wishes/RadianceGauge.tsx`: `RadianceMeter` is the counter and its chance over the steps and their scale, and a slider with `onPick`; `RadianceGauge` is the steps alone                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
 | Live numbers                                                           | `components/RollingNumber.tsx`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            |
 | Key parts in text                                                      | `components/MarkedText.tsx`: in the i18n text `**bold**` is semibold and `[name]colored[/]` takes a named color (ok, warn, err, accent, gold, purple, muted, as `Tag`'s tones), apart or together                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
 | Hover tips                                                             | `components/Tip.tsx` or `useTip`, never the browser's `title`. Opens after 400 ms; opened by the pointer it sits below the cursor and follows it across the element, opened by keyboard focus it sits 8 px below the element. A name that may be cut short takes `whenCut`: its tip has the whole name and opens only while it is cut                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     |
-| Switch, checkbox                                                       | `components/Switch.tsx` (44 x 24, settings states only), `components/CheckboxField.tsx` (filters; `size="s"`, 28 high, in a card header; the box's border turns to the body color on hover; `TickBox` with `mixed` shows a bar in place of the tick, for a group only some of which is ticked). The round to-do check has a `--field-border` border that turns accent on hover                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            |
+| Switch, checkbox                                                       | `components/Switch.tsx` (44 x 24, settings states only), `components/CheckboxField.tsx` (filters; `size="s"`, 28 high, in a card header; there `bare` leaves out the field, for a box of 14 px, radius 4 and a 12 px label beside icon buttons; the box's border turns to the body color on hover; `TickBox` with `mixed` shows a bar in place of the tick, for a group only some of which is ticked). The round to-do check is 18 px with a `--field-border` border that turns accent on hover                                                                                                                                                                                                                                                                                                                                                                                           |
 | Paging, view toggle                                                    | `components/Pager.tsx` (dialogs only; pass `inDialog`: solid, without glass), `components/ViewToggle.tsx`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 |
 | Selects                                                                | `components/LabeledSelect.tsx`; the trigger's width follows the picked value unless a `className` fixes it                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                |
 | Tables (list views)                                                    | Header 12 px gray, `--separator` lines, `--surface-secondary` row hover; cell padding follows the list's density                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          |
@@ -303,6 +452,7 @@ Use these instead of writing the look at the call site.
 | An artifact's level in a tight row                                     | `features/gear/LevelPips.tsx`: one mark per upgrade, those done in accent                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 |
 | Actions on an artifact card                                            | `components/PieceMenu.tsx`: a right-click menu, the page's own actions first, then those done in the game, a line between. `features/gear/PieceTools.tsx` adds a small toolbar over the top right edge under the pointer or the focus                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     |
 | Progress                                                               | `components/Bar.tsx`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      |
+| What makes up a number                                                 | `components/ShareBar.tsx`: `ShareBar`, one bar of parts 2 px apart in a fixed order, each telling its name, amount and share in a tip and to screen readers; the share is written in a part only where it fits. `ShareLegend` names the colors below it. Two bars are drawn on one scale                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  |
 
 Column headers (`components/ColumnHeader.tsx`): pressing the name sorts; the funnel beside it opens
 a menu of ticks that stays open while picking. "All" comes first, is ticked while nothing else is,
@@ -310,7 +460,22 @@ and clears the ticks; ticking every option is the same as "All". The funnel is a
 while anything is ticked. A column with two filters keeps both in one menu, each group under a small
 heading with its own "All".
 
-Empty states have three wordings: nothing read ("... were not read in this snapshot.", always the dashed box, optionally with a hint line under it), filtered to
+The filter bar (`FilterBar`) is one line, 36 high like a field: "Filter"; from 1200 wide the icons
+of the page's main group, which filter at a press (solid accent when picked); what else is picked,
+the last ones as "+N" when they do not fit; then "N / total" and a chevron. Pressing the line opens
+every group in a block over the list, which does not move. Groups are single-choice without an
+"All" chip: pressing a picked one again clears it. A chip that would leave nothing is at 45%, still
+pressable. Groups of a few options share a row; from 1400 wide they stand in a column right of the
+others. Under a line at the bottom are "N selected" and Clear. The line again, Esc (the focus goes
+back to it), or a press or the focus going elsewhere closes the block; picking does not.
+
+The artifacts' substats are the one group where several can be picked; a note beside "N selected"
+says that a piece must have them all. A group with a great many options (the artifact sets) keeps
+to one row: those that fit, the picked one in any case, then a dashed chip that opens the list of
+them all. On that page the groups go one under another, and the column on the right (the sets,
+equipped or not) starts at 1700 wide.
+
+Empty states have three wordings: nothing read ("... were not read in this snapshot.", on a page always the dashed box, optionally with a hint line under it; inside a card one gray line), filtered to
 nothing ("No matching ..."), and all done ("All ... are ...", only when the one active condition
 is "only unfinished / unequipped / claimable"). Every new filter is added to its store's
 `reset`: category, search, status and checkboxes go back to default; sort, view and display
@@ -340,6 +505,18 @@ errors and toasts with buttons stay until closed.
   loads, and when it can't, the element's first character shows instead.
 - An icon inside a round badge differs from the badge's size by an even number of pixels, so it
   sits on whole pixels.
+- A character's element goes on a corner of the character's icon, as a round badge that reaches
+  4 px past the edge. On the square icons of the character pages it is at the bottom right, on
+  the popover's solid color, and reaches 7 px out: a 24 px badge with a 20 px icon
+  (`CharacterAvatar`). On the round faces of the recommended parties it is at
+  the top left, on the popover's solid color (`Face` with `element`); the bottom right is where a
+  stand-in is marked. The element's badge there is 16 px with a 14 px icon on faces of 36 and 40,
+  and 20 px with an 18 px icon on a face of 48. Faces smaller than that carry no element.
+
+### Grades
+
+An artifact score is followed by its grade as a small tag (`GradeTag`): gold from SS up, purple S,
+accent A, green B, plain below. In the optimizer's lines of text the grade is colored text only.
 
 ## Motion
 
@@ -388,6 +565,9 @@ In JS, read these through `timingOf` in `lib/motion.ts` and call `el.animate` di
   set `data-fit="start"` (the end changes) or `"end"`.
 - Selected blocks of segments, tabs and the sidebar slide to the new item, width included.
 - Tab panels: the old panel leaves first, the new one enters, the frame's height glides.
+- The settings groups column, where it is icons alone, opens to its names in 300 ms
+  `--mg-ease-resize`. It waits until the pointer has rested on it 120 ms, with motion off too,
+  so that one only crossing it opens nothing; keyboard focus opens it at once.
 - Popovers, selects and menus scale and fade in from their trigger; menu rows stagger in from the
   right with a blur; the hover highlight slides between rows and, coming back while it fades out,
   fades in again from where it was.
@@ -422,11 +602,13 @@ In JS, read these through `timingOf` in `lib/motion.ts` and call `el.animate` di
 - `translate`, `scale`, `rotate` (including the dialog's 3D flip), `opacity`, colors,
   `filter: blur()`, `stroke-dashoffset`, and `@property`-registered custom properties.
 - Width and height only in these places: the held switch knob, a button's changing text, the
-  selected block's width, the menu highlight's height, the tab frame's height, a toast's height
-  when its content changes, fold height, rolling number digits appearing, the sync panel
-  summary's height, the launch button's when it appears or goes, and the height of the planner's
-  side panels and of the Inventory page's pinned block as their lists change (the pinned block's
-  also as the window's height changes its rows). Everything else leaves layout properties alone.
+  selected block's width, the settings groups column opening to its names, the menu highlight's
+  height, the tab frame's height, a toast's height when its content changes, fold height, rolling
+  number digits appearing, the sync panel summary's height, the launch button's when it appears
+  or goes, a region's details on the overview when another region of the row takes their place,
+  and the height of the planner's side panels and of the Inventory page's pinned block as their
+  lists change (the pinned block's also as the window's height changes its rows). Everything else
+  leaves layout properties alone.
 - Positions of highlights and selected blocks are measured in JS and written as `translate`.
 - SVG details (stars, water glints, mist, logo parts) fade only through `fill-opacity` /
   `stroke-opacity`. Logo movement uses SMIL, never CSS transforms.
@@ -462,7 +644,9 @@ In JS, read these through `timingOf` in `lib/motion.ts` and call `el.animate` di
   rules in `index.css`), listed in that file's header for checking on each HeroUI upgrade.
 - Height animations on flex children go through `lib/useHeightGlide.ts`; a panel whose list grows and
   shrinks uses `lib/useListGlide.ts` on top: it glides to its height, new items (`data-glide`) fade
-  up, ones gone fade out in place and the rest slide.
+  up, ones gone fade out in place and the rest slide. Items in a box that scrolls sit in a list of
+  their own that clips (`overflow: clip`): one drawn past the edge on its way would bring up a
+  scrollbar that moves the others.
 - Content that arrives as a whole (a tab panel, an opened fold, a swapped block) marks itself
   `data-arriving` (TabFrame uses `data-entering`) so its `data-rise` rows don't rise again.
 - New glass inside a tab panel must carry the `glass` class, so TabFrame animates it on its own.

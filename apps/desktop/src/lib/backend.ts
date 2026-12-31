@@ -663,6 +663,17 @@ export async function setCloseQuits(quits: boolean) {
   await call("set_close_quits", { quits })
 }
 
+/** Whether the device ID and error reports go to the app's own server. */
+export async function getReportEnabled(): Promise<boolean> {
+  const on = await call("report_enabled")
+  if (typeof on !== "boolean") throw protocolError("report_enabled")
+  return on
+}
+
+export async function setReportEnabled(on: boolean) {
+  await call("set_report_enabled", { on })
+}
+
 const STARTUPS = ["off", "tray", "window"] as const
 /** Whether Windows starts this copy of the app when the user signs in, and into what. */
 export type Startup = (typeof STARTUPS)[number]

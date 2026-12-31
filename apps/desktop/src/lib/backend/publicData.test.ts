@@ -1,8 +1,11 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Capybara_sea
 
-import { describe, expect, it } from "vitest"
-import { parseIndex } from "./publicData"
+import { invoke } from "@tauri-apps/api/core"
+import { describe, expect, it, vi } from "vitest"
+import { parseIndex, publicIndex } from "./publicData"
+
+vi.mock("@tauri-apps/api/core", () => ({ invoke: vi.fn() }))
 
 describe("public indexes", () => {
   it("validates non-empty unique sorted map IDs", () => {
@@ -34,6 +37,32 @@ describe("public indexes", () => {
     expect(parseIndex("gear", null)).toBeNull()
     for (const bad of [{ presets: null }, { version: 1 }, { updated_at: null }]) {
       expect(() => parseIndex("gear", { ...sent, ...bad })).toThrow()
+    }
+  })
+
+  it("passes the recommended parties on as they are, in their order", () => {
+    const teams = [{ id: "b", future: 1 }, "x", { id: "a" }]
+    const sent = { version: "v", updated_at: "2026-12-24T00:00:00Z", teams }
+    expect(parseIndex("teams", sent)).toEqual({
+      teams: { version: "v", updatedAt: sent.updated_at, teams },
+    })
+    expect(parseIndex("teams", null)).toBeNull()
+    for (const bad of [{ teams: {} }, { teams: null }, { version: 1 }, { updated_at: null }]) {
+      expect(() => parseIndex("teams", { ...sent, ...bad })).toThrow()
+    }
+  })
+
+  it("asks for the wish data of the UI's language and passes it on as it is", async () => {
+    const wishes = { banners: [{ future: 1 }], future: [] }
+    const sent = { version: "v", updated_at: "2026-12-30T00:00:00Z", wishes }
+    vi.mocked(invoke).mockResolvedValueOnce(sent)
+    expect(await publicIndex("wishes", true)).toEqual({
+      wishes: { version: "v", updatedAt: sent.updated_at, wishes },
+    })
+    expect(invoke).toHaveBeenCalledWith("public_index", { kind: "zh.wishes", refresh: true })
+    expect(parseIndex("wishes", null)).toBeNull()
+    for (const bad of [{ wishes: null }, { version: 1 }, { updated_at: null }]) {
+      expect(() => parseIndex("wishes", { ...sent, ...bad })).toThrow()
     }
   })
 })

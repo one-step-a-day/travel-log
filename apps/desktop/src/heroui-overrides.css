@@ -138,7 +138,7 @@
     --pop-out: var(--mg-spring-pop);
     padding: 0;
     border: 1px solid var(--border);
-    border-radius: 12px;
+    @apply soft-12;
     background: var(--overlay);
     box-shadow: var(--pop-shadow);
     transform-origin: var(--trigger-anchor-point, top);

@@ -2,9 +2,9 @@
 // Copyright (c) 2026 Capybara_sea
 
 import { describe, expect, it } from "vitest"
-import { CHINA } from "@/domain/gameTime"
+import { CHINA, gameDayOf } from "@/domain/gameTime"
 import type { Snapshot } from "@/lib/backend"
-import { usage } from "./usage"
+import { playedDays, playLevel, usage } from "./usage"
 
 /** A moment given in China time (UTC+8). */
 const cst = (month: number, day: number, hour: number, minute = 0) =>
@@ -68,5 +68,60 @@ describe("time played", () => {
       logins: 0,
       since: undefined,
     })
+  })
+})
+
+describe("time played by day", () => {
+  // Tuesday, before the day turns: still Monday 23 November.
+  const now = cst(11, 24, 3)
+  const nov = (day: number) => gameDayOf(2026, 11, day)
+
+  it("runs from the first week's Monday to today", () => {
+    const days = playedDays([], now, CHINA, 2)
+    expect(days.map(d => d.day)).toEqual([16, 17, 18, 19, 20, 21, 22, 23].map(nov))
+    expect(days.every(d => d.played === 0 && d.logins === 0)).toBe(true)
+  })
+
+  it("cuts a login where the day turns, and counts it on both", () => {
+    const days = playedDays(
+      [
+        row(2, cst(11, 20, 22)),
+        row(2, cst(11, 20, 20)),
+        row(1, cst(11, 20, 6)),
+        row(1, cst(11, 20, 3)),
+      ],
+      now,
+      CHINA,
+      2,
+    )
+    expect(days.filter(d => d.logins > 0)).toEqual([
+      { day: nov(19), played: HOUR, logins: 1 },
+      { day: nov(20), played: 4 * HOUR, logins: 2 },
+    ])
+  })
+
+  it("counts a login of one snapshot, and none on a day it only touches the start of", () => {
+    const days = playedDays(
+      [row(2, cst(11, 21, 12)), row(1, cst(11, 19, 4)), row(1, cst(11, 19, 1))],
+      now,
+      CHINA,
+      2,
+    )
+    expect(days.filter(d => d.logins > 0)).toEqual([
+      { day: nov(18), played: 3 * HOUR, logins: 1 },
+      { day: nov(21), played: 0, logins: 1 },
+    ])
+  })
+
+  it("takes the days in it of a login from before the first week", () => {
+    const days = playedDays([row(1, cst(11, 16, 6)), row(1, cst(11, 15, 22))], now, CHINA, 2)
+    expect(days.filter(d => d.logins > 0)).toEqual([{ day: nov(16), played: 2 * HOUR, logins: 1 }])
+  })
+
+  it("has five levels", () => {
+    const level = (minutes: number, logins = 1) =>
+      playLevel({ played: (minutes * HOUR) / 60, logins })
+    expect(level(0, 0)).toBe(0)
+    expect([0, 29, 30, 59, 60, 119, 120, 600].map(m => level(m))).toEqual([1, 1, 2, 2, 3, 3, 4, 4])
   })
 })

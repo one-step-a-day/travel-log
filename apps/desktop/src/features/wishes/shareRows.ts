@@ -4,7 +4,7 @@
 /** A card's pulls in the share image, in the view picked for it: a grid, lanes or bars, as on the page. */
 
 import { initial } from "@/components/GameIcon"
-import { luckOf, type Tag } from "@/domain/wishes"
+import { luckOf } from "@/domain/wishes"
 import { text } from "@/i18n"
 import { formatNumber } from "@/lib/format"
 import { LUCK_TEXT, LUCK_TONES } from "./items"
@@ -92,11 +92,18 @@ function drawIcon(pen: SharePen, pull: CardPull, { x, y }: Spot, size: number, i
   }
 }
 
-/** The mark with its right end at `right`; how wide it came out. */
-function drawMark(pen: SharePen, tag: Tag | undefined, right: number, y: number, corner: boolean) {
-  const kind = markOf(tag)
+/** The mark with its right end at `right`, asking where the records leave Capturing Radiance open; how wide it came out. */
+function drawMark(
+  pen: SharePen,
+  pull: CardPull | undefined,
+  right: number,
+  y: number,
+  corner: boolean,
+) {
+  const kind = markOf(pull?.tag)
   if (!kind) return 0
-  const { label, ...looks } = MARKS[kind]
+  const { label: name, ...looks } = MARKS[kind]
+  const label = pull?.maybe === undefined ? name : t.tags.open(name)
   const { fill, ink } = corner ? looks.corner : looks.tag
   const wide = pen.measure(label, 10, true) + (corner ? 8 : 10)
   pen.box(right - wide, y, wide, 15, corner ? [0, 0, 0, 6] : 6, fill)
@@ -117,7 +124,7 @@ function drawCell(
   const max = CELL + CELL_GAP - 2
   pen.clip(x, y, CELL, CELL, 8, () => {
     drawIcon(pen, pull, { x, y }, CELL, icons)
-    drawMark(pen, pull.tag, x + CELL, y, true)
+    drawMark(pen, pull, x + CELL, y, true)
   })
   const below = y + CELL + 2
   for (const [i, line] of wrapName(pen, pull.name, lines, max).entries()) {
@@ -184,7 +191,7 @@ function drawRun(
     align: "right",
   })
   const right = x + COLUMN - unit - 34
-  const mark = drawMark(pen, pull?.tag, right, line - 7.5, false)
+  const mark = drawMark(pen, pull, right, line - 7.5, false)
   const from = edge ? pen.measure(a.archiveEdge, 11) + 8 : 0
   const last = card.top
   const name = pull?.name ?? (card.novice ? t.row.made : t.card.afterLast(t.card.rank(last)))
@@ -279,7 +286,7 @@ function drawBar(
   drawLeading(pen, pull, { x, y: icon }, icons)
   const left = x + ROW.icon + 8
   const right = x + COLUMN - 44
-  const mark = drawMark(pen, pull?.tag, right, icon + 1, false)
+  const mark = drawMark(pen, pull, right, icon + 1, false)
   pen.words(pull?.name ?? a.currentInterval, left, icon + 8.5, {
     size: 13,
     color: inkOf(pull),

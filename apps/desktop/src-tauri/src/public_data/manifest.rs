@@ -8,6 +8,7 @@ use std::path::{Path, PathBuf};
 use std::time::Duration;
 
 use anyhow::{Result, ensure};
+use reqwest::header::{CONTENT_TYPE, HeaderMap, HeaderValue};
 use reqwest::{Client, Url};
 use serde::{Deserialize, Serialize};
 use tauri::{AppHandle, Emitter, Manager};
@@ -32,6 +33,12 @@ struct Versions {
     guides: Option<Entry>,
     #[serde(rename = "gear.presets")]
     presets: Option<Entry>,
+    #[serde(rename = "gear.teams")]
+    teams: Option<Entry>,
+    #[serde(rename = "zh.wishes")]
+    zh_wishes: Option<Entry>,
+    #[serde(rename = "en.wishes")]
+    en_wishes: Option<Entry>,
     /// Kept in the file for a later version that knows them: its ETag covers them too, so the
     /// server would not send them again.
     #[serde(flatten)]
@@ -44,6 +51,9 @@ impl Versions {
             Dataset::Spincrystals => self.markers.as_ref(),
             Dataset::Characters => self.guides.as_ref(),
             Dataset::Gear => self.presets.as_ref(),
+            Dataset::Teams => self.teams.as_ref(),
+            Dataset::ZhWishes => self.zh_wishes.as_ref(),
+            Dataset::EnWishes => self.en_wishes.as_ref(),
         }
         .map(|entry| entry.version.as_str())
         .filter(|v| valid_version(v))
@@ -61,9 +71,16 @@ struct Manifest {
 impl Manifest {
     fn valid(&self, root: &Url) -> bool {
         self.root == root.as_str()
-            && [Dataset::Spincrystals, Dataset::Characters, Dataset::Gear]
-                .into_iter()
-                .any(|kind| self.data.get(kind).is_some())
+            && [
+                Dataset::Spincrystals,
+                Dataset::Characters,
+                Dataset::Gear,
+                Dataset::Teams,
+                Dataset::ZhWishes,
+                Dataset::EnWishes,
+            ]
+            .into_iter()
+            .any(|kind| self.data.get(kind).is_some())
     }
 
     fn read(path: &Path, root: &Url) -> Option<Self> {
@@ -117,13 +134,19 @@ impl State {
 }
 
 pub(super) struct Service {
+    /// Sends no device ID.
     pub(super) client: Client,
+    /// Sends the device ID with every request; `None` on a PC that has none.
+    pub(super) identified: Option<Client>,
     pub(super) root: Url,
     file: PathBuf,
     state: Mutex<State>,
     markers: Mutex<Slot>,
     guides: Mutex<Slot>,
     presets: Mutex<Slot>,
+    teams: Mutex<Slot>,
+    zh_wishes: Mutex<Slot>,
+    en_wishes: Mutex<Slot>,
 }
 
 impl Service {
@@ -133,6 +156,7 @@ impl Service {
         let attempted_at = current.as_ref().map(|m| m.checked_at);
         Self {
             client,
+            identified: None,
             root,
             file,
             state: Mutex::new(State {
@@ -142,7 +166,18 @@ impl Service {
             markers: Mutex::default(),
             guides: Mutex::default(),
             presets: Mutex::default(),
+            teams: Mutex::default(),
+            zh_wishes: Mutex::default(),
+            en_wishes: Mutex::default(),
         }
+    }
+
+    /// reqwest fixes a client's headers when it is built, so there are two to pick from.
+    pub(super) fn client(&self, identified: bool) -> &Client {
+        self.identified
+            .as_ref()
+            .filter(|_| identified)
+            .unwrap_or(&self.client)
     }
 
     pub(super) fn installed(&self, kind: Dataset) -> &Mutex<Slot> {
@@ -150,6 +185,9 @@ impl Service {
             Dataset::Spincrystals => &self.markers,
             Dataset::Characters => &self.guides,
             Dataset::Gear => &self.presets,
+            Dataset::Teams => &self.teams,
+            Dataset::ZhWishes => &self.zh_wishes,
+            Dataset::EnWishes => &self.en_wishes,
         }
     }
 
@@ -165,7 +203,8 @@ impl Service {
     async fn fetch(&self, state: &mut State, clock: impl FnOnce() -> u64) -> Result<()> {
         let etag = state.current.as_ref().and_then(|m| m.etag.as_deref());
         let url = self.root.join("manifest")?;
-        let response = request::<Versions>(&self.client, url, etag).await;
+        let client = self.client(crate::report::on());
+        let response = request::<Versions>(client, url, etag).await;
         let stamp = clock();
         state.attempted_at = Some(stamp);
         if let Some((data, etag)) = response? {
@@ -226,20 +265,51 @@ pub(super) fn notify(app: &AppHandle) {
     let _ = app.emit("public-manifest-checked", ());
 }
 
+/// The status the server answered an error report with; `None` when no answer came.
+pub(crate) async fn post_errors(app: &AppHandle, body: Vec<u8>) -> Option<u16> {
+    let service = app.try_state::<Service>()?;
+    let url = service.root.join("errors").ok()?;
+    post(service.identified.as_ref()?, url, body).await
+}
+
+pub(super) async fn post(client: &Client, url: Url, body: Vec<u8>) -> Option<u16> {
+    let request = client
+        .post(url)
+        .header(CONTENT_TYPE, "application/json")
+        .body(body);
+    Some(request.send().await.ok()?.status().as_u16())
+}
+
+pub(super) const DEVICE_HEADER: &str = "x-moongazer-id";
+
+/// A client for the app's own server, which tells the device by `device` on every request.
+pub(super) fn client(device: Option<&'static str>) -> reqwest::ClientBuilder {
+    let mut headers = HeaderMap::new();
+    if let Some(id) = device {
+        headers.insert(DEVICE_HEADER, HeaderValue::from_static(id));
+    }
+    Client::builder()
+        .user_agent(crate::user_agent::moongazer())
+        .default_headers(headers)
+        .redirect(reqwest::redirect::Policy::none())
+        .timeout(Duration::from_secs(12))
+}
+
 pub fn start(app: &AppHandle, dir: PathBuf) {
     let root = Url::parse(API_ROOT).expect("the built-in public API root is a valid URL");
     // reqwest is built without a crypto provider, and the first install wins.
     let _ = rustls::crypto::ring::default_provider().install_default();
-    let Ok(client) = Client::builder()
-        .user_agent(crate::user_agent::moongazer())
-        .redirect(reqwest::redirect::Policy::none())
-        .timeout(Duration::from_secs(12))
-        .build()
-    else {
-        tracing::warn!("public data client unavailable");
-        return;
+    let plain = match client(None).build() {
+        Ok(plain) => plain,
+        Err(err) => {
+            let error = format!("{:#}", anyhow::Error::from(err));
+            tracing::warn!(error, "public data client unavailable");
+            return;
+        }
     };
-    app.manage(Service::new(client, root, dir));
+    let mut service = Service::new(plain, root, dir);
+    service.identified = crate::device::id().and_then(|id| client(Some(id)).build().ok());
+    app.manage(service);
     let app = app.clone();
     tauri::async_runtime::spawn(async move {
         let service = app.state::<Service>();

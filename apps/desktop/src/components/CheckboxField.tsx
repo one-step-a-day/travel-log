@@ -15,6 +15,8 @@ type Props = {
   size?: "md" | "s"
   /** "field" wears the bordered toolbar field; "plain" is a quiet inline box (default-value switches). */
   variant?: "field" | "plain"
+  /** The box and its label alone, for a header where a field would crowd the buttons beside it. */
+  bare?: boolean
 }
 
 /**
@@ -30,19 +32,31 @@ export function CheckboxField({
   disabled = false,
   size = "md",
   variant = "field",
+  bare = false,
 }: Props) {
   const plain = variant === "plain"
   return (
     <label
       className={cn(
-        "group relative flex select-none items-center gap-2 rounded-[8px] border pr-3 pl-2.5 text-[13px] transition-colors duration-150 ease-(--ease-out-soft) has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-(--focus) has-[:focus-visible]:outline-offset-2 motion-reduce:transition-none",
+        "group relative flex select-none items-center rounded-[8px] transition-colors duration-150 ease-(--ease-out-soft) has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-(--focus) has-[:focus-visible]:outline-offset-2 motion-reduce:transition-none",
         disabled ? "cursor-default" : "cursor-pointer",
         size === "s" ? "h-7" : "h-9",
-        plain
-          ? "border-transparent bg-transparent px-1"
-          : checked
-            ? "border-accent bg-(--accent-soft)"
-            : "border-(--field-border) bg-(--field-background)",
+        bare
+          ? cn(
+              "gap-1.5 whitespace-nowrap text-[12px]",
+              !checked && "text-muted hover:text-foreground",
+            )
+          : cn(
+              "gap-2 text-[13px]",
+              plain
+                ? "border border-transparent bg-transparent px-1"
+                : cn(
+                    "border pr-3 pl-2.5",
+                    checked
+                      ? "border-accent bg-(--accent-soft)"
+                      : "border-(--field-border) bg-(--field-background)",
+                  ),
+            ),
       )}
     >
       <input
@@ -52,7 +66,12 @@ export function CheckboxField({
         onChange={e => onChange(e.currentTarget.checked)}
         className="sr-only"
       />
-      <TickBox checked={checked} />
+      <TickBox
+        checked={checked}
+        className={
+          bare ? cn("size-3.5 rounded-[4px]", !checked && "border-(--field-border)") : undefined
+        }
+      />
       {label}
       {order !== undefined && (
         <span className="inline-flex h-4 min-w-4 flex-none items-center justify-center rounded-full bg-accent px-1 font-semibold text-[10px] text-accent-foreground leading-none tabular-nums">
@@ -67,7 +86,7 @@ type TickBoxProps = {
   checked: boolean
   /** Filled with a bar in place of the tick: some of what it stands for are ticked. */
   mixed?: boolean
-  className?: string
+  className?: string | false
 }
 
 /** The box and its tick, drawn only: the control it belongs to is the input beside it. */

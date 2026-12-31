@@ -13,7 +13,7 @@ const t = text.gear.builds
 /** The sets a card shows the icons of before it counts the rest. */
 const SHOWN = 3
 const CARD =
-  "flex min-h-[52px] cursor-pointer items-center gap-2.5 rounded-[12px] border px-3 py-1.5 text-left transition-colors duration-200 hover:border-(--field-hover) focus-visible:outline-2 focus-visible:outline-(--focus) focus-visible:outline-offset-2 motion-reduce:transition-none"
+  "flex min-h-[52px] cursor-pointer items-center gap-2.5 soft-12 border px-3 py-1.5 text-left transition-colors duration-200 hover:border-(--field-hover) focus-visible:outline-2 focus-visible:outline-(--focus) focus-visible:outline-offset-2 motion-reduce:transition-none"
 
 type Props = {
   builds: readonly GearBuild[]

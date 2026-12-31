@@ -7,7 +7,7 @@ import { useMemo, useState } from "react"
 import { CheckboxField } from "@/components/CheckboxField"
 import { MenuHighlight } from "@/components/MenuHighlight"
 import { ugcRanks } from "@/domain/ugcWishes"
-import { ITEM_IDS, itemOf, misfiledIds, rankOf, type WishRecord } from "@/domain/wishes"
+import { misfiledIds, type WishRecord } from "@/domain/wishes"
 import { text } from "@/i18n"
 import { toBackendError } from "@/lib/backend"
 import {
@@ -22,7 +22,7 @@ import { formatDate, shownUid } from "@/lib/format"
 import { useAccountStore } from "@/stores/accountStore"
 import { useAppearanceStore } from "@/stores/appearanceStore"
 import { useWishStore } from "@/stores/wishStore"
-import { itemView } from "./items"
+import { exportedItems } from "./items"
 import { updateRecords } from "./updateRecords"
 
 const t = text.wishes
@@ -214,18 +214,10 @@ export function ExportMenu({ uid, name, records, className, outline = false, siz
   const live = records.filter(record => record.live).length
   const run = async () => {
     setOpen(false)
-    // Every known item, not only those of the records shown: a read under way
-    // may have stored newer ones.
-    const items: Record<number, [string, string, number]> = {}
-    for (const itemId of ITEM_IDS) {
-      const item = itemOf(itemId)
-      const rank = rankOf(itemId)
-      if (item && rank > 0) items[itemId] = [itemView(itemId).name, t.itemTypes[item.kind], rank]
-    }
     try {
       const exported = await exportWishFile(
         uid,
-        items,
+        exportedItems(),
         ugcRanks(),
         t.uigfLang,
         t.exportName(name, formatDate(Date.now()).replaceAll("-", "")),

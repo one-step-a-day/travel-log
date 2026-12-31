@@ -6,6 +6,7 @@
 
 pub mod capture;
 pub mod credentials;
+pub mod firmware;
 pub mod grant;
 pub mod input;
 pub mod instance;

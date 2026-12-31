@@ -9,7 +9,7 @@
 
 import { uidRegion } from "@/domain/gameClient"
 import { serverMidnight, type Zone } from "@/domain/gameTime"
-import { BANNERS, type Banner } from "@/domain/wishes"
+import { type Banner, wishTable } from "@/domain/wishTable"
 import type { GameNotice, Region } from "@/lib/backend/notices"
 
 const DAY = 86_400_000
@@ -19,7 +19,7 @@ export const LONGEST = 120 * DAY
 const WISH_ORDER = [301, 400, 302, 500]
 
 export type ShownNotice = GameNotice & {
-  /** The bundled data's banner, for a wish it knows. */
+  /** The data's banner, for a wish it knows. */
   banner?: Banner
   /** The name without the brackets wrapping all of it. */
   label: string
@@ -44,11 +44,13 @@ export function detailOf(notice: Pick<GameNotice, "name" | "title">) {
   return rest.replace(/^\s*(\u6d3b\u52a8)?[\uff1a:]\s*/, "").trim()
 }
 
-/** The bundled banner a wish notice is for: the same name, its time overlapping. */
+/** The banner a wish notice is for: the same name, its time overlapping. */
 export function bannerOf(notice: GameNotice): Banner | undefined {
   const name = notice.name.match(/\u300c([^\u300c\u300d]+)\u300d/)?.[1]
   if (!name) return undefined
-  return BANNERS.find(b => b.name === name && b.from < notice.end && b.to > notice.start)
+  return wishTable().banners.find(
+    b => b.name === name && b.from < notice.end && b.to > notice.start,
+  )
 }
 
 /** The adventure rank a notice asks for, from its body; none when it says none past the first. */

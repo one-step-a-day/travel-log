@@ -2,7 +2,7 @@
 // Copyright (c) 2026 Capybara_sea
 
 import { afterEach, describe, expect, it, vi } from "vitest"
-import { revealFrom } from "./motion"
+import { revealFrom, timingOf } from "./motion"
 
 const button = { left: 20, top: 30, width: 40, height: 20 }
 
@@ -52,5 +52,20 @@ describe("revealFrom", () => {
     })
     expect(start).toHaveBeenCalledWith({ update, types: ["reveal"] })
     expect(update).not.toHaveBeenCalled()
+  })
+})
+
+describe("timingOf", () => {
+  // The built app's minified CSS has .5s where index.css has 500ms.
+  it.each([
+    ["500ms linear(0, 0.5 20%, 1)", { duration: 500, easing: "linear(0, 0.5 20%, 1)" }],
+    [".5s linear(0, .5 20%, 1)", { duration: 500, easing: "linear(0, .5 20%, 1)" }],
+    [".535s linear(0, .5 20%, 1)", { duration: 535, easing: "linear(0, .5 20%, 1)" }],
+    ["cubic-bezier(.4, 0, .2, 1)", { duration: 250, easing: "cubic-bezier(.4, 0, .2, 1)" }],
+    ["", { duration: 250, easing: "ease-out" }],
+  ])("reads %j", (value, timing) => {
+    vi.stubGlobal("document", { documentElement: {} })
+    vi.stubGlobal("getComputedStyle", () => ({ getPropertyValue: () => value }))
+    expect(timingOf("--mg-any", 250)).toEqual(timing)
   })
 })

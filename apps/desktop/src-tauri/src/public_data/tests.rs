@@ -8,8 +8,11 @@ use std::time::Duration;
 
 use super::*;
 
+mod device;
 mod gear;
+mod gear_teams;
 mod manifest_checks;
+mod wishes;
 
 const MAP: &str = r#"{"retcode":0,"message":"OK","data":{"updated_at":"2026-12-20T00:00:00Z","game_version":"7.3","version":"d57d20ecc7b4bb24b6101005c8f9d4c8eeb6f6dca485109c65870bd9675bf3f3","markers":{"101":[15],"307":[17,23]}}}"#;
 const GUIDES: &str = r#"{"retcode":0,"data":{"updated_at":"2026-12-20T00:00:00Z","version":"c5cdda1e02ce8ec2272c39229b3a30e4a65d0eaa8306ece58c3cf859806dd948","guides":{"10001":{"miyoushe_id":"102","hoyolab_id":null}}}}"#;
@@ -29,6 +32,9 @@ fn every_public_index_uses_the_same_https_root() {
         ),
         (Dataset::Characters.suffix(), "/global/v1/guides/characters"),
         (Dataset::Gear.suffix(), "/global/v1/gear/presets"),
+        (Dataset::Teams.suffix(), "/global/v1/gear/teams"),
+        (Dataset::ZhWishes.suffix(), "/global/v1/zh/wishes"),
+        (Dataset::EnWishes.suffix(), "/global/v1/en/wishes"),
     ] {
         let url = root.join(suffix).unwrap();
         assert_eq!(url.origin(), root.origin());

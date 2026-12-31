@@ -26,7 +26,7 @@ export function SeriesCard({ series, goalName }: Props) {
   const [first] = series.rows
   const quest = first?.info.quest && t.quest[first.info.quest]
   return (
-    <article className="glass flex flex-col rounded-[12px] border border-border bg-surface">
+    <article className="glass flex flex-col soft-12 border border-border bg-surface">
       {series.rows.map((row, i) => (
         <Tier
           key={row.info.id}

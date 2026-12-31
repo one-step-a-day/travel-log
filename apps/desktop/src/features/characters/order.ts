@@ -1,47 +1,62 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Capybara_sea
 
-import type { Element } from "@/domain/elements"
-import type { Character } from "@/domain/good"
+import { MAX_FRIENDSHIP } from "@/domain/friendship"
+import { type Character, passesMaxFilter } from "@/domain/good"
 import { characterData } from "@/domain/names"
 import { lang } from "@/i18n"
-import type { CharacterRarity, CharacterSort } from "@/stores/characterListStore"
+import type { CharacterFilters, CharacterSort } from "@/stores/characterListStore"
 import type { CardInfo } from "./cardInfo"
 
-type Options = {
-  element: Element | null
-  rarity: CharacterRarity | null
-  /** A set key; null shows every character. */
-  set: string | null
-  query: string
-  sort: CharacterSort
+/** A character counts as fully leveled from here on; some go on to 95 and 100. */
+export const MAX_LEVEL = 90
+export const MAX_CONSTELLATION = 6
+
+/** The card values the filters and sort read, by character key. */
+export type ListInfos = ReadonlyMap<string, Pick<CardInfo, "friendship" | "mark">>
+
+function passes(character: Character, filters: CharacterFilters, infos: ListInfos) {
+  const { element, weapon, rarity, name } = characterData(character.key)
+  const friendship = infos.get(character.key)?.friendship
+  return (
+    (filters.element === null || element === filters.element) &&
+    (filters.weapon === null || weapon === filters.weapon) &&
+    (filters.rarity === null || rarity === filters.rarity) &&
+    passesMaxFilter(character.level >= MAX_LEVEL, filters.level) &&
+    // One whose friendship the export lacks is neither at 10 nor below it.
+    (friendship === undefined
+      ? filters.friendship === null
+      : passesMaxFilter(friendship >= MAX_FRIENDSHIP, filters.friendship)) &&
+    passesMaxFilter(character.constellation >= MAX_CONSTELLATION, filters.constellation) &&
+    name.toLowerCase().includes(filters.query.trim().toLowerCase())
+  )
 }
 
-/** The card values the filter and sort read, by character key. */
-export type ListInfos = ReadonlyMap<string, Pick<CardInfo, "sets" | "mark">>
+/** How many characters are left with one of the filters changed and the others as they are. */
+export function countWith(
+  characters: readonly Character[],
+  filters: CharacterFilters,
+  infos: ListInfos,
+  change: Partial<CharacterFilters>,
+) {
+  const changed = { ...filters, ...change }
+  return characters.filter(character => passes(character, changed, infos)).length
+}
 
 /**
- * The characters the list shows, in its order: filtered by element, rarity, a set
- * on the card (two or more pieces) and a name containing the query, sorted by the
- * chosen value, then by rarity or level, then by name, all highest first.
- * Characters without an artifact score come after every scored one.
+ * The characters the list shows, in its order: those that pass every filter and hold the search
+ * in their name, sorted by the chosen value, then by rarity or level, then by name, all highest
+ * first. Characters without an artifact score come after every scored one.
  */
 export function visibleCharacters(
   characters: readonly Character[],
-  options: Options,
+  filters: CharacterFilters,
+  sort: CharacterSort,
   infos: ListInfos,
 ) {
-  const query = options.query.trim().toLowerCase()
   const rows = characters
+    .filter(character => passes(character, filters, infos))
     .map(character => ({ character, data: characterData(character.key) }))
-    .filter(({ data }) => options.element === null || data.element === options.element)
-    .filter(({ data }) => options.rarity === null || data.rarity === options.rarity)
-    .filter(
-      ({ character }) =>
-        options.set === null ||
-        infos.get(character.key)?.sets?.some(set => set.key === options.set) === true,
-    )
-    .filter(({ data }) => query === "" || data.name.toLowerCase().includes(query))
   const rarity = (row: (typeof rows)[number]) => row.data.rarity ?? 0
   // Scores are never negative, so -1 puts the unscored last.
   const mark = (row: (typeof rows)[number]) => infos.get(row.character.key)?.mark?.total ?? -1
@@ -54,34 +69,6 @@ export function visibleCharacters(
       mark: (a, b) => mark(b) - mark(a) || rarity(b) - rarity(a),
     }
   return rows
-    .sort((a, b) => by[options.sort](a, b) || a.data.name.localeCompare(b.data.name, lang))
+    .sort((a, b) => by[sort](a, b) || a.data.name.localeCompare(b.data.name, lang))
     .map(row => row.character)
-}
-
-/**
- * The picked set, or null when no card shows it: a set picked in another snapshot is treated as
- * no set, so the list and the detail page's order agree.
- */
-export function shownSet(infos: ListInfos, set: string | null) {
-  if (set === null) return null
-  for (const info of infos.values()) {
-    if (info.sets?.some(s => s.key === set)) return set
-  }
-  return null
-}
-
-/**
- * The sets on the characters' cards, by name, with how many characters show each,
- * as options of the set filter.
- */
-export function setOptions(infos: ListInfos) {
-  const sets = new Map<string, { value: string; label: string; count: number }>()
-  for (const info of infos.values()) {
-    for (const { key, name } of info.sets ?? []) {
-      const set = sets.get(key)
-      if (set) set.count++
-      else sets.set(key, { value: key, label: name, count: 1 })
-    }
-  }
-  return [...sets.values()].sort((a, b) => a.label.localeCompare(b.label, lang))
 }

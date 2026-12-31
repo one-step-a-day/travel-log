@@ -56,7 +56,7 @@ export function MaterialTile({ row, onOpen, pinned, onPin }: Props) {
         {...tip.props}
         onClick={() => onOpen(key)}
         className={cn(
-          "flex w-full flex-col items-center gap-0.5 rounded-[12px] border border-transparent p-1",
+          "flex w-full flex-col items-center gap-0.5 soft-12 border border-transparent p-1",
           CARD_CLICK,
           // Inside: the item's paint containment would cut a ring drawn outside it.
           "focus-visible:-outline-offset-2",

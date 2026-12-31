@@ -12,6 +12,8 @@ use serde::Serialize;
 use tauri::menu::{Menu, MenuItem, PredefinedMenuItem};
 use tauri::tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent};
 use tauri::{AppHandle, Emitter, Manager, Window, WindowEvent};
+#[cfg(windows)]
+use tauri_plugin_decorum::WebviewWindowExt;
 use tauri_plugin_notification::NotificationExt;
 
 use crate::text;
@@ -25,6 +27,11 @@ const HIDDEN_EVENT: &str = "hidden-to-tray";
 const OPEN_PAGE_EVENT: &str = "open-page";
 /// Closing the main window quits instead of hiding it; the page sets it.
 static CLOSE_QUITS: AtomicBool = AtomicBool::new(false);
+/// A page loaded since the window was last hidden to the tray. decorum adds the title bar's
+/// buttons at every page load only until the window is asked to close, though it then hides:
+/// a page loaded again after that would have none.
+#[cfg(windows)]
+static PAGE_LOADED: AtomicBool = AtomicBool::new(false);
 
 /// Shows, restores and focuses the main window.
 pub fn show_main(app: &AppHandle) {
@@ -206,6 +213,11 @@ pub fn set_close_quits(quits: bool) {
     CLOSE_QUITS.store(quits, Ordering::Relaxed);
 }
 
+#[cfg(windows)]
+pub fn page_loaded() {
+    PAGE_LOADED.store(true, Ordering::Relaxed);
+}
+
 /// Closing the main window hides it instead: the app keeps reminding from the
 /// tray until it is quit there. Set to quit, it quits as the tray's Quit does.
 pub fn on_window_event(window: &Window, event: &WindowEvent) {
@@ -249,6 +261,13 @@ pub fn on_window_event(window: &Window, event: &WindowEvent) {
             tracing::warn!(%err, "could not hide the window");
         }
         set_page_shown(window.app_handle(), false);
+        #[cfg(windows)]
+        if PAGE_LOADED.swap(false, Ordering::Relaxed)
+            && let Some(main) = window.app_handle().get_webview_window("main")
+            && let Err(err) = main.create_overlay_titlebar()
+        {
+            tracing::warn!(%err, "a page loaded again will have no window buttons");
+        }
         if let Err(err) = window.emit(HIDDEN_EVENT, ()) {
             tracing::warn!(%err, "could not tell the page the window was hidden");
         }

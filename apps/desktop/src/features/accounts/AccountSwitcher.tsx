@@ -4,6 +4,7 @@
 import { Check, Trash2, UserRound } from "lucide-react"
 import { type ReactNode, useState } from "react"
 import { ConfirmDelete } from "@/components/ConfirmDelete"
+import { CopyButton } from "@/components/CopyLink"
 import { ProfileAvatar } from "@/components/ProfileAvatar"
 import type { Tone } from "@/components/StatusDot"
 import { Tag } from "@/components/Tag"
@@ -105,9 +106,10 @@ export function AccountFace({ tone, line, trailing }: FaceProps) {
 
 /**
  * Every account, the shown one in bold with a check and the one auto sync
- * reads tagged; picking one shows it and closes the panel. Each has a delete
- * button, which closes the panel and hands the account to `onDelete`; the
- * one auto sync reads cannot be deleted.
+ * reads tagged; picking one shows it and closes the panel. Each has a button
+ * that copies its UID, whole even while UIDs are masked, and a delete button,
+ * which closes the panel and hands the account to `onDelete`; the one auto
+ * sync reads cannot be deleted.
  */
 export function AccountList({ onDelete }: { onDelete: (account: AccountGroup) => void }) {
   const accounts = useAccountStore(s => s.accounts)
@@ -169,6 +171,13 @@ export function AccountList({ onDelete }: { onDelete: (account: AccountGroup) =>
                 </span>
                 {current && <Check aria-hidden className="size-4 flex-none text-(--accent-text)" />}
               </button>
+              {item.uid !== null && (
+                <CopyButton
+                  value={String(item.uid)}
+                  label={t.copyUid(name)}
+                  copiedLabel={t.uidCopied}
+                />
+              )}
               <DeleteButton
                 name={name}
                 syncing={syncing}

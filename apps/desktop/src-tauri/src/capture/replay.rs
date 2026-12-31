@@ -3,8 +3,8 @@
 
 //! The regression test: a recorded login must decode to the same export
 //! Teyvat.me Capture makes of it, but for the anecdotes recorded while
-//! playing, the commissions the progress notify told and the artifacts taken
-//! off, and must leave no UID in the log.
+//! playing, the commissions the progress notify told, the artifacts taken
+//! off and the events' counters to 1, and must leave no UID in the log.
 //!
 //! It needs a real login, so it is ignored unless asked for:
 //!
@@ -32,7 +32,7 @@ use teyvatme_core::recording::{self, Recording};
 use teyvatme_protocol::KeyState;
 use tracing_subscriber::fmt::MakeWriter;
 
-use super::decoder::{Decoder, FURNISHINGS_KEY, TRAVELER_KEY};
+use super::decoder::{ABYSS_KEY, Decoder, FURNISHINGS_KEY, GameEvent, THEATER_KEY, TRAVELER_KEY};
 use super::pack::Pack;
 use super::service::LOGIN_BURST_FRAMES;
 use super::worker::Burst;
@@ -244,6 +244,47 @@ fn matches_the_reference(dir: &Path) -> bool {
     if !furnishings.is_null() {
         reference[FURNISHINGS_KEY] = furnishings.clone();
     }
+    // The Abyss period's stars by chamber, likewise: read wherever upstream read the period,
+    // of the same period and adding up to its stars.
+    let chambers = &ours[ABYSS_KEY];
+    let period = &ours["gi_tasks"]["abyss"];
+    let stars = |floors: &Value| -> u64 {
+        let floors = floors.as_array().into_iter().flatten();
+        floors
+            .flat_map(|floor| floor.as_array().into_iter().flatten())
+            .filter_map(Value::as_u64)
+            .sum()
+    };
+    println!(
+        "Abyss period read: {}, its chambers: {}",
+        if period.is_object() { "yes" } else { "no" },
+        if chambers.is_object() { "yes" } else { "no" }
+    );
+    assert_eq!(
+        period.is_object(),
+        chambers.is_object(),
+        "the Abyss chambers"
+    );
+    if chambers.is_object() {
+        assert!(
+            chambers["start"] == period["start"],
+            "another period's chambers"
+        );
+        assert!(
+            Some(stars(&chambers["floors"])) == period["stars"].as_u64(),
+            "the chambers' stars do not add up"
+        );
+        reference[ABYSS_KEY] = chambers.clone();
+    }
+    // The Theater's past seasons, likewise: only a recording that opens their screen has them.
+    let past = &ours[THEATER_KEY];
+    println!(
+        "theater seasons read: {}",
+        past["seasons"].as_array().map_or(0, Vec::len)
+    );
+    if !past.is_null() {
+        reference[THEATER_KEY] = past.clone();
+    }
     let taken_off = take_off(&ours, &mut reference);
     println!("artifacts taken off while playing: {taken_off}");
     // Fewer when one was put on again.
@@ -287,6 +328,12 @@ fn matches_the_reference(dir: &Path) -> bool {
     println!(
         "commission fields told by the progress notify: {}",
         counted - differing.len()
+    );
+    let told = differing.len();
+    differing.retain(|path, _| !counted_to_one(path, &ours, &reference));
+    println!(
+        "event counters to 1 upstream reads as not begun: {}",
+        told - differing.len()
     );
     for (path, count) in &differing {
         println!("differs at {path}: {count}");
@@ -389,6 +436,21 @@ fn told_by_the_progress_notify(path: &str, ours: &Value, reference: &Value) -> b
         ".gi_tasks.commissions.claimed" => ours["claimed"] == true,
         _ => false,
     }
+}
+
+/// The progress of a finished counter to 1. When an event has no others,
+/// upstream cannot tell the progress and writes 0 (see events.rs).
+fn counted_to_one(path: &str, ours: &Value, reference: &Value) -> bool {
+    let Some((event, counter)) = path
+        .strip_prefix(".gi_events.")
+        .and_then(|rest| rest.strip_suffix(".progress"))
+        .and_then(|rest| rest.split_once(".progress."))
+    else {
+        return false;
+    };
+    let ours = &ours["gi_events"][event]["progress"][counter];
+    let reference = &reference["gi_events"][event]["progress"][counter];
+    ours["total"] == 1 && ours["progress"] == 1 && reference["progress"] == 0
 }
 
 /// The chain test's step: after each export it skips 1/`CHAIN_POINTS` of the
@@ -588,5 +650,43 @@ fn differences(
         }
         (a, b) if a != b => *found.entry(path).or_default() += 1,
         _ => {}
+    }
+}
+
+/// At each level an artifact gains while playing, the export has the artifact
+/// at that level.
+#[test]
+#[ignore = "needs a recorded login in $MOONGAZER_REGRESSION"]
+fn a_levelled_artifact_comes_as_the_export_has_it() {
+    for dir in recordings() {
+        let mut decoder = Decoder::new(Pack::built_in().unwrap());
+        let mut recording = Recording::open(&dir.join("login.pcapng")).unwrap();
+        let name = name_of(&dir);
+        let (mut levelled, mut removed) = (0, 0);
+        let mut slowest = std::time::Duration::ZERO;
+        while let Some(frame) = recording.next_frame().unwrap() {
+            let at_ms = frame.timestamp_ns.expect("the recording has timestamps") / 1_000_000;
+            let Some(data) = recording::as_ethernet(frame.link_type, frame.data) else {
+                continue;
+            };
+            for event in decoder.feed(data, at_ms).game {
+                match event {
+                    GameEvent::Levelled { guid, level, .. } => {
+                        levelled += 1;
+                        let asked = std::time::Instant::now();
+                        let piece = decoder.artifact(guid);
+                        slowest = slowest.max(asked.elapsed());
+                        let piece: Value = serde_json::from_str(&piece).unwrap_or_default();
+                        assert_eq!(piece["level"], level, "{name}");
+                    }
+                    GameEvent::Removed { guids } => removed += guids.len(),
+                    GameEvent::Locked { .. } | GameEvent::Equipped { .. } => {}
+                }
+            }
+        }
+        println!(
+            "{name}: {levelled} levels gained, {removed} pieces gone, {} ms for a piece at most",
+            slowest.as_millis()
+        );
     }
 }
