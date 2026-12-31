@@ -145,6 +145,7 @@ export function AppShell({ pages }: Props) {
         {/* Only the menu scrolls in a short window; the account panel and launch button stay put. */}
         <nav
           aria-label={text.nav.label}
+          data-side-rail=""
           className="glass flex w-44 flex-none flex-col overflow-hidden border-border border-r bg-surface px-2 py-2 [--glass-shadow:none]"
         >
           <div

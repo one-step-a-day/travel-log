@@ -2,6 +2,7 @@
 // Copyright (c) 2026 Capybara_sea
 
 import { describe, expect, it, vi } from "vitest"
+import brandArt from "@/brand-art.css?raw"
 
 // Read when the module loads; there is no address here.
 vi.mock("@/lib/route", () => ({ useRoute: vi.fn() }))
@@ -106,5 +107,12 @@ describe("the mark of a group jumped to, once the user scrolls", () => {
     expect(keepsMark(order, "sync", "sync", "sync")).toBe(false)
     expect(keepsMark(order, "sync", "sync", "ingame")).toBe(false)
     expect(keepsMark(order, "sync", "sync", "launcher")).toBe(false)
+  })
+})
+
+describe("the settings rail's theme", () => {
+  it("does not take the main side rail's palette", () => {
+    expect(brandArt).toMatch(/nav\[aria-label\]\[data-side-rail\]/)
+    expect(brandArt).not.toMatch(/nav\[aria-label\](?!\[data-side-rail\])/)
   })
 })

@@ -387,7 +387,7 @@ header[data-tauri-decorum-tb] img {
 /* Side rail: the Paimon menu's slate-blue rail with pale-gold icons          */
 /* ------------------------------------------------------------------------- */
 
-nav[aria-label] {
+nav[aria-label][data-side-rail] {
   --foreground: #f8f4eb;
   --surface: rgb(255 255 255 / 0.08);
   --surface-foreground: #f8f4eb;
@@ -416,7 +416,7 @@ nav[aria-label] {
   color: #f8f4eb;
   backdrop-filter: none;
 }
-:root:not(.dark) nav[aria-label] {
+:root:not(.dark) nav[aria-label][data-side-rail] {
   background-color: #48607b;
   background-image: linear-gradient(180deg, #4e6c88 0%, #48607b 55%, #3d5067 100%);
   border-right-color: rgb(44 58 78 / 0.5);
@@ -425,7 +425,7 @@ nav[aria-label] {
 /* Light: the Paimon menu's slate rail with pale-gold icons. Dark is its warm
    counterpart (taiji): cream paper rail with slate type, slate icons and a
    slate picked pill — the exact inverse of light's slate rail + cream pill. */
-:root.dark nav[aria-label] {
+:root.dark nav[aria-label][data-side-rail] {
   --foreground: #46566b;
   --surface: rgb(255 255 255 / 0.5);
   --surface-foreground: #46566b;
@@ -452,7 +452,7 @@ nav[aria-label] {
   border-right-color: rgb(160 138 104 / 0.5);
   box-shadow: inset -1px 0 0 rgb(255 255 255 / 0.5);
 }
-nav[aria-label]::before {
+nav[aria-label][data-side-rail]::before {
   content: "";
   position: absolute;
   inset: 0;
@@ -464,11 +464,11 @@ nav[aria-label]::before {
   mask-image: linear-gradient(180deg, transparent 55%, black 100%);
 }
 /* The star dust is tuned for a dark rail; hide it on dark's cream rail. */
-:root.dark nav[aria-label]::before {
+:root.dark nav[aria-label][data-side-rail]::before {
   opacity: 0;
 }
-:root:not(.dark) nav[aria-label] > *,
-:root.dark nav[aria-label] > * {
+:root:not(.dark) nav[aria-label][data-side-rail] > *,
+:root.dark nav[aria-label][data-side-rail] > * {
   position: relative;
   z-index: 1;
 }
@@ -477,59 +477,59 @@ nav[aria-label]::before {
    row is a solid cream pill (light). Dark flips it: slate rows with slate
    icons and a cream outline on hover, the picked row a slate pill with
    cream text — mirror of light. */
-nav[aria-label] :where(div.contents > button) {
+nav[aria-label][data-side-rail] :where(div.contents > button) {
   color: rgb(248 244 235 / 0.94);
 }
-nav[aria-label] :where(div.contents > button) svg {
+nav[aria-label][data-side-rail] :where(div.contents > button) svg {
   color: #e9dd93;
 }
-nav[aria-label] :where(div.contents > button:hover) {
+nav[aria-label][data-side-rail] :where(div.contents > button:hover) {
   color: #ffffff;
 }
-nav[aria-label] :where(div.contents > button[aria-current="page"]) {
+nav[aria-label][data-side-rail] :where(div.contents > button[aria-current="page"]) {
   --warn: #7d6328;
   color: #4a596e;
   font-weight: 500;
 }
-nav[aria-label] :where(div.contents > button[aria-current="page"]) svg {
+nav[aria-label][data-side-rail] :where(div.contents > button[aria-current="page"]) svg {
   color: #5b6d86;
 }
-nav[aria-label] .mg-selection {
+nav[aria-label][data-side-rail] .mg-selection {
   background-image: none;
   border-radius: 8px;
   box-shadow: 0 2px 6px rgb(24 36 52 / 0.2);
 }
-nav[aria-label] .mg-selection::before {
+nav[aria-label][data-side-rail] .mg-selection::before {
   content: none;
 }
-:root:not(.dark) nav[aria-label] .mg-selection {
+:root:not(.dark) nav[aria-label][data-side-rail] .mg-selection {
   background-color: #f8f4e8;
 }
-:root.dark nav[aria-label] .mg-selection {
+:root.dark nav[aria-label][data-side-rail] .mg-selection {
   background-color: #55687f;
   box-shadow:
     0 2px 8px rgb(80 62 36 / 0.28),
     inset 0 1px 0 rgb(255 255 255 / 0.16);
 }
-:root.dark nav[aria-label] :where(div.contents > button) {
+:root.dark nav[aria-label][data-side-rail] :where(div.contents > button) {
   color: #46566b;
 }
-:root.dark nav[aria-label] :where(div.contents > button) svg {
+:root.dark nav[aria-label][data-side-rail] :where(div.contents > button) svg {
   color: #637890;
 }
-:root.dark nav[aria-label] :where(div.contents > button:hover) {
+:root.dark nav[aria-label][data-side-rail] :where(div.contents > button:hover) {
   color: #2c3b4d;
 }
-:root.dark nav[aria-label] :where(div.contents > button[aria-current="page"]) {
+:root.dark nav[aria-label][data-side-rail] :where(div.contents > button[aria-current="page"]) {
   color: #f8f4e8;
 }
-:root.dark nav[aria-label] :where(div.contents > button[aria-current="page"]) svg {
+:root.dark nav[aria-label][data-side-rail] :where(div.contents > button[aria-current="page"]) svg {
   color: #f4f0ec;
 }
 
 /* Official menu glyphs: solid silhouettes rendered through a CSS mask so the
    same slate-rail / cream-rail / picked-pill colors apply as to the line icons. */
-nav[aria-label] .brand-nav-icon {
+nav[aria-label][data-side-rail] .brand-nav-icon {
   display: inline-block;
   flex: none;
   width: 18px;
@@ -542,16 +542,19 @@ nav[aria-label] .brand-nav-icon {
   -webkit-mask-size: contain;
   mask-size: contain;
 }
-nav[aria-label] :where(div.contents > button) .brand-nav-icon {
+nav[aria-label][data-side-rail] :where(div.contents > button) .brand-nav-icon {
   color: #e9dd93;
 }
-nav[aria-label] :where(div.contents > button[aria-current="page"]) .brand-nav-icon {
+nav[aria-label][data-side-rail] :where(div.contents > button[aria-current="page"]) .brand-nav-icon {
   color: #5b6d86;
 }
-:root.dark nav[aria-label] :where(div.contents > button) .brand-nav-icon {
+:root.dark nav[aria-label][data-side-rail] :where(div.contents > button) .brand-nav-icon {
   color: #637890;
 }
-:root.dark nav[aria-label] :where(div.contents > button[aria-current="page"]) .brand-nav-icon {
+:root.dark
+  nav[aria-label][data-side-rail]
+  :where(div.contents > button[aria-current="page"])
+  .brand-nav-icon {
   color: #f4f0ec;
 }
 
@@ -987,9 +990,9 @@ nav[aria-label] :where(div.contents > button[aria-current="page"]) .brand-nav-ic
 
 /* The side menu scrolls in a short window; on its dark-blue rail the light
    theme's dark thumb would vanish, so it takes a pale thumb in both themes. */
-nav[aria-label] [data-menu-scroll] {
+nav[aria-label][data-side-rail] [data-menu-scroll] {
   scrollbar-color: rgb(244 236 220 / 0.34) transparent;
 }
-nav[aria-label] [data-menu-scroll]:hover {
+nav[aria-label][data-side-rail] [data-menu-scroll]:hover {
   scrollbar-color: rgb(244 236 220 / 0.55) transparent;
 }
