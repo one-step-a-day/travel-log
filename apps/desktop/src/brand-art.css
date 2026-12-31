@@ -63,6 +63,10 @@
   --brand-gold-pale: #e9dd93;
   --brand-taupe: #92775d;
   --brand-olive: #b7ce82;
+  --roster-band-1: var(--gold-fill);
+  --roster-band-2: var(--accent-hover);
+  --roster-band-3: color-mix(in oklab, var(--accent-hover) 45%, var(--surface-tertiary));
+  --roster-band-4: color-mix(in oklab, var(--foreground) 14%, transparent);
 }
 
 /* Light: ivory book paper, sand-gold tabs, slate buttons and tiles. */
@@ -629,39 +633,63 @@ nav[aria-label][data-side-rail] :where(div.contents > button[aria-current="page"
   color: #e9dd93;
 }
 
-/* Overview's six totals: the taiji pair.
+/* Overview's roster cards: the taiji pair.
    Light: the Paimon menu tile, eyedropped from the user's Adventurer's
-   Handbook close-up: fill #637890, lighter 1px rim #7C8491, cream
-   icon/number #F4F0EC, label #E4DCD4, on cream #EFEBE2.
+   Handbook close-up: slate fill #526882 (a step deeper than the raw #637890
+   tile so every small label clears WCAG AA), lighter 1px rim #7C8491, cream
+   type #F8F4EB, muted labels #E8F0FA, pale-gold / lavender / ice-blue rarity
+   labels and four readable band colours.
    Dark: the same tile flipped to warm cream paper #F4ECE0 with a sand-gold
-   rim, slate type #2F3C4C and taupe labels #7A6852 — the dark theme's own
-   piece of the warm side. */
-:root:not(.dark) [data-page="overview"] > div > section:not(.glass) > .glass {
-  --foreground: #f4f0ec;
-  --surface-foreground: #f4f0ec;
-  --muted: #e4dcd4;
+   rim, slate type #2F3C4C, taupe labels #6B5A45 and deep gold / purple /
+   slate rarity and band colours — the dark theme's own piece of the warm side. */
+:root:not(.dark) [data-page="overview"] [data-roster] > .glass {
+  --foreground: #f8f4eb;
+  --surface-foreground: #f8f4eb;
+  --muted: #e8f0fa;
   --ok: #dcf2b0;
   --err: #ffb8ad;
-  --surface: #637890;
+  --surface: #526882;
   --border: rgb(124 132 145 / 0.7);
   --field-border: rgb(124 132 145 / 0.7);
-  color: #f4f0ec;
+  --separator: rgb(248 244 235 / 0.22);
+  --accent-text: #fff3d6;
+  --accent-soft: rgb(248 244 235 / 0.16);
+  --accent-hover: #e0eefc;
+  --gold-fg: #fff0c8;
+  --purple-fg: #f4ecff;
+  --gold-fill: #ffd98a;
+  --roster-band-1: #ffd98a;
+  --roster-band-2: #a8d4fb;
+  --roster-band-3: #d8cdf7;
+  --roster-band-4: #c7d2e2;
+  color: #f8f4eb;
   border-radius: 6px;
-  background-color: #637890;
+  background-color: #526882;
   background-image: none;
   box-shadow:
     inset 0 0 0 1px rgb(124 132 145 / 0.9),
     0 1px 2px rgb(72 88 112 / 0.18);
 }
-:root.dark [data-page="overview"] > div > section:not(.glass) > .glass {
+:root.dark [data-page="overview"] [data-roster] > .glass {
   --foreground: #2f3c4c;
   --surface-foreground: #2f3c4c;
-  --muted: #7a6852;
+  --muted: #6b5a45;
   --ok: #4f7a30;
   --err: #b0473d;
   --surface: #f4ece0;
   --border: rgb(238 217 171 / 0.75);
   --field-border: rgb(238 217 171 / 0.75);
+  --separator: rgb(47 60 76 / 0.16);
+  --accent-text: #3f5a7f;
+  --accent-soft: rgb(63 90 127 / 0.12);
+  --accent-hover: #3f5a7f;
+  --gold-fg: #84601a;
+  --purple-fg: #6b45b0;
+  --gold-fill: #9a6d1e;
+  --roster-band-1: #9a6d1e;
+  --roster-band-2: #4b6a91;
+  --roster-band-3: #67558f;
+  --roster-band-4: #8a7d6a;
   color: #2f3c4c;
   border-radius: 6px;
   background-color: #f4ece0;
@@ -669,6 +697,13 @@ nav[aria-label][data-side-rail] :where(div.contents > button[aria-current="page"
   box-shadow:
     inset 0 0 0 1px rgb(238 217 171 / 0.85),
     0 2px 6px rgb(10 14 22 / 0.32);
+}
+/* The heading's tiny four-point star follows the card's own ink. */
+:root:not(.dark) [data-page="overview"] [data-roster] > .glass h2::before {
+  background: #fff0c8;
+}
+:root.dark [data-page="overview"] [data-roster] > .glass h2::before {
+  background: #84601a;
 }
 
 /* Flat, clean headings — no metallic gradient. */

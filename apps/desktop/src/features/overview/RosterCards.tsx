@@ -29,10 +29,10 @@ const STARS: Record<number, string> = {
 }
 /** The four bands' colors, the best first. */
 const FILLS = [
-  "bg-(--gold-fill)",
-  "bg-(--accent-hover)",
-  "bg-[color-mix(in_oklab,var(--accent-hover)_45%,var(--surface-tertiary))]",
-  "bg-[color-mix(in_oklab,var(--foreground)_14%,transparent)]",
+  "bg-(--roster-band-1)",
+  "bg-(--roster-band-2)",
+  "bg-(--roster-band-3)",
+  "bg-(--roster-band-4)",
 ]
 
 /**
@@ -46,7 +46,7 @@ export function RosterCards({ account, snapshot }: { account?: Account; snapshot
   const artifacts = account && artifactRoster(account)
   const { summary } = snapshot
   return (
-    <section aria-label={t.label} className="grid grid-cols-3 gap-4">
+    <section aria-label={t.label} data-roster="" className="grid grid-cols-3 gap-4">
       <RosterCard
         title={t.characters}
         icon={Users}
