@@ -769,6 +769,8 @@ struct SendEnvironment(webview2_com::Microsoft::Web::WebView2::Win32::ICoreWebVi
     unsafe_code,
     reason = "WebView2 environment COM pointer crosses the channel to the UI thread"
 )]
+// SAFETY: the wrapper is only ever touched on the main thread; Send is needed
+// solely to carry the pointer through the channel back to the UI thread.
 unsafe impl Send for SendEnvironment {}
 
 /// Shows a fixed site URL in a child webview over the page area, or navigates

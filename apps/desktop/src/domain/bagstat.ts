@@ -382,7 +382,7 @@ export function sectionOf(item: SectionInput): SectionHit {
  *   section instead of its chef. Both spellings are tried here rather than
  *   rewriting every name, so nothing else is touched.
  */
-function chefFor(
+export function chefFor(
   zh: string | undefined,
   chefMap: Readonly<Record<string, string>> | undefined,
 ): string {

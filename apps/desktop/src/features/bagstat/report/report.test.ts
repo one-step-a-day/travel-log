@@ -7,6 +7,7 @@
 import { describe, expect, it } from "vitest"
 import type { BagStatSection } from "@/domain/bagstat"
 import { collection, names, overview } from "@/domain/gameData"
+import { CHINA, serverMonthDay } from "@/domain/gameTime"
 import type { MaterialTab } from "@/domain/names"
 import { STYGIAN_SEASONS } from "@/domain/overviewData"
 import { QUESTS } from "@/domain/quests"
@@ -1143,6 +1144,79 @@ describe("the report's growth block", () => {
     expect(block).toContain(`<div class="ev-d-h">${t.events.achievementDetail(1)}</div>`)
     expect(block).toContain(`<div class="ac"><b>${two.title}</b>`)
   })
+
+  it("reports no change for a field a partial snapshot lacks", () => {
+    const changed = (start: Record<string, unknown>, end: Record<string, unknown>) =>
+      eventsBlock(start, end)
+    // A present empty list still compares; a missing field says nothing.
+    expect(changed({ characters: [] }, { characters: after.characters })).toContain(
+      `{{EVI:${t.events.character}}}`,
+    )
+    expect(changed({}, { characters: after.characters })).not.toContain(
+      `{{EVI:${t.events.character}}}`,
+    )
+    expect(changed({ weapons: [] }, { weapons: after.weapons })).toContain(
+      `{{EVI:${t.events.weapon}}}`,
+    )
+    expect(changed({}, { weapons: after.weapons })).not.toContain(`{{EVI:${t.events.weapon}}}`)
+    expect(changed({}, { artifacts: after.artifacts })).not.toContain(
+      `{{EVI:${t.events.artifact}}}`,
+    )
+    // A full friendship character with no earlier friendship values is not newly full.
+    expect(changed({}, { gi_characters: { Aino: { friendship: 10 } } })).not.toContain(
+      t.events.friendshipFull("爱诺"),
+    )
+    const empty = changed(
+      {},
+      {
+        gi_tasks: { abyss: { stars: 36, start: 1593532800, maxStars: 36 } },
+        gi_endgame: {
+          theater: { season: 1, acts: 3, difficulty: 1, level: 1, maxStars: 12 },
+          stygian: {
+            records: [{ season: lastSeason.season, difficulty: 5, at: 1, fights: [] }],
+          },
+        },
+        gi_achievements: [1, 2],
+      },
+    )
+    expect(empty).not.toContain("{{EVI:")
+    expect(empty).toContain(t.events.nothing)
+  })
+
+  it("borrows only area exploration points from a fallback snapshot", () => {
+    const partial = {
+      ...after,
+      gi_exploration: { offerings: { "1": 5 } },
+    }
+    const fallback = {
+      ...after,
+      gi_exploration: {
+        explore: explore(0),
+        offerings: { "1": 9 },
+        reputation: { "1": 8 },
+      },
+    }
+    const fixed = withExplorationFrom(partial, fallback) as {
+      gi_exploration: Record<string, unknown>
+    }
+    expect(fixed.gi_exploration.explore).toEqual(explore(0))
+    expect(fixed.gi_exploration.offerings).toEqual({ "1": 5 })
+    expect(fixed.gi_exploration.reputation).toBeUndefined()
+  })
+
+  it("opens a theater season when the one before it ended, on China's clock", () => {
+    const opened = overview.theater["1"]
+    if (opened === undefined) throw new Error("the theater table has no first season")
+    const block = eventsBlock(
+      { gi_endgame: { theater: { season: 2, acts: 1, maxStars: 8 } } },
+      { gi_endgame: { theater: { season: 2, acts: 2, maxStars: 12 } } },
+    )
+    expect(block).toContain(t.events.periodOpen("2", serverMonthDay(opened * 1000, CHINA)))
+  })
+
+  it("counts the Temple of Space toward Mondstadt", () => {
+    expect(overview.areas["1000"]?.city).toBe(1)
+  })
 })
 
 describe("the report's workbook", () => {
@@ -1215,6 +1289,17 @@ describe("the report's workbook", () => {
     expect(book.entries["xl/styles.xml"]).toContain("FFD8EEDC")
     expect(book.entries["xl/styles.xml"]).toContain("FFF6D8D8")
     expect(book.entries["xl/styles.xml"]).toContain("FFE8E4DA")
+  })
+
+  it("leaves the UID line out when the snapshot has none", () => {
+    const anonymous = buildBook({
+      rows: named,
+      start: { id: 21, takenAt: start.takenAt },
+      end: { id: 22, takenAt: end.takenAt, uid: null },
+    })
+    const anonymousNotes = anonymous.entries["xl/worksheets/sheet4.xml"] ?? ""
+    expect(anonymousNotes).not.toContain(t.bookUid(""))
+    expect(anonymousNotes).toContain(t.bookSource)
   })
 
   it("lists every change by the size of its movement, and every item besides", () => {

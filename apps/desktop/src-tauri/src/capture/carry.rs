@@ -2,8 +2,8 @@
 // Copyright (c) 2026 Capybara_sea
 
 //! What the game sends only when its screen is opened: the Stygian Onslaught
-//! records, the Spiral Abyss record book, Paimon's Bargains and the Imaginarium
-//! Theater's past seasons. A new login has none until then, so the account's
+//! records, the Spiral Abyss record book, Paimon's Bargains, the Imaginarium
+//! Theater's past seasons and the Battle Pass schedule. A new login has none until then, so the account's
 //! last ones are carried into its exports. The pages count a record or the
 //! shop's buys for the period running, so one carried past the end of its
 //! period reads as not started. The Theater's seasons add up: the ones a later
@@ -13,11 +13,12 @@ use serde_json::{Map, Value};
 
 /// The carried parts, by key, and the export section each sits in: none for
 /// one of the export's own fields.
-const CARRIED: [(&str, Option<&str>); 4] = [
+const CARRIED: [(&str, Option<&str>); 5] = [
     ("stygian", Some("gi_endgame")),
     ("abyss", Some("gi_endgame")),
     ("bargains", Some("gi_tasks")),
     (THEATER, None),
+    ("mg_battle_pass", None),
 ];
 
 /// The Imaginarium Theater's past seasons, the carried part that adds up.
@@ -143,6 +144,10 @@ mod tests {
             &json!({ "gi_tasks": { "bargains": { "at": 0, "fates": [] } } }),
         );
         gather(&mut carry, &json!({ "mg_theater": { "seasons": [4] } }));
+        gather(
+            &mut carry,
+            &json!({ "mg_battle_pass": { "scheduleId": 7200, "level": 17 } }),
+        );
         assert_eq!(carry.len(), CARRIED.len());
         // The newer record stays: gathering goes from the newest export back.
         assert_eq!(carry["stygian"], json!({ "records": [1] }));
@@ -159,6 +164,7 @@ mod tests {
                 },
                 "gi_tasks": { "bargains": { "at": 0, "fates": [] } },
                 "mg_theater": { "seasons": [4] },
+                "mg_battle_pass": { "scheduleId": 7200, "level": 17 },
             })
         );
         assert!(!fill(&mut fresh, &carry));

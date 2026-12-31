@@ -32,6 +32,12 @@ const SCALE: u32 = 3;
 const PREVIEW_SCALE: u32 = 2;
 /// What one rendered image may hold, in pixels.
 const PIXEL_CAP: u64 = 24_000_000;
+/// The height a probe starts at; a taller page is probed again at twice the
+/// height until the footer shows.
+const PROBE_HEIGHT: u32 = 24_000;
+/// The tallest a probe grows to; past this the page is cut rather than using
+/// memory the machine may not have.
+const PROBE_MAX: u32 = 64_000;
 /// The rows kept above and below the content.
 const MARGIN: u32 = 34;
 /// How long the browser is given for the page's own timers, in milliseconds.
@@ -282,6 +288,66 @@ fn white_of(image: &RgbImage, y: u32) -> f64 {
     white as f64 / width as f64
 }
 
+/// Injected into the probe copy only: paints a small fixed square at the top
+/// left magenta when the page is taller than the viewport and cyan when it
+/// fits, so the probe can tell a cut-off page from a finished one.
+const PROBE_SCRIPT: &str = "<script>(function(){function mark(){var over=document.documentElement.scrollHeight>window.innerHeight+1;var d=document.createElement('div');d.style.cssText='position:fixed;left:0;top:0;width:8px;height:8px;z-index:2147483647;pointer-events:none;background:'+(over?'rgb(255,0,255)':'rgb(0,255,255)');(document.body||document.documentElement).appendChild(d);}if(document.readyState==='complete')mark();else window.addEventListener('load',mark);})();</script>";
+
+/// The colours of the probe marker: page taller than the viewport, or fitting.
+const PROBE_OVERFLOW: [u8; 3] = [255, 0, 255];
+const PROBE_FITS: [u8; 3] = [0, 255, 255];
+
+/// Whether the probe marker says the page is cut off; `None` when the marker
+/// did not appear and the row heuristic has to decide instead.
+fn probe_overflow(image: &RgbImage) -> Option<bool> {
+    if image.width() < 4 || image.height() < 4 {
+        return None;
+    }
+    let pixel = image.get_pixel(2, 2);
+    let near =
+        |colour: [u8; 3]| (0..3).all(|i| (i16::from(pixel[i]) - i16::from(colour[i])).abs() <= 12);
+    if near(PROBE_OVERFLOW) {
+        Some(true)
+    } else if near(PROBE_FITS) {
+        Some(false)
+    } else {
+        None
+    }
+}
+
+/// Puts the probe marker script before the body's end.
+fn with_probe_script(page: &str) -> String {
+    match page.rfind("</body>") {
+        Some(at) => format!("{}{}{}", &page[..at], PROBE_SCRIPT, &page[at..]),
+        None => format!("{page}{PROBE_SCRIPT}"),
+    }
+}
+
+/// Whether the probe's last content sits on its bottom edge, so a height that
+/// only reaches this far has cut the page off.
+fn probe_cut_off(bottom: u32, height: u32) -> bool {
+    bottom + 8 >= height
+}
+
+/// The height the next probe uses when this one cut the page off, using the
+/// marker's word when it appeared and the content rows otherwise; `None` once
+/// the page fits or the probe has reached its cap.
+fn next_probe_height(overflow: Option<bool>, bottom: u32, height: u32) -> Option<u32> {
+    let cut = overflow.unwrap_or_else(|| probe_cut_off(bottom, height));
+    if !cut || height >= PROBE_MAX {
+        None
+    } else {
+        Some(height.saturating_mul(2).min(PROBE_MAX))
+    }
+}
+
+/// The stylesheet for one slice of a tiled shot: the page moved up by its
+/// offset, with sticky bookmark tabs kept where the page put them so they are
+/// drawn once, not repeated at the top of every slice.
+fn slice_css(offset: u32) -> String {
+    format!("body{{margin-top:-{offset}px!important}}.book-tabs{{position:static!important}}")
+}
+
 /// Shoots a page taller than one image may hold, in slices that are stitched
 /// back together: each slice is the page moved up by its offset.
 fn tiled(
@@ -299,7 +365,7 @@ fn tiled(
     for index in 0..count {
         let offset = index * seg;
         let slice = work.join("_shot_seg.html");
-        let css = format!("body{{margin-top:-{offset}px!important}}");
+        let css = slice_css(offset);
         fs::write(&slice, inject(&source, &css))
             .map_err(|err| ReportError::Save(err.to_string()))?;
         let image = shoot(browser, work, &slice, seg + 20, scale)?;
@@ -336,20 +402,33 @@ fn full_width(
     let patched = work.join("_shot_patched.html");
     fs::write(&patched, inject(&source, SHOT_CSS))
         .map_err(|err| ReportError::Save(err.to_string()))?;
+    let probe = work.join("_shot_probe.html");
+    let probe_source = with_probe_script(
+        &fs::read_to_string(&patched).map_err(|err| ReportError::Save(err.to_string()))?,
+    );
+    fs::write(&probe, probe_source).map_err(|err| ReportError::Save(err.to_string()))?;
     // A shot that fails is tried once more on a fresh profile of its own.
     // The 2.0 page with every section runs past 21,500 CSS px; probe tall
-    // enough to see its footer so the preview is not clipped.
-    const PROBE_HEIGHT: u32 = 24_000;
-    let probe_image = shoot(browser, work, &patched, PROBE_HEIGHT, 1).or_else(|first| {
-        std::thread::sleep(Duration::from_millis(1_500));
-        shoot(browser, work, &patched, PROBE_HEIGHT, 1).map_err(|second| {
-            let ReportError::Save(first) = first;
-            let ReportError::Save(second) = second;
-            ReportError::Save(format!("{first}; and again: {second}"))
-        })
-    })?;
-    let (top, bottom) = content_rows(&probe_image)
-        .ok_or_else(|| ReportError::Save("the page has no content to shoot".to_owned()))?;
+    // enough to see its footer, growing it while the page is taller than the
+    // probe (the marker says so, or content reaches the bottom edge), so a
+    // longer page is not silently cut off.
+    let mut probe_height = PROBE_HEIGHT;
+    let (top, bottom) = loop {
+        let probe_image = shoot(browser, work, &probe, probe_height, 1).or_else(|first| {
+            std::thread::sleep(Duration::from_millis(1_500));
+            shoot(browser, work, &probe, probe_height, 1).map_err(|second| {
+                let ReportError::Save(first) = first;
+                let ReportError::Save(second) = second;
+                ReportError::Save(format!("{first}; and again: {second}"))
+            })
+        })?;
+        let (top, bottom) = content_rows(&probe_image)
+            .ok_or_else(|| ReportError::Save("the page has no content to shoot".to_owned()))?;
+        match next_probe_height(probe_overflow(&probe_image), bottom, probe_height) {
+            Some(next) => probe_height = next,
+            None => break (top, bottom),
+        }
+    };
     let logic_h = bottom + MARGIN;
     let top = top.saturating_sub(MARGIN);
     let pixels = (logic_h as u64 + 20) * scale as u64 * (WIDTH as u64 * scale as u64);
@@ -655,6 +734,27 @@ fn section_hide_css(index: usize, last: usize) -> String {
     hide
 }
 
+/// Whether an image in the output folder is one a previous run wrote there:
+/// the preview and its small copy, or a numbered section shot. Any other
+/// picture the user put in the folder is left alone.
+fn is_own_image(name: &str, stem: &str) -> bool {
+    let lower = name.to_lowercase();
+    let stem = stem.to_lowercase();
+    if lower == format!("{stem}.png")
+        || lower == format!("{stem}.jpg")
+        || lower == format!("{stem}_小.jpg")
+    {
+        return true;
+    }
+    let Some((index, rest)) = lower.split_once('_') else {
+        return false;
+    };
+    !index.is_empty()
+        && index.chars().all(|ch| ch.is_ascii_digit())
+        && rest.len() > 4
+        && rest.ends_with(".png")
+}
+
 /// Writes the pictures asked for into `dir`, which is emptied of the pictures
 /// it held first: one image per section, the whole page, and the small copy
 /// of the whole page. The browser's own profile and the pages it shoots live
@@ -674,13 +774,14 @@ pub fn write(
     let browser = browser()
         .ok_or_else(|| ReportError::Save("no Edge or Chrome to shoot the page with".to_owned()))?;
     let page = fs::read_to_string(html).map_err(|err| ReportError::Save(err.to_string()))?;
-    let (head, blocks, tail) = split(&page)
-        .ok_or_else(|| ReportError::Save("the page has no sections to cut".to_owned()))?;
+    // A span whose items all held still has no sections at all; the whole-page
+    // preview and its small copy can still be shot.
+    let (head, blocks, tail) = split(&page).unwrap_or_default();
     if dir.is_dir() {
         for entry in fs::read_dir(dir).map_err(|err| ReportError::Save(err.to_string()))? {
             let entry = entry.map_err(|err| ReportError::Save(err.to_string()))?;
-            let name = entry.file_name().to_string_lossy().to_lowercase();
-            if name.ends_with(".png") || name.ends_with(".jpg") {
+            let name = entry.file_name().to_string_lossy().into_owned();
+            if is_own_image(&name, stem) {
                 let _ = fs::remove_file(entry.path());
             }
         }
@@ -859,6 +960,70 @@ mod tests {
     }
 
     #[test]
+    fn a_report_with_no_changed_items_has_no_sections() {
+        assert!(
+            split("<!DOCTYPE html><html><body><div class=\"overview\"></div></body></html>")
+                .is_none()
+        );
+    }
+
+    #[test]
+    fn only_own_pictures_are_cleaned_from_the_folder() {
+        assert!(is_own_image("preview.png", "preview"));
+        assert!(is_own_image("preview.jpg", "preview"));
+        assert!(is_own_image("preview_小.jpg", "preview"));
+        assert!(is_own_image("1_货币.png", "preview"));
+        assert!(is_own_image("12_特色·料理.png", "旅行日志_预览"));
+        assert!(!is_own_image("holiday.png", "preview"));
+        assert!(!is_own_image("preview-extra.png", "preview"));
+        assert!(!is_own_image("_notes.png", "preview"));
+        assert!(!is_own_image("1_notes.jpg", "preview"));
+    }
+
+    #[test]
+    fn a_tiled_slice_keeps_sticky_tabs_in_place() {
+        let css = slice_css(1200);
+        assert!(css.contains("body{margin-top:-1200px!important}"));
+        assert!(css.contains(".book-tabs{position:static!important}"));
+    }
+
+    #[test]
+    fn a_probe_grows_until_the_footer_is_seen() {
+        assert!(probe_cut_off(PROBE_HEIGHT - 4, PROBE_HEIGHT));
+        assert!(!probe_cut_off(PROBE_HEIGHT - 20, PROBE_HEIGHT));
+        assert_eq!(
+            next_probe_height(None, PROBE_HEIGHT - 4, PROBE_HEIGHT),
+            Some(48_000)
+        );
+        assert_eq!(
+            next_probe_height(None, PROBE_HEIGHT - 20, PROBE_HEIGHT),
+            None
+        );
+        // The marker overrules the row heuristic, including when the cut lands in a blank gap.
+        assert_eq!(
+            next_probe_height(Some(true), PROBE_HEIGHT - 200, PROBE_HEIGHT),
+            Some(48_000)
+        );
+        assert_eq!(
+            next_probe_height(Some(false), PROBE_HEIGHT - 1, PROBE_HEIGHT),
+            None
+        );
+        assert_eq!(next_probe_height(Some(true), PROBE_HEIGHT, PROBE_MAX), None);
+
+        let fits = RgbImage::from_pixel(20, 20, image::Rgb(PROBE_FITS));
+        assert_eq!(probe_overflow(&fits), Some(false));
+        let over = RgbImage::from_pixel(20, 20, image::Rgb(PROBE_OVERFLOW));
+        assert_eq!(probe_overflow(&over), Some(true));
+        let plain = RgbImage::from_pixel(20, 20, image::Rgb([243, 238, 227]));
+        assert_eq!(probe_overflow(&plain), None);
+
+        let page = "<html><body><p>x</p></body></html>";
+        let marked = with_probe_script(page);
+        assert!(marked.contains(PROBE_SCRIPT));
+        assert!(marked.rfind(PROBE_SCRIPT).unwrap() < marked.rfind("</body>").unwrap());
+    }
+
+    #[test]
     fn a_page_is_cut_into_its_sections() {
         let page = "<head></head><div class=\"wrap\"><section class=\"csec\">\
             <span class=\"ctitle\">食材 / 素材</span></section><section class=\"csec\">\
@@ -988,6 +1153,39 @@ mod tests {
             );
             assert!(image.height() > 0);
         }
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn a_page_without_sections_still_shoots_its_preview() {
+        if browser().is_none() {
+            return;
+        }
+        let dir = tmp("no-sections");
+        let html = dir.join("page.html");
+        fs::write(
+            &html,
+            "<!DOCTYPE html><html><head><meta charset=\"utf-8\"><style>\
+             body{margin:0;background:#F3EEE3;font-family:sans-serif}\
+             .wrap{width:1120px;margin:0 auto;padding:40px}\
+             .band{height:60px;background:repeating-linear-gradient(90deg,#222 0 4px,#eee 4px 8px)}\
+             </style></head><body><div class=\"wrap\"><div class=\"overview\">\
+             <div class=\"band\"></div></div><div class=\"foot\">foot</div></div></body></html>",
+        )
+        .expect("the page is written");
+        let done = write(
+            &html,
+            &dir.join("sections"),
+            "preview",
+            true,
+            true,
+            false,
+            &dir,
+        )
+        .expect("the page without sections is shot");
+        assert!(done.errors.is_empty(), "{:?}", done.errors);
+        assert_eq!(done.files.len(), 1);
+        assert!(done.files[0].ends_with("preview.png") || done.files[0].ends_with("preview.jpg"));
         let _ = fs::remove_dir_all(&dir);
     }
 

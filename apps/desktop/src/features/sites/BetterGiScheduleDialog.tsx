@@ -112,7 +112,12 @@ export function BetterGiScheduleDialog({
       toast(t.scheduleSaved, { timeout: 4000, variant: "success" })
       onClose(true)
     } catch (e: unknown) {
-      setError(`${t.scheduleSaveFailed}: ${toBackendError(e).message}`)
+      const why = toBackendError(e).message
+      setError(
+        `${t.scheduleSaveFailed}: ${
+          why.includes("administrator rights are required") ? t.scheduleNeedsAdmin : why
+        }`,
+      )
     } finally {
       setSaving(false)
     }

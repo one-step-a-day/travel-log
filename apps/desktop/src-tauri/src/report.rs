@@ -130,61 +130,77 @@ fn write_all(
     images: Option<Images>,
 ) -> Result<Written, ReportError> {
     let (text, missing_icons) = expand(&html, icon_cache);
+    let file_name = plain_name("report file", &file_name)?;
     let path = dir.join(file_name);
     std::fs::write(&path, text).map_err(|err| ReportError::Save(err.to_string()))?;
     // The page is written either way: what goes beside it is extra, and a
     // workbook or a browser that fails must not lose the page.
     let (book_path, book_error) = match book {
-        Some(book) => {
-            let book_path = dir.join(&book.name);
-            match write_book(&book_path, &book) {
-                Ok(()) => (Some(book_path.display().to_string()), None),
-                Err(ReportError::Save(message)) => {
-                    tracing::warn!(error = %message, "the workbook was not written");
-                    (None, Some(message))
+        Some(book) => match plain_name("workbook", &book.name) {
+            Ok(name) => {
+                let book_path = dir.join(name);
+                match write_book(&book_path, &book) {
+                    Ok(()) => (Some(book_path.display().to_string()), None),
+                    Err(ReportError::Save(message)) => {
+                        tracing::warn!(error = %message, "the workbook was not written");
+                        (None, Some(message))
+                    }
                 }
             }
-        }
+            Err(ReportError::Save(message)) => {
+                tracing::warn!(error = %message, "the workbook was not written");
+                (None, Some(message))
+            }
+        },
         None => (None, None),
     };
     let (images_path, images_error) = match images {
-        Some(ask) => {
-            let dir = dir.join(&ask.dir);
-            match crate::sections::write(
-                &path,
-                &dir,
-                &ask.stem,
-                ask.sections,
-                ask.preview,
-                ask.small,
-                work_root,
-            ) {
-                Ok(done) => {
-                    if done.files.is_empty() {
-                        tracing::warn!(errors = ?done.errors, "no pictures were written");
-                        let why = if done.errors.is_empty() {
-                            "no pictures were asked for".to_owned()
+        Some(ask) => match (
+            plain_name("images folder", &ask.dir),
+            plain_name("preview stem", &ask.stem),
+        ) {
+            (Ok(dir_name), Ok(stem)) => {
+                let dir = dir.join(dir_name);
+                match crate::sections::write(
+                    &path,
+                    &dir,
+                    stem,
+                    ask.sections,
+                    ask.preview,
+                    ask.small,
+                    work_root,
+                ) {
+                    Ok(done) => {
+                        if done.files.is_empty() {
+                            tracing::warn!(errors = ?done.errors, "no pictures were written");
+                            let why = if done.errors.is_empty() {
+                                "no pictures were asked for".to_owned()
+                            } else {
+                                done.errors.join("; ")
+                            };
+                            (None, Some(why))
+                        } else if done.errors.is_empty() {
+                            tracing::info!(pictures = done.files.len(), dir = %done.dir.display(), "section images written");
+                            (Some(done.dir.display().to_string()), None)
                         } else {
-                            done.errors.join("; ")
-                        };
-                        (None, Some(why))
-                    } else if done.errors.is_empty() {
-                        tracing::info!(pictures = done.files.len(), dir = %done.dir.display(), "section images written");
-                        (Some(done.dir.display().to_string()), None)
-                    } else {
-                        tracing::warn!(errors = ?done.errors, dir = %done.dir.display(), "some pictures were not written");
-                        (
-                            Some(done.dir.display().to_string()),
-                            Some(done.errors.join("; ")),
-                        )
+                            tracing::warn!(errors = ?done.errors, dir = %done.dir.display(), "some pictures were not written");
+                            (
+                                Some(done.dir.display().to_string()),
+                                Some(done.errors.join("; ")),
+                            )
+                        }
+                    }
+                    Err(ReportError::Save(message)) => {
+                        tracing::warn!(error = %message, "the pictures were not written");
+                        (None, Some(message))
                     }
                 }
-                Err(ReportError::Save(message)) => {
-                    tracing::warn!(error = %message, "the pictures were not written");
-                    (None, Some(message))
-                }
             }
-        }
+            (Err(ReportError::Save(message)), _) | (_, Err(ReportError::Save(message))) => {
+                tracing::warn!(error = %message, "the pictures were not written");
+                (None, Some(message))
+            }
+        },
         None => (None, None),
     };
     // The file is written either way; without a browser to open it the page
@@ -203,12 +219,58 @@ fn write_all(
     })
 }
 
+/// A single file or folder name written beside the report: no separators, no
+/// drive prefix, no parent step, and not blank.
+fn plain_name<'a>(what: &str, name: &'a str) -> Result<&'a str, ReportError> {
+    let valid = !name.is_empty()
+        && name.trim() == name
+        && name != "."
+        && name != ".."
+        && !name.chars().any(|ch| matches!(ch, '/' | '\\' | ':' | '\0'))
+        && Path::new(name).components().count() == 1;
+    if valid {
+        Ok(name)
+    } else {
+        Err(ReportError::Save(format!("invalid {what} name: {name}")))
+    }
+}
+
+/// A workbook part's path inside the zip: relative, with no blank, `.` or `..`
+/// step and no backslashes.
+fn plain_part(name: &str) -> Result<(), ReportError> {
+    let valid = !name.is_empty()
+        && !name.starts_with('/')
+        && !name.contains('\\')
+        && !name.chars().any(|ch| ch == '\0')
+        && !name
+            .split('/')
+            .any(|part| part.is_empty() || part == "." || part == "..");
+    if valid {
+        Ok(())
+    } else {
+        Err(ReportError::Save(format!(
+            "invalid workbook part name: {name}"
+        )))
+    }
+}
+
 /// Zips a workbook's parts into the file the page named.
 fn write_book(path: &Path, book: &Book) -> Result<(), ReportError> {
+    let mut parts: Vec<(&String, &String)> = book.entries.iter().collect();
+    for (name, _) in &parts {
+        plain_part(name)?;
+    }
+    // `[Content_Types].xml` opens the package; the rest follow in a stable order.
+    let rank = |name: &str| match name {
+        "[Content_Types].xml" => 0,
+        "_rels/.rels" => 1,
+        _ => 2,
+    };
+    parts.sort_by(|a, b| rank(a.0).cmp(&rank(b.0)).then_with(|| a.0.cmp(b.0)));
     let file = std::fs::File::create(path).map_err(|err| ReportError::Save(err.to_string()))?;
     let mut zip = ZipWriter::new(file);
-    for (name, content) in &book.entries {
-        zip.start_file(name, SimpleFileOptions::default())
+    for (name, content) in parts {
+        zip.start_file(name.as_str(), SimpleFileOptions::default())
             .map_err(|err| ReportError::Save(err.to_string()))?;
         zip.write_all(content.as_bytes())
             .map_err(|err| ReportError::Save(err.to_string()))?;
@@ -643,6 +705,7 @@ mod bagstat_tests {
             let part = archive.by_index(index).expect("the part is there");
             names.push(part.name().expect("the part has a name").into_owned());
         }
+        assert_eq!(names[0], "[Content_Types].xml");
         names.sort();
         assert_eq!(names, ["[Content_Types].xml", "xl/workbook.xml"]);
         let mut part = archive
@@ -652,6 +715,38 @@ mod bagstat_tests {
         std::io::Read::read_to_string(&mut part, &mut text).expect("the part reads");
         assert_eq!(text, "<workbook/>");
         let _ = std::fs::remove_file(&path);
+    }
+
+    #[test]
+    fn report_files_must_stay_inside_their_folder() {
+        assert_eq!(
+            plain_name("file", "旅行日志_1.html").unwrap(),
+            "旅行日志_1.html"
+        );
+        for bad in [
+            "",
+            ".",
+            "..",
+            "../x.html",
+            "a/b.html",
+            "a\\b.html",
+            "C:x.html",
+            " x.html",
+        ] {
+            assert!(plain_name("file", bad).is_err(), "{bad:?} was accepted");
+        }
+        assert!(plain_part("xl/workbook.xml").is_ok());
+        for bad in [
+            "",
+            "/root.xml",
+            "a\\b.xml",
+            "../x.xml",
+            "a/../b.xml",
+            "a//b.xml",
+            "./x.xml",
+        ] {
+            assert!(plain_part(bad).is_err(), "{bad:?} was accepted");
+        }
     }
 }
 

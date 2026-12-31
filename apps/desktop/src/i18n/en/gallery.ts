@@ -35,7 +35,7 @@ export const gallery = {
   notLibrary: "That folder is not an icon library; its icon files were not found.",
   needLibraryTitle: "No original library connected",
   needLibraryDetail:
-    "Choose the icon library folder on this PC (for example the 官方底纹图标库 folder on the desktop, with its CSV list and category folders) to view and download originals.",
+    "Choose the icon library folder on this PC (with its CSV list and category folders) to view and download originals.",
   downloadOriginal: "Download original",
   saving: "Saving…",
   saved: "Original saved",

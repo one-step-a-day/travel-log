@@ -11,10 +11,14 @@ use crate::snapshots::SnapshotError;
 #[cfg(windows)]
 mod platform {
     #![expect(unsafe_code, reason = "Win32 window embedding calls")]
+    #![expect(
+        clippy::undocumented_unsafe_blocks,
+        reason = "Win32 window embedding calls: handles are checked with IsWindow or come from the window search, and buffers are sized for the call"
+    )]
 
     use std::path::{Path, PathBuf};
     use std::sync::Mutex;
-    use std::sync::atomic::{AtomicBool, AtomicIsize, AtomicU32, Ordering};
+    use std::sync::atomic::{AtomicBool, AtomicIsize, AtomicU32, AtomicU64, Ordering};
     use std::thread;
     use std::time::Duration;
 
@@ -77,6 +81,8 @@ mod platform {
     static OVERLAY_SIZE: AtomicU32 = AtomicU32::new(0);
     static OVERLAY_LOCK: Mutex<()> = Mutex::new(());
     static SUSPENDED: AtomicBool = AtomicBool::new(false);
+    /// Bumped by every attach or detach so an older attach that finishes late does nothing.
+    static OPEN_EPOCH: AtomicU64 = AtomicU64::new(0);
 
     fn to_hwnd(value: isize) -> HWND {
         value as HWND
@@ -111,8 +117,10 @@ mod platform {
         if title == "BetterGI Tray Icon" {
             return 1;
         }
-        let mut placement: WINDOWPLACEMENT = Default::default();
-        placement.length = std::mem::size_of::<WINDOWPLACEMENT>() as u32;
+        let mut placement = WINDOWPLACEMENT {
+            length: std::mem::size_of::<WINDOWPLACEMENT>() as u32,
+            ..Default::default()
+        };
         if unsafe { GetWindowPlacement(hwnd, &mut placement) } == 0 {
             return 1;
         }
@@ -158,8 +166,10 @@ mod platform {
         if title == "BetterGI Tray Icon" {
             return 1;
         }
-        let mut placement: WINDOWPLACEMENT = Default::default();
-        placement.length = std::mem::size_of::<WINDOWPLACEMENT>() as u32;
+        let mut placement = WINDOWPLACEMENT {
+            length: std::mem::size_of::<WINDOWPLACEMENT>() as u32,
+            ..Default::default()
+        };
         if unsafe { GetWindowPlacement(hwnd, &mut placement) } == 0 {
             return 1;
         }
@@ -429,13 +439,8 @@ mod platform {
 
     fn host_active(host: isize) -> bool {
         let target = to_hwnd(host);
-        if unsafe { IsWindow(target) } == 0
-            || unsafe { IsWindowVisible(target) } == 0
-            || unsafe { IsIconic(target) } != 0
-        {
-            return false;
-        }
-        true
+        // SAFETY: `target` is the main window handle passed in by the caller.
+        unsafe { IsWindow(target) != 0 && IsWindowVisible(target) != 0 && IsIconic(target) == 0 }
     }
 
     /// Keeps the docked window at the content rectangle and undoes minimize,
@@ -575,6 +580,7 @@ mod platform {
         width: f64,
         height: f64,
     ) -> Result<(), SnapshotError> {
+        let epoch = OPEN_EPOCH.fetch_add(1, Ordering::SeqCst).wrapping_add(1);
         let window = app
             .get_window("main")
             .ok_or_else(|| SnapshotError::BetterGi("main window is missing".to_owned()))?;
@@ -616,6 +622,9 @@ mod platform {
             normalize(&embedded);
             refresh_title_color(&embedded);
             apply_default_theme().await;
+            if OPEN_EPOCH.load(Ordering::SeqCst) != epoch {
+                return Ok(());
+            }
             if let Some(snapshot) = current_embed() {
                 normalize(&snapshot);
                 refresh_title_color(&snapshot);
@@ -632,19 +641,25 @@ mod platform {
             crate::bettergi::spawn_ui(app)?;
             for _ in 0..80 {
                 tokio::time::sleep(Duration::from_millis(200)).await;
-                if let Some(found) = find_window() {
-                    if is_normal(found) {
-                        hwnd = Some(found);
-                        break;
-                    }
+                if let Some(found) = find_window()
+                    && is_normal(found)
+                {
+                    hwnd = Some(found);
+                    break;
                 }
             }
+        }
+        if OPEN_EPOCH.load(Ordering::SeqCst) != epoch {
+            return Ok(());
         }
         let hwnd = hwnd
             .ok_or_else(|| SnapshotError::BetterGi("BetterGI window did not appear".to_owned()))?;
         if unsafe { IsIconic(to_hwnd(hwnd)) } != 0 {
             unsafe { ShowWindow(to_hwnd(hwnd), SW_RESTORE) };
             tokio::time::sleep(Duration::from_millis(400)).await;
+        }
+        if OPEN_EPOCH.load(Ordering::SeqCst) != epoch {
+            return Ok(());
         }
         let style = unsafe { GetWindowLongPtrW(to_hwnd(hwnd), GWL_STYLE) };
         let exstyle = unsafe { GetWindowLongPtrW(to_hwnd(hwnd), GWL_EXSTYLE) };
@@ -696,6 +711,9 @@ mod platform {
             *guard = Some(embedded);
         }
         apply_default_theme().await;
+        if OPEN_EPOCH.load(Ordering::SeqCst) != epoch {
+            return Ok(());
+        }
         if let Some(snapshot) = current_embed() {
             normalize(&snapshot);
             refresh_title_color(&snapshot);
@@ -869,6 +887,7 @@ mod platform {
     }
 
     pub fn detach() {
+        OPEN_EPOCH.fetch_add(1, Ordering::SeqCst);
         let snapshot = {
             let mut guard = EMBED.lock().unwrap_or_else(|err| err.into_inner());
             guard.as_mut().map(|embedded| {
@@ -885,6 +904,7 @@ mod platform {
     }
 
     pub fn release() {
+        OPEN_EPOCH.fetch_add(1, Ordering::SeqCst);
         let taken = {
             let mut guard = EMBED.lock().unwrap_or_else(|err| err.into_inner());
             guard.take()
@@ -897,8 +917,10 @@ mod platform {
     /// Closes a running BetterGI before a task launch. BetterGI only runs
     /// `--startGroups` / `start` / `startOneDragon` for a fresh primary
     /// process; a forwarded command line to an existing instance does not run
-    /// the task. Returns whether a BetterGI window was closed.
-    pub fn close_for_restart() -> bool {
+    /// the task. Returns whether a BetterGI window was closed; an error means
+    /// it is still running.
+    pub fn close_for_restart() -> Result<bool, SnapshotError> {
+        OPEN_EPOCH.fetch_add(1, Ordering::SeqCst);
         let embedded = {
             let mut guard = EMBED.lock().unwrap_or_else(|err| err.into_inner());
             guard.take()
@@ -910,12 +932,17 @@ mod platform {
             .filter(|hwnd| unsafe { IsWindow(to_hwnd(*hwnd)) } != 0)
             .or_else(find_window_any);
         let Some(hwnd) = hwnd else {
-            return false;
+            return Ok(false);
         };
         let mut pid: u32 = 0;
         unsafe { GetWindowThreadProcessId(to_hwnd(hwnd), &mut pid) };
         if pid == 0 {
-            return false;
+            if let Some(embedded) = embedded.as_ref() {
+                restore(embedded);
+            }
+            return Err(SnapshotError::BetterGi(
+                "could not identify the running BetterGI process".to_owned(),
+            ));
         }
         let process = unsafe { OpenProcess(PROCESS_SYNCHRONIZE | PROCESS_TERMINATE, 0, pid) };
         unsafe {
@@ -939,7 +966,15 @@ mod platform {
             }
         }
         thread::sleep(Duration::from_millis(120));
-        true
+        if unsafe { IsWindow(to_hwnd(hwnd)) } != 0 {
+            if let Some(embedded) = embedded.as_ref() {
+                restore(embedded);
+            }
+            return Err(SnapshotError::BetterGi(
+                "BetterGI did not close; close it yourself and try again".to_owned(),
+            ));
+        }
+        Ok(true)
     }
 
     pub fn alive() -> bool {
@@ -970,7 +1005,9 @@ mod platform {
                 if visible {
                     Action::Active(embedded.clone())
                 } else {
-                    Action::Hidden(Box::new(guard.take().unwrap()))
+                    Action::Hidden(Box::new(
+                        guard.take().expect("the embedded window was just read"),
+                    ))
                 }
             }
         };
@@ -1072,8 +1109,8 @@ mod platform {
 
     pub fn release() {}
 
-    pub fn close_for_restart() -> bool {
-        false
+    pub fn close_for_restart() -> Result<bool, SnapshotError> {
+        Ok(false)
     }
 
     pub fn window_moved(_app: &AppHandle) {}
@@ -1135,7 +1172,7 @@ pub fn release() {
     platform::release();
 }
 
-pub fn close_for_restart() -> bool {
+pub fn close_for_restart() -> Result<bool, SnapshotError> {
     platform::close_for_restart()
 }
 

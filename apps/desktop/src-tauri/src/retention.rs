@@ -32,7 +32,8 @@ pub fn set_snapshot_keep_days(
     storage: State<'_, Storage>,
     days: Option<u32>,
 ) -> Result<(), SnapshotError> {
-    let value = days.map_or_else(String::new, |days| days.to_string());
+    // A zero-day limit would delete every older snapshot on the next save.
+    let value = days.map_or_else(String::new, |days| days.max(1).to_string());
     storage.set_setting(KEY, &value)
 }
 
@@ -87,10 +88,11 @@ fn delete_listed(db: &mut Db, ids: &[i64]) -> anyhow::Result<usize> {
         .filter(|snapshot| snapshot.id > 0)
         .map(|snapshot| snapshot.id)
         .collect();
+    let unique: HashSet<i64> = ids.iter().copied().collect();
     let mut gone = 0;
-    for id in ids {
-        if listed.contains(id) {
-            db.delete(*id)?;
+    for id in unique {
+        if listed.contains(&id) {
+            db.delete(id)?;
             gone += 1;
         }
     }
@@ -160,6 +162,17 @@ mod tests {
         let gone = delete_listed(&mut db, &[second, -3, 999]).expect("the snapshots are deleted");
         assert_eq!(gone, 1);
         assert_eq!(saved_ids(&db), [first]);
+    }
+
+    #[test]
+    fn a_repeated_id_is_deleted_and_counted_once() {
+        let mut db = Db::open_in_memory().expect("the database opens");
+        let first = save(&mut db, 1_000);
+        let second = save(&mut db, 2_000);
+        let gone =
+            delete_listed(&mut db, &[first, first, second]).expect("the snapshots are deleted");
+        assert_eq!(gone, 2);
+        assert!(saved_ids(&db).is_empty());
     }
 
     #[test]

@@ -9,9 +9,12 @@
 
 import { UNSORTED } from "@/domain/bagstat"
 import type { BagStatRow } from "@/features/bagstat/compare"
-import { text } from "@/i18n"
+import type { Text } from "@/i18n"
+import { zh } from "@/i18n/zh"
 import { day, grouped, nameTag, span, stamp } from "./format"
 import { REPORT_TABS } from "./tables"
+
+const text: Text = zh
 
 export type BookInput = {
   /** Every row in scope, changed or not. */
@@ -144,7 +147,7 @@ function notesSheet({ rows, start, end }: BookInput): SheetRow[] {
   const unclassified = rows.filter(row => row.section === UNSORTED && row.name !== row.key).length
   const lines = [
     t.bookSource,
-    t.bookUid(String(end.uid ?? "")),
+    ...(end.uid === null ? [] : [t.bookUid(String(end.uid))]),
     t.bookStart(start.id, stamp(start.takenAt)),
     t.bookEnd(end.id, stamp(end.takenAt)),
     t.bookSpan(span(end.takenAt - start.takenAt)),
@@ -182,12 +185,15 @@ const STYLES =
 export function buildBook(input: BookInput): { name: string; entries: Record<string, string> } {
   const t = text.bagstat.report
   const date = day(new Date(input.end.takenAt)).replaceAll("-", "")
+  // The workbook is part of the always-Chinese report, whatever the UI's language.
+  const rows = input.rows.map(row => ({ ...row, name: row.zhName ?? row.name }))
+  const book = { ...input, rows }
   const names = [date, t.bookSheetChanged, t.bookSheetAll, t.bookSheetNotes]
   const sheets = [
-    sheetXml(mainSheet(input.rows), [4, 26, 12, 12, 12], true),
-    sheetXml(flatSheet(input.rows.filter(row => row.delta !== 0)), [26, 14, 12, 12, 12], true),
-    sheetXml(flatSheet(input.rows), [26, 14, 12, 12, 12], true),
-    sheetXml(notesSheet(input), [80], false),
+    sheetXml(mainSheet(rows), [4, 26, 12, 12, 12], true),
+    sheetXml(flatSheet(rows.filter(row => row.delta !== 0)), [26, 14, 12, 12, 12], true),
+    sheetXml(flatSheet(rows), [26, 14, 12, 12, 12], true),
+    sheetXml(notesSheet(book), [80], false),
   ]
   const entries: Record<string, string> = {
     "[Content_Types].xml":

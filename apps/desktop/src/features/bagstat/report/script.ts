@@ -238,7 +238,8 @@ export const REPORT_SCRIPT = `
     return null;
   }
 
-  var STORE_KEY='moongazer:rpt:pins:'+(DATA.uid===null||DATA.uid===undefined?'anon':String(DATA.uid));
+  var pinScope=DATA.reportKey?String(DATA.reportKey):(DATA.uid===null||DATA.uid===undefined?'anon':String(DATA.uid));
+  var STORE_KEY='moongazer:rpt:pins:'+pinScope;
   function cleanKeys(list){
     var out=[], seen={};
     (list||[]).forEach(function(k){

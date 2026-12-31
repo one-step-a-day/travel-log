@@ -20,6 +20,7 @@ import {
   type BagStatGrouping,
   type BagStatRules,
   type BagStatSection,
+  chefFor,
   REGION_ORDER,
   type Region,
   regionOf,
@@ -36,7 +37,7 @@ import {
   materialData,
 } from "@/domain/names"
 import { byRarityThenName } from "@/features/materials/order"
-import { text } from "@/i18n"
+import { lang, text } from "@/i18n"
 
 /** A snapshot's least info needed to compare. */
 export type Held = Pick<Account, "materials">
@@ -47,10 +48,14 @@ export type BagStatRow = {
   key: string
   /** Display name; the key stands in when the table lacks one. */
   name: string
+  /** The game's Chinese name: the rules and the always-Chinese report read it. */
+  zhName?: string
   icon?: string
   rarity?: number
-  /** The game's type text. */
+  /** The game's type text in the UI's language. */
   type?: string
+  /** The game's Chinese type text, which the rules match. */
+  zhType?: string
   /** The type's place on the materials page, tab after tab; none without a type. */
   typeOrder?: number
   id?: number
@@ -103,9 +108,9 @@ export type BagStatTotals = {
 
 /** Data the sections need; without it the page falls back to names and types. */
 export type SectionData = {
-  /** Display name to section; the hand-kept table stands in when this is left out. */
+  /** Chinese display name to section; the hand-kept table stands in when this is left out. */
   sectionMap?: Readonly<Record<string, string>>
-  /** Dish to the character whose speciality it is. */
+  /** Dish's Chinese name to the character whose speciality it is. */
   chefMap?: Readonly<Record<string, string>>
   /** The texts the rules match; the bundled ones stand in when this is left out. */
   rules?: BagStatRules
@@ -154,11 +159,14 @@ export function bagstatRows(
     const b = end.materials.get(key) ?? 0
     const meta = materialData(key)
     const name = meta.name !== "" ? meta.name : key
+    // The section tables are keyed and matched by the game's Chinese text,
+    // whatever language the page is shown in; the display name stays localized.
+    const zhName = meta.zhName !== "" ? meta.zhName : key
 
     const hit = sectionOf({
       key,
-      name,
-      type: meta.type,
+      name: zhName,
+      type: meta.typeId,
       id: meta.id,
       sectionMap,
       chefMap,
@@ -171,19 +179,23 @@ export function bagstatRows(
     // A row that neither holds nor changes anything says nothing.
     if (a === 0 && b === 0) continue
 
+    const chef =
+      hit.section === "chefDish" ? chefFor(zhName, chefMap) || chefOf(zhName, rules) : undefined
     rows.push({
       key,
       name,
+      zhName,
       icon: meta.icon,
       rarity: meta.rarity,
       type: meta.type,
+      zhType: meta.typeId,
       typeOrder: meta.typeOrder,
       id: meta.id,
       section: hit.section,
       tab: meta.tab,
       source: hit.source,
-      region: hit.section === "specialty" ? regionOf(meta.type, rules) : undefined,
-      chef: hit.section === "chefDish" ? (chefMap[name] ?? chefOf(name, rules)) : undefined,
+      region: hit.section === "specialty" ? regionOf(meta.typeId, rules) : undefined,
+      chef,
       start: a,
       end: b,
       delta: b - a,
@@ -213,7 +225,7 @@ export function bagstatRows(
       (byChange ? movementRank(x) - movementRank(y) : 0) ||
       (byChange ? y.delta - x.delta : 0) ||
       (y.rarity ?? 0) - (x.rarity ?? 0) ||
-      x.name.localeCompare(y.name, "zh"),
+      x.name.localeCompare(y.name, lang),
   )
   return rows
 }
@@ -449,6 +461,6 @@ export function groupCounts(
 export function topMovers(rows: readonly BagStatRow[], n: number): BagStatRow[] {
   return [...rows]
     .filter(row => row.delta !== 0)
-    .sort((x, y) => Math.abs(y.delta) - Math.abs(x.delta) || x.name.localeCompare(y.name, "zh"))
+    .sort((x, y) => Math.abs(y.delta) - Math.abs(x.delta) || x.name.localeCompare(y.name, lang))
     .slice(0, n)
 }

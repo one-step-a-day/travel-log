@@ -113,6 +113,14 @@ describe("the most-used font", () => {
     expect(resolveFont("Arial", { Consolas: 5 }, ["Arial"])).toBe("Arial")
     expect(resolveFont(SYSTEM_FONT, { Arial: 5 }, ["Arial"])).toBe(SYSTEM_FONT)
   })
+
+  it("breaks ties the same way every run, preferring the device's own", () => {
+    expect(resolveFont(MOST_USED_FONT, { Consolas: 2, Arial: 2 }, ["Arial", "Consolas"])).toBe(
+      "Arial",
+    )
+    expect(resolveFont(MOST_USED_FONT, { Arial: 2, system: 2 }, ["Arial"])).toBe(SYSTEM_FONT)
+    expect(resolveFont(MOST_USED_FONT, { system: 2, Arial: 2 }, ["Arial"])).toBe(SYSTEM_FONT)
+  })
 })
 
 describe("the bag statistics card", () => {

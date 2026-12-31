@@ -59,4 +59,27 @@ describe("the span's two ends", () => {
       end: oneDay[1],
     })
   })
+
+  it("ignores saved choices whose snapshots are gone", () => {
+    expect(pickSpan(readable, { startId: 99, endId: 98, daily: false })).toEqual({
+      start: readable[1],
+      end: readable[0],
+    })
+    const daily = pickSpan(readable, { startId: 99, endId: 98, daily: true })
+    expect(daily.end?.id).toBe(5)
+    expect(daily.start?.id).toBe(3)
+    expect(pickSpan([], { startId: 99, endId: 98, daily: false })).toEqual({
+      start: undefined,
+      end: undefined,
+    })
+  })
+
+  it("puts reversed choices back in time order", () => {
+    const plain = pickSpan(readable, { startId: 6, endId: 4, daily: false })
+    expect(plain.start?.id).toBe(4)
+    expect(plain.end?.id).toBe(6)
+    const daily = pickSpan(readable, { startId: 6, endId: 4, daily: true })
+    expect(daily.start?.id).toBe(3)
+    expect(daily.end?.id).toBe(5)
+  })
 })

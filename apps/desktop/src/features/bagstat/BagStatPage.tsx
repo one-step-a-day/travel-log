@@ -57,6 +57,7 @@ import {
 import { loadLastHero, nextHero, saveLastHero } from "./heroRotation"
 import { buildReport } from "./report/build"
 import { eventsBlock, hasExplorationPoints, withExplorationFrom } from "./report/events"
+import { ensureReportReference } from "./report/reference"
 import { buildBook } from "./report/xlsx"
 import { daysOf, expiredIds, idsBetween, KEEP_DAYS } from "./retention"
 import { SnapshotTransfer, type TransferNotice } from "./SnapshotTransfer"
@@ -217,7 +218,12 @@ export function BagStatPage() {
     }
     // What is older than the limit comes from the list, which may still be on its way.
     if (useSnapshotStore.getState().snapshots === null) await useSnapshotStore.getState().load()
-    const ids = expiredIds(useSnapshotStore.getState().snapshots ?? NONE, days, Date.now())
+    const snapshots = useSnapshotStore.getState().snapshots
+    if (snapshots === null) {
+      setRecordsFailed(true)
+      return
+    }
+    const ids = expiredIds(snapshots, days, Date.now())
     if (ids.length === 0) {
       await applyKeep(days, [])
       return
@@ -321,6 +327,7 @@ export function BagStatPage() {
       changedKeys.forEach((key, index) => {
         points[key] = countsRows.map(r => [r.takenAt, r.counts[index] ?? 0])
       })
+      await ensureReportReference()
       const growth = eventsBlock(startRaw, endRaw, undefined, products.expand)
       const writtenFont = resolveFont(font, fontUses, fonts)
       const hero = nextHero(loadLastHero())

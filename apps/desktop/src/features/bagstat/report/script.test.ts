@@ -441,6 +441,20 @@ describe("the report's embedded script", () => {
     expect(again.dock.innerHTML).toBe("")
   })
 
+  it("scopes saved report pins to one report so another report keeps the app's pins", () => {
+    const scoped = { ...samplePayload(), reportKey: "20261210-094946_20261211-111433_100000001" }
+    const savedOld = { "moongazer:rpt:pins:100000001": JSON.stringify(["A"]) }
+    const ctx = runScript(scoped, savedOld)
+    // The old per-UID record is not read; the report starts from its own pins.
+    expect(ctx.b.card.classList.contains("pin")).toBe(true)
+    expect(ctx.a.card.classList.contains("pin")).toBe(false)
+    emit(ctx.a.pin, "click")
+    expect(ctx.store.get("moongazer:rpt:pins:20261210-094946_20261211-111433_100000001")).toBe(
+      JSON.stringify(["B", "A"]),
+    )
+    expect(ctx.store.get("moongazer:rpt:pins:100000001")).toBe(JSON.stringify(["A"]))
+  })
+
   it("opens the trend dialog on card click, matching the app's day buckets and plot", () => {
     const ctx = runScript()
     emit(ctx.a.card, "click")

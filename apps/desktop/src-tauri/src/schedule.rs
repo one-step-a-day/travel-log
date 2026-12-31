@@ -214,13 +214,15 @@ fn run_daily_inner(app: &AppHandle) -> Result<(), SnapshotError> {
         let exe = crate::bettergi::find_exe(app)
             .map(|(exe, _)| exe)
             .ok_or_else(|| SnapshotError::BetterGi("BetterGI was not found".to_owned()))?;
-        let watch = LogWatch::capture(&exe);
         crate::bettergi::bettergi_launch(
             app.clone(),
             crate::bettergi::BetterGiMode::OneDragon,
             Some(name.clone()),
             Vec::new(),
         )?;
+        // After the launch: closing the previous BetterGI may append its
+        // cancellation lines, which must not end the new one's watch.
+        let watch = LogWatch::capture(&exe);
         tracing::info!(
             one_dragon = %name,
             groups = ?config.groups,
@@ -469,7 +471,8 @@ fn task_xml(description: &str, time: &str, sid: &str, command: &str, arguments: 
 {}
 {}
   <Settings>
-    <MultipleInstancesPolicy>IgnoreNew</MultipleInstancesPolicy>
+    <MultipleInstancesPolicy>Parallel</MultipleInstancesPolicy>
+    <StartWhenAvailable>true</StartWhenAvailable>
     <DisallowStartIfOnBatteries>false</DisallowStartIfOnBatteries>
     <StopIfGoingOnBatteries>false</StopIfGoingOnBatteries>
     <AllowStartOnDemand>true</AllowStartOnDemand>
@@ -603,19 +606,18 @@ fn sync_tasks(app: &AppHandle, config: &ScheduleConfig) -> Result<(), SnapshotEr
         result
     };
 
+    // The task must start the user's desktop executable, not the elevated copy
+    // under Program Files that is running this process: that copy can vanish
+    // when elevation is turned off.
+    let exe = crate::portable::app_exe().map_err(|err| SnapshotError::Schedule(err.to_string()))?;
+    let exe = exe.to_string_lossy();
     if config.launch_enabled {
-        let exe =
-            std::env::current_exe().map_err(|err| SnapshotError::Schedule(err.to_string()))?;
-        let exe = exe.to_string_lossy();
         let xml = launch_task_xml(&sid, &exe, &config.launch_time);
         create(&start_name, &xml)?;
     } else {
         remove(&start_name)?;
     }
     if config.shutdown_enabled {
-        let exe =
-            std::env::current_exe().map_err(|err| SnapshotError::Schedule(err.to_string()))?;
-        let exe = exe.to_string_lossy();
         let xml = shutdown_task_xml(&sid, &exe, &config.shutdown_time);
         create(&shutdown_name, &xml)?;
     } else {
@@ -689,6 +691,9 @@ mod tests {
         assert!(xml.contains("<UserId>S-1-5-21-1</UserId>"));
         assert!(xml.contains("<Command>&quot;C:\\Apps\\Travel Log.exe&quot;</Command>"));
         assert!(xml.contains(&format!("<Arguments>--autostart {DAILY_FLAG}</Arguments>")));
+        // A second day's task must run while yesterday's tray instance is still alive.
+        assert!(xml.contains("<MultipleInstancesPolicy>Parallel</MultipleInstancesPolicy>"));
+        assert!(xml.contains("<StartWhenAvailable>true</StartWhenAvailable>"));
     }
 
     #[test]

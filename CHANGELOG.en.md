@@ -8,6 +8,20 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- Merged upstream 0.9.0: a new Challenges page, a redesigned Home, grouped navigation in the settings rail, redesigned character, weapon and artifact detail pages, Optimizer teams, damage and enhance views, device statistics and error reporting, online metadata downloads, world and collectibles capture, and more; this fork's 2.0 travel log report theme, embedded BetterGI and schedules, icon gallery, community site shortcuts, auto-save snapshots and Battle Pass reading are kept.
+- Local features (travel log and navigation brand icons, BetterGI embedding and scheduled tasks, icon gallery) were adapted to the upstream redesign; the settings rail, overview roster cards, panel radii, selected states and notices now keep the brand palette and readable contrast on the new components.
+
+### Fixed
+
+- Fixed the travel log page's broken classification and report data under the English UI: rules now read the game's Chinese names and type text while the page shows English names; the report and workbook always stay in Chinese, with Chinese reference data and regression tests added.
+- Fixed travel log report and growth block edge cases: partial snapshots missing characters, weapons, artifacts, quests, achievements or exploration fields no longer invent changes; exploration repair now borrows only area points instead of the fallback snapshot's offerings and reputation; a Theater season's opening date uses the previous season's end on China's clock; the Temple of Space area counts toward Mondstadt again; spans with no changes still write their full-page preview and small copy; the probe grows when a long page is cut off; tiled shots no longer repeat sticky bookmark tabs; cleaning the section folder removes only pictures this tool wrote.
+- Fixed other travel log report and workbook issues: report and workbook names are limited to a single safe file name, `[Content_Types].xml` is always the first workbook zip part, and the blank `UID:` line is omitted without a UID; report pins are scoped to one report instead of being overwritten by another report of the same account; saved span snapshots that no longer exist fall back to defaults and reversed ends are put back in time order; ties for "most used" font pick the device's own or a stable alphabetical choice.
+- Fixed BetterGI integration and schedules: a failure to close the running BetterGI before launching no longer continues to start another; stale attach or detach calls no longer overwrite newer embedded state; scheduled tasks use the corrected multiple-instance and start-when-available settings, and one-dragon completion watches start reading the log after the new instance launches, so an old instance's cancel lines are not mistaken for the new run ending.
+- Fixed Battle Pass, snapshot retention and bundles: a zero-point tick still updates the current reading but only exports when visible fields move; snapshot keep days are at least one day and repeated snapshot IDs are deleted and counted once; imported snapshot bundles are written to a temporary file and atomically replaced.
+- Fixed the icon gallery service's CORS header to allow only the app and local dev origins; the side panel's delete confirmation is no longer covered by the embedded webview window; removed unused code and cleared all Rust Clippy checks.
+
 ## [1.1.7] - 2026-12-28
 
 ### Added
@@ -35,7 +49,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Added
 
 - Merged upstream 0.8.4: the Optimizer (beta) gains Party and Tidy up tabs plus a Potential list of artifacts worth leveling, builds can list several artifact sets and pin a particular artifact, and default builds for every character were reworked (pick again if you had chosen another default build); artifacts can be marked keep or discard and right-clicked to lock, star or find in the game; wish share screenshots can be copied to the clipboard. Removed importing from a third-party tool's database, restoring wishes from the cloud and the overview's challenge history; fixed auto sync repeatedly asking to re-enter the game on some PCs (it now suggests Npcap), stars lost while finding, locking or equipping artifacts in the game, and stopping at artifacts made with a Sanctifying Elixir, among other Optimizer fixes.
-- UI design update.
+- The brand-art interface theme returns (ivory/slate palette, soft corners, corner ornaments and sidebar icons, and more), with updated design notes.
 
 ## [1.1.4] - 2026-12-24
 
@@ -135,6 +149,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Chef dishes now cover every character's speciality, built from the game's recipes (127 dishes, including Escoffier's four event dishes) instead of 38 hand-kept names; every character's dish carries their sticker (120 characters; Aloy, Anastasya and Danica have no official stickers and use their avatars).
 - Item names that put a space before the middle dot (such as the Lucky Latte dish) now find their bundled icon instead of falling back to the plain cached one.
 - A single-weight font such as HYWenHei 85W is no longer synthetically bolded in reports.
+
 ## [0.9.0] - 2026-12-31
 
 ### Added
@@ -144,13 +159,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The Optimizer (beta) has recommended parties, a chart of what the damage is made up of, and enhancing artifacts in the game.
 - Pinned items in the Inventory can be reordered by dragging, and characters and weapons can all be selected at once when adding them to the planner.
 - While auto sync runs, the chests, oculi and other collectibles you see and collect, and the places you go, are recorded on this computer for a later map feature.
-- Moongazer now sends a device ID and error reports to its own server by default, to count the devices online and to find problems; it can be turned off under Settings › Data.
+- Travel Log now sends a device ID and error reports to Moongazer's public service (`api.moongazer.group`) by default, to count the devices online and to find problems; it can be turned off under Settings › Data.
 
 ### Changed
 
 - The home, Overview, Characters, Weapons and Artifacts pages have a new look; the to-do moved to the home page, and the resin plan is now "Resin today" there.
 - Character details have a new look.
-- Wish banners are now updated online, so new ones show without updating Moongazer.
+- Wish banners are now updated online, so new ones show without updating the app.
 - Capturing Radiance follows a newer counter model and shows its chance at the next 50/50.
 - The Characters and Weapons pages open faster.
 - In the priority of the Optimizer (beta), the elements now take turns; suggestions may change.

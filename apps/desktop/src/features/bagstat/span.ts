@@ -29,27 +29,35 @@ function firstOfDay<T extends Pick>(readable: readonly T[], ms: number): T | und
  * The span's two ends. Without `daily` they are the chosen snapshots, or the
  * newest two. With it each end is that day's first snapshot, and a start not
  * chosen by hand falls on the newest day before the end's, so the two ends
- * are two days' firsts.
+ * are two days' firsts. A saved choice whose snapshot is gone falls back to
+ * the default, and choices in reverse order are put back in time order.
  */
 export function pickSpan<T extends Pick>(
   readable: readonly T[],
   { endId, startId, daily }: SpanChoice,
 ): { start: T | undefined; end: T | undefined } {
-  const chosenEnd = endId === null ? readable[0] : readable.find(s => s.id === endId)
+  const chosenEnd = (endId === null ? undefined : readable.find(s => s.id === endId)) ?? readable[0]
+  let start: T | undefined
+  let end: T | undefined
   if (!daily) {
-    const start =
-      startId === null
-        ? readable.find(s => s.id !== chosenEnd?.id)
-        : readable.find(s => s.id === startId)
-    return { start, end: chosenEnd }
+    end = chosenEnd
+    start =
+      (startId === null ? undefined : readable.find(s => s.id === startId)) ??
+      readable.find(s => s.id !== chosenEnd?.id)
+  } else {
+    end = chosenEnd === undefined ? undefined : firstOfDay(readable, chosenEnd.takenAt)
+    const chosenStart = startId === null ? undefined : readable.find(s => s.id === startId)
+    if (chosenStart !== undefined) {
+      start = firstOfDay(readable, chosenStart.takenAt)
+    } else {
+      const endDay = end === undefined ? undefined : startOfDay(end.takenAt)
+      const earlier =
+        endDay === undefined ? [] : readable.filter(s => startOfDay(s.takenAt) < endDay)
+      start = earlier[0] === undefined ? undefined : firstOfDay(readable, earlier[0].takenAt)
+    }
   }
-  const end = chosenEnd === undefined ? undefined : firstOfDay(readable, chosenEnd.takenAt)
-  const chosenStart = startId === null ? undefined : readable.find(s => s.id === startId)
-  if (chosenStart !== undefined) {
-    return { start: firstOfDay(readable, chosenStart.takenAt), end }
+  if (start !== undefined && end !== undefined && start.takenAt > end.takenAt) {
+    return { start: end, end: start }
   }
-  const endDay = end === undefined ? undefined : startOfDay(end.takenAt)
-  const earlier = endDay === undefined ? [] : readable.filter(s => startOfDay(s.takenAt) < endDay)
-  const start = earlier[0] === undefined ? undefined : firstOfDay(readable, earlier[0].takenAt)
   return { start, end }
 }

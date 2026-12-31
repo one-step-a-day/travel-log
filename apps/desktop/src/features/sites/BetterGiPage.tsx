@@ -33,6 +33,7 @@ function boundsOf(box: HTMLElement) {
 export function BetterGiPage() {
   const boxRef = useRef<HTMLDivElement>(null)
   const attachedRef = useRef(false)
+  const attachId = useRef(0)
   const reattachTimer = useRef<number | undefined>(undefined)
   const [error, setError] = useState<string | null>(null)
   const [closed, setClosed] = useState(false)
@@ -41,14 +42,21 @@ export function BetterGiPage() {
   const attach = useCallback(() => {
     const box = boxRef.current
     if (!box) return
+    const id = ++attachId.current
     setError(null)
     setClosed(false)
     bettergiEmbedOpen(boundsOf(box))
       .then(() => {
+        // The page may have closed while BetterGI's window was starting.
+        if (id !== attachId.current) {
+          void bettergiEmbedDetach().catch(() => {})
+          return
+        }
         attachedRef.current = true
         setClosed(false)
       })
       .catch((e: unknown) => {
+        if (id !== attachId.current) return
         attachedRef.current = false
         setError(toBackendError(e).message)
       })
@@ -88,6 +96,7 @@ export function BetterGiPage() {
     }, 2000)
     return () => {
       cancelled = true
+      attachId.current += 1
       attachedRef.current = false
       clearReattach()
       cancelAnimationFrame(frame)

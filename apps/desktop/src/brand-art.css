@@ -94,7 +94,7 @@
   --separator: #ece3d2;
   --segment: #fbf8f0;
   --accent: #5f6b7f;
-  --accent-hover: #6c7a8f;
+  --accent-hover: #5f6b7f;
   --accent-active: #525e71;
   --accent-soft: #ece3d1;
   --accent-soft-foreground: #5f6b7f;
@@ -114,7 +114,8 @@
   --info: #4f7099;
   --on-accent: #fbf9f3;
   --on-warn: #fffdf8;
-  --gold-fg: #9c7c38;
+  --gold-fg: #7d5a0f;
+  --gold-fill: #9c6b17;
   --gold-bg: rgb(238 217 171 / 0.42);
   --c-mora: #9c7a34;
   --c-primo: #4f86ad;
@@ -167,11 +168,11 @@
   --separator: rgb(224 235 248 / 0.1);
   --segment: #637890;
   --accent: #637890;
-  --accent-hover: #7187a1;
+  --accent-hover: #b4c9e2;
   --accent-active: #556880;
   --accent-soft: rgb(233 221 147 / 0.14);
   --accent-soft-foreground: #f2e5c8;
-  --accent-foreground: #f4ecdc;
+  --accent-foreground: #ffffff;
   --accent-text: #eed9ab;
   --focus: #d9c78e;
   --ok: #b7ce82;
@@ -566,48 +567,55 @@ nav[aria-label][data-side-rail] :where(div.contents > button[aria-current="page"
 /* Panels, corner flourishes, overview tiles, headings                        */
 /* ------------------------------------------------------------------------- */
 
-/* Clean ivory cards with a warm sand hairline and almost no shadow. */
-:root:not(.dark) [data-page] .glass {
-  background-color: #f9f5ec;
-  background-image: none;
-  border-color: #e6dcc8;
-  border-radius: 12px;
-  box-shadow:
-    0 2px 8px rgb(110 95 70 / 0.06),
-    0 1px 2px rgb(110 95 70 / 0.04);
-  backdrop-filter: none;
-}
-:root.dark [data-page] .glass {
-  background-color: rgb(64 77 95 / 0.97);
-  background-image: none;
-  border-color: rgb(224 235 248 / 0.26);
-  border-radius: 12px;
-  box-shadow: 0 4px 14px rgb(16 22 32 / 0.22);
-  backdrop-filter: none;
-}
+/* Clean ivory cards with a warm sand hairline and almost no shadow.
+   Kept in the components layer so each component's own Tailwind utilities still win:
+   element/rarity washes, selected borders, hover fills, overlay-glass bars and soft radii. */
+@layer components {
+  :root:not(.dark) [data-page] .glass {
+    background-color: #f9f5ec;
+    background-image: none;
+    border-color: #e6dcc8;
+    border-radius: 12px;
+    box-shadow:
+      0 2px 8px rgb(110 95 70 / 0.06),
+      0 1px 2px rgb(110 95 70 / 0.04);
+  }
+  :root.dark [data-page] .glass {
+    background-color: rgb(64 77 95 / 0.97);
+    background-image: none;
+    border-color: rgb(224 235 248 / 0.26);
+    border-radius: 12px;
+    box-shadow: 0 4px 14px rgb(16 22 32 / 0.22);
+  }
 
-/* Big panels wear four small book-corner brackets, like the profile book. */
-:root:not(.dark) [data-page] section.glass {
-  outline: none;
-  background-image: var(--brand-corners);
-  background-repeat: no-repeat;
-  background-position:
-    6px 6px,
-    right 6px top 6px,
-    left 6px bottom 6px,
-    right 6px bottom 6px;
-  background-size: 20px 20px;
+  /* Big panels wear four small book-corner brackets, like the profile book. */
+  :root:not(.dark) [data-page] section.glass {
+    outline: none;
+    background-image: var(--brand-corners);
+    background-repeat: no-repeat;
+    background-position:
+      6px 6px,
+      right 6px top 6px,
+      left 6px bottom 6px,
+      right 6px bottom 6px;
+    background-size: 20px 20px;
+  }
+  :root.dark [data-page] section.glass {
+    outline: none;
+    background-image: var(--brand-corners);
+    background-repeat: no-repeat;
+    background-position:
+      6px 6px,
+      right 6px top 6px,
+      left 6px bottom 6px,
+      right 6px bottom 6px;
+    background-size: 20px 20px;
+  }
 }
-:root.dark [data-page] section.glass {
-  outline: none;
-  background-image: var(--brand-corners);
-  background-repeat: no-repeat;
-  background-position:
-    6px 6px,
-    right 6px top 6px,
-    left 6px bottom 6px,
-    right 6px bottom 6px;
-  background-size: 20px 20px;
+/* Flat paper look: no WebView blur behind the solid cards. */
+:root:not(.dark) [data-page] .glass,
+:root.dark [data-page] .glass {
+  backdrop-filter: none;
 }
 
 /* Inner boxes: warm sand tint on light, cool slate lift on dark. */
@@ -733,11 +741,25 @@ nav[aria-label][data-side-rail] :where(div.contents > button[aria-current="page"
   width: 9px;
   height: 9px;
   translate: 0 -50%;
-  background: #c7a75c;
+  background: #8a6a2a;
   clip-path: polygon(50% 0%, 60% 40%, 100% 50%, 60% 60%, 50% 100%, 40% 60%, 0% 50%, 40% 40%);
 }
 :root.dark [data-page] h2::before {
   background: #e9d88c;
+}
+
+/* The settings rail's picked row reads as a card on its own glass. */
+:root:not(.dark) .mg-rail .mg-selection {
+  background-color: #fffdf8;
+  box-shadow:
+    0 1px 3px rgb(110 95 70 / 0.14),
+    0 0 0 1px rgb(190 158 98 / 0.38);
+}
+:root.dark .mg-rail .mg-selection {
+  background-color: #55687f;
+  box-shadow:
+    inset 0 0 0 1px rgb(238 217 171 / 0.28),
+    0 1px 3px rgb(5 10 25 / 0.25);
 }
 
 /* ------------------------------------------------------------------------- */
@@ -836,13 +858,13 @@ nav[aria-label][data-side-rail] :where(div.contents > button[aria-current="page"
     0 0 0 1px rgb(190 158 98 / 0.38);
 }
 :root:not(.dark) .mg-segments:not(.border) button[data-item] {
-  color: #90745c;
+  color: #6f5a45;
 }
 :root:not(.dark) .mg-segments:not(.border) button[data-item]:not([data-picked="true"]):hover {
-  color: #7d674e;
+  color: #5f4b36;
 }
 :root:not(.dark) .mg-segments:not(.border) button[data-picked="true"] {
-  color: #90745c;
+  color: #6f5a45;
 }
 
 /* Dark mirrors it: a dark track with a sand-gold picked pill and dark warm

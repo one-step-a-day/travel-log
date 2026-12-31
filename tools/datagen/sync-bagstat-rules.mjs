@@ -104,6 +104,12 @@ for (const [key, meta] of Object.entries(zhNames.materials)) {
 }
 
 const rules = datagen.bagStatRules
+// Chinese character name -> GOOD key. The report always writes in Chinese, whatever the UI's
+// language, and resolves a speciality dish's chef sticker by the character's key.
+const characterKeys = {}
+for (const [key, meta] of Object.entries(zhNames.characters)) {
+  if (meta.name) characterKeys[meta.name] = key
+}
 for (const [file, names] of [
   [namesPaths[0], zhNames],
   [namesPaths[1], enNames],
@@ -111,14 +117,18 @@ for (const [file, names] of [
   names.bagStatRules = rules
   names.bagStatSections = sections.bagStatSections
   names.chefDishes = chefDishes
+  names.characterKeys = characterKeys
   for (const [key, meta] of Object.entries(names.materials)) {
     meta.id = ids.get(key)
+    // The rules match the game's Chinese names; the page shows the UI's language.
+    meta.zhName = zhNames.materials[key].name
   }
   writeFileSync(file, JSON.stringify(names))
   console.log(
     `${file}: ${Object.keys(names.bagStatSections).length} sections, ` +
       `${Object.keys(names.chefDishes).length} chef dishes, ` +
       `${ids.size} material ids, ` +
+      `${Object.keys(characterKeys).length} character keys, ` +
       `${Object.keys(rules.officialCategories).length} categories, ` +
       `${rules.typeWords.length} type words, ` +
       `${rules.excludedTypeWords.length} excluded, ` +
@@ -134,6 +144,11 @@ const OFFERING_TEXT = {
 for (const lang of ["zh", "en"]) {
   const file = join(generated, lang, "overview.json")
   const overview = read(file)
+  // The Firmament's Temple of Space (city id 105) is explored together with
+  // Mondstadt's Windrest Peak, so its area counts toward Mondstadt.
+  for (const area of Object.values(overview.areas)) {
+    if (area.city === 105) area.city = 1
+  }
   Object.assign(overview.offerings, OFFERING_TEXT[lang])
   const add = (city, offering, first = false) => {
     if (!overview.cities[city]) throw new Error(`${lang} overview has no city ${city}`)

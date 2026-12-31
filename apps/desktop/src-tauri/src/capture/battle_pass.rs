@@ -91,8 +91,18 @@ impl BattlePassWatch {
             if let Some(next) = parse_command(&command.proto_data)
                 && self.current.as_ref() != Some(&next)
             {
+                // A point tick changes nothing the report shows; only a visible
+                // field should start a new export batch.
+                let visible = self.current.as_ref().is_none_or(|previous| {
+                    previous.schedule_id != next.schedule_id
+                        || previous.level != next.level
+                        || previous.begin_time != next.begin_time
+                        || previous.end_time != next.end_time
+                        || previous.unlock_status != next.unlock_status
+                        || previous.extra_paid != next.extra_paid
+                });
                 self.current = Some(next);
-                changed = true;
+                changed |= visible;
             }
         }
         changed
@@ -153,7 +163,7 @@ fn product_ok(value: &Value<'_>) -> bool {
 }
 
 fn schedule_id_ok(id: u64) -> bool {
-    id == 9998 || (id >= 1000 && id <= 9900 && id % 100 == 0)
+    id == 9998 || ((1000..=9900).contains(&id) && id.is_multiple_of(100))
 }
 
 fn parse_schedule(bytes: &[u8]) -> Option<BattlePass> {
@@ -324,6 +334,27 @@ mod tests {
         assert!(!watch.observe(&[command(false, &schedule(18, 2, true))]));
         watch.new_login();
         assert_eq!(watch.current(), None);
+    }
+
+    #[test]
+    fn a_point_tick_updates_the_reading_without_a_new_export() {
+        fn with_point(level: u64, unlock: u64, point: u64) -> Vec<u8> {
+            let mut out = Vec::new();
+            let layout = LAYOUTS[1];
+            put_bytes(layout.product, &product_ids(), &mut out);
+            put_varint(layout.level, level, &mut out);
+            put_varint(layout.begin, 1_796_000_000, &mut out);
+            put_varint(layout.end, 1_799_600_000, &mut out);
+            put_varint(layout.point, point, &mut out);
+            put_varint(layout.unlock, unlock, &mut out);
+            put_varint(layout.schedule_id, 7200, &mut out);
+            out
+        }
+        let mut watch = BattlePassWatch::default();
+        assert!(watch.observe(&[command(false, &with_point(17, 2, 40))]));
+        assert!(!watch.observe(&[command(false, &with_point(17, 2, 55))]));
+        assert_eq!(watch.current().expect("kept").point, 55);
+        assert!(watch.observe(&[command(false, &with_point(18, 2, 55))]));
     }
 
     #[test]

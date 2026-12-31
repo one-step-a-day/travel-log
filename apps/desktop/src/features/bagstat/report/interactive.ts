@@ -41,6 +41,8 @@ export type ReportItemData = {
 
 export type ReportPayload = {
   uid: number | null
+  /** The report's own tag, so pins toggled in one report do not collide with another's. */
+  reportKey?: string
   now: number
   exports: number
   basis: string

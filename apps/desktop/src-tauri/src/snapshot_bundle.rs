@@ -278,7 +278,20 @@ fn write_bundle(
     let bytes = serde_json::to_vec(&bundle).map_err(|err| SnapshotError::Save(err.to_string()))?;
     std::fs::create_dir_all(desktop).map_err(|err| SnapshotError::Save(err.to_string()))?;
     let path = desktop.join(file_name);
-    std::fs::write(&path, &bytes).map_err(|err| SnapshotError::Save(err.to_string()))?;
+    // Write beside the target and rename, so an interrupted export never
+    // leaves a truncated bundle under the name later scans trust.
+    let part = desktop.join(format!(".{file_name}.{}.part", now_ms()));
+    std::fs::write(&part, &bytes).map_err(|err| SnapshotError::Save(err.to_string()))?;
+    if std::fs::rename(&part, &path).is_err() {
+        // Windows will not replace an existing file with rename; retry once.
+        if path.is_file() {
+            let _ = std::fs::remove_file(&path);
+        }
+        std::fs::rename(&part, &path).map_err(|err| {
+            let _ = std::fs::remove_file(&part);
+            SnapshotError::Save(err.to_string())
+        })?;
+    }
     tracing::info!(
         snapshots = bundle.snapshots.len(),
         bytes = bytes.len(),

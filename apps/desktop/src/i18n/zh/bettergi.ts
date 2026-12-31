@@ -71,4 +71,6 @@ export const bettergi = {
   scheduleRetry: "重试",
   scheduleLoadFailed: "读取定时设置失败",
   scheduleSaveFailed: "保存定时设置失败",
+  scheduleNeedsAdmin:
+    "需要以管理员身份运行旅行日志才能修改 Windows 定时任务；请在设置页开启「每次启动都以管理员身份运行」，或右键以管理员身份运行后重试。",
 }

@@ -9,6 +9,7 @@
 import type { BagStatRules } from "@/domain/bagstat"
 import { names } from "@/domain/gameData"
 import { text } from "@/i18n"
+import { zh } from "@/i18n/zh"
 import { type Element, isElement, isWeaponType, type WeaponType } from "./elements"
 import type { SlotKey } from "./good"
 
@@ -242,6 +243,8 @@ function isMaterialTab(value: unknown): value is MaterialTab {
 
 export type MaterialData = {
   name: string
+  /** The game's Chinese name, whatever the UI's language: the rules and the report use it. */
+  zhName: string
   icon?: string
   /** Unknown for keys newer than the bundled data. */
   rarity?: number
@@ -265,7 +268,8 @@ export type MaterialData = {
 /** A monster that drops a material, with its icon when the codex has it. */
 export type Drop = { name: string; icon?: string }
 
-const materials: Record<string, { id: number; rarity: number; type?: number }> = names.materials
+const materials: Record<string, { id: number; rarity: number; type?: number; zhName?: string }> =
+  names.materials
 const drops: Record<string, Drop[]> = names.drops
 /** In the materials page's order, each with its tab. */
 const materialTypes: readonly { id: string; name: string; tab: string }[] = names.materialTypes
@@ -280,8 +284,10 @@ export function materialTypeName(id: string) {
 export function materialData(key: string): MaterialData {
   const entry = Object.hasOwn(materials, key) ? materials[key] : undefined
   const type = entry?.type === undefined ? undefined : materialTypes[entry.type]
+  const localized = lookup("materials", key)
   return {
-    ...lookup("materials", key),
+    ...localized,
+    zhName: entry?.zhName ?? (entry === undefined ? zh.names.unknown(key) : localized.name),
     rarity: entry?.rarity,
     type: type?.name,
     typeId: type?.id,
@@ -290,6 +296,16 @@ export function materialData(key: string): MaterialData {
     drops: Object.hasOwn(drops, key) ? drops[key] : undefined,
     id: entry?.id,
   }
+}
+
+/** The GOOD key a character's Chinese name stands for; none when the table lacks the name. */
+export function characterKeyByName(name: string): string | undefined {
+  const keys: Readonly<Record<string, string>> = names.characterKeys
+  if (Object.hasOwn(keys, name)) return keys[name]
+  for (const [key, entry] of Object.entries(names.characters)) {
+    if (entry.name === name) return key
+  }
+  return undefined
 }
 
 /**

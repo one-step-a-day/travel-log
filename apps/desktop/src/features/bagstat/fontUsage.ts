@@ -59,10 +59,17 @@ export function resolveFont(
   let best = SYSTEM_FONT
   let bestCount = 0
   for (const [font, count] of Object.entries(uses)) {
-    if (count <= bestCount) continue
+    if (count <= 0) continue
     if (font !== SYSTEM_FONT && present !== null && !present.has(font)) continue
-    best = font
-    bestCount = count
+    if (count > bestCount) {
+      best = font
+      bestCount = count
+      continue
+    }
+    if (count < bestCount) continue
+    // A tie keeps a deterministic choice: the device's own first, else alphabetical.
+    if (font === SYSTEM_FONT) best = font
+    else if (best !== SYSTEM_FONT && font.localeCompare(best, "en") < 0) best = font
   }
   return best
 }

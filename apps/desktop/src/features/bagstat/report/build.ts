@@ -10,9 +10,10 @@
 
 import { REGION_ORDER } from "@/domain/bagstat"
 import { names } from "@/domain/gameData"
-import type { MaterialTab } from "@/domain/names"
+import { characterKeyByName, type MaterialTab } from "@/domain/names"
 import { type BagStatRow, bagstatBranchGroups } from "@/features/bagstat/compare"
-import { text } from "@/i18n"
+import type { Text } from "@/i18n"
+import { zh } from "@/i18n/zh"
 import { day, grouped, nameTag, signed, span } from "./format"
 import {
   encodeReportData,
@@ -25,6 +26,8 @@ import { REPORT_SCRIPT } from "./script"
 import { REPORT_CARD_STYLE, REPORT_STYLE } from "./style"
 import { type Block, CAP, REPORT_TABS, TAB_BLOCKS } from "./tables"
 import { REPORT_THEME_SCRIPT, REPORT_THEME_STYLE } from "./theme"
+
+const text: Text = zh
 
 export type ReportInput = {
   /** Every row of the span; the report lists the ones that changed. */
@@ -118,7 +121,7 @@ let keysByName: Map<string, string> | undefined
 /** The character key a chef's name stands for; it names the chef's bundled sticker. */
 function chefKey(name: string): string | undefined {
   keysByName ??= new Map(Object.entries(names.characters).map(([key, entry]) => [entry.name, key]))
-  return keysByName.get(name)
+  return characterKeyByName(name) ?? keysByName.get(name)
 }
 
 const escaped = (value: string) =>
@@ -354,8 +357,15 @@ export function buildReport(input: ReportInput) {
   const changed = rows
     .filter(row => row.delta !== 0)
     .sort((x, y) => (x.key < y.key ? -1 : x.key > y.key ? 1 : 0))
+    // The page shows the UI's language; the report itself is always Chinese.
+    .map(row => ({
+      ...row,
+      name: row.zhName ?? row.name,
+      type: row.zhType ?? row.type,
+    }))
   const endDate = new Date(end.takenAt)
   const date = day(endDate)
+  const tag = nameTag(start.takenAt, end.takenAt, end.uid)
 
   const sectionBlocks: string[] = []
   const sectionTabs: MaterialTab[] = []
@@ -452,7 +462,10 @@ export function buildReport(input: ReportInput) {
     `<p class="fhint">${t.capNote}</p>` +
     `<p class="fhint">${t.pinNote}</p></div>`
 
-  const data64 = encodeReportData(reportPayload(changed, end, input))
+  const data64 = encodeReportData({
+    ...reportPayload(changed, end, input),
+    reportKey: tag,
+  })
   const overlays =
     `<div class="rpt-tip" id="rpt-tip" hidden></div>` +
     `<div class="rpt-mask" id="rpt-mask" hidden>` +
@@ -476,6 +489,5 @@ export function buildReport(input: ReportInput) {
     `<div id="top" title="${t.backToTop}">&#9650;</div>` +
     `${overlays}<script>var RPT_DATA="${data64}";</script>` +
     `<script>${REPORT_SCRIPT}</script><script>${REPORT_THEME_SCRIPT}</script></body></html>`
-  const tag = nameTag(start.takenAt, end.takenAt, end.uid)
   return { html, fileName: t.fileName(tag), tag }
 }

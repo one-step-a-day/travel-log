@@ -6,7 +6,10 @@
  * which is written in one language whatever the app is in.
  */
 
-import { text } from "@/i18n"
+import type { Text } from "@/i18n"
+import { zh } from "@/i18n/zh"
+
+const text: Text = zh
 
 const pad = (n: number) => String(n).padStart(2, "0")
 

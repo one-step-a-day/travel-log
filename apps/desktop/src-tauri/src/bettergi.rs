@@ -178,15 +178,15 @@ fn bundled_in(dir: &Path) -> Option<PathBuf> {
 /// or next to the original desktop executable the elevated copy was started from.
 fn bundled_exe() -> Option<PathBuf> {
     let mut dirs = Vec::new();
-    if let Ok(exe) = std::env::current_exe() {
-        if let Some(dir) = exe.parent() {
-            dirs.push(dir.to_path_buf());
-        }
+    if let Ok(exe) = std::env::current_exe()
+        && let Some(dir) = exe.parent()
+    {
+        dirs.push(dir.to_path_buf());
     }
-    if let Ok(exe) = crate::portable::app_exe() {
-        if let Some(dir) = exe.parent() {
-            dirs.push(dir.to_path_buf());
-        }
+    if let Ok(exe) = crate::portable::app_exe()
+        && let Some(dir) = exe.parent()
+    {
+        dirs.push(dir.to_path_buf());
     }
     dirs.into_iter().find_map(|dir| bundled_in(&dir))
 }
@@ -400,10 +400,21 @@ pub fn bettergi_launch(
     let args = launch_args(&mode, config.as_deref(), &groups)?;
     let needs_fresh_instance = matches!(
         mode,
-        BetterGiMode::Groups | BetterGiMode::TaskProgress | BetterGiMode::OneDragon
+        BetterGiMode::Start
+            | BetterGiMode::Groups
+            | BetterGiMode::TaskProgress
+            | BetterGiMode::OneDragon
     );
-    if needs_fresh_instance && crate::bettergi_embed::close_for_restart() {
-        tracing::info!("closed the running BetterGI before launching a task");
+    if needs_fresh_instance {
+        match crate::bettergi_embed::close_for_restart() {
+            Ok(true) => tracing::info!("closed the running BetterGI before launching a task"),
+            Ok(false) => {}
+            Err(err) => {
+                return Err(SnapshotError::BetterGi(format!(
+                    "could not close the running BetterGI before launching: {err}"
+                )));
+            }
+        }
     }
     let mut command = Command::new(&exe);
     command

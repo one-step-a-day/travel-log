@@ -225,6 +225,7 @@ describe("materialData", () => {
   it("names unknown keys as data not updated", () => {
     expect(materialData("NoSuchFakeOre")).toEqual({
       name: text.names.unknown("NoSuchFakeOre"),
+      zhName: text.names.unknown("NoSuchFakeOre"),
       rarity: undefined,
       type: undefined,
       typeOrder: undefined,

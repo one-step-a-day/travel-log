@@ -10,14 +10,14 @@
 
 import { REGION_ORDER } from "@/domain/bagstat"
 import { formatStat, mainStatValue } from "@/domain/builds"
-import { collection, names, overview } from "@/domain/gameData"
+import { CHINA, serverMonthDay } from "@/domain/gameTime"
 import type { SlotKey } from "@/domain/good"
 import { type Json, list, num, record, str } from "@/domain/json"
-import { artifactIcon, statName } from "@/domain/names"
-import { STYGIAN_SEASONS } from "@/domain/overviewData"
-import { QUEST_KINDS, QUESTS, type QuestInfo, type QuestKind } from "@/domain/quests"
+import { artifactIcon } from "@/domain/names"
+import { QUEST_KINDS, type QuestInfo, type QuestKind } from "@/domain/quests"
 import { rollHistory } from "@/domain/rolls"
-import { text } from "@/i18n"
+import type { Text } from "@/i18n"
+import { zh } from "@/i18n/zh"
 import {
   type BattlePassSnapshot,
   type BattlePassTier,
@@ -25,7 +25,9 @@ import {
   battlePassTier,
   parseBattlePass,
 } from "./battlePass"
-import { monthDay } from "./format"
+import { type ReportReference, reportReference } from "./reference"
+
+const text: Text = zh
 
 type Character = {
   key: string
@@ -62,27 +64,67 @@ type CharacterInfo = {
   constellations?: readonly TalentInfo[]
 }
 
-// The generated tables are typed by the keys they hold; the exports name
-// their items by key, which is only known at run time.
-const CHARACTERS: Record<string, CharacterInfo> = names.characters
-const WEAPONS: Record<string, { name: string; rarity: number; icon?: string }> = names.weapons
-const ARTIFACT_SETS: Record<string, { name: string }> = names.artifactSets
-const ACHIEVEMENTS = new Map<string, AchievementRow>(
-  collection.achievements.map(entry => [String(entry.id), entry]),
-)
-const CITIES: Record<string, { name: string; offerings: number[] }> = overview.cities
-const OFFERINGS: Record<string, string> = overview.offerings
-/** The nation (city id) each offering belongs to: the city whose tile lists it. */
-const OFFERING_CITY: Record<string, string> = Object.fromEntries(
-  Object.entries(CITIES).flatMap(([id, city]) => city.offerings.map(o => [String(o), id])),
-)
-const AREAS: Record<string, { city: number; total: number; name: string }> = overview.areas
-/** The game's own name for each area, by area id; what the report shows them by. */
-const AREA_NAMES: Record<string, string> = Object.fromEntries(
-  Object.entries(overview.areas).map(([id, area]) => [id, area.name]),
-)
-const ABYSS: Record<string, number> = overview.abyss
-const THEATER: Record<string, number> = overview.theater
+// The report is always written in Chinese, whatever language the app is in, so
+// its tables come from the Chinese generated data once it has been loaded.
+const statName = (key: string) => text.game.stats[key] ?? key
+
+type WeaponInfo = { name: string; rarity: number; icon?: string }
+type CityInfo = { name: string; offerings: number[] }
+type AreaInfo = { city: number; total: number; name: string }
+
+let CHARACTERS: Record<string, CharacterInfo> = {}
+let WEAPONS: Record<string, WeaponInfo> = {}
+let ARTIFACT_SETS: Record<string, { name: string }> = {}
+let ACHIEVEMENTS = new Map<string, AchievementRow>()
+let CITIES: Record<string, CityInfo> = {}
+let OFFERINGS: Record<string, string> = {}
+let OFFERING_CITY: Record<string, string> = {}
+let AREAS: Record<string, AreaInfo> = {}
+let AREA_NAMES: Record<string, string> = {}
+let ABYSS: Record<string, number> = {}
+let THEATER: Record<string, number> = {}
+let QUESTS: QuestInfo[] = []
+/** Stygian seasons in the game's own order, for numbering one. */
+let STYGIAN_ORDER: number[] = []
+/** The quests of 空月之歌 第八幕「真实之月」, whose completion swaps the Welkin Moon emblem. */
+let REAL_MOON_QUESTS: number[] = []
+let tablesRef: ReportReference | undefined
+
+/** Points the tables at the Chinese data currently loaded; cheap when unchanged. */
+function refreshTables() {
+  const ref = reportReference()
+  if (ref === tablesRef) return
+  tablesRef = ref
+  CHARACTERS = ref.names.characters
+  WEAPONS = ref.names.weapons
+  ARTIFACT_SETS = ref.names.artifactSets
+  ACHIEVEMENTS = new Map<string, AchievementRow>(
+    ref.collection.achievements.map(entry => [String(entry.id), entry]),
+  )
+  CITIES = ref.overview.cities
+  OFFERINGS = ref.overview.offerings
+  // The nation (city id) each offering belongs to: the city whose tile lists it.
+  OFFERING_CITY = Object.fromEntries(
+    Object.entries(CITIES).flatMap(([id, city]) => city.offerings.map(o => [String(o), id])),
+  )
+  AREAS = ref.overview.areas
+  // The game's own name for each area, by area id; what the report shows them by.
+  AREA_NAMES = Object.fromEntries(
+    Object.entries(ref.overview.areas).map(([id, area]) => [id, area.name]),
+  )
+  ABYSS = ref.overview.abyss
+  THEATER = ref.overview.theater
+  QUESTS = ref.collection.quests.flatMap(quest => {
+    const kind = QUEST_KINDS.find(known => known === quest.kind)
+    return kind ? [{ ...quest, kind } as QuestInfo] : []
+  })
+  STYGIAN_ORDER = Object.keys(ref.overview.stygian)
+    .map(Number)
+    .sort((x, y) => x - y)
+  REAL_MOON_QUESTS =
+    QUESTS.find(quest => quest.series === "空月之歌" && quest.title === "真实之月")?.quests ?? []
+}
+refreshTables()
 
 /** The number of the first Stygian season, for one the game's own table lacks. */
 const STYGIAN_FIRST_SEASON = 5_269_000
@@ -245,7 +287,18 @@ function changedCharacters(start: Json | undefined, end: Json | undefined): Char
   return out
 }
 
+/** Whether a snapshot carries a list field; a partial capture can leave it out. */
+function hasList(raw: Json | undefined, key: string): boolean {
+  return list(record(raw)?.[key]) !== undefined
+}
+
+/** Whether both snapshots carry the list field a comparison needs. */
+function bothLists(start: Json | undefined, end: Json | undefined, key: string): boolean {
+  return hasList(start, key) && hasList(end, key)
+}
+
 function characterLines(start: Json | undefined, end: Json | undefined): string[] {
+  if (!bothLists(start, end, "characters")) return []
   return changedCharacters(start, end).map(character => `${character.name} ${character.summary}`)
 }
 
@@ -265,6 +318,7 @@ function rarityStars(rarity: number | undefined): string {
  */
 function characterDetail(start: Json | undefined, end: Json | undefined): string | undefined {
   const e = text.bagstat.report.events
+  if (!bothLists(start, end, "characters")) return undefined
   const changed = changedCharacters(start, end)
   if (changed.length === 0) return undefined
   const icon = (prefix: string, item: TalentInfo | undefined, dim = false) => {
@@ -308,8 +362,11 @@ function characterDetail(start: Json | undefined, end: Json | undefined): string
 /** Friendship that reached ten, and friendship that rose without reaching it. */
 function friendshipLines(start: Json | undefined, end: Json | undefined): string[] {
   const e = text.bagstat.report.events
-  const before = record(start?.gi_characters) ?? {}
-  const after = record(end?.gi_characters) ?? {}
+  const before = record(start?.gi_characters)
+  const after = record(end?.gi_characters)
+  // A snapshot without friendship values says nothing about friendship; treating
+  // them as zero would list every full-friendship character as newly full.
+  if (!before || !after) return []
   const full: string[] = []
   const up: string[] = []
   for (const [key, value] of Object.entries(after)) {
@@ -385,6 +442,7 @@ function changedWeapons(start: Json | undefined, end: Json | undefined): WeaponC
 }
 
 function weaponLines(start: Json | undefined, end: Json | undefined): string[] {
+  if (!bothLists(start, end, "weapons")) return []
   return changedWeapons(start, end).map(
     weapon => `${weapon.name} ${weapon.summary}${weapon.count > 1 ? ` ×${weapon.count}` : ""}`,
   )
@@ -393,6 +451,7 @@ function weaponLines(start: Json | undefined, end: Json | undefined): string[] {
 /** The expandable panel behind the weapon line: each changed weapon with its icon. */
 function weaponDetail(start: Json | undefined, end: Json | undefined): string | undefined {
   const e = text.bagstat.report.events
+  if (!bothLists(start, end, "weapons")) return undefined
   const changed = changedWeapons(start, end)
   if (changed.length === 0) return undefined
   const total = changed.reduce((sum, weapon) => sum + weapon.count, 0)
@@ -416,6 +475,7 @@ function weaponDetail(start: Json | undefined, end: Json | undefined): string | 
 /** Pieces that reached level twenty since the start, by the sets they belong to. */
 function artifactLines(start: Json | undefined, end: Json | undefined): string[] {
   const e = text.bagstat.report.events
+  if (!bothLists(start, end, "artifacts")) return []
   const fresh = freshMaxArtifacts(start, end)
   if (fresh.length === 0) return []
   const counts = new Map<string, number>()
@@ -444,6 +504,7 @@ const artifactIconName = (setName: string, slotName: string) =>
  */
 function artifactDetail(start: Json | undefined, end: Json | undefined): string | undefined {
   const e = text.bagstat.report.events
+  if (!bothLists(start, end, "artifacts")) return undefined
   const fresh = freshMaxArtifacts(start, end)
   if (fresh.length === 0) return undefined
   const slots = text.game.slots
@@ -512,34 +573,37 @@ function abyssPeriod(start: number | undefined): string | null {
   for (const [period, at] of Object.entries(ABYSS)) {
     if (at === start) return e.period(period)
   }
-  return e.periodFrom(monthDay(new Date(start * 1000)))
+  return e.periodFrom(serverMonthDay(start * 1000, CHINA))
 }
 
 function abyssLines(start: Json | undefined, end: Json | undefined): string[] {
   const e = text.bagstat.report.events
   const was = record(record(start?.gi_tasks)?.abyss)
   const now = record(record(end?.gi_tasks)?.abyss)
-  if (was?.stars === now?.stars && was?.start === now?.start) return []
-  const period = abyssPeriod(num(now?.start))
-  return [
-    `${period ?? e.thisPeriod} · ${e.stars(shown(num(now?.stars)), shown(num(now?.maxStars)))}`,
-  ]
+  // A snapshot without the Abyss record says nothing about it; missing must
+  // not read as zero stars and show up as a new clear.
+  if (!was || !now) return []
+  if (was.stars === now.stars && was.start === now.start) return []
+  const period = abyssPeriod(num(now.start))
+  return [`${period ?? e.thisPeriod} · ${e.stars(shown(num(now.stars)), shown(num(now.maxStars)))}`]
 }
 
 function theaterPeriod(theater: Json): string | null {
   const e = text.bagstat.report.events
   const season = num(theater.season)
   if (season === undefined) return null
-  const at = THEATER[String(season)]
-  return at === undefined
+  // The table stores each season's end; a season opens when the one before it ends.
+  const opened = THEATER[String(season - 1)]
+  return opened === undefined
     ? e.period(shown(season))
-    : e.periodOpen(shown(season), monthDay(new Date(at * 1000)))
+    : e.periodOpen(shown(season), serverMonthDay(opened * 1000, CHINA))
 }
 
 function theaterLines(start: Json | undefined, end: Json | undefined): string[] {
   const e = text.bagstat.report.events
-  const was = record(record(start?.gi_endgame)?.theater) ?? {}
-  const now = record(record(end?.gi_endgame)?.theater) ?? {}
+  const was = record(record(start?.gi_endgame)?.theater)
+  const now = record(record(end?.gi_endgame)?.theater)
+  if (!was || !now) return []
   const fields = ["season", "acts", "difficulty", "level", "maxStars"]
   if (fields.every(field => was[field] === now[field])) return []
   const parts = [theaterPeriod(now) ?? e.thisPeriod]
@@ -553,7 +617,7 @@ function theaterLines(start: Json | undefined, end: Json | undefined): string[] 
 /** Which season of the Stygian fights a record is: its place in the game's own table. */
 function stygianPeriod(season: number | undefined): string | null {
   if (season === undefined) return null
-  const index = STYGIAN_SEASONS.findIndex(s => s.season === season)
+  const index = STYGIAN_ORDER.indexOf(season)
   return index >= 0 ? String(index + 1) : String(season - STYGIAN_FIRST_SEASON)
 }
 
@@ -564,8 +628,12 @@ function stygianPeriod(season: number | undefined): string | null {
  */
 function stygianLines(start: Json | undefined, end: Json | undefined): string[] {
   const e = text.bagstat.report.events
-  const was = list(record(record(start?.gi_endgame)?.stygian)?.records) ?? []
-  const now = list(record(record(end?.gi_endgame)?.stygian)?.records) ?? []
+  const wasList = list(record(record(start?.gi_endgame)?.stygian)?.records)
+  const nowList = list(record(record(end?.gi_endgame)?.stygian)?.records)
+  // A snapshot without the record list says nothing about clears.
+  if (!wasList || !nowList) return []
+  const was = wasList
+  const now = nowList
   if (now.length <= was.length) return []
   const cleared = now.slice(was.length).flatMap(item => {
     const entry = record(item)
@@ -613,7 +681,9 @@ export function withExplorationFrom(raw: unknown, fallback: unknown): unknown {
   const fallbackEx = record(record(fallback)?.gi_exploration)
   if (!base || !fallbackEx) return raw
   const ownEx = record(base.gi_exploration) ?? {}
-  return { ...base, gi_exploration: { ...fallbackEx, ...ownEx, explore: fallbackEx.explore } }
+  // Only the area exploration points are borrowed from the fallback snapshot;
+  // its offerings and reputation belong to its own time and must not leak in.
+  return { ...base, gi_exploration: { ...ownEx, explore: fallbackEx.explore } }
 }
 
 /** The exploration points the export reports, by area id. */
@@ -772,15 +842,20 @@ function reputationLines(start: Json | undefined, end: Json | undefined): string
 
 function achievementLines(start: Json | undefined, end: Json | undefined): string[] {
   const e = text.bagstat.report.events
-  const was = list(start?.gi_achievements)?.length ?? 0
-  const now = list(end?.gi_achievements)?.length ?? 0
-  return was === now ? [] : [e.achievements(was, now)]
+  const was = list(start?.gi_achievements)
+  const now = list(end?.gi_achievements)
+  // A snapshot without its achievement list cannot say how many were new.
+  if (!was || !now) return []
+  return was.length === now.length ? [] : [e.achievements(was.length, now.length)]
 }
 
 /** The achievements the end lists that the start did not, oldest first. */
 function newAchievements(start: Json | undefined, end: Json | undefined): number[] {
-  const before = new Set((list(start?.gi_achievements) ?? []).flatMap(item => num(item) ?? []))
-  const added = (list(end?.gi_achievements) ?? []).flatMap(item => {
+  const beforeList = list(start?.gi_achievements)
+  const addedList = list(end?.gi_achievements)
+  if (!beforeList || !addedList) return []
+  const before = new Set(beforeList.flatMap(item => num(item) ?? []))
+  const added = addedList.flatMap(item => {
     const id = num(item)
     return id !== undefined && !before.has(id) ? [id] : []
   })
@@ -932,10 +1007,6 @@ function welkinDays(raw: Json | undefined): number | undefined {
   return num(record(record(raw?.gi_tasks)?.welkin)?.days)
 }
 
-/** The quests of 空月之歌 第八幕「真实之月」, whose completion swaps the Welkin Moon emblem. */
-const REAL_MOON_QUESTS =
-  QUESTS.find(quest => quest.series === "空月之歌" && quest.title === "真实之月")?.quests ?? []
-
 /** Whether the snapshot is on Columbina's Welkin Moon card: 真实之月 done and Columbina owned. */
 function welkinColumbina(raw: Json | undefined): boolean {
   if (!raw || REAL_MOON_QUESTS.length === 0) return false
@@ -1035,9 +1106,11 @@ function adventureRankTag(start: Json | undefined, end: Json | undefined): strin
 export function eventsBlock(
   startRaw: unknown,
   endRaw: unknown,
-  areaNames: Readonly<Record<string, string>> = AREA_NAMES,
+  areaNames?: Readonly<Record<string, string>>,
   expanded = false,
 ): string {
+  refreshTables()
+  const areas = areaNames ?? AREA_NAMES
   const t = text.bagstat.report
   const e = t.events
   const start = record(startRaw)
@@ -1059,7 +1132,7 @@ export function eventsBlock(
     { label: e.abyss, lines: abyssLines(start, end) },
     { label: e.theater, lines: theaterLines(start, end) },
     { label: e.stygian, lines: stygianLines(start, end) },
-    { label: e.explore, lines: exploreLines(start, end, areaNames) },
+    { label: e.explore, lines: exploreLines(start, end, areas) },
     { label: e.reputation, lines: reputationLines(start, end) },
     {
       label: e.achievement,

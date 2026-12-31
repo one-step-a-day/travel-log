@@ -307,16 +307,33 @@ fn content_type(path: &Path) -> &'static str {
     }
 }
 
+/// The origins the app's own pages load from (installed, dev and Linux).
+fn allowed_origin(origin: &HeaderValue) -> bool {
+    matches!(
+        origin.to_str(),
+        Ok("http://tauri.localhost"
+            | "https://tauri.localhost"
+            | "tauri://localhost"
+            | "http://localhost:5173"
+            | "http://127.0.0.1:5173")
+    )
+}
+
 fn bytes_response(
     bytes: Vec<u8>,
     content_type: &'static str,
     cache: &'static str,
+    origin: Option<&HeaderValue>,
 ) -> Response<Vec<u8>> {
     let mut response = Response::new(bytes);
     let headers = response.headers_mut();
     headers.insert(CONTENT_TYPE, HeaderValue::from_static(content_type));
     headers.insert(CACHE_CONTROL, HeaderValue::from_static(cache));
-    headers.insert(ACCESS_CONTROL_ALLOW_ORIGIN, HeaderValue::from_static("*"));
+    // A site opened in the in-app webview must not be able to read the
+    // connected icon library's originals through the gallery protocol.
+    if let Some(origin) = origin.filter(|origin| allowed_origin(origin)) {
+        headers.insert(ACCESS_CONTROL_ALLOW_ORIGIN, origin.clone());
+    }
     response
 }
 
@@ -326,7 +343,11 @@ fn status(code: StatusCode) -> Response<Vec<u8>> {
     response
 }
 
-fn serve_thumb<R: Runtime>(app: &AppHandle<R>, raw: &str) -> Response<Vec<u8>> {
+fn serve_thumb<R: Runtime>(
+    app: &AppHandle<R>,
+    raw: &str,
+    origin: Option<&HeaderValue>,
+) -> Response<Vec<u8>> {
     let Ok(id) = raw.parse::<usize>() else {
         return status(StatusCode::BAD_REQUEST);
     };
@@ -334,10 +355,19 @@ fn serve_thumb<R: Runtime>(app: &AppHandle<R>, raw: &str) -> Response<Vec<u8>> {
     let Some(bytes) = gallery.thumb(id) else {
         return status(StatusCode::NOT_FOUND);
     };
-    bytes_response(bytes.to_vec(), "image/webp", "max-age=31536000, immutable")
+    bytes_response(
+        bytes.to_vec(),
+        "image/webp",
+        "max-age=31536000, immutable",
+        origin,
+    )
 }
 
-fn serve_original<R: Runtime>(app: &AppHandle<R>, raw: &str) -> Response<Vec<u8>> {
+fn serve_original<R: Runtime>(
+    app: &AppHandle<R>,
+    raw: &str,
+    origin: Option<&HeaderValue>,
+) -> Response<Vec<u8>> {
     let Ok(id) = raw.parse::<usize>() else {
         return status(StatusCode::BAD_REQUEST);
     };
@@ -348,19 +378,24 @@ fn serve_original<R: Runtime>(app: &AppHandle<R>, raw: &str) -> Response<Vec<u8>
     let Ok(bytes) = fs::read(&source) else {
         return status(StatusCode::NOT_FOUND);
     };
-    bytes_response(bytes, content_type(&source), "no-store")
+    bytes_response(bytes, content_type(&source), "no-store", origin)
 }
 
-fn serve<R: Runtime>(app: &AppHandle<R>, path: &str) -> Response<Vec<u8>> {
+fn serve<R: Runtime>(
+    app: &AppHandle<R>,
+    path: &str,
+    origin: Option<&HeaderValue>,
+) -> Response<Vec<u8>> {
     let mut parts = path.split('/').filter(|part| !part.is_empty());
     match (parts.next(), parts.next(), parts.next()) {
         (Some("index"), None, None) => bytes_response(
             INDEX.to_vec(),
             "application/json; charset=utf-8",
             "no-store",
+            origin,
         ),
-        (Some("t"), Some(id), None) => serve_thumb(app, id),
-        (Some("o"), Some(id), None) => serve_original(app, id),
+        (Some("t"), Some(id), None) => serve_thumb(app, id, origin),
+        (Some("o"), Some(id), None) => serve_original(app, id, origin),
         _ => status(StatusCode::NOT_FOUND),
     }
 }
@@ -372,8 +407,9 @@ pub fn protocol<R: Runtime>(
 ) {
     let app = ctx.app_handle().clone();
     let path = request.uri().path().to_owned();
+    let origin = request.headers().get("origin").cloned();
     tauri::async_runtime::spawn(async move {
-        responder.respond(serve(&app, &path));
+        responder.respond(serve(&app, &path, origin.as_ref()));
     });
 }
 
@@ -592,6 +628,35 @@ pub async fn gallery_save_originals(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn only_the_app_and_dev_origins_get_cors_headers() {
+        let origin = |value: &'static str| HeaderValue::from_static(value);
+        let cors = |value: &'static str| {
+            bytes_response(vec![1], "image/png", "no-store", Some(&origin(value)))
+                .headers()
+                .get(ACCESS_CONTROL_ALLOW_ORIGIN)
+                .cloned()
+        };
+        assert_eq!(
+            cors("http://tauri.localhost"),
+            Some(origin("http://tauri.localhost"))
+        );
+        assert_eq!(
+            cors("http://localhost:5173"),
+            Some(origin("http://localhost:5173"))
+        );
+        assert_eq!(cors("https://example.com"), None);
+        assert_eq!(cors("http://localhost:5174"), None);
+        assert_eq!(cors("null"), None);
+        let response = bytes_response(vec![1], "image/png", "no-store", None);
+        assert!(
+            response
+                .headers()
+                .get(ACCESS_CONTROL_ALLOW_ORIGIN)
+                .is_none()
+        );
+    }
 
     #[test]
     fn the_bundled_index_and_thumbnail_pack_agree() {

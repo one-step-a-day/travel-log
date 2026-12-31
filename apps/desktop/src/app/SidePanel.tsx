@@ -43,9 +43,12 @@ export function SidePanel() {
   // Show only one clock in the sidebar. The popover always keeps the connection time.
   const side = gameClock && summary ? { ...summary, duration: null } : summary
   const [deleting, setDeleting] = useState<AccountGroup | null>(null)
+  // A native webview always draws above the page; keep it suspended while the
+  // delete confirmation is open too, since its panel closes on the click.
+  const hideNative = open || deleting !== null
   useEffect(() => {
-    void setSidebarPopup(open).catch(() => {})
-  }, [open])
+    void setSidebarPopup(hideNative).catch(() => {})
+  }, [hideNative])
   useEffect(
     () => () => {
       void setSidebarPopup(false).catch(() => {})

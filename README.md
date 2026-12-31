@@ -91,7 +91,7 @@ Windows 10/11（64 位）· 免费 · 简体中文 / English 界面 · 非官方
 
 - 需要 64 位 Windows 10 或 11，且原神电脑版须在同一台电脑上运行。手机、云原神和主机平台无法同步。自动同步目前仅在国服电脑版上测试过。
 - 本程序为非官方工具，使用风险由用户自行承担；与米哈游无关。
-- 无需登录米游社或其他账号。账号数据（快照、祈愿、记录等）只保存在本机数据目录，不会上传。
+- 无需登录米游社或其他账号。账号数据（快照、祈愿、记录等）只保存在本机数据目录，不会上传。开启自动同步时，游戏中所见和获得的宝箱、神瞳等收集物以及角色到访过的地点也会记录在本机数据库中，同样不会上传。
 - 自动同步需要管理员权限，只读取原神的网络数据，不向游戏发送数据、不修改游戏文件。
 - 旋曜玉帛地图点位、角色攻略链接、默认配装方案与卡池信息会从望月公共服务（`api.moongazer.group`）在线获取，获取时不发送账号信息；软件更新仍只从本仓库的 Releases 检查。
 - 旅行日志默认向望月公共服务（`api.moongazer.group`）发送设备统计和错误报告，可在“设置 › 数据”中关闭“发送设备统计和错误报告”，关闭后两者均不再发送。设备标识是由主板的硬件编号（系统 UUID 和主板序列号）计算出的哈希值，随旅行日志对自己服务器的请求一同发送，用于统计在线设备数；主板未提供编号时改用 Windows 的 MachineGuid，Linux 上使用 `/etc/machine-id`；原始编号不发送。错误报告在启动后发送一次，之后每小时发送一次，没有错误时不发送，内容为旅行日志版本、系统版本号、是否为便携版、是否以管理员身份运行，以及旅行日志日志中的警告、错误和崩溃（含界面和同步助手的错误、操作失败的原因，以及游戏内操作中途停止时的游戏窗口大小和识别到的画面；界面错误另带调用栈中各处的代码位置）：级别、出错的代码位置、错误信息、当时自动同步的读取方式、次数和最近一次发生的时间。错误信息在发送前会去除文件路径、链接（仅保留网址的主机名）、7 位及以上的数字、较长且含数字的字母数字串和所有非英文字符；来自 Teyvat.me Capture 的错误和发生在第三方库中的崩溃只发送出错位置，不发送错误信息。
@@ -119,7 +119,7 @@ cargo build --release --features custom-protocol --manifest-path apps/desktop/sr
 ```
 
 - 发布构建必须带 `--features custom-protocol`，否则得到的是开发模式 exe。
-- `apps/desktop/src/generated/`、`tools/datagen/.cache/`、`capture-pack/` 不入库：前者由 `cargo xtask gen-data` 从 GitHub 上锁定版本的公开游戏数据仓库生成（需要联网），`cargo xtask pack` 用于生成自动同步的抓包数据包。
+- `apps/desktop/src/generated/`、`tools/datagen/.cache/`、`capture-pack/` 不入库：`cargo xtask gen-data` 从 GitHub 上锁定版本的 Moongazer-Metadata 仓库下载游戏数据（需要联网），随后运行 `tools/datagen/sync-bagstat-rules.mjs` 补上本 fork 的背包统计规则、物品 ID、特色料理与供奉数据；`cargo xtask pack` 会联网下载 AnimeGameData 表并生成自动同步的抓包数据包（含 `collectibles.json` 等）。网络较慢时可用 `CAPTURE_NAME_LANGUAGES=CHS` 只为数据包抓取简体中文物品名。
 - 抓包依赖 `teyvat.me-capture` 由 Cargo 按 tag `v1.18.13` 从 GitHub 拉取（见根 `Cargo.toml`）。
 - 数据驱动的整页测试默认跳过（仓库不含真实账号快照）：设 `BAGSTAT_SNAPSHOTS` 指向一份快照夹具 JSON 即可运行；`BAGSTAT_RULES` 可选，默认读取生成数据表里的 `bagStatRules`。
 
