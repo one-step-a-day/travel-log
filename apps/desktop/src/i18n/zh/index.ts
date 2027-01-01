@@ -1517,6 +1517,7 @@ export const zh = {
         stars: (stars: string, max: string) => `${stars}/${max} 星`,
         acts: (count: string) => `${count} 幕`,
         fullStars: (count: string) => `满星 ${count}`,
+        theaterStars: (stars: string, max: string) => `${stars}/${max} 星章`,
         stygianDifficulty: (n: string) => `难度 ${n}`,
         stygianSeconds: (n: number) => `总 ${n} 秒`,
         stygianFirst: "本期首次",

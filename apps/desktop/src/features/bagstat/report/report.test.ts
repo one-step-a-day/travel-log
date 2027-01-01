@@ -911,6 +911,186 @@ describe("the report's growth block", () => {
     expect(block).not.toContain(t.events.stygianFirst)
   })
 
+  const challengeTags = (block: string, label: string) => {
+    const row = block.match(new RegExp(`<span class="ev-k">${label}</span>(.*?)</div>`))?.[1] ?? ""
+    return [...row.matchAll(/<span class="ev-t">([^<]*)<\/span>/g)].map(match => match[1] ?? "")
+  }
+  const abyssStarts = overview.abyss as Record<string, number>
+  const theaterEnds = overview.theater as Record<string, number>
+
+  it("lists every Abyss period in the span with its best stars", () => {
+    const seasons = Object.keys(overview.abyss)
+      .map(Number)
+      .sort((a, b) => a - b)
+    const a = seasons.at(-3)
+    const b = seasons.at(-2)
+    const c = seasons.at(-1)
+    const aStart = a === undefined ? undefined : abyssStarts[String(a)]
+    const bStart = b === undefined ? undefined : abyssStarts[String(b)]
+    const cStart = c === undefined ? undefined : abyssStarts[String(c)]
+    if (
+      a === undefined ||
+      b === undefined ||
+      c === undefined ||
+      aStart === undefined ||
+      bStart === undefined ||
+      cStart === undefined
+    ) {
+      throw new Error("the bundled overview has no recent Abyss periods")
+    }
+    const start = {
+      timestamp: aStart * 1000 + 3_600_000,
+      gi_tasks: { abyss: { start: aStart, end: bStart - 1, stars: 30, maxStars: 36 } },
+    }
+    const end = {
+      timestamp: bStart * 1000 + 3_600_000,
+      gi_tasks: { abyss: { start: bStart, end: cStart - 1, stars: 33, maxStars: 36 } },
+      gi_endgame: {
+        abyss: {
+          periods: [
+            { season: a, stars: 36, floor: 12, chamber: 3, picked: [] },
+            { season: b, stars: 33, floor: 12, chamber: 2, picked: [] },
+            { season: c, stars: 36, floor: 12, chamber: 3, picked: [] },
+          ],
+        },
+      },
+    }
+    expect(challengeTags(eventsBlock(start, end), t.events.abyss)).toEqual([
+      `${t.events.period(String(a))} · ${t.events.stars("36", "36")}`,
+      `${t.events.period(String(b))} · ${t.events.stars("33", "36")}`,
+    ])
+  })
+
+  it("lists every Theater season in the span with its best run", () => {
+    const seasons = Object.keys(overview.theater)
+      .map(Number)
+      .sort((a, b) => a - b)
+    const a = seasons.at(-2)
+    const b = seasons.at(-1)
+    const aOpened = a === undefined ? undefined : theaterEnds[String(a - 1)]
+    const bOpened = b === undefined ? undefined : theaterEnds[String(b - 1)]
+    if (a === undefined || b === undefined || aOpened === undefined || bOpened === undefined) {
+      throw new Error("the bundled overview has no recent Theater seasons")
+    }
+    const start = {
+      timestamp: aOpened * 1000 + 3_600_000,
+      gi_endgame: { theater: { season: a, acts: 0 } },
+    }
+    const end = {
+      timestamp: bOpened * 1000 + 3_600_000,
+      gi_endgame: { theater: { season: b, acts: 10, level: 5, stars: 12, maxStars: 12 } },
+      mg_theater: {
+        seasons: [
+          { season: a - 1, acts: 10, level: 5, stars: 12, maxStars: 12 },
+          { season: a, acts: 10, level: 5, stars: 11, maxStars: 12 },
+        ],
+      },
+    }
+    expect(challengeTags(eventsBlock(start, end), t.events.theater)).toEqual([
+      [
+        t.events.periodOpen(String(a), serverMonthDay(aOpened * 1000, CHINA)),
+        t.events.acts("10"),
+        t.events.theaterStars("11", "12"),
+      ].join(" · "),
+      [
+        t.events.periodOpen(String(b), serverMonthDay(bOpened * 1000, CHINA)),
+        t.events.acts("10"),
+        t.events.theaterStars("12", "12"),
+      ].join(" · "),
+    ])
+  })
+
+  it("lists every Stygian season in the span with its best record", () => {
+    const seasons = STYGIAN_SEASONS.slice(-2)
+    const older = STYGIAN_SEASONS.at(-3)
+    const [a, b] = seasons
+    if (a === undefined || b === undefined || older === undefined) {
+      throw new Error("the bundled overview has too few Stygian seasons")
+    }
+    const fights = (done: boolean, seconds: number[]) => seconds.map(time => ({ done, time }))
+    const start = { timestamp: a.begin + 3_600_000 }
+    const end = {
+      timestamp: b.begin + 3_600_000,
+      gi_endgame: {
+        stygian: {
+          records: [
+            { season: older.season, difficulty: 5, at: 1, fights: fights(true, [10, 10, 10]) },
+            { season: a.season, difficulty: 4, at: 2, fights: fights(true, [100, 100, 100]) },
+            { season: a.season, difficulty: 5, at: 3, fights: fights(true, [60, 60, 60]) },
+            {
+              season: a.season,
+              difficulty: 4,
+              at: 4,
+              coop: true,
+              fights: fights(true, [20, 20, 20]),
+            },
+            {
+              season: b.season,
+              difficulty: 5,
+              at: 5,
+              fights: [
+                { done: true, time: 50 },
+                { done: false, time: 0 },
+                { done: true, time: 50 },
+              ],
+            },
+            { season: b.season, difficulty: 4, at: 6, fights: fights(true, [40, 40, 40]) },
+          ],
+        },
+      },
+    }
+    expect(challengeTags(eventsBlock(start, end), t.events.stygian)).toEqual([
+      [
+        t.events.period(String(STYGIAN_SEASONS.length - 1)),
+        t.events.stygianDifficulty("5"),
+        t.events.stygianSeconds(180),
+      ].join(" · "),
+      [
+        t.events.period(String(STYGIAN_SEASONS.length)),
+        t.events.stygianDifficulty("4"),
+        t.events.stygianSeconds(120),
+      ].join(" · "),
+    ])
+  })
+
+  it("shows every challenge period without folding", () => {
+    const seasons = Object.keys(overview.abyss)
+      .map(Number)
+      .sort((a, b) => a - b)
+      .slice(-8)
+    const [first] = seasons
+    const last = seasons.at(-1)
+    const firstStart = first === undefined ? undefined : abyssStarts[String(first)]
+    const lastStart = last === undefined ? undefined : abyssStarts[String(last)]
+    if (seasons.length < 8 || firstStart === undefined || lastStart === undefined) {
+      throw new Error("the bundled overview has too few Abyss periods")
+    }
+    const block = eventsBlock(
+      { timestamp: firstStart * 1000 + 1000 },
+      {
+        timestamp: lastStart * 1000 + 1000,
+        gi_endgame: {
+          abyss: {
+            periods: seasons.map(season => ({
+              season,
+              stars: 36,
+              floor: 12,
+              chamber: 3,
+              picked: [],
+            })),
+          },
+        },
+      },
+    )
+    const lines = challengeTags(block, t.events.abyss)
+    expect(lines).toHaveLength(8)
+    for (const season of seasons) {
+      expect(lines.some(line => line.startsWith(t.events.period(String(season))))).toBe(true)
+    }
+    expect(block).not.toContain("ev-fold")
+    expect(block).not.toContain("ev-x")
+  })
+
   it("reports exploration by area once the game's own names are at hand", () => {
     const [areaId] = cityAreas[0] ?? []
     if (areaId === undefined) throw new Error("the bundled overview has no Mondstadt area")

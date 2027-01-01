@@ -3,11 +3,13 @@
 
 /**
  * The report's 养成与活动 block: what changed between two exports beyond the
- * bag. One line per kind that moved, and one muted line naming the kinds that
- * did not, so the reader sees only what happened. It reads the exports as
- * they are stored, which is what the report project's rules were checked on.
+ * bag, and the challenge periods that ran in their span. One line per kind
+ * that moved, and one muted line naming the kinds that did not, so the reader
+ * sees only what happened. It reads the exports as they are stored, which is
+ * what the report project's rules were checked on.
  */
 
+import { type Theater, theaterOf } from "@/domain/account"
 import { REGION_ORDER } from "@/domain/bagstat"
 import { formatStat, mainStatValue } from "@/domain/builds"
 import { CHINA, serverMonthDay } from "@/domain/gameTime"
@@ -53,7 +55,7 @@ type Artifact = {
   rolls: string | undefined
   totalRolls: number | undefined
 }
-type Kind = { label: string; lines: string[]; detail?: string }
+type Kind = { label: string; lines: string[]; detail?: string; keepAll?: boolean }
 type AchievementRow = { title?: string; desc?: string }
 type TalentInfo = { name?: string; icon?: string }
 type CharacterInfo = {
@@ -86,9 +88,20 @@ let THEATER: Record<string, number> = {}
 let QUESTS: QuestInfo[] = []
 /** Stygian seasons in the game's own order, for numbering one. */
 let STYGIAN_ORDER: number[] = []
+/** When each Spiral Abyss period opens and ends, on China's clock. */
+let ABYSS_SPANS = new Map<number, PeriodSpan>()
+/** When each Stygian season opens and ends, on China's clock. */
+let STYGIAN_SPANS = new Map<number, PeriodSpan>()
 /** The quests of 空月之歌 第八幕「真实之月」, whose completion swaps the Welkin Moon emblem. */
 let REAL_MOON_QUESTS: number[] = []
 let tablesRef: ReportReference | undefined
+
+/** From a Stygian season's end to the next one's opening: 8 days and 6 hours. */
+const STYGIAN_BREAK_MS = (8 * 24 + 6) * 3_600_000
+/** The most stars a Spiral Abyss period offers. */
+const ABYSS_MAX_STARS = 36
+/** A period the table ends before it gives the next one. */
+const PERIOD_FALLBACK_MS = 31 * 24 * 3_600_000
 
 /** Points the tables at the Chinese data currently loaded; cheap when unchanged. */
 function refreshTables() {
@@ -114,6 +127,18 @@ function refreshTables() {
   )
   ABYSS = ref.overview.abyss
   THEATER = ref.overview.theater
+  const abyss = Object.entries(ABYSS)
+    .map(([season, start]) => ({ season: Number(season), begin: start * 1000 }))
+    .sort((x, y) => x.begin - y.begin)
+  ABYSS_SPANS = new Map(
+    abyss.map((entry, index) => [
+      entry.season,
+      {
+        begin: entry.begin,
+        end: abyss[index + 1]?.begin ?? entry.begin + PERIOD_FALLBACK_MS,
+      },
+    ]),
+  )
   QUESTS = ref.collection.quests.flatMap(quest => {
     const kind = QUEST_KINDS.find(known => known === quest.kind)
     return kind ? [{ ...quest, kind } as QuestInfo] : []
@@ -121,6 +146,18 @@ function refreshTables() {
   STYGIAN_ORDER = Object.keys(ref.overview.stygian)
     .map(Number)
     .sort((x, y) => x - y)
+  STYGIAN_SPANS = new Map(
+    Object.entries(ref.overview.stygian).map(([season, entry]) => {
+      const next = (entry.end + 1) * 1000
+      return [
+        Number(season),
+        {
+          begin: entry.begin * 1000,
+          end: next - STYGIAN_BREAK_MS - 1000,
+        },
+      ]
+    }),
+  )
   REAL_MOON_QUESTS =
     QUESTS.find(quest => quest.series === "空月之歌" && quest.title === "真实之月")?.quests ?? []
 }
@@ -566,6 +603,31 @@ function artifactDetail(start: Json | undefined, end: Json | undefined): string 
   )
 }
 
+type PeriodSpan = { begin: number; end: number }
+type TimeSpan = { from: number; to: number }
+
+/** The time between the two exports, or missing when either does not tell it. */
+function timeSpan(start: Json | undefined, end: Json | undefined): TimeSpan | undefined {
+  const from = num(start?.timestamp)
+  const to = num(end?.timestamp)
+  return from !== undefined && to !== undefined && to > from ? { from, to } : undefined
+}
+
+/** Whether a period was running at some point of the span. */
+function overlaps(span: PeriodSpan | undefined, range: TimeSpan): span is PeriodSpan {
+  return span !== undefined && span.begin <= range.to && span.end > range.from
+}
+
+/** Whether the first rank lexicographically beats the second. */
+function rankBefore(a: readonly number[], b: readonly number[]): boolean {
+  for (let i = 0; i < a.length; i++) {
+    const x = a[i] ?? 0
+    const y = b[i] ?? 0
+    if (x !== y) return x > y
+  }
+  return false
+}
+
 /** Which period of the Abyss a start time is; the date alone when the table lacks it. */
 function abyssPeriod(start: number | undefined): string | null {
   const e = text.bagstat.report.events
@@ -576,7 +638,76 @@ function abyssPeriod(start: number | undefined): string | null {
   return e.periodFrom(serverMonthDay(start * 1000, CHINA))
 }
 
+type AbyssRecord = {
+  season?: number
+  begin: number
+  end: number
+  stars: number
+  maxStars: number
+}
+
+/** Each Abyss period running in the span, with the best stars known for it. */
+function abyssSpanLines(start: Json | undefined, end: Json | undefined, range: TimeSpan): string[] {
+  const e = text.bagstat.report.events
+  const found = new Map<string, AbyssRecord>()
+  const add = (
+    key: string,
+    season: number | undefined,
+    span: PeriodSpan,
+    stars: number,
+    maxStars: number,
+  ) => {
+    const held = found.get(key)
+    if (!held) {
+      found.set(key, { season, begin: span.begin, end: span.end, stars, maxStars })
+      return
+    }
+    held.stars = Math.max(held.stars, stars)
+    held.maxStars = Math.max(held.maxStars, maxStars)
+  }
+  for (const raw of [start, end]) {
+    for (const item of list(record(record(raw?.gi_endgame)?.abyss)?.periods) ?? []) {
+      const entry = record(item)
+      const season = num(entry?.season)
+      if (!entry || season === undefined) continue
+      const span = ABYSS_SPANS.get(season)
+      if (!span) continue
+      add(`season:${season}`, season, span, num(entry.stars) ?? 0, ABYSS_MAX_STARS)
+    }
+    const tasks = record(record(raw?.gi_tasks)?.abyss)
+    const tasksStart = num(tasks?.start)
+    if (!tasks || tasksStart === undefined) continue
+    const season = Object.entries(ABYSS).find(([, at]) => at === tasksStart)?.[0]
+    const seasonId = season === undefined ? undefined : Number(season)
+    const tableSpan = seasonId === undefined ? undefined : ABYSS_SPANS.get(seasonId)
+    const tasksEnd = num(tasks?.end)
+    const span = tableSpan ?? {
+      begin: tasksStart * 1000,
+      end: tasksEnd === undefined ? tasksStart * 1000 + PERIOD_FALLBACK_MS : (tasksEnd + 1) * 1000,
+    }
+    add(
+      seasonId === undefined ? `start:${tasksStart}` : `season:${seasonId}`,
+      seasonId,
+      span,
+      num(tasks.stars) ?? 0,
+      num(tasks.maxStars) ?? ABYSS_MAX_STARS,
+    )
+  }
+  return [...found.values()]
+    .filter(entry => entry.stars > 0 && overlaps(entry, range))
+    .sort((a, b) => a.begin - b.begin)
+    .map(entry => {
+      const label =
+        (entry.season === undefined ? null : e.period(shown(entry.season))) ??
+        abyssPeriod(entry.begin / 1000) ??
+        e.thisPeriod
+      return `${label} · ${e.stars(shown(entry.stars), shown(entry.maxStars))}`
+    })
+}
+
 function abyssLines(start: Json | undefined, end: Json | undefined): string[] {
+  const range = timeSpan(start, end)
+  if (range) return abyssSpanLines(start, end, range)
   const e = text.bagstat.report.events
   const was = record(record(start?.gi_tasks)?.abyss)
   const now = record(record(end?.gi_tasks)?.abyss)
@@ -588,10 +719,9 @@ function abyssLines(start: Json | undefined, end: Json | undefined): string[] {
   return [`${period ?? e.thisPeriod} · ${e.stars(shown(num(now.stars)), shown(num(now.maxStars)))}`]
 }
 
-function theaterPeriod(theater: Json): string | null {
+/** A Theater season's label: its number and the day it opened. */
+function theaterSeasonPeriod(season: number): string | null {
   const e = text.bagstat.report.events
-  const season = num(theater.season)
-  if (season === undefined) return null
   // The table stores each season's end; a season opens when the one before it ends.
   const opened = THEATER[String(season - 1)]
   return opened === undefined
@@ -599,7 +729,63 @@ function theaterPeriod(theater: Json): string | null {
     : e.periodOpen(shown(season), serverMonthDay(opened * 1000, CHINA))
 }
 
+function theaterPeriod(theater: Json): string | null {
+  const season = num(theater.season)
+  return season === undefined ? null : theaterSeasonPeriod(season)
+}
+
+/** When a Theater season runs, on China's clock; missing when the table lacks it. */
+function theaterSpan(season: number): PeriodSpan | undefined {
+  const end = THEATER[String(season)]
+  if (end === undefined) return undefined
+  const opened = THEATER[String(season - 1)]
+  return { begin: opened === undefined ? 0 : opened * 1000, end: end * 1000 }
+}
+
+/** How a Theater run ranks against another of its season: acts, difficulty, then Stellas. */
+function theaterRank(record: Theater): number[] {
+  return [record.acts, record.level ?? 0, record.stars ?? -1, record.maxStars ?? -1]
+}
+
+/** Each Theater season running in the span, with its best run. */
+function theaterSpanLines(
+  start: Json | undefined,
+  end: Json | undefined,
+  range: TimeSpan,
+): string[] {
+  const e = text.bagstat.report.events
+  const runs = new Map<number, Theater>()
+  const add = (run: Theater | undefined) => {
+    if (!run || run.acts <= 0) return
+    const held = runs.get(run.season)
+    if (!held || rankBefore(theaterRank(run), theaterRank(held))) runs.set(run.season, run)
+  }
+  for (const raw of [start, end]) {
+    add(theaterOf(record(raw?.gi_endgame)?.theater))
+    for (const item of list(record(raw?.mg_theater)?.seasons) ?? []) add(theaterOf(item))
+  }
+  return [...runs]
+    .flatMap(([season, run]) => {
+      const span = theaterSpan(season)
+      if (!overlaps(span, range)) return []
+      const parts = [
+        theaterSeasonPeriod(season) ?? e.period(shown(season)),
+        e.acts(shown(run.acts)),
+      ]
+      if (run.stars !== undefined && run.maxStars !== undefined) {
+        parts.push(e.theaterStars(shown(run.stars), shown(run.maxStars)))
+      } else if (run.maxStars !== undefined) {
+        parts.push(e.fullStars(shown(run.maxStars)))
+      }
+      return [{ begin: span.begin, line: parts.join(" · ") }]
+    })
+    .sort((a, b) => a.begin - b.begin)
+    .map(entry => entry.line)
+}
+
 function theaterLines(start: Json | undefined, end: Json | undefined): string[] {
+  const range = timeSpan(start, end)
+  if (range) return theaterSpanLines(start, end, range)
   const e = text.bagstat.report.events
   const was = record(record(start?.gi_endgame)?.theater)
   const now = record(record(end?.gi_endgame)?.theater)
@@ -646,6 +832,80 @@ function stygianStamp(entry: Json): string {
 }
 
 /**
+ * How a Stygian record ranks against another of its season: every fight won,
+ * difficulty, the game's medal, fights won, total time and when it was set.
+ */
+function stygianRank(entry: Json): number[] {
+  const fights = (list(entry.fights) ?? []).flatMap(item => {
+    const fight = record(item)
+    return fight ? [fight] : []
+  })
+  const won = fights.filter(fight => fight.done === true)
+  const allWon = fights.length > 0 && won.length === fights.length
+  const difficulty = num(entry.difficulty) ?? 0
+  const coop = entry.coop === true
+  const time = won.reduce((sum, fight) => sum + (num(fight.time) ?? 0), 0)
+  const medal =
+    allWon && difficulty >= 1 && difficulty <= 6
+      ? difficulty + (difficulty === 6 && !coop && time <= 180 ? 1 : 0)
+      : 0
+  return [allWon ? 1 : 0, difficulty, medal, won.length, -time, num(entry.at) ?? 0]
+}
+
+/** Each Stygian season running in the span, with its best solo or co-op record. */
+function stygianSpanLines(
+  start: Json | undefined,
+  end: Json | undefined,
+  range: TimeSpan,
+): string[] {
+  const e = text.bagstat.report.events
+  const seasons = new Map<number, Json[]>()
+  for (const raw of [start, end]) {
+    for (const entry of stygianRecords(raw) ?? []) {
+      const season = num(entry.season)
+      if (season === undefined) continue
+      seasons.set(season, [...(seasons.get(season) ?? []), entry])
+    }
+  }
+  const out: { begin: number; line: string }[] = []
+  for (const [season, records] of seasons) {
+    const span = STYGIAN_SPANS.get(season)
+    let begin: number
+    if (span) {
+      if (!overlaps(span, range)) continue
+      begin = span.begin
+    } else {
+      // A season past the table is placed by when its records were set.
+      const times = records.flatMap(entry => {
+        const at = num(entry.at)
+        return at !== undefined && at * 1000 >= range.from && at * 1000 <= range.to
+          ? [at * 1000]
+          : []
+      })
+      if (times.length === 0) continue
+      begin = Math.min(...times)
+    }
+    const best = records.reduce<Json | undefined>((held, entry) => {
+      if (held === undefined) return entry
+      return rankBefore(stygianRank(entry), stygianRank(held)) ? entry : held
+    }, undefined)
+    if (best === undefined) continue
+    const difficulty = num(best.difficulty)
+    const seconds = (list(best.fights) ?? []).reduce(
+      (sum, fight) => sum + (num(record(fight)?.time) ?? 0),
+      0,
+    )
+    const parts = [
+      e.period(stygianPeriod(season) ?? shown(season)),
+      ...(difficulty === undefined ? [] : [e.stygianDifficulty(shown(difficulty))]),
+      e.stygianSeconds(seconds),
+    ]
+    out.push({ begin, line: parts.join(" · ") })
+  }
+  return out.sort((a, b) => a.begin - b.begin).map(entry => entry.line)
+}
+
+/**
  * The Stygian fights cleared or improved since the start, as one line: the
  * hardest of them, the latest of those. The records are whole seasons, so a
  * line each would say the same thing over and over. A start snapshot without
@@ -653,6 +913,8 @@ function stygianStamp(entry: Json): string {
  * are known to be new.
  */
 function stygianLines(start: Json | undefined, end: Json | undefined): string[] {
+  const range = timeSpan(start, end)
+  if (range) return stygianSpanLines(start, end, range)
   const e = text.bagstat.report.events
   const wasList = stygianRecords(start)
   const nowList = stygianRecords(end)
@@ -1128,10 +1390,12 @@ function adventureRankTag(start: Json | undefined, end: Json | undefined): strin
 
 /**
  * The block's markup: a line per kind that changed, then one muted line for
- * the kinds that did not, or a single line when nothing did. `areaNames` are
- * the game's own names for the areas, by area id; without them exploration
- * falls back to the cities. `expanded`: every fold opened and every detail
- * panel shown from the start, for a page and pictures read rather than clicked.
+ * the kinds that did not, or a single line when nothing did. The three
+ * challenge rows instead list every period running in the exports' span with
+ * its best record, all kept visible. `areaNames` are the game's own names for
+ * the areas, by area id; without them exploration falls back to the cities.
+ * `expanded`: every fold opened and every detail panel shown from the start,
+ * for a page and pictures read rather than clicked.
  */
 export function eventsBlock(
   startRaw: unknown,
@@ -1159,9 +1423,9 @@ export function eventsBlock(
       lines: artifactLines(start, end),
       detail: artifactDetail(start, end),
     },
-    { label: e.abyss, lines: abyssLines(start, end) },
-    { label: e.theater, lines: theaterLines(start, end) },
-    { label: e.stygian, lines: stygianLines(start, end) },
+    { label: e.abyss, lines: abyssLines(start, end), keepAll: true },
+    { label: e.theater, lines: theaterLines(start, end), keepAll: true },
+    { label: e.stygian, lines: stygianLines(start, end), keepAll: true },
     { label: e.explore, lines: exploreLines(start, end, areas) },
     { label: e.reputation, lines: reputationLines(start, end) },
     {
@@ -1181,7 +1445,7 @@ export function eventsBlock(
     `${expanded ? e.detailClose : e.detailMore}</button>`
   const rows: string[] = []
   for (const kind of hit) {
-    const folded = !expanded && kind.lines.length > FOLD_AFTER
+    const folded = !expanded && !kind.keepAll && kind.lines.length > FOLD_AFTER
     const foldButton =
       `<button class="ev-fold" type="button" aria-expanded="false"` +
       ` data-more="${e.foldMore(kind.lines.length - FOLD_AFTER)}" data-less="${e.foldLess}"` +
@@ -1193,7 +1457,7 @@ export function eventsBlock(
     // long row stays scanable. A line that starts as markup (an offering
     // group) is already a capsule of its own and is kept as it is.
     const tagged = (line: string, i: number) => {
-      const cut = !expanded && i >= FOLD_AFTER ? " ev-x" : ""
+      const cut = !expanded && !kind.keepAll && i >= FOLD_AFTER ? " ev-x" : ""
       return line.startsWith("<")
         ? cut
           ? `<span class="ev-x">${line}</span>`
