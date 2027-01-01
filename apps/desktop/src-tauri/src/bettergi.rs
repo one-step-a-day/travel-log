@@ -531,11 +531,17 @@ pub(crate) fn launch_blocking(
             | BetterGiMode::TaskProgress
             | BetterGiMode::OneDragon
     );
+    let dock_bounds = if needs_fresh_instance {
+        crate::bettergi_embed::active_bounds()
+    } else {
+        None
+    };
     if needs_fresh_instance {
         match crate::bettergi_embed::close_for_restart() {
             Ok(true) => tracing::info!("closed the running BetterGI before launching a task"),
             Ok(false) => {}
             Err(err) => {
+                crate::bettergi_embed::cancel_relaunch();
                 return Err(SnapshotError::BetterGi(format!(
                     "could not close the running BetterGI before launching: {err}"
                 )));
@@ -551,10 +557,19 @@ pub(crate) fn launch_blocking(
     if let Some(dir) = exe.parent() {
         command.current_dir(dir);
     }
-    command
-        .spawn()
-        .map_err(|err| SnapshotError::BetterGi(err.to_string()))?;
+    if let Err(err) = command.spawn() {
+        crate::bettergi_embed::cancel_relaunch();
+        return Err(SnapshotError::BetterGi(err.to_string()));
+    }
     tracing::info!(path = %exe.display(), args = ?args, "BetterGI launched");
+    if let Some(bounds) = dock_bounds {
+        let app = app.clone();
+        tauri::async_runtime::spawn(async move {
+            if crate::bettergi_embed::reopen_after_relaunch(&app, bounds).await {
+                tracing::info!("relaunched BetterGI docked back into its page");
+            }
+        });
+    }
     tauri::async_runtime::spawn(async {
         for _ in 0..80 {
             tokio::time::sleep(Duration::from_millis(100)).await;

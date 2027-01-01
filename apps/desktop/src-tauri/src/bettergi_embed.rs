@@ -93,6 +93,9 @@ mod platform {
     static SUSPENDED: AtomicBool = AtomicBool::new(false);
     /// Bumped by every attach or detach so an older attach that finishes late does nothing.
     static OPEN_EPOCH: AtomicU64 = AtomicU64::new(0);
+    /// Set when a task relaunch closes an active docked window; the new
+    /// BetterGI process is docked back if the page still wants it.
+    static RELAUNCH_DOCK: AtomicBool = AtomicBool::new(false);
 
     fn to_hwnd(value: isize) -> HWND {
         value as HWND
@@ -767,6 +770,55 @@ mod platform {
         }
     }
 
+    /// The content bounds of an actively docked, visible BetterGI page, when
+    /// a relaunch should dock the fresh BetterGI process back into it.
+    pub fn active_bounds() -> Option<(f64, f64, f64, f64)> {
+        let guard = EMBED.lock().unwrap_or_else(|err| err.into_inner());
+        let embedded = guard.as_ref()?;
+        if embedded.stowed
+            || SUSPENDED.load(Ordering::Relaxed)
+            || unsafe { IsWindow(to_hwnd(embedded.hwnd)) } == 0
+        {
+            return None;
+        }
+        RELAUNCH_DOCK.store(true, Ordering::SeqCst);
+        Some(embedded.css)
+    }
+
+    pub fn cancel_relaunch() {
+        RELAUNCH_DOCK.store(false, Ordering::SeqCst);
+    }
+
+    /// Waits for the BetterGI process launched by a task and docks it back
+    /// into the page that was showing it before the relaunch.
+    pub async fn reopen_after_relaunch(app: &AppHandle, bounds: (f64, f64, f64, f64)) -> bool {
+        for _ in 0..200 {
+            if !RELAUNCH_DOCK.load(Ordering::SeqCst) {
+                return false;
+            }
+            if current_embed().is_some() {
+                RELAUNCH_DOCK.store(false, Ordering::SeqCst);
+                return true;
+            }
+            if find_main_window(false).is_some() || find_visible_window().is_some() {
+                if !RELAUNCH_DOCK.swap(false, Ordering::SeqCst) {
+                    return false;
+                }
+                let ok = open(app, bounds.0, bounds.1, bounds.2, bounds.3)
+                    .await
+                    .is_ok();
+                if !ok {
+                    tracing::warn!("the relaunched BetterGI could not be docked back");
+                }
+                return ok;
+            }
+            tokio::time::sleep(Duration::from_millis(100)).await;
+        }
+        RELAUNCH_DOCK.store(false, Ordering::SeqCst);
+        tracing::warn!("the relaunched BetterGI window did not appear to dock");
+        false
+    }
+
     pub async fn open(
         app: &AppHandle,
         x: f64,
@@ -774,6 +826,7 @@ mod platform {
         width: f64,
         height: f64,
     ) -> Result<(), SnapshotError> {
+        RELAUNCH_DOCK.store(false, Ordering::SeqCst);
         let epoch = OPEN_EPOCH.fetch_add(1, Ordering::SeqCst).wrapping_add(1);
         let window = app
             .get_window("main")
@@ -1134,6 +1187,7 @@ mod platform {
     }
 
     pub fn detach() {
+        RELAUNCH_DOCK.store(false, Ordering::SeqCst);
         OPEN_EPOCH.fetch_add(1, Ordering::SeqCst);
         let snapshot = {
             let mut guard = EMBED.lock().unwrap_or_else(|err| err.into_inner());
@@ -1151,6 +1205,7 @@ mod platform {
     }
 
     pub fn release() {
+        RELAUNCH_DOCK.store(false, Ordering::SeqCst);
         let pid = {
             let guard = EMBED.lock().unwrap_or_else(|err| err.into_inner());
             let Some(embedded) = guard.as_ref() else {
@@ -1403,6 +1458,16 @@ mod platform {
         ))
     }
 
+    pub fn active_bounds() -> Option<(f64, f64, f64, f64)> {
+        None
+    }
+
+    pub fn cancel_relaunch() {}
+
+    pub async fn reopen_after_relaunch(_app: &AppHandle, _bounds: (f64, f64, f64, f64)) -> bool {
+        false
+    }
+
     pub fn bounds(_app: &AppHandle, _x: f64, _y: f64, _width: f64, _height: f64) {}
 
     pub fn detach() {}
@@ -1515,4 +1580,16 @@ pub fn set_suspended(suspended: bool) {
 
 pub fn rehide_if_stowed() {
     platform::rehide_if_stowed();
+}
+
+pub fn active_bounds() -> Option<(f64, f64, f64, f64)> {
+    platform::active_bounds()
+}
+
+pub fn cancel_relaunch() {
+    platform::cancel_relaunch();
+}
+
+pub async fn reopen_after_relaunch(app: &AppHandle, bounds: (f64, f64, f64, f64)) -> bool {
+    platform::reopen_after_relaunch(app, bounds).await
 }

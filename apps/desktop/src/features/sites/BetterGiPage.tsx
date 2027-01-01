@@ -93,7 +93,12 @@ export function BetterGiPage() {
       bettergiEmbedAlive()
         .then(alive => {
           if (cancelled) return
-          if (!alive && attachedRef.current) {
+          if (alive) {
+            // A task relaunch docks the fresh BetterGI back on its own.
+            attachedRef.current = true
+            setClosed(false)
+            setError(null)
+          } else if (attachedRef.current) {
             attachedRef.current = false
             setClosed(true)
           }
