@@ -34,16 +34,21 @@ mod platform {
     use windows_sys::Win32::System::Threading::{
         OpenProcess, PROCESS_SYNCHRONIZE, PROCESS_TERMINATE, TerminateProcess, WaitForSingleObject,
     };
+    use windows_sys::Win32::UI::Shell::{
+        NIM_DELETE, NOTIFYICONDATAW, NOTIFYICONIDENTIFIER, Shell_NotifyIconGetRect,
+        Shell_NotifyIconW,
+    };
     use windows_sys::Win32::UI::WindowsAndMessaging::{
         CreateWindowExW, DefWindowProcW, DispatchMessageW, EnumWindows, GWL_EXSTYLE, GWL_STYLE,
         GWLP_HWNDPARENT, GetClassNameW, GetClientRect, GetForegroundWindow, GetMessageW,
         GetWindowLongPtrW, GetWindowPlacement, GetWindowRect, GetWindowTextLengthW, GetWindowTextW,
         GetWindowThreadProcessId, IsIconic, IsWindow, IsWindowVisible, MA_NOACTIVATE, MSG,
-        PostMessageW, RegisterClassW, SW_HIDE, SW_MAXIMIZE, SW_MINIMIZE, SW_RESTORE, SW_SHOWNA,
-        SWP_FRAMECHANGED, SWP_NOACTIVATE, SWP_NOZORDER, SWP_SHOWWINDOW, SetWindowLongPtrW,
-        SetWindowPos, ShowWindow, TranslateMessage, WINDOWPLACEMENT, WM_CLOSE, WM_ERASEBKGND,
-        WM_MOUSEACTIVATE, WM_PAINT, WNDCLASSW, WS_EX_APPWINDOW, WS_EX_NOACTIVATE, WS_EX_TOOLWINDOW,
-        WS_MAXIMIZE, WS_MAXIMIZEBOX, WS_MINIMIZE, WS_MINIMIZEBOX, WS_POPUP, WS_SYSMENU, WS_VISIBLE,
+        PostMessageW, RegisterClassW, RegisterWindowMessageW, SMTO_ABORTIFHUNG, SW_HIDE,
+        SW_MAXIMIZE, SW_MINIMIZE, SW_RESTORE, SW_SHOWNA, SWP_FRAMECHANGED, SWP_NOACTIVATE,
+        SWP_NOZORDER, SWP_SHOWWINDOW, SendMessageTimeoutW, SetWindowLongPtrW, SetWindowPos,
+        ShowWindow, TranslateMessage, WINDOWPLACEMENT, WM_CLOSE, WM_ERASEBKGND, WM_MOUSEACTIVATE,
+        WM_PAINT, WNDCLASSW, WS_EX_APPWINDOW, WS_EX_NOACTIVATE, WS_EX_TOOLWINDOW, WS_MAXIMIZE,
+        WS_MAXIMIZEBOX, WS_MINIMIZE, WS_MINIMIZEBOX, WS_POPUP, WS_SYSMENU, WS_VISIBLE,
     };
 
     use crate::snapshots::SnapshotError;
@@ -53,6 +58,8 @@ mod platform {
     const COVER_WIDTH_DIP: f64 = 204.0;
     /// FluentWindow title bar height in DIP.
     const COVER_HEIGHT_DIP: f64 = 49.0;
+    /// The hidden window BetterGI's tray icon library keeps.
+    const TRAY_TITLE: &str = "BetterGI Tray Icon";
     /// Fixed BetterGI theme for the embedded view: DarkAcrylic (ThemeType = 2).
     const DEFAULT_THEME: u8 = 2;
 
@@ -76,6 +83,8 @@ mod platform {
     }
 
     static EMBED: Mutex<Option<Embedded>> = Mutex::new(None);
+    static TRAY_ICON: Mutex<Option<(isize, u32, u32)>> = Mutex::new(None);
+    static TRAY_WATCHER: AtomicBool = AtomicBool::new(false);
     static OVERLAY_HWND: AtomicIsize = AtomicIsize::new(0);
     static OVERLAY_OWNER: AtomicIsize = AtomicIsize::new(0);
     static OVERLAY_COLOR: AtomicU32 = AtomicU32::new(0);
@@ -113,14 +122,15 @@ mod platform {
     /// WPF helper windows and BetterGI's game overlay that share its class
     /// prefix but are not its main window.
     fn is_internal_title(title: &str) -> bool {
-        matches!(
-            title.trim(),
-            "MaskWindow"
-                | "Hidden Window"
-                | "BetterGI Tray Icon"
-                | "SystemResourceNotifyWindow"
-                | "MediaContextNotificationWindow"
-        )
+        let title = title.trim();
+        title == TRAY_TITLE
+            || matches!(
+                title,
+                "MaskWindow"
+                    | "Hidden Window"
+                    | "SystemResourceNotifyWindow"
+                    | "MediaContextNotificationWindow"
+            )
     }
 
     unsafe fn consider(search: &mut Search, hwnd: HWND) {
@@ -210,6 +220,166 @@ mod platform {
     fn find_window_any() -> Option<isize> {
         let search = search_windows(false);
         search.main.or(search.best).map(|(hwnd, _)| hwnd)
+    }
+
+    fn tray_host(pid: u32) -> Option<isize> {
+        struct TraySearch {
+            pid: u32,
+            found: Option<isize>,
+        }
+        unsafe extern "system" fn find_tray(hwnd: HWND, lparam: LPARAM) -> i32 {
+            let search = unsafe { &mut *(lparam as *mut TraySearch) };
+            let mut proc: u32 = 0;
+            unsafe { GetWindowThreadProcessId(hwnd, &mut proc) };
+            if proc != search.pid {
+                return 1;
+            }
+            let len = unsafe { GetWindowTextLengthW(hwnd) };
+            if len <= 0 || len > 64 {
+                return 1;
+            }
+            let mut buf = [0u16; 65];
+            let n = unsafe { GetWindowTextW(hwnd, buf.as_mut_ptr(), buf.len() as i32) };
+            if n <= 0 {
+                return 1;
+            }
+            if String::from_utf16_lossy(&buf[..n as usize]).trim() == TRAY_TITLE {
+                search.found = Some(hwnd as isize);
+            }
+            1
+        }
+        let mut search = TraySearch { pid, found: None };
+        unsafe { EnumWindows(Some(find_tray), &mut search as *mut TraySearch as LPARAM) };
+        search.found
+    }
+
+    fn tray_icon_exists(host: isize, uid: u32) -> bool {
+        let mut identifier: NOTIFYICONIDENTIFIER = unsafe { std::mem::zeroed() };
+        identifier.cbSize = std::mem::size_of::<NOTIFYICONIDENTIFIER>() as u32;
+        identifier.hWnd = to_hwnd(host);
+        identifier.uID = uid;
+        let mut rect: RECT = unsafe { std::mem::zeroed() };
+        unsafe { Shell_NotifyIconGetRect(&identifier, &mut rect) == 0 }
+    }
+
+    fn tray_uid(host: isize) -> Option<u32> {
+        (0..=32).find(|uid| tray_icon_exists(host, *uid))
+    }
+
+    fn delete_tray_icon(host: isize, uid: u32) -> bool {
+        let mut data: NOTIFYICONDATAW = unsafe { std::mem::zeroed() };
+        data.cbSize = std::mem::size_of::<NOTIFYICONDATAW>() as u32;
+        data.hWnd = to_hwnd(host);
+        data.uID = uid;
+        unsafe { Shell_NotifyIconW(NIM_DELETE, &data) != 0 }
+    }
+
+    fn forget_tray_icon() {
+        let mut tray = TRAY_ICON.lock().unwrap_or_else(|err| err.into_inner());
+        *tray = None;
+    }
+
+    /// Removes BetterGI's notification-area icon while its window is embedded,
+    /// so Windows does not show it as a separate tray app beside this one.
+    fn suppress_tray_icon(pid: u32) {
+        let mut tray = TRAY_ICON.lock().unwrap_or_else(|err| err.into_inner());
+        if let Some((host, uid, owner)) = *tray {
+            if owner == pid && unsafe { IsWindow(to_hwnd(host)) } != 0 {
+                if tray_icon_exists(host, uid) {
+                    delete_tray_icon(host, uid);
+                }
+                return;
+            }
+            *tray = None;
+        }
+        let Some(host) = tray_host(pid) else {
+            return;
+        };
+        let Some(uid) = tray_uid(host) else {
+            return;
+        };
+        delete_tray_icon(host, uid);
+        *tray = Some((host, uid, pid));
+    }
+
+    /// Has BetterGI register its tray icon again, for a window left standalone.
+    fn restore_tray_icon(pid: u32) {
+        let cached = {
+            let mut tray = TRAY_ICON.lock().unwrap_or_else(|err| err.into_inner());
+            tray.take()
+        };
+        let host = cached
+            .filter(|(host, _, owner)| *owner == pid && unsafe { IsWindow(to_hwnd(*host)) } != 0)
+            .map(|(host, _, _)| host)
+            .or_else(|| tray_host(pid));
+        let Some(host) = host else {
+            return;
+        };
+        let name: Vec<u16> = "TaskbarCreated\0".encode_utf16().collect();
+        let message = unsafe { RegisterWindowMessageW(name.as_ptr()) };
+        if message != 0 {
+            let mut result: usize = 0;
+            unsafe {
+                SendMessageTimeoutW(
+                    to_hwnd(host),
+                    message,
+                    0,
+                    0,
+                    SMTO_ABORTIFHUNG,
+                    1000,
+                    &mut result,
+                );
+            }
+        }
+    }
+
+    fn watch_embedded(hwnd: isize) {
+        ensure_tray_watcher();
+        let mut pid: u32 = 0;
+        unsafe { GetWindowThreadProcessId(to_hwnd(hwnd), &mut pid) };
+        if pid != 0 {
+            suppress_tray_icon(pid);
+        }
+    }
+
+    fn watcher_tick() {
+        let snapshot = current_embed();
+        let Some(embedded) = snapshot else {
+            return;
+        };
+        let child = to_hwnd(embedded.hwnd);
+        if unsafe { IsWindow(child) } == 0 {
+            forget_tray_icon();
+            return;
+        }
+        let mut pid: u32 = 0;
+        unsafe { GetWindowThreadProcessId(child, &mut pid) };
+        if pid != 0 {
+            suppress_tray_icon(pid);
+        }
+        if embedded.stowed || SUSPENDED.load(Ordering::Relaxed) || !host_active(embedded.host) {
+            if unsafe { IsWindowVisible(child) } != 0 {
+                unsafe { ShowWindow(child, SW_HIDE) };
+            }
+            hide_overlay();
+        }
+    }
+
+    fn ensure_tray_watcher() {
+        if TRAY_WATCHER
+            .compare_exchange(false, true, Ordering::SeqCst, Ordering::SeqCst)
+            .is_err()
+        {
+            return;
+        }
+        let _ = thread::Builder::new()
+            .name("bettergi-tray".to_owned())
+            .spawn(|| {
+                loop {
+                    thread::sleep(Duration::from_millis(500));
+                    watcher_tick();
+                }
+            });
     }
 
     /// Whether a BetterGI window exists, shown or minimized/hidden to its tray.
@@ -656,6 +826,7 @@ mod platform {
                 normalize(&snapshot);
                 refresh_title_color(&snapshot);
             }
+            watch_embedded(embedded.hwnd);
             return Ok(());
         }
 
@@ -783,6 +954,7 @@ mod platform {
             let mut guard = EMBED.lock().unwrap_or_else(|err| err.into_inner());
             *guard = Some(embedded);
         }
+        watch_embedded(hwnd);
         apply_default_theme().await;
         if OPEN_EPOCH.load(Ordering::SeqCst) != epoch {
             return Ok(());
@@ -979,13 +1151,22 @@ mod platform {
     }
 
     pub fn release() {
-        OPEN_EPOCH.fetch_add(1, Ordering::SeqCst);
-        let taken = {
-            let mut guard = EMBED.lock().unwrap_or_else(|err| err.into_inner());
-            guard.take()
+        let pid = {
+            let guard = EMBED.lock().unwrap_or_else(|err| err.into_inner());
+            let Some(embedded) = guard.as_ref() else {
+                return;
+            };
+            let mut pid: u32 = 0;
+            unsafe { GetWindowThreadProcessId(to_hwnd(embedded.hwnd), &mut pid) };
+            pid
         };
-        if let Some(embedded) = taken {
-            restore(&embedded);
+        match close_for_restart() {
+            Ok(_) => forget_tray_icon(),
+            Err(_) => {
+                if pid != 0 {
+                    restore_tray_icon(pid);
+                }
+            }
         }
     }
 
@@ -1007,6 +1188,7 @@ mod platform {
             .filter(|hwnd| unsafe { IsWindow(to_hwnd(*hwnd)) } != 0)
             .or_else(find_window_any);
         let Some(hwnd) = hwnd else {
+            forget_tray_icon();
             return Ok(false);
         };
         let mut pid: u32 = 0;
@@ -1045,10 +1227,12 @@ mod platform {
             if let Some(embedded) = embedded.as_ref() {
                 restore(embedded);
             }
+            restore_tray_icon(pid);
             return Err(SnapshotError::BetterGi(
                 "BetterGI did not close; close it yourself and try again".to_owned(),
             ));
         }
+        forget_tray_icon();
         Ok(true)
     }
 
@@ -1088,6 +1272,7 @@ mod platform {
         };
         match action {
             Action::Missing => {
+                forget_tray_icon();
                 hide_overlay();
                 false
             }
