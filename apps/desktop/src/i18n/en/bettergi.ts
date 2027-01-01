@@ -26,7 +26,8 @@ export const bettergi: Text["bettergi"] = {
   schedulePausedDetail: (time: string) =>
     `The daily BetterGI schedule at ${time} was saved by an older version. Confirm the automation risk to resume it with its existing time and settings.`,
   schedulePausedResume: "Confirm risk and resume schedule",
-  scheduleRestored: (time: string) => `Schedule resumed; it will run daily at ${time}`,
+  scheduleRestored: "Schedule resumed",
+
   scheduleRestoreFailed: "Could not resume the schedule",
   refresh: "Refresh status",
   loading: "Looking for BetterGI on this PC…",
@@ -86,6 +87,11 @@ export const bettergi: Text["bettergi"] = {
   scheduleSave: "Save and apply",
   scheduleSaving: "Saving…",
   scheduleSaved: "Schedule saved",
+  scheduleListSeparator: "; ",
+  scheduleNextLaunch: (left: string, at: string) =>
+    `The scheduled task will start in ${left} (daily at ${at})`,
+  scheduleNextShutdown: (left: string, at: string) =>
+    `The system will shut down in ${left} (daily at ${at})`,
   scheduleLoading: "Reading schedule…",
   scheduleRetry: "Retry",
   scheduleLoadFailed: "Could not read the schedule",

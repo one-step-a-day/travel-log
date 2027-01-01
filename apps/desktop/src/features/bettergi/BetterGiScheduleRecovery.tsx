@@ -17,6 +17,7 @@ import {
   BetterGiRiskDialog,
   useBetterGiRiskStore,
 } from "./BetterGiRiskDialog"
+import { scheduleCountdownLines } from "./scheduleCountdown"
 
 const t = text.bettergi
 
@@ -53,7 +54,12 @@ export function BetterGiScheduleRecovery() {
     try {
       const saved = await bettergiScheduleSave({ ...paused, riskAccepted: true })
       setPaused(null)
-      toast(t.scheduleRestored(saved.launchTime), { timeout: 4000, variant: "success" })
+      const countdown = scheduleCountdownLines(saved)
+      toast(t.scheduleRestored, {
+        description: countdown.length > 0 ? countdown.join(t.scheduleListSeparator) : undefined,
+        timeout: 6000,
+        variant: "success",
+      })
     } catch (e: unknown) {
       toast(text.withReason(t.scheduleRestoreFailed, scheduleError(e)), {
         variant: "danger",

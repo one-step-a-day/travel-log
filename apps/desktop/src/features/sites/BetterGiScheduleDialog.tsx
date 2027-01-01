@@ -11,6 +11,7 @@ import {
   BetterGiRiskDialog,
   useBetterGiRiskStore,
 } from "@/features/bettergi/BetterGiRiskDialog"
+import { scheduleCountdownLines } from "@/features/bettergi/scheduleCountdown"
 import { text } from "@/i18n"
 import { toBackendError } from "@/lib/backend"
 import {
@@ -129,7 +130,12 @@ export function BetterGiScheduleDialog({
         riskAccepted: draft.riskAccepted || useBetterGiRiskStore.getState().told,
       })
       setConfig(saved)
-      toast(t.scheduleSaved, { timeout: 4000, variant: "success" })
+      const countdown = scheduleCountdownLines(saved)
+      toast(t.scheduleSaved, {
+        description: countdown.length > 0 ? countdown.join(t.scheduleListSeparator) : undefined,
+        timeout: 6000,
+        variant: "success",
+      })
       onClose(true)
     } catch (e: unknown) {
       const why = toBackendError(e).message

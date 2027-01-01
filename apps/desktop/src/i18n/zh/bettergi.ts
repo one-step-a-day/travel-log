@@ -24,7 +24,8 @@ export const bettergi = {
   schedulePausedDetail: (time: string) =>
     `每天 ${time} 的 BetterGI 定时任务来自旧版本，新版需要先确认自动化风险才能继续运行。确认后会按原有的时间和配置恢复。`,
   schedulePausedResume: "确认风险并恢复定时任务",
-  scheduleRestored: (time: string) => `定时任务已恢复，将在每天 ${time} 运行`,
+  scheduleRestored: "定时任务已恢复",
+
   scheduleRestoreFailed: "恢复定时任务失败",
   refresh: "刷新状态",
   loading: "正在检测本机 BetterGI…",
@@ -78,6 +79,9 @@ export const bettergi = {
   scheduleSave: "保存并应用",
   scheduleSaving: "保存中…",
   scheduleSaved: "定时任务已保存",
+  scheduleListSeparator: "；",
+  scheduleNextLaunch: (left: string, at: string) => `定时任务将于 ${left}后启动（每天 ${at}）`,
+  scheduleNextShutdown: (left: string, at: string) => `系统将于 ${left}后关机（每天 ${at}）`,
   scheduleLoading: "正在读取定时设置…",
   scheduleRetry: "重试",
   scheduleLoadFailed: "读取定时设置失败",
