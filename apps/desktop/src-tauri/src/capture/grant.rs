@@ -374,21 +374,38 @@ pub fn revoke(identifier: &str, job: Option<&str>) -> Result<()> {
     result
 }
 
+/// Removes the files a grant put in its copy folder. Anything else the user
+/// put there is kept, and the folder goes only when empty, so revoking the
+/// grant can never wipe a folder that also holds user data.
+fn clear_copy_folder(dir: &Path) {
+    if !dir.is_dir() {
+        return;
+    }
+    let new = format!("{EXE}.new");
+    for name in [EXE, OLD, new.as_str(), ORIGIN, GAMES, "task.xml"] {
+        let path = dir.join(name);
+        if !path.exists() {
+            continue;
+        }
+        if fs::remove_file(&path).is_err() && name == EXE {
+            // The app's copy cannot go while it runs the app, but a running
+            // exe can be renamed: aside, it no longer counts, and the next
+            // grant or removal clears it.
+            let old = dir.join(OLD);
+            let _ = fs::remove_file(&old);
+            let _ = fs::rename(&path, &old);
+        }
+    }
+    let _ = fs::remove_dir(dir);
+}
+
 fn revoke_job(grant: &Grant) -> Result<()> {
     for client in grant.clients() {
         // Fails when there is no task, which is the goal anyway.
         let _ = schtasks(&["/Delete", "/TN", &grant.task_name(*client), "/F"]);
     }
     let dir = grant.dir().context("finding Program Files")?;
-    if dir.exists() && fs::remove_dir_all(&dir).is_err() {
-        // The app's copy cannot go while it runs the app, but a running exe
-        // can be renamed: aside, it no longer counts, and the next grant or
-        // removal clears it.
-        if dir.join(EXE).exists() {
-            fs::rename(dir.join(EXE), dir.join(OLD)).context("removing the copy")?;
-        }
-        let _ = fs::remove_dir_all(&dir);
-    }
+    clear_copy_folder(&dir);
     // The app's and Moongazer's folders go too once no other user's copy is left in them.
     for parent in dir.ancestors().skip(1).take(2) {
         let _ = fs::remove_dir(parent);
@@ -575,5 +592,25 @@ mod tests {
     #[test]
     fn task_files_are_utf16_with_a_byte_order_mark() {
         assert_eq!(utf16("<a"), [0xff, 0xfe, b'<', 0, b'a', 0]);
+    }
+
+    #[test]
+    fn revoking_keeps_files_the_grant_did_not_put_there() {
+        let root = tempfile::tempdir().unwrap();
+        let dir = root.path().join("copy");
+        fs::create_dir_all(dir.join("BetterGI/User")).unwrap();
+        fs::write(dir.join(EXE), b"exe").unwrap();
+        fs::write(dir.join(ORIGIN), b"origin").unwrap();
+        fs::write(dir.join("BetterGI/User/config.json"), b"{}").unwrap();
+        clear_copy_folder(&dir);
+        assert!(!dir.join(EXE).exists());
+        assert!(!dir.join(ORIGIN).exists());
+        assert!(dir.join("BetterGI/User/config.json").is_file());
+
+        let empty = root.path().join("empty-copy");
+        fs::create_dir_all(&empty).unwrap();
+        fs::write(empty.join(EXE), b"exe").unwrap();
+        clear_copy_folder(&empty);
+        assert!(!empty.exists());
     }
 }

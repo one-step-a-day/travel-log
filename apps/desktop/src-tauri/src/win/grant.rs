@@ -167,6 +167,15 @@ pub fn program_files() -> io::Result<PathBuf> {
     .map(PathBuf::from)
 }
 
+/// "C:\Program Files (x86)", where 32-bit programs install by default.
+pub fn program_files_x86() -> io::Result<PathBuf> {
+    machine_text(
+        r"SOFTWARE\Microsoft\Windows\CurrentVersion",
+        "ProgramFilesDir (x86)",
+    )
+    .map(PathBuf::from)
+}
+
 /// A System32 tool, by the path the machine's registry gives.
 fn system_tool(name: &str) -> io::Result<PathBuf> {
     let root = machine_text(

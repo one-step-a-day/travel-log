@@ -39,11 +39,11 @@ mod platform {
         GWLP_HWNDPARENT, GetClassNameW, GetClientRect, GetForegroundWindow, GetMessageW,
         GetWindowLongPtrW, GetWindowPlacement, GetWindowRect, GetWindowTextLengthW, GetWindowTextW,
         GetWindowThreadProcessId, IsIconic, IsWindow, IsWindowVisible, MA_NOACTIVATE, MSG,
-        PostMessageW, RegisterClassW, SW_HIDE, SW_MINIMIZE, SW_RESTORE, SW_SHOWNA,
+        PostMessageW, RegisterClassW, SW_HIDE, SW_MAXIMIZE, SW_MINIMIZE, SW_RESTORE, SW_SHOWNA,
         SWP_FRAMECHANGED, SWP_NOACTIVATE, SWP_NOZORDER, SWP_SHOWWINDOW, SetWindowLongPtrW,
         SetWindowPos, ShowWindow, TranslateMessage, WINDOWPLACEMENT, WM_CLOSE, WM_ERASEBKGND,
         WM_MOUSEACTIVATE, WM_PAINT, WNDCLASSW, WS_EX_APPWINDOW, WS_EX_NOACTIVATE, WS_EX_TOOLWINDOW,
-        WS_MAXIMIZE, WS_MAXIMIZEBOX, WS_MINIMIZEBOX, WS_POPUP, WS_SYSMENU, WS_VISIBLE,
+        WS_MAXIMIZE, WS_MAXIMIZEBOX, WS_MINIMIZE, WS_MINIMIZEBOX, WS_POPUP, WS_SYSMENU, WS_VISIBLE,
     };
 
     use crate::snapshots::SnapshotError;
@@ -71,6 +71,7 @@ mod platform {
         css: (f64, f64, f64, f64),
         client: (i32, i32),
         was_iconic: bool,
+        was_maximized: bool,
         stowed: bool,
     }
 
@@ -90,107 +91,130 @@ mod platform {
 
     struct Search {
         best: Option<(isize, i64)>,
+        main: Option<(isize, i64)>,
+        visible_only: bool,
+    }
+
+    /// The main window's title is localized (Chinese, "Better Genshin
+    /// Impact", ...), so know its translated titles too; the script
+    /// repository, web page and desktop-twin windows use other titles.
+    fn is_main_title(title: &str) -> bool {
+        let title = title.trim();
+        matches!(
+            title,
+            "\u{66f4}\u{597d}\u{7684}\u{539f}\u{795e}"
+                | "Better Genshin Impact"
+                | "\u{539f}\u{795e}\u{3092}\u{3082}\u{3063}\u{3068}\u{5feb}\u{9069}\u{306b}"
+                | "\u{041b}\u{0443}\u{0447}\u{0448}\u{0438}\u{0439} Genshin Impact"
+        ) || title.starts_with("BetterGI \u{00b7}")
+            || title.starts_with("BetterGI -")
+    }
+
+    /// WPF helper windows and BetterGI's game overlay that share its class
+    /// prefix but are not its main window.
+    fn is_internal_title(title: &str) -> bool {
+        matches!(
+            title.trim(),
+            "MaskWindow"
+                | "Hidden Window"
+                | "BetterGI Tray Icon"
+                | "SystemResourceNotifyWindow"
+                | "MediaContextNotificationWindow"
+        )
+    }
+
+    unsafe fn consider(search: &mut Search, hwnd: HWND) {
+        let raw = hwnd as isize;
+        if search.visible_only && unsafe { IsWindowVisible(hwnd) } == 0 {
+            return;
+        }
+        let mut class = [0u16; 256];
+        let len = unsafe { GetClassNameW(hwnd, class.as_mut_ptr(), class.len() as i32) };
+        if len <= 0 {
+            return;
+        }
+        let class = String::from_utf16_lossy(&class[..len as usize]);
+        if !class.starts_with("HwndWrapper[BetterGI") {
+            return;
+        }
+        let title_len = unsafe { GetWindowTextLengthW(hwnd) };
+        if title_len <= 0 {
+            return;
+        }
+        let mut title = vec![0u16; title_len as usize + 1];
+        unsafe { GetWindowTextW(hwnd, title.as_mut_ptr(), title_len + 1) };
+        let title = String::from_utf16_lossy(&title[..title_len as usize]);
+        if is_internal_title(&title) {
+            return;
+        }
+        // "BetterGI ..." titles other than the main window's are its helper
+        // windows (such as the desktop twin session).
+        if title.trim_start().starts_with("BetterGI ") && !is_main_title(&title) {
+            return;
+        }
+        let mut placement = WINDOWPLACEMENT {
+            length: std::mem::size_of::<WINDOWPLACEMENT>() as u32,
+            ..Default::default()
+        };
+        if unsafe { GetWindowPlacement(hwnd, &mut placement) } == 0 {
+            return;
+        }
+        let width = placement.rcNormalPosition.right - placement.rcNormalPosition.left;
+        let height = placement.rcNormalPosition.bottom - placement.rcNormalPosition.top;
+        if width < 100 || height < 100 {
+            return;
+        }
+        let area = i64::from(width) * i64::from(height);
+        if area > search.best.map_or(0, |(_, best)| best) {
+            search.best = Some((raw, area));
+        }
+        if is_main_title(&title) && area > search.main.map_or(0, |(_, best)| best) {
+            search.main = Some((raw, area));
+        }
     }
 
     unsafe extern "system" fn find_proc(hwnd: HWND, lparam: LPARAM) -> i32 {
         let search = unsafe { &mut *(lparam as *mut Search) };
-        let raw = hwnd as isize;
-        if unsafe { IsWindowVisible(hwnd) } == 0 {
-            return 1;
-        }
-        let mut class = [0u16; 256];
-        let len = unsafe { GetClassNameW(hwnd, class.as_mut_ptr(), class.len() as i32) };
-        if len <= 0 {
-            return 1;
-        }
-        let class = String::from_utf16_lossy(&class[..len as usize]);
-        if !class.starts_with("HwndWrapper[BetterGI") {
-            return 1;
-        }
-        let title_len = unsafe { GetWindowTextLengthW(hwnd) };
-        if title_len <= 0 {
-            return 1;
-        }
-        let mut title = vec![0u16; title_len as usize + 1];
-        unsafe { GetWindowTextW(hwnd, title.as_mut_ptr(), title_len + 1) };
-        let title = String::from_utf16_lossy(&title[..title_len as usize]);
-        if title == "BetterGI Tray Icon" {
-            return 1;
-        }
-        let mut placement = WINDOWPLACEMENT {
-            length: std::mem::size_of::<WINDOWPLACEMENT>() as u32,
-            ..Default::default()
-        };
-        if unsafe { GetWindowPlacement(hwnd, &mut placement) } == 0 {
-            return 1;
-        }
-        let width = placement.rcNormalPosition.right - placement.rcNormalPosition.left;
-        let height = placement.rcNormalPosition.bottom - placement.rcNormalPosition.top;
-        if width < 100 || height < 100 {
-            return 1;
-        }
-        let area = i64::from(width) * i64::from(height);
-        if area > search.best.map_or(0, |(_, best)| best) {
-            search.best = Some((raw, area));
-        }
+        unsafe { consider(search, hwnd) };
         1
     }
 
-    fn find_window() -> Option<isize> {
-        let mut search = Search { best: None };
+    fn search_windows(visible_only: bool) -> Search {
+        let mut search = Search {
+            best: None,
+            main: None,
+            visible_only,
+        };
         unsafe {
             EnumWindows(Some(find_proc), &mut search as *mut Search as LPARAM);
         }
-        search.best.map(|(hwnd, _)| hwnd)
+        search
     }
 
-    unsafe extern "system" fn find_any_proc(hwnd: HWND, lparam: LPARAM) -> i32 {
-        let search = unsafe { &mut *(lparam as *mut Search) };
-        let raw = hwnd as isize;
-        let mut class = [0u16; 256];
-        let len = unsafe { GetClassNameW(hwnd, class.as_mut_ptr(), class.len() as i32) };
-        if len <= 0 {
-            return 1;
-        }
-        let class = String::from_utf16_lossy(&class[..len as usize]);
-        if !class.starts_with("HwndWrapper[BetterGI") {
-            return 1;
-        }
-        let title_len = unsafe { GetWindowTextLengthW(hwnd) };
-        if title_len <= 0 {
-            return 1;
-        }
-        let mut title = vec![0u16; title_len as usize + 1];
-        unsafe { GetWindowTextW(hwnd, title.as_mut_ptr(), title_len + 1) };
-        let title = String::from_utf16_lossy(&title[..title_len as usize]);
-        if title == "BetterGI Tray Icon" {
-            return 1;
-        }
-        let mut placement = WINDOWPLACEMENT {
-            length: std::mem::size_of::<WINDOWPLACEMENT>() as u32,
-            ..Default::default()
-        };
-        if unsafe { GetWindowPlacement(hwnd, &mut placement) } == 0 {
-            return 1;
-        }
-        let width = placement.rcNormalPosition.right - placement.rcNormalPosition.left;
-        let height = placement.rcNormalPosition.bottom - placement.rcNormalPosition.top;
-        if width < 100 || height < 100 {
-            return 1;
-        }
-        let area = i64::from(width) * i64::from(height);
-        if area > search.best.map_or(0, |(_, best)| best) {
-            search.best = Some((raw, area));
-        }
-        1
+    /// BetterGI's main window, whether shown, minimized or hidden to its tray.
+    fn find_main_window(visible_only: bool) -> Option<isize> {
+        search_windows(visible_only).main.map(|(hwnd, _)| hwnd)
+    }
+
+    /// A visible BetterGI window, for an older BetterGI whose main title is not
+    /// one of the known translations.
+    fn find_visible_window() -> Option<isize> {
+        search_windows(true).best.map(|(hwnd, _)| hwnd)
+    }
+
+    fn find_window() -> Option<isize> {
+        let search = search_windows(true);
+        search.main.or(search.best).map(|(hwnd, _)| hwnd)
     }
 
     fn find_window_any() -> Option<isize> {
-        let mut search = Search { best: None };
-        unsafe {
-            EnumWindows(Some(find_any_proc), &mut search as *mut Search as LPARAM);
-        }
-        search.best.map(|(hwnd, _)| hwnd)
+        let search = search_windows(false);
+        search.main.or(search.best).map(|(hwnd, _)| hwnd)
+    }
+
+    /// Whether a BetterGI window exists, shown or minimized/hidden to its tray.
+    pub fn running() -> bool {
+        find_main_window(false).is_some() || find_visible_window().is_some()
     }
 
     fn window_rect(hwnd: isize) -> RECT {
@@ -616,8 +640,11 @@ mod platform {
             }
         };
         if let Some((embedded, was_stowed)) = existing_embed {
-            if was_stowed {
+            if was_stowed || unsafe { IsWindowVisible(to_hwnd(embedded.hwnd)) } == 0 {
                 unsafe { ShowWindow(to_hwnd(embedded.hwnd), SW_SHOWNA) };
+            }
+            if unsafe { IsIconic(to_hwnd(embedded.hwnd)) } != 0 {
+                unsafe { ShowWindow(to_hwnd(embedded.hwnd), SW_RESTORE) };
             }
             normalize(&embedded);
             refresh_title_color(&embedded);
@@ -632,15 +659,51 @@ mod platform {
             return Ok(());
         }
 
-        let existing = find_window();
-        let was_iconic = existing
-            .map(|hwnd| unsafe { IsIconic(to_hwnd(hwnd)) } != 0 || !is_normal(hwnd))
-            .unwrap_or(false);
-        let mut hwnd = if was_iconic { None } else { existing };
+        // Prefer an existing BetterGI main window (including one minimized or
+        // hidden to the tray) over starting another process, which would ask
+        // for elevation again or go through BetterGI's single-instance handoff.
+        let mut was_iconic = false;
+        let mut hwnd = None;
+        let main = find_main_window(false);
+        let candidate = main.or_else(|| {
+            // An older BetterGI with a title not in our list: only visible
+            // windows are considered so helper windows are not taken.
+            if main.is_none() {
+                find_visible_window()
+            } else {
+                None
+            }
+        });
+        if let Some(found) = candidate {
+            was_iconic = unsafe { IsWindowVisible(to_hwnd(found)) } == 0
+                || unsafe { IsIconic(to_hwnd(found)) } != 0;
+            if was_iconic || !is_normal(found) {
+                unsafe { ShowWindow(to_hwnd(found), SW_RESTORE) };
+                for _ in 0..20 {
+                    if OPEN_EPOCH.load(Ordering::SeqCst) != epoch {
+                        return Ok(());
+                    }
+                    if unsafe { IsWindow(to_hwnd(found)) } != 0
+                        && unsafe { IsWindowVisible(to_hwnd(found)) } != 0
+                        && unsafe { IsIconic(to_hwnd(found)) } == 0
+                        && is_normal(found)
+                    {
+                        hwnd = Some(found);
+                        break;
+                    }
+                    tokio::time::sleep(Duration::from_millis(100)).await;
+                }
+            } else {
+                hwnd = Some(found);
+            }
+        }
         if hwnd.is_none() {
             crate::bettergi::spawn_ui(app)?;
             for _ in 0..80 {
                 tokio::time::sleep(Duration::from_millis(200)).await;
+                if OPEN_EPOCH.load(Ordering::SeqCst) != epoch {
+                    return Ok(());
+                }
                 if let Some(found) = find_window()
                     && is_normal(found)
                 {
@@ -654,14 +717,22 @@ mod platform {
         }
         let hwnd = hwnd
             .ok_or_else(|| SnapshotError::BetterGi("BetterGI window did not appear".to_owned()))?;
-        if unsafe { IsIconic(to_hwnd(hwnd)) } != 0 {
+        let mut style = unsafe { GetWindowLongPtrW(to_hwnd(hwnd), GWL_STYLE) };
+        let was_maximized = style & WS_MAXIMIZE as isize != 0;
+        if was_maximized || unsafe { IsIconic(to_hwnd(hwnd)) } != 0 {
+            if unsafe { IsIconic(to_hwnd(hwnd)) } != 0 {
+                was_iconic = true;
+            }
             unsafe { ShowWindow(to_hwnd(hwnd), SW_RESTORE) };
-            tokio::time::sleep(Duration::from_millis(400)).await;
+            tokio::time::sleep(Duration::from_millis(300)).await;
+            style = unsafe { GetWindowLongPtrW(to_hwnd(hwnd), GWL_STYLE) };
         }
         if OPEN_EPOCH.load(Ordering::SeqCst) != epoch {
             return Ok(());
         }
-        let style = unsafe { GetWindowLongPtrW(to_hwnd(hwnd), GWL_STYLE) };
+        // A maximized or minimized state bit must not stay on the docked window:
+        // normalize() would keep trying to restore it on every tick.
+        style &= !((WS_MAXIMIZE | WS_MINIMIZE) as isize);
         let exstyle = unsafe { GetWindowLongPtrW(to_hwnd(hwnd), GWL_EXSTYLE) };
         let rect = window_rect(hwnd);
         let client = host_client(host);
@@ -682,10 +753,12 @@ mod platform {
                 rect.bottom - rect.top,
             ),
             was_iconic,
+            was_maximized,
             stowed: false,
         };
 
-        let clear = (WS_MAXIMIZEBOX | WS_MINIMIZEBOX | WS_SYSMENU) as isize;
+        let clear =
+            (WS_MAXIMIZEBOX | WS_MINIMIZEBOX | WS_SYSMENU | WS_MAXIMIZE | WS_MINIMIZE) as isize;
         let new_style = style & !clear;
         let new_ex = (exstyle & !(WS_EX_APPWINDOW as isize)) | WS_EX_TOOLWINDOW as isize;
         unsafe {
@@ -860,6 +933,8 @@ mod platform {
         }
         if embedded.was_iconic {
             unsafe { ShowWindow(hwnd, SW_MINIMIZE) };
+        } else if embedded.was_maximized {
+            unsafe { ShowWindow(hwnd, SW_MAXIMIZE) };
         } else {
             unsafe { ShowWindow(hwnd, SW_RESTORE) };
         }
@@ -1065,7 +1140,8 @@ mod platform {
                 if EMBED
                     .lock()
                     .unwrap_or_else(|err| err.into_inner())
-                    .is_none()
+                    .as_ref()
+                    .is_none_or(|embedded| embedded.hwnd != hwnd || embedded.stowed)
                 {
                     return;
                 }
@@ -1081,6 +1157,29 @@ mod platform {
                 }
                 return;
             }
+        }
+    }
+
+    #[cfg(test)]
+    mod tests {
+        use super::*;
+
+        #[test]
+        fn the_main_window_is_told_apart_from_script_and_web_windows() {
+            assert!(is_main_title("\u{66f4}\u{597d}\u{7684}\u{539f}\u{795e}"));
+            assert!(is_main_title("Better Genshin Impact"));
+            assert!(is_main_title(
+                "BetterGI \u{00b7} \u{66f4}\u{597d}\u{7684}\u{539f}\u{795e}"
+            ));
+            assert!(!is_main_title("BetterGI \u{684c}\u{9762}\u{5206}\u{8eab}"));
+            assert!(!is_main_title("BetterGI Tray Icon"));
+            assert!(!is_main_title("\u{811a}\u{672c}\u{4ed3}\u{5e93}"));
+            assert!(!is_main_title(
+                "Genshin Copilot Scripts | BetterGI \u{811a}\u{672c}\u{672c}\u{5730}\u{4e2d}\u{592e}\u{4ed3}\u{5e93}"
+            ));
+            assert!(is_internal_title("MaskWindow"));
+            assert!(is_internal_title("Hidden Window"));
+            assert!(is_internal_title("SystemResourceNotifyWindow"));
         }
     }
 }
@@ -1124,6 +1223,10 @@ mod platform {
     pub fn set_suspended(_suspended: bool) {}
 
     pub fn rehide_if_stowed() {}
+
+    pub fn running() -> bool {
+        false
+    }
 
     pub fn alive() -> bool {
         false
@@ -1169,6 +1272,10 @@ pub async fn bettergi_embed_detach() -> Result<(), SnapshotError> {
 #[tauri::command]
 pub fn bettergi_embed_alive() -> bool {
     platform::alive()
+}
+
+pub fn running() -> bool {
+    platform::running()
 }
 
 pub fn release() {

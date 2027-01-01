@@ -54,12 +54,39 @@ fn config_path(app: &AppHandle) -> Result<PathBuf, SnapshotError> {
         .map_err(|err| SnapshotError::BetterGi(err.to_string()))
 }
 
+/// Whether a BetterGI path points inside the app's elevated copy folder in
+/// Program Files, which the elevation grant owns and cleans up; BetterGI and
+/// its user data must never live there.
+#[cfg(windows)]
+fn inside_grant_dir(app: &AppHandle, exe: &Path) -> bool {
+    use crate::capture::grant::{Grant, Job};
+
+    let Ok(grant) = Grant::elevated(&app.config().identifier, Job::App) else {
+        return false;
+    };
+    let (Ok(dir), Some(parent)) = (grant.dir(), exe.parent()) else {
+        return false;
+    };
+    match (fs::canonicalize(dir), fs::canonicalize(parent)) {
+        (Ok(dir), Ok(parent)) => parent.starts_with(dir),
+        _ => false,
+    }
+}
+
 fn read_saved(app: &AppHandle) -> Option<PathBuf> {
     let path = config_path(app).ok()?;
     let text = fs::read_to_string(path).ok()?;
     let value: serde_json::Value = serde_json::from_str(&text).ok()?;
     let exe = PathBuf::from(value.get("exe")?.as_str()?);
-    is_exe(&exe).then_some(exe)
+    if !is_exe(&exe) {
+        return None;
+    }
+    #[cfg(windows)]
+    if inside_grant_dir(app, &exe) {
+        tracing::warn!(path = %exe.display(), "ignoring BetterGI saved inside the app's elevated copy folder");
+        return None;
+    }
+    Some(exe)
 }
 
 fn write_saved(app: &AppHandle, exe: &Path) -> Result<(), SnapshotError> {
@@ -174,19 +201,18 @@ fn bundled_in(dir: &Path) -> Option<PathBuf> {
     None
 }
 
-/// A BetterGI folder shipped beside the app: next to the running executable,
-/// or next to the original desktop executable the elevated copy was started from.
-fn bundled_exe() -> Option<PathBuf> {
+/// A BetterGI folder shipped beside the app: next to the exe the user starts
+/// (the original desktop exe, never the elevated copy in Program Files), or in
+/// the app's own data folder, which stays writable and survives updates.
+fn bundled_exe(app: &AppHandle) -> Option<PathBuf> {
     let mut dirs = Vec::new();
-    if let Ok(exe) = std::env::current_exe()
-        && let Some(dir) = exe.parent()
-    {
-        dirs.push(dir.to_path_buf());
-    }
     if let Ok(exe) = crate::portable::app_exe()
         && let Some(dir) = exe.parent()
     {
         dirs.push(dir.to_path_buf());
+    }
+    if let Ok(dir) = app.path().app_local_data_dir() {
+        dirs.push(dir);
     }
     dirs.into_iter().find_map(|dir| bundled_in(&dir))
 }
@@ -202,7 +228,7 @@ pub(crate) fn find_exe(app: &AppHandle) -> Option<(PathBuf, &'static str)> {
     if let Some(exe) = common_candidates().into_iter().find(|exe| is_exe(exe)) {
         return Some((exe, "local"));
     }
-    bundled_exe().map(|exe| (exe, "bundled"))
+    bundled_exe(app).map(|exe| (exe, "bundled"))
 }
 
 pub(crate) fn spawn_ui(app: &AppHandle) -> Result<(), SnapshotError> {
@@ -231,13 +257,67 @@ pub(crate) fn spawn_ui(app: &AppHandle) -> Result<(), SnapshotError> {
 /// window). Doing it before BetterGI starts, or when its page is shown, makes
 /// the cached child folders and the ones created later writable.
 #[cfg(windows)]
-pub(crate) fn prepare_webview_data(exe: &Path) {
+fn under_program_files(path: &Path) -> bool {
+    let Ok(exe) = fs::canonicalize(path) else {
+        return false;
+    };
+    let exe = exe.to_string_lossy().to_lowercase();
+    [
+        crate::win::grant::program_files(),
+        crate::win::grant::program_files_x86(),
+    ]
+    .into_iter()
+    .filter_map(|root| fs::canonicalize(root.ok()?).ok())
+    .any(|root| {
+        let root = root.to_string_lossy().to_lowercase();
+        exe.starts_with(&format!("{}\\", root.trim_end_matches('\\')))
+    })
+}
+
+/// Creates BetterGI's WebView2 data folder and gives the signed-in user
+/// inheritable full control of it. Returns whether the access list was set.
+#[cfg(windows)]
+fn open_webview_folder(dir: &Path) -> bool {
     use std::os::windows::process::CommandExt;
     use std::process::{Command, Stdio};
 
     const CREATE_NO_WINDOW: u32 = 0x0800_0000;
+
+    let Ok(sid) = crate::win::grant::user_sid() else {
+        return false;
+    };
+    let Ok(icacls) = crate::win::grant::icacls() else {
+        return false;
+    };
+    if let Err(err) = fs::create_dir_all(dir) {
+        tracing::warn!(path = %dir.display(), error = %err, "could not create BetterGI's WebView2 data folder");
+        return false;
+    }
+    let grant = format!("*{sid}:(OI)(CI)F");
+    let status = Command::new(icacls)
+        .arg(dir)
+        .args(["/grant", &grant, "/T", "/C", "/Q"])
+        .stdin(Stdio::null())
+        .stdout(Stdio::null())
+        .stderr(Stdio::null())
+        .creation_flags(CREATE_NO_WINDOW)
+        .status();
+    let ok = status.is_ok_and(|status| status.success());
+    if !ok {
+        tracing::warn!(path = %dir.display(), "could not open BetterGI's WebView2 data folder for the user");
+    }
+    ok
+}
+
+#[cfg(windows)]
+pub(crate) fn prepare_webview_data(exe: &Path) {
     static PREPARED: std::sync::Mutex<Vec<PathBuf>> = std::sync::Mutex::new(Vec::new());
 
+    // Only a folder under Program Files has the read-only user list; a
+    // BetterGI in the user's own folders needs no ACL walk over its cache.
+    if !under_program_files(exe) {
+        return;
+    }
     let Some(dir) = exe.parent().map(|dir| dir.join("WebView2Data")) else {
         return;
     };
@@ -247,32 +327,11 @@ pub(crate) fn prepare_webview_data(exe: &Path) {
             return;
         }
     }
-    let Ok(sid) = crate::win::grant::user_sid() else {
-        return;
-    };
-    let Ok(icacls) = crate::win::grant::icacls() else {
-        return;
-    };
-    if let Err(err) = fs::create_dir_all(&dir) {
-        tracing::warn!(path = %dir.display(), error = %err, "could not create BetterGI's WebView2 data folder");
-        return;
-    }
-    let grant = format!("*{sid}:(OI)(CI)F");
-    let status = Command::new(icacls)
-        .arg(&dir)
-        .args(["/grant", &grant, "/T", "/C", "/Q"])
-        .stdin(Stdio::null())
-        .stdout(Stdio::null())
-        .stderr(Stdio::null())
-        .creation_flags(CREATE_NO_WINDOW)
-        .status();
-    if status.is_ok_and(|status| status.success()) {
+    if open_webview_folder(&dir) {
         PREPARED
             .lock()
             .unwrap_or_else(|err| err.into_inner())
             .push(dir);
-    } else {
-        tracing::warn!(path = %dir.display(), "could not open BetterGI's WebView2 data folder for the user");
     }
 }
 
@@ -380,7 +439,7 @@ fn status_for(exe: Option<(PathBuf, &'static str)>, bundled: bool) -> BetterGiSt
 
 #[tauri::command]
 pub fn bettergi_status(app: AppHandle) -> BetterGiStatus {
-    status_for(find_exe(&app), bundled_exe().is_some())
+    status_for(find_exe(&app), bundled_exe(&app).is_some())
 }
 
 #[tauri::command]
@@ -404,10 +463,16 @@ pub async fn bettergi_choose(app: AppHandle) -> Result<Option<BetterGiStatus>, S
             "the chosen file is not BetterGI.exe".to_owned(),
         ));
     }
+    #[cfg(windows)]
+    if inside_grant_dir(&app, &path) {
+        return Err(SnapshotError::BetterGi(
+            "BetterGI cannot run from the app's elevated copy folder".to_owned(),
+        ));
+    }
     write_saved(&app, &path)?;
     Ok(Some(status_for(
         Some((path, "saved")),
-        bundled_exe().is_some(),
+        bundled_exe(&app).is_some(),
     )))
 }
 
@@ -445,14 +510,17 @@ fn launch_args(
     }
 }
 
-#[tauri::command]
-pub fn bettergi_launch(
-    app: AppHandle,
+/// Launches BetterGI with its command line mode. Blocking: closing a running
+/// BetterGI can wait a few seconds and the WebView2 folder check walks files.
+pub(crate) fn launch_blocking(
+    app: &AppHandle,
     mode: BetterGiMode,
     config: Option<String>,
     groups: Vec<String>,
 ) -> Result<(), SnapshotError> {
-    let (exe, _) = find_exe(&app)
+    static LAUNCH_LOCK: std::sync::Mutex<()> = std::sync::Mutex::new(());
+    let _guard = LAUNCH_LOCK.lock().unwrap_or_else(|err| err.into_inner());
+    let (exe, _) = find_exe(app)
         .ok_or_else(|| SnapshotError::BetterGi("BetterGI was not found".to_owned()))?;
     prepare_webview_data(&exe);
     let args = launch_args(&mode, config.as_deref(), &groups)?;
@@ -496,6 +564,28 @@ pub fn bettergi_launch(
     Ok(())
 }
 
+/// Runs [`launch_blocking`] off the async runtime and the UI thread.
+pub(crate) async fn launch_async(
+    app: AppHandle,
+    mode: BetterGiMode,
+    config: Option<String>,
+    groups: Vec<String>,
+) -> Result<(), SnapshotError> {
+    tauri::async_runtime::spawn_blocking(move || launch_blocking(&app, mode, config, groups))
+        .await
+        .map_err(|err| SnapshotError::BetterGi(err.to_string()))?
+}
+
+#[tauri::command]
+pub async fn bettergi_launch(
+    app: AppHandle,
+    mode: BetterGiMode,
+    config: Option<String>,
+    groups: Vec<String>,
+) -> Result<(), SnapshotError> {
+    launch_async(app, mode, config, groups).await
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -519,10 +609,9 @@ mod tests {
             std::env::temp_dir().join(format!("moongazer-bgi-webview-{}", std::process::id()));
         let folder = dir.join("BetterGI");
         fs::create_dir_all(&folder).unwrap();
-        let exe = folder.join(EXE_NAME);
-        fs::write(&exe, b"exe").unwrap();
-        prepare_webview_data(&exe);
-        assert!(folder.join("WebView2Data").is_dir());
+        let data = folder.join("WebView2Data");
+        assert!(open_webview_folder(&data));
+        assert!(data.is_dir());
         fs::remove_dir_all(&dir).unwrap();
     }
 

@@ -214,8 +214,8 @@ fn run_daily_inner(app: &AppHandle) -> Result<(), SnapshotError> {
         let exe = crate::bettergi::find_exe(app)
             .map(|(exe, _)| exe)
             .ok_or_else(|| SnapshotError::BetterGi("BetterGI was not found".to_owned()))?;
-        crate::bettergi::bettergi_launch(
-            app.clone(),
+        crate::bettergi::launch_blocking(
+            app,
             crate::bettergi::BetterGiMode::OneDragon,
             Some(name.clone()),
             Vec::new(),
@@ -250,7 +250,7 @@ fn run_daily_inner(app: &AppHandle) -> Result<(), SnapshotError> {
     } else {
         (crate::bettergi::BetterGiMode::Start, None, Vec::new())
     };
-    crate::bettergi::bettergi_launch(app.clone(), mode, one_dragon, groups)?;
+    crate::bettergi::launch_blocking(app, mode, one_dragon, groups)?;
     tracing::info!(
         groups = ?config.groups,
         one_dragon = ?config.one_dragon,
@@ -269,7 +269,6 @@ enum OneDragonEnd {
 const ONEDRAGON_DONE: &str =
     "\u{4e00}\u{6761}\u{9f99}\u{548c}\u{914d}\u{7f6e}\u{7ec4}\u{4efb}\u{52a1}\u{7ed3}\u{675f}";
 const ONEDRAGON_SKIPPED: &[&str] = &[
-    "\u{6ca1}\u{6709}\u{4e00}\u{6761}\u{9f99}\u{4efb}\u{52a1}!",
     "\u{6ca1}\u{6709}\u{914d}\u{7f6e},\u{9000}\u{51fa}\u{6267}\u{884c}!",
     "\u{6ca1}\u{6709}\u{914d}\u{7f6e}\u{7ec4}\u{4efb}\u{52a1},\u{9000}\u{51fa}\u{6267}\u{884c}!",
 ];
@@ -319,14 +318,8 @@ impl LogWatch {
         }
     }
 
-    fn poll(&mut self) -> Option<OneDragonEnd> {
-        let path = latest_bgi_log(&self.dir)?;
-        if self.current.as_ref() != Some(&path) {
-            self.current = Some(path.clone());
-            self.offset = 0;
-            self.tail.clear();
-        }
-        let len = std::fs::metadata(&path).ok()?.len();
+    fn read_from(&mut self, path: &Path) -> Option<OneDragonEnd> {
+        let len = std::fs::metadata(path).ok()?.len();
         if len < self.offset {
             self.offset = 0;
             self.tail.clear();
@@ -334,7 +327,7 @@ impl LogWatch {
         if len == self.offset {
             return None;
         }
-        let mut file = std::fs::File::open(&path).ok()?;
+        let mut file = std::fs::File::open(path).ok()?;
         file.seek(SeekFrom::Start(self.offset)).ok()?;
         let mut bytes = Vec::new();
         file.read_to_end(&mut bytes).ok()?;
@@ -362,6 +355,24 @@ impl LogWatch {
         }
         found
     }
+
+    fn poll(&mut self) -> Option<OneDragonEnd> {
+        let path = latest_bgi_log(&self.dir)?;
+        if self.current.as_ref() != Some(&path) {
+            // A task finishing across midnight can write its end marker to the
+            // previous day's file just before the new day's file appears; read
+            // what is left of the old file before switching.
+            if let Some(old) = self.current.clone()
+                && let Some(end) = self.read_from(&old)
+            {
+                return Some(end);
+            }
+            self.current = Some(path.clone());
+            self.offset = 0;
+            self.tail.clear();
+        }
+        self.read_from(&path)
+    }
 }
 
 fn contains_marker(bytes: &[u8], marker: &str) -> bool {
@@ -379,6 +390,9 @@ async fn follow_one_dragon(
 ) {
     let started = Instant::now();
     let timeout = Duration::from_secs(6 * 60 * 60);
+    let startup_grace = Duration::from_secs(90);
+    let mut seen_running = false;
+    let mut missing_checks = 0u32;
     loop {
         if let Some(end) = watch.poll() {
             match end {
@@ -399,6 +413,25 @@ async fn follow_one_dragon(
             }
             break;
         }
+        if crate::bettergi_embed::running() {
+            seen_running = true;
+            missing_checks = 0;
+        } else if seen_running {
+            missing_checks += 1;
+            if missing_checks >= 3 {
+                tracing::warn!(
+                    one_dragon = %name,
+                    "BetterGI closed before the scheduled one-dragon finished; script groups skipped"
+                );
+                return;
+            }
+        } else if started.elapsed() > startup_grace {
+            tracing::warn!(
+                one_dragon = %name,
+                "BetterGI did not appear for the scheduled one-dragon; script groups skipped"
+            );
+            return;
+        }
         if started.elapsed() > timeout {
             tracing::warn!(
                 one_dragon = %name,
@@ -409,12 +442,14 @@ async fn follow_one_dragon(
         tokio::time::sleep(Duration::from_secs(1)).await;
     }
     tokio::time::sleep(Duration::from_secs(2)).await;
-    match crate::bettergi::bettergi_launch(
+    match crate::bettergi::launch_async(
         app.clone(),
         crate::bettergi::BetterGiMode::Groups,
         None,
         groups.clone(),
-    ) {
+    )
+    .await
+    {
         Ok(()) => tracing::info!(
             one_dragon = %name,
             groups = ?groups,
@@ -725,6 +760,33 @@ mod tests {
                 .iter()
                 .any(|marker| contains_marker(marker.as_bytes(), marker))
         );
+    }
+
+    #[test]
+    fn a_marker_written_just_before_the_log_rolls_over_is_still_seen() {
+        let root = tempfile::tempdir().unwrap();
+        let logdir = root.path().join("log");
+        std::fs::create_dir_all(&logdir).unwrap();
+        let old = logdir.join("better-genshin-impact20261231.log");
+        let new = logdir.join("better-genshin-impact20270101.log");
+        std::fs::write(&old, b"start\n").unwrap();
+        let offset = std::fs::metadata(&old).unwrap().len();
+        let mut watch = LogWatch {
+            dir: logdir.clone(),
+            current: Some(old.clone()),
+            offset,
+            tail: Vec::new(),
+        };
+        std::fs::write(&new, b"new day\n").unwrap();
+        let mut file = std::fs::OpenOptions::new().append(true).open(&old).unwrap();
+        std::io::Write::write_all(&mut file, format!("{ONEDRAGON_DONE}\n").as_bytes()).unwrap();
+        assert_eq!(watch.poll(), Some(OneDragonEnd::Done));
+    }
+
+    #[test]
+    fn the_no_one_dragon_task_line_is_not_an_end_marker() {
+        let line = "\u{6ca1}\u{6709}\u{4e00}\u{6761}\u{9f99}\u{4efb}\u{52a1}!";
+        assert!(!ONEDRAGON_SKIPPED.contains(&line));
     }
 
     #[test]
