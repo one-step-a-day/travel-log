@@ -123,9 +123,11 @@ const grouped = new Intl.NumberFormat("en-US", { maximumFractionDigits: 0 })
 /** For amounts rounded already: keeps the decimals they have, up to the most formatAmounts adds. */
 const groupedDecimals = new Intl.NumberFormat("en-US", { maximumFractionDigits: 4 })
 
+const zeroed = (n: number) => (Math.abs(n) < 1e-9 || Object.is(n, -0) ? 0 : n)
+
 /** "3,280". */
 export function formatNumber(n: number) {
-  return grouped.format(n)
+  return grouped.format(zeroed(n))
 }
 
 /**
@@ -199,7 +201,7 @@ function amount(n: number, round: (n: number) => number, more: number) {
 function inUnit(n: number, [size, name]: Unit, round: (n: number) => number, more: number) {
   const digits = (Math.abs(n / size) < 100 ? 1 : 0) + more
   // Scaled before dividing: 1,100,000 / 1e6 * 10 is a hair over 11, which rounds up to 12.
-  const value = round((n * 10 ** digits) / size) / 10 ** digits
+  const value = zeroed(round((n * 10 ** digits) / size) / 10 ** digits)
   return {
     size: Math.abs(value) * size,
     label: text.number.unit(groupedDecimals.format(value), name),
@@ -217,7 +219,7 @@ export function formatAmountFine(n: number) {
   const [size, name] = unit
   const digits = Math.min(4, Math.log10(size / 1e4))
   // Scaled before dividing, as in inUnit.
-  const value = Math.round((n * 10 ** digits) / size) / 10 ** digits
+  const value = zeroed(Math.round((n * 10 ** digits) / size) / 10 ** digits)
   return text.number.unit(groupedDecimals.format(value), name)
 }
 

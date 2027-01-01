@@ -37,6 +37,7 @@ export async function exportBagstatReport(
   fileName: string,
   book: ReportBook | null,
   images: ReportImages | null,
+  openAfter: boolean,
 ): Promise<{
   path: string
   missingIcons: number
@@ -45,7 +46,13 @@ export async function exportBagstatReport(
   imagesPath: string | null
   imagesError: string | null
 }> {
-  const value = await call("export_bagstat_report", { html, fileName, book, images })
+  const value = await call("export_bagstat_report", {
+    html,
+    fileName,
+    book,
+    images,
+    openAfter,
+  })
   if (isRecord(value) && typeof value.path === "string" && isNumber(value.missingIcons)) {
     return {
       path: value.path,

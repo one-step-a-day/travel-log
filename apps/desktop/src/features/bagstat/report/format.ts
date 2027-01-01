@@ -35,6 +35,26 @@ export function day(d: Date): string {
   return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`
 }
 
+/** Escapes text for HTML text and quoted attributes. */
+export function escapeHtml(value: string): string {
+  return value
+    .replaceAll("&", "&amp;")
+    .replaceAll("<", "&lt;")
+    .replaceAll(">", "&gt;")
+    .replaceAll('"', "&quot;")
+    .replaceAll("'", "&#39;")
+}
+
+/** Escapes a value that came from an export, braces included so the placeholder pass never reads it. */
+export function escapeUserHtml(value: string): string {
+  return escapeHtml(value).replaceAll("{", "&#123;").replaceAll("}", "&#125;")
+}
+
+/** Makes a value valid between a report placeholder's delimiters. */
+export function placeholderArg(value: string): string {
+  return value.replace(/[{}|<>"'&]/g, " ")
+}
+
 /** "12-10" in local time. */
 export function monthDay(d: Date): string {
   return `${pad(d.getMonth() + 1)}-${pad(d.getDate())}`

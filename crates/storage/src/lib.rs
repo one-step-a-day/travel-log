@@ -787,29 +787,34 @@ impl Db {
         Ok(())
     }
 
-    /// Deletes a snapshot. A login snapshot takes its session's batches
-    /// with it: they were counted from it. The session's newest snapshot
-    /// takes the batches later than the newest one left, which would
-    /// otherwise show its state again.
+    /// Deletes a snapshot, keeping what its export said of the Theater and
+    /// the Abyss first. A login snapshot takes its session's batches with it:
+    /// they were counted from it. The session's newest snapshot takes the
+    /// batches later than the newest one left, which would otherwise show its
+    /// state again.
     pub fn delete(&mut self, id: i64) -> Result<()> {
         let tx = self.conn.transaction()?;
-        tx.execute(
-            &format!("DELETE FROM batches WHERE session = ?1 AND {IS_LOGIN}"),
-            [id],
-        )?;
-        tx.execute(
-            "WITH target AS (SELECT session, taken_at FROM snapshots WHERE id = ?1),
-                  kept AS (SELECT COALESCE(MAX(taken_at), -1) AS newest FROM snapshots
-                           WHERE session = (SELECT session FROM target) AND id <> ?1)
-             DELETE FROM batches
-             WHERE session = (SELECT session FROM target)
-               AND (SELECT taken_at FROM target) >= (SELECT newest FROM kept)
-               AND at > (SELECT newest FROM kept)",
-            [id],
-        )?;
-        tx.execute("DELETE FROM snapshots WHERE id = ?1", [id])?;
+        delete_in_tx(&tx, id)?;
         tx.commit()?;
         Ok(())
+    }
+
+    /// Deletes the listed snapshots in one transaction: either every one of
+    /// them keeps its challenge history and goes, or none does. Returns how
+    /// many existing snapshots were deleted.
+    pub fn delete_many(&mut self, ids: &[i64]) -> Result<usize> {
+        let mut unique = ids.to_vec();
+        unique.sort_unstable();
+        unique.dedup();
+        let tx = self.conn.transaction()?;
+        let mut gone = 0;
+        for id in unique {
+            if id > 0 && delete_in_tx(&tx, id)? {
+                gone += 1;
+            }
+        }
+        tx.commit()?;
+        Ok(gone)
     }
 
     /// Deletes an account: every snapshot of `uid` (of no account when
@@ -908,10 +913,6 @@ fn kept_text(conn: &Connection, key: &str) -> Result<Option<String>> {
 /// joins what the account has kept. An export that does not inflate or parse,
 /// or tells neither, just goes.
 fn keep_challenges(tx: &Transaction<'_>, uid: u64) -> Result<()> {
-    let (theater_key, abyss_key) = (theater_key(uid), abyss_key(uid));
-    let theater_stored = kept_text(tx, &theater_key)?;
-    let abyss_stored = kept_text(tx, &abyss_key)?;
-    let (mut theater, mut abyss) = (theater_stored.clone(), abyss_stored.clone());
     let mut going = tx.prepare(
         "SELECT taken_at, raw FROM snapshots WHERE raw IS NOT NULL AND uid IS ?2 AND id NOT IN
              (SELECT id FROM snapshots WHERE uid IS ?2 ORDER BY taken_at DESC, id DESC
@@ -921,15 +922,32 @@ fn keep_challenges(tx: &Transaction<'_>, uid: u64) -> Result<()> {
     let exports = going.query_map(params![FULL_SNAPSHOTS, uid], |row| {
         Ok((row.get::<_, i64>(0)?, row.get::<_, Vec<u8>>(1)?))
     })?;
+    let mut rows = Vec::new();
     for export in exports {
-        let (taken_at, deflated) = export?;
-        let Ok(raw) = decompress(&deflated) else {
+        rows.push(export?);
+    }
+    harvest_challenges(tx, uid, &rows)
+}
+
+/// Folds what the exports `rows` (taken_at, deflated) say of the Imaginarium
+/// Theater's seasons and the Spiral Abyss's chambers into what `uid` keeps in
+/// settings. Exports that do not inflate or parse, or tell neither, are skipped.
+fn harvest_challenges(tx: &Transaction<'_>, uid: u64, rows: &[(i64, Vec<u8>)]) -> Result<()> {
+    if rows.is_empty() {
+        return Ok(());
+    }
+    let (theater_key, abyss_key) = (theater_key(uid), abyss_key(uid));
+    let theater_stored = kept_text(tx, &theater_key)?;
+    let abyss_stored = kept_text(tx, &abyss_key)?;
+    let (mut theater, mut abyss) = (theater_stored.clone(), abyss_stored.clone());
+    for (taken_at, deflated) in rows {
+        let Ok(raw) = decompress(deflated) else {
             continue;
         };
         let told = account::challenges::told(&raw);
         if let Some(state) = told.theater {
             let sight = account::theater::Sight {
-                taken_at,
+                taken_at: *taken_at,
                 theater: state,
             };
             theater = account::theater::keep(theater.as_deref(), sight).or(theater);
@@ -953,6 +971,47 @@ fn keep_challenges(tx: &Transaction<'_>, uid: u64) -> Result<()> {
         }
     }
     Ok(())
+}
+
+/// Deletes one snapshot inside `tx`, harvesting its challenge history first.
+/// A login snapshot takes its session's batches with it; the newest snapshot
+/// takes later batches that would repeat it. Returns whether it existed.
+fn delete_in_tx(tx: &Transaction<'_>, id: i64) -> Result<bool> {
+    let row = tx
+        .query_row(
+            "SELECT uid, taken_at, raw FROM snapshots WHERE id = ?1",
+            [id],
+            |row| {
+                Ok((
+                    row.get::<_, Option<u64>>(0)?,
+                    row.get::<_, i64>(1)?,
+                    row.get::<_, Option<Vec<u8>>>(2)?,
+                ))
+            },
+        )
+        .optional()?;
+    let Some((uid, taken_at, raw)) = row else {
+        return Ok(false);
+    };
+    if let (Some(uid), Some(deflated)) = (uid, raw) {
+        harvest_challenges(tx, uid, &[(taken_at, deflated)])?;
+    }
+    tx.execute(
+        &format!("DELETE FROM batches WHERE session = ?1 AND {IS_LOGIN}"),
+        [id],
+    )?;
+    tx.execute(
+        "WITH target AS (SELECT session, taken_at FROM snapshots WHERE id = ?1),
+              kept AS (SELECT COALESCE(MAX(taken_at), -1) AS newest FROM snapshots
+                       WHERE session = (SELECT session FROM target) AND id <> ?1)
+         DELETE FROM batches
+         WHERE session = (SELECT session FROM target)
+           AND (SELECT taken_at FROM target) >= (SELECT newest FROM kept)
+           AND at > (SELECT newest FROM kept)",
+        [id],
+    )?;
+    let changed = tx.execute("DELETE FROM snapshots WHERE id = ?1", [id])?;
+    Ok(changed > 0)
 }
 
 fn migrate(conn: &mut Connection) -> Result<()> {

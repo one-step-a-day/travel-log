@@ -59,9 +59,9 @@ import { buildReport } from "./report/build"
 import { eventsBlock, hasExplorationPoints, withExplorationFrom } from "./report/events"
 import { ensureReportReference } from "./report/reference"
 import { buildBook } from "./report/xlsx"
-import { daysOf, expiredIds, idsBetween, KEEP_DAYS } from "./retention"
+import { daysOf, deletionEffects, expiredIds, idsBetween, KEEP_DAYS } from "./retention"
 import { SnapshotTransfer, type TransferNotice } from "./SnapshotTransfer"
-import { pickSpan } from "./span"
+import { pickSpan, readableSnapshots, staleSpan } from "./span"
 import { dayHeading, spanOptions } from "./spanRows"
 
 /** No snapshots of the account yet; a stable empty list. */
@@ -85,13 +85,23 @@ export function BagStatPage() {
     s => s.accounts.find(g => g.token === s.shownAccount)?.snapshots ?? NONE,
   )
 
-  // Only snapshots whose export is still kept can be read; head rows cannot.
-  const readable = useMemo(() => list.filter(s => s.hasRaw), [list])
+  // Only saved snapshots whose export is still kept can be read; head rows
+  // are live cursors that change under the span.
+  const readable = useMemo(() => readableSnapshots(list), [list])
 
   // The spans chosen by hand; `null` follows the newest against the one before it.
   const startId = useAccountStore(s => s.bagstatStartId)
   const endId = useAccountStore(s => s.bagstatEndId)
   const daily = useAccountStore(s => s.bagstatDaily)
+  const stale = useMemo(() => staleSpan(readable, { startId, endId }), [readable, startId, endId])
+  const hasStale = stale.start || stale.end
+  const staleText = hasStale
+    ? stale.start && stale.end
+      ? t.staleBoth
+      : stale.start
+        ? t.staleStart
+        : t.staleEnd
+    : null
 
   // Passed down so the chip counts and the list filter by the same box; the box
   // only narrows the list, never the order rows stand in or a tile's change.
@@ -109,6 +119,7 @@ export function BagStatPage() {
     () => pickSpan(readable, { startId, endId, daily }),
     [readable, startId, endId, daily],
   )
+  const samePoint = start !== undefined && end !== undefined && start.id === end.id
 
   const endEntry = useAccountStore(s => (end ? s.entries[end.id] : undefined))
   const startEntry = useAccountStore(s => (start ? s.entries[start.id] : undefined))
@@ -183,6 +194,26 @@ export function BagStatPage() {
   }, [reloadFonts])
   const pick = (key: keyof typeof products) => (next: boolean) =>
     useAccountStore.setState({ bagstatProducts: { ...products, [key]: next } })
+  // biome-ignore lint/correctness/useExhaustiveDependencies: clears the written notices when any report input changes
+  useEffect(() => {
+    setWritten(null)
+    setFailed(false)
+  }, [
+    start?.id,
+    end?.id,
+    startId,
+    endId,
+    daily,
+    uid,
+    font,
+    products.book,
+    products.sections,
+    products.preview,
+    products.small,
+    products.expand,
+    products.hideUid,
+    products.openAfter,
+  ])
 
   // The most days of snapshots kept, what a change to it is waiting for, and
   // the range of days the user is about to delete.
@@ -208,6 +239,16 @@ export function BagStatPage() {
   ]
   const dayOptions = daysOf(list).map(day => ({ value: String(day), label: formatDate(day) }))
   const rangeCount = from === null || to === null ? 0 : idsBetween(list, from, to).length
+  const cascadeNote = (ids: readonly number[] | null) => {
+    if (!ids || ids.length === 0) return ""
+    const wanted = new Set(ids)
+    const { anchors, imports } = deletionEffects(list.filter(s => wanted.has(s.id)))
+    const parts = [
+      anchors > 0 ? t.deleteCascadeNote(anchors) : "",
+      imports > 0 ? t.deleteImportNote(imports) : "",
+    ]
+    return parts.filter(Boolean).join(" ")
+  }
 
   /** A limit picked: stored at once when nothing is older than it, else asked for. */
   async function chooseKeep(value: string) {
@@ -285,7 +326,7 @@ export function BagStatPage() {
    * group it.
    */
   async function write() {
-    if (!rows || !end || !start) return
+    if (!rows || !end || !start || hasStale || samePoint) return
     setWriting(true)
     setFailed(false)
     try {
@@ -331,10 +372,12 @@ export function BagStatPage() {
       const growth = eventsBlock(startRaw, endRaw, undefined, products.expand)
       const writtenFont = resolveFont(font, fontUses, fonts)
       const hero = nextHero(loadLastHero())
+      // Public-sharing mode omits the UID from the page, workbook, and every output name.
+      const docEnd = products.hideUid ? { ...end, uid: null } : end
       const report = buildReport({
         rows,
         start,
-        end,
+        end: docEnd,
         growth,
         font: writtenFont,
         hero,
@@ -342,7 +385,7 @@ export function BagStatPage() {
         pins: pinKeys,
         now: end.takenAt,
       })
-      const book = products.book ? buildBook({ rows, start, end }) : null
+      const book = products.book ? buildBook({ rows, start, end: docEnd }) : null
       const images =
         products.sections || products.preview || products.small
           ? {
@@ -353,7 +396,13 @@ export function BagStatPage() {
               small: products.small,
             }
           : null
-      const written = await exportBagstatReport(report.html, report.fileName, book, images)
+      const written = await exportBagstatReport(
+        report.html,
+        report.fileName,
+        book,
+        images,
+        products.openAfter,
+      )
       saveLastHero(hero)
       setFontUses(recordFontUse(fontUses, writtenFont))
       setWritten(written)
@@ -401,6 +450,22 @@ export function BagStatPage() {
           <Bar value={iconsDownloading.done / iconsDownloading.total} className="h-1 max-w-72" />
         </Notice>
       )}
+      {staleText && (
+        <Notice
+          tone="warn"
+          detail={staleText}
+          actions={
+            <Button
+              variant="secondary"
+              size="sm"
+              onPress={() => useAccountStore.setState({ bagstatStartId: null, bagstatEndId: null })}
+            >
+              {t.resetSpan}
+            </Button>
+          }
+        />
+      )}
+      {samePoint && !hasStale && <Notice tone="warn" detail={t.sameSpan} />}
       {kept && <Notice tone="ok" detail={kept} />}
       {recordsFailed && <Notice tone="err" detail={t.recordsFailed} />}
       {transfer && (
@@ -425,13 +490,8 @@ export function BagStatPage() {
           tone={written.bookError || written.imagesError ? "warn" : "ok"}
           title={written.bookError || written.imagesError ? t.partialGenerated : t.generated}
           detail={[
-            written.path,
-            ...(written.bookPath
-              ? [written.bookPath]
-              : written.bookError
-                ? [t.report.bookFailed]
-                : []),
-            ...(written.imagesPath ? [written.imagesPath] : []),
+            ...writtenNames(written),
+            ...(written.bookError ? [t.report.bookFailed] : []),
             ...(written.imagesError
               ? [written.imagesPath ? t.report.imagesPartFailed : t.report.imagesFailed]
               : []),
@@ -553,7 +613,11 @@ export function BagStatPage() {
               {t.groupOutput}
             </span>
             <div className="bag-group-body">
-              <Button variant="primary" isDisabled={writing} onPress={() => void write()}>
+              <Button
+                variant="primary"
+                isDisabled={writing || hasStale || samePoint}
+                onPress={() => void write()}
+              >
                 {writing ? t.generating : t.generate}
               </Button>
               <fieldset className="bag-fieldset">
@@ -590,6 +654,16 @@ export function BagStatPage() {
                   checked={products.expand}
                   label={t.report.wantExpand}
                   onChange={pick("expand")}
+                />
+                <CheckboxField
+                  checked={products.hideUid}
+                  label={t.report.wantHideUid}
+                  onChange={pick("hideUid")}
+                />
+                <CheckboxField
+                  checked={products.openAfter}
+                  label={t.report.openAfter}
+                  onChange={pick("openAfter")}
                 />
               </fieldset>
               {/* Kept together so a wrap never leaves the note icon orphaned on its own row.
@@ -643,7 +717,9 @@ export function BagStatPage() {
           else setPending(null)
         }}
       >
-        {pending === null ? "" : t.keepConfirm(pending.days, pending.ids.length)}
+        {pending === null
+          ? ""
+          : `${t.keepConfirm(pending.days, pending.ids.length)} ${cascadeNote(pending.ids)}`}
       </ConfirmDelete>
       <ConfirmDelete
         open={rangeIds !== null}
@@ -656,7 +732,7 @@ export function BagStatPage() {
       >
         {rangeIds === null || from === null || to === null
           ? ""
-          : t.rangeConfirm(rangeIds.length, formatDate(from), formatDate(to))}
+          : `${t.rangeConfirm(rangeIds.length, formatDate(from), formatDate(to))} ${cascadeNote(rangeIds)}`}
       </ConfirmDelete>
     </div>
   )
@@ -694,14 +770,18 @@ function Span({
         value={String(start?.id ?? "")}
         options={options}
         groupClassName={DAY_HEADING}
-        onChange={value => useAccountStore.setState({ bagstatStartId: Number(value) })}
+        onChange={value =>
+          useAccountStore.setState({ bagstatStartId: Number(value), bagstatDaily: false })
+        }
       />
       <LabeledSelect
         label={t.end}
         value={String(end?.id ?? "")}
         options={options}
         groupClassName={DAY_HEADING}
-        onChange={value => useAccountStore.setState({ bagstatEndId: Number(value) })}
+        onChange={value =>
+          useAccountStore.setState({ bagstatEndId: Number(value), bagstatDaily: false })
+        }
       />
     </div>
   )
@@ -980,4 +1060,18 @@ function Groups({
       )}
     </>
   )
+}
+
+/** File and folder names shown in the success notice, without the local folder path. */
+function writtenNames(written: {
+  path: string
+  bookPath: string | null
+  imagesPath: string | null
+}): string[] {
+  const base = (path: string) => path.split(/[\\/]/).filter(Boolean).at(-1) ?? path
+  return [
+    base(written.path),
+    ...(written.bookPath ? [base(written.bookPath)] : []),
+    ...(written.imagesPath ? [base(written.imagesPath)] : []),
+  ]
 }

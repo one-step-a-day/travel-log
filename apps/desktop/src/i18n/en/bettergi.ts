@@ -17,6 +17,11 @@ export const bettergi: Text["bettergi"] = {
   subMissing: "BetterGI not found on this PC",
   choose: "Choose BetterGI.exe",
   website: "Website / download",
+  riskTitle: "Know the risks before using BetterGI",
+  risk: "BetterGI is a separate third-party Genshin Impact automation tool. It simulates mouse and keyboard input and can start the game and run tasks on its own. Genshin Impact's terms of service list third-party tools and simulated input as violations, with penalties ranging from warnings to account bans. Travel Log only starts and embeds BetterGI; it does not change the game's files or memory, but that does not mean there is no risk. Whether to use it is your decision, and the risk is yours.",
+  riskShort:
+    "BetterGI is a third-party automation tool that simulates input. Genshin Impact's terms list this as a violation, with penalties from warnings to account bans. You bear the risk.",
+  riskAcknowledge: "I understand the risk, continue",
   refresh: "Refresh status",
   loading: "Looking for BetterGI on this PC…",
   loadFailed: "Could not read BetterGI status",

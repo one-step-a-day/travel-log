@@ -7,7 +7,7 @@ import { Switch } from "@/components/Switch"
 import { text } from "@/i18n"
 import { getReportEnabled, setReportEnabled, toBackendError } from "@/lib/backend"
 
-/** The device ID and error reports to the app's own server: on until turned off. */
+/** The device ID and error reports to the app's own server: off until turned on. */
 export function ReportRow() {
   const [on, setOn] = useState<boolean | null>(null)
   const [saving, setSaving] = useState(false)

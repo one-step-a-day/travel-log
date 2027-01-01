@@ -101,6 +101,8 @@ describe("formatNumber", () => {
     expect(formatNumber(1_234_567)).toBe("1,234,567")
     expect(formatNumber(-3_280)).toBe("-3,280")
     expect(formatNumber(1_234.6)).toBe("1,235")
+    expect(formatNumber(-0)).toBe("0")
+    expect(formatNumber(-1e-12)).toBe("0")
   })
 })
 

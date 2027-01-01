@@ -49,19 +49,35 @@ pub fn endpoint(source: Source) -> Url {
     url.parse().expect("the endpoints are valid URLs")
 }
 
-/// The addresses to check. A build whose tauri.conf.json lists other
-/// addresses than GitHub's (a test build's local server) keeps them.
+/// Whether a URL points at a local test server, whose configured address is kept as is.
+fn local(url: &Url) -> bool {
+    matches!(url.host_str(), Some("localhost" | "127.0.0.1" | "::1"))
+}
+
+/// The addresses to check. A local test server keeps its configured address.
+/// A release uses its configured primary source (the fork's own GitHub
+/// releases, or upstream's); the CNB mirror belongs to upstream, so only a
+/// build configured for upstream's endpoint has that mirror.
 pub fn endpoints(configured: &[String], route: Route) -> Vec<Url> {
-    if configured != [GITHUB_ENDPOINT] {
-        return configured
-            .iter()
-            .filter_map(|url| url.parse().ok())
-            .collect();
+    let parsed: Vec<Url> = configured
+        .iter()
+        .filter_map(|url| url.parse().ok())
+        .collect();
+    if parsed.is_empty() || parsed.iter().any(local) {
+        return parsed;
     }
+    let github = parsed[0].clone();
+    let mirror = (github.as_str() == GITHUB_ENDPOINT).then(|| endpoint(Source::Cnb));
     match route {
-        Route::Auto => vec![endpoint(Source::Github), endpoint(Source::Cnb)],
-        Route::Github => vec![endpoint(Source::Github)],
-        Route::Cnb => vec![endpoint(Source::Cnb)],
+        Route::Auto => match mirror {
+            Some(cnb) => vec![github, cnb],
+            None => vec![github],
+        },
+        Route::Github => vec![github],
+        Route::Cnb => match mirror {
+            Some(cnb) => vec![cnb],
+            None => vec![github],
+        },
     }
 }
 
@@ -220,6 +236,21 @@ mod tests {
                 || *listed == serde_json::json!([]),
             "{listed}"
         );
+    }
+
+    #[test]
+    fn the_fork_endpoint_is_not_routed_to_upstreams_mirror() {
+        let fork = [
+            "https://github.com/one-step-a-day/travel-log/releases/latest/download/latest.json"
+                .to_owned(),
+        ];
+        let github: Url = fork[0].parse().unwrap();
+        assert_eq!(endpoints(&fork, Route::Auto), std::slice::from_ref(&github));
+        assert_eq!(
+            endpoints(&fork, Route::Github),
+            std::slice::from_ref(&github)
+        );
+        assert_eq!(endpoints(&fork, Route::Cnb), [github]);
     }
 
     #[test]

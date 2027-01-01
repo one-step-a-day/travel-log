@@ -159,7 +159,7 @@ function Words({ title, small, className, children }: WordsProps) {
 
 function Small({ className, children }: { className?: string; children?: ReactNode }) {
   return children ? (
-    <span className={cn("min-w-0 truncate text-[11px] text-foreground/70", className)}>
+    <span className={cn("min-w-0 truncate text-[11px] text-foreground/90", className)}>
       {children}
     </span>
   ) : null

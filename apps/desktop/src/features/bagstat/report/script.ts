@@ -42,6 +42,26 @@ export const REPORT_SCRIPT = `
     window.addEventListener('scroll',function(){top.classList.toggle('show',window.scrollY>500)},{passive:true});
     top.addEventListener('click',function(){window.scrollTo({top:0,behavior:'smooth'})});
   }
+  [].slice.call(document.querySelectorAll('.ev-more')).forEach(function(btn){
+    btn.addEventListener('click',function(){
+      var row=btn.closest('.ev-r');
+      var d=row?row.nextElementSibling:null;
+      if(!d||!d.classList.contains('ev-d')) return;
+      var c=d.hasAttribute('hidden');
+      if(c){ d.removeAttribute('hidden'); btn.textContent=btn.getAttribute('data-close')||''; }
+      else { d.setAttribute('hidden',''); btn.textContent=btn.getAttribute('data-more')||''; }
+      btn.setAttribute('aria-expanded',c?'true':'false');
+    });
+  });
+  [].slice.call(document.querySelectorAll('.ev-fold')).forEach(function(btn){
+    btn.addEventListener('click',function(){
+      var r=btn.closest('.ev-v');
+      if(!r) return;
+      var c=r.classList.toggle('ev-cut');
+      btn.textContent=(c?btn.getAttribute('data-more'):btn.getAttribute('data-less'))||'';
+      btn.setAttribute('aria-expanded',c?'false':'true');
+    });
+  });
 
   var DATA=null;
   try{

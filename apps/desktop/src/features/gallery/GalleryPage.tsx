@@ -347,7 +347,9 @@ function CategoryRow({ active, label, count, onPress }: CategoryRowProps) {
       )}
     >
       <span className="min-w-0 flex-1 truncate">{label}</span>
-      <span className="flex-none text-[11px] text-muted tabular">{formatNumber(count)}</span>
+      <span className="flex-none text-[11px] text-foreground/80 tabular">
+        {formatNumber(count)}
+      </span>
     </button>
   )
 }

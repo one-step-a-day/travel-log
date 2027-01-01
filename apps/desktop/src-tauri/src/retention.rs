@@ -56,10 +56,7 @@ pub fn enforce(storage: &Storage) {
     let before = now_ms() - i64::from(days) * DAY_MS;
     let gone = storage.with_db(|db| {
         let ids = older_than(db, before)?;
-        for id in &ids {
-            db.delete(*id)?;
-        }
-        Ok(ids.len())
+        db.delete_many(&ids)
     });
     match gone {
         Ok(0) => {}
@@ -88,15 +85,15 @@ fn delete_listed(db: &mut Db, ids: &[i64]) -> anyhow::Result<usize> {
         .filter(|snapshot| snapshot.id > 0)
         .map(|snapshot| snapshot.id)
         .collect();
-    let unique: HashSet<i64> = ids.iter().copied().collect();
-    let mut gone = 0;
-    for id in unique {
-        if listed.contains(&id) {
-            db.delete(id)?;
-            gone += 1;
-        }
-    }
-    Ok(gone)
+    let mut unique: Vec<i64> = ids
+        .iter()
+        .copied()
+        .collect::<HashSet<i64>>()
+        .into_iter()
+        .filter(|id| listed.contains(id))
+        .collect();
+    unique.sort_unstable();
+    db.delete_many(&unique)
 }
 
 /// The snapshots taken before `before`; a head row is no snapshot.

@@ -154,7 +154,7 @@
   --surface-hover: #485669;
   --overlay: #404d5f;
   --overlay-foreground: #f4ecdc;
-  --muted: #c2ccd9;
+  --muted: #d0d9e4;
   --default: #46566a;
   --default-hover: #526479;
   --default-foreground: #f6ecd9;
@@ -175,7 +175,7 @@
   --accent-foreground: #ffffff;
   --accent-text: #eed9ab;
   --focus: #d9c78e;
-  --ok: #b7ce82;
+  --ok: #c6e096;
   --ok-fill: #b7ce82;
   --warn: #eed9ab;
   --warn-icon: #e9dd93;

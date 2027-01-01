@@ -5,7 +5,7 @@
 // its day's first snapshot.
 
 import { describe, expect, it } from "vitest"
-import { pickSpan } from "./span"
+import { pickSpan, readableSnapshots, staleSpan } from "./span"
 
 const at = (day: number, hour: number, minute = 0) =>
   new Date(2026, 11, day, hour, minute).getTime()
@@ -81,5 +81,33 @@ describe("the span's two ends", () => {
     const daily = pickSpan(readable, { startId: 6, endId: 4, daily: true })
     expect(daily.start?.id).toBe(3)
     expect(daily.end?.id).toBe(5)
+  })
+})
+
+describe("readable snapshots and stale choices", () => {
+  const list = [
+    { id: -7, takenAt: at(11, 12), hasRaw: true },
+    { id: 6, takenAt: at(11, 11, 55), hasRaw: true },
+    { id: 5, takenAt: at(11, 10), hasRaw: false },
+    { id: 4, takenAt: at(10, 21), hasRaw: true },
+  ]
+
+  it("keeps only saved snapshots that still hold their export", () => {
+    expect(readableSnapshots(list).map(s => s.id)).toEqual([6, 4])
+  })
+
+  it("names the chosen ends that are no longer readable", () => {
+    expect(staleSpan(readableSnapshots(list), { startId: 4, endId: 6 })).toEqual({
+      start: false,
+      end: false,
+    })
+    expect(staleSpan(readableSnapshots(list), { startId: -7, endId: null })).toEqual({
+      start: true,
+      end: false,
+    })
+    expect(staleSpan(readableSnapshots(list), { startId: 5, endId: 99 })).toEqual({
+      start: true,
+      end: true,
+    })
   })
 })

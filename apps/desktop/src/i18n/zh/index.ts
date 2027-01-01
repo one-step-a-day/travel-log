@@ -173,6 +173,7 @@ export const zh = {
       /** After a wish's faces: its other five-stars. */
       more: (count: number) => `+${count}`,
       none: "暂无进行中的祈愿",
+      reading: "正在读取当前卡池…",
     },
     notices: {
       source: "来自游戏内公告，每 3 小时读取一次",
@@ -1228,6 +1229,11 @@ export const zh = {
     end: "终点",
     /** The box that makes both ends of the span their day's first snapshot. */
     dailyFirst: "默认选择两天的当日首次保存快照数据",
+    sameSpan: "起点和终点是同一份快照，没有可比较的区间，请选择不同的起止快照。",
+    staleStart: "原来选择的起点快照已不存在或被清理，请重新选择起点或重置区间。",
+    staleEnd: "原来选择的终点快照已不存在或被清理，请重新选择终点或重置区间。",
+    staleBoth: "原来选择的起止快照已不存在或被清理，请重新选择或重置区间。",
+    resetSpan: "重置区间选择",
     /** The weekday a span list heads a day with. */
     weekday: (name: string) => `周${name}`,
     /** Which of a day's snapshots a list row is: the user reads a span day by day. */
@@ -1243,8 +1249,8 @@ export const zh = {
     keepNote: (days: number) => `超过最近 ${days} 天的将被删除`,
     keepTitle: "删除超期快照",
     keepConfirm: (days: number, count: number) =>
-      `将删除所有账号早于 ${days} 天前的 ${count} 份快照，删除后无法恢复。` +
-      `以后每次保存新快照时，程序都会自动维持这个上限。`,
+      `将删除所有账号早于 ${days} 天前的 ${count} 份快照，删除后无法恢复；手动导入的旧快照也包含在内。` +
+      `以后每次保存新快照时，程序都会自动维持这个上限。删前会保留剧诗与深境的长期挑战记录。`,
     keepDone: (days: number | null, gone: number) => {
       if (days === null) return "已改为一直保存所有快照"
       return gone > 0
@@ -1258,7 +1264,11 @@ export const zh = {
     rangeCount: (count: number) => `当前账号在这段时间有 ${count} 份快照`,
     rangeTitle: "删除这段时间的快照",
     rangeConfirm: (count: number, from: string, to: string) =>
-      `将删除当前账号 ${from} 至 ${to} 的 ${count} 份快照，删除后无法恢复。`,
+      `将删除当前账号 ${from} 至 ${to} 的 ${count} 份快照，删除后无法恢复；手动导入的快照也包含在内。` +
+      `删前会保留剧诗与深境的长期挑战记录。`,
+    deleteCascadeNote: (count: number) =>
+      `其中 ${count} 份是登录起点，对应登录时间线的变化记录也会一并删除。`,
+    deleteImportNote: (count: number) => `其中 ${count} 份为手动导入的快照。`,
     rangeDone: (gone: number) => `已删除 ${gone} 份快照`,
     recordsFailed: "删除保存记录失败",
     /** Moving snapshot time points to another device and back, as one file on the desktop. */
@@ -1351,7 +1361,7 @@ export const zh = {
       snezhnaya: "至冬",
     },
     /** The button that writes the report, and what it says afterwards. */
-    generate: "生成你的旅行日志!",
+    generate: "生成你的旅行日志",
     generating: "正在生成…",
     generated: "旅行日志已生成",
     partialGenerated: "部分产物没生成",
@@ -1409,12 +1419,14 @@ export const zh = {
       alwaysIncluded: "必含",
       wantBook: "表格",
       wantSections: "分类段图",
-      wantPreview: "全图",
-      wantSmall: "全图小",
-      wantExpand: "完全展开",
+      wantPreview: "整页预览图",
+      wantSmall: "聊天分享小图",
+      wantExpand: "展开养成明细",
+      wantHideUid: "隐藏 UID（公开分享时勾选）",
+      openAfter: "生成后在浏览器打开报告",
       bookFailed: "表格没生成",
       imagesFailed: "图片没生成",
-      imagesPartFailed: "部分图片没生成（已生成的在上面目录里）",
+      imagesPartFailed: "部分图片没生成（已生成的在输出目录里）",
       up: "增加",
       down: "减少",
       from: "起始",
@@ -1934,7 +1946,9 @@ export const zh = {
     starwardHint: "从旅行日志启动原神时，由 Starward 记录本次游戏时长。国服和国际服共用此设置。",
     starwardUnavailable: "未检测到 Starward 协议，请确认已安装 Starward 并完成配置。",
     starwardFailed: "游戏已启动，但未能调用 Starward，本次游戏时长可能无法记录。",
-    bettergiTogether: "同时启动BGI",
+    bettergiTogether: "联动 BetterGI",
+    bettergiTogetherHint:
+      "启动原神时同时启动第三方自动化工具 BetterGI（会模拟键鼠操作，可能违反游戏用户协议并导致账号被处罚，风险由你自行承担）。",
     bettergiFailed: "游戏已启动，但未能启动 BetterGI。",
     pick: "选择文件",
     change: "更改",
@@ -2041,7 +2055,7 @@ export const zh = {
       "登录后自动保存，退出游戏时如有变化会再保存一份。每个账号最近 100 份保留完整数据，更早的仅保留摘要。",
     report: "发送设备统计和错误报告",
     reportHint:
-      "向旅行日志的公共服务发送设备标识（本机硬件编号的哈希值）和错误报告（旅行日志和系统的版本、是否为便携版、是否以管理员身份运行、自动同步的读取方式、出错位置、去除路径和链接等内容后的错误信息、次数），用于统计在线设备数和排查问题。",
+      "默认关闭。开启后向旅行日志使用的望月公共服务发送设备标识（本机硬件编号的哈希值）和错误报告（旅行日志和系统的版本、是否为便携版、是否以管理员身份运行、自动同步的读取方式、出错位置、去除路径和链接等内容后的错误信息、次数），用于统计在线设备数和排查问题。",
     icons: "提前下载图标",
     iconsHint: "下载全部图标（约 145 MB），浏览时无需等待。",
     iconsProgress: (done: string, total: string) => `正在下载：${done} / ${total}`,

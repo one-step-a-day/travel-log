@@ -6,6 +6,11 @@ import { CalendarClock, ExternalLink, FolderSearch, Play, RefreshCw } from "luci
 import { useCallback, useEffect, useRef, useState } from "react"
 import { Notice } from "@/components/Notice"
 import { PageHeader } from "@/components/PageHeader"
+import {
+  acknowledgeBetterGiRisk,
+  BetterGiRiskDialog,
+  betterGiRiskTold,
+} from "@/features/bettergi/BetterGiRiskDialog"
 import { text } from "@/i18n"
 import { openSiteLink, toBackendError } from "@/lib/backend"
 import {
@@ -38,10 +43,16 @@ export function BetterGiPage() {
   const [error, setError] = useState<string | null>(null)
   const [closed, setClosed] = useState(false)
   const [scheduleOpen, setScheduleOpen] = useState(false)
+  const [told, setTold] = useState(betterGiRiskTold)
+  const [riskOpen, setRiskOpen] = useState(() => !betterGiRiskTold())
 
   const attach = useCallback(() => {
     const box = boxRef.current
     if (!box) return
+    if (!betterGiRiskTold()) {
+      setRiskOpen(true)
+      return
+    }
     const id = ++attachId.current
     setError(null)
     setClosed(false)
@@ -70,6 +81,7 @@ export function BetterGiPage() {
   }, [])
 
   useEffect(() => {
+    if (!told) return
     const box = boxRef.current
     if (!box) return
     let cancelled = false
@@ -104,7 +116,7 @@ export function BetterGiPage() {
       window.clearInterval(timer)
       void bettergiEmbedDetach().catch(() => {})
     }
-  }, [attach, clearReattach])
+  }, [attach, clearReattach, told])
 
   const openOfficial = () => {
     openSiteLink("bettergi").catch((e: unknown) => setError(toBackendError(e).message))
@@ -162,11 +174,32 @@ export function BetterGiPage() {
           </>
         }
       />
+      <div className="shrink-0">
+        <Notice tone="warn" detail={t.riskShort} />
+      </div>
       <div
         ref={boxRef}
         className="relative min-h-[200px] flex-1 overflow-hidden rounded-[12px] border border-border bg-surface"
       >
-        {closed && !error && (
+        {!told && (
+          <div className="flex h-full flex-col items-center justify-center gap-4 p-6">
+            <div className="w-full max-w-[560px]">
+              <Notice tone="warn" title={t.riskTitle} detail={t.risk} />
+            </div>
+            <Button
+              variant="primary"
+              size="sm"
+              onPress={() => {
+                acknowledgeBetterGiRisk()
+                setTold(true)
+                setRiskOpen(false)
+              }}
+            >
+              {t.riskAcknowledge}
+            </Button>
+          </div>
+        )}
+        {told && closed && !error && (
           <div className="flex h-full flex-col items-center justify-center gap-3 p-6 text-center">
             <h2 className="text-[16px] font-semibold">{t.closedTitle}</h2>
             <p className="max-w-[460px] text-[12.5px] text-muted">{t.closedBody}</p>
@@ -182,7 +215,7 @@ export function BetterGiPage() {
             </div>
           </div>
         )}
-        {error && (
+        {told && error && (
           <div className="flex h-full flex-col items-center justify-center gap-4 p-6">
             <Notice tone="err" title={t.embedFailed} detail={error} />
             <div className="flex flex-wrap justify-center gap-2">
@@ -203,6 +236,15 @@ export function BetterGiPage() {
         )}
       </div>
       <BetterGiScheduleDialog open={scheduleOpen} onClose={closeSchedule} />
+      <BetterGiRiskDialog
+        open={riskOpen}
+        onCancel={() => setRiskOpen(false)}
+        onConfirm={() => {
+          acknowledgeBetterGiRisk()
+          setTold(true)
+          setRiskOpen(false)
+        }}
+      />
     </div>
   )
 }

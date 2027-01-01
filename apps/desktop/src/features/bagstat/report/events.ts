@@ -27,6 +27,7 @@ import {
   battlePassTier,
   parseBattlePass,
 } from "./battlePass"
+import { escapeHtml as escaped, placeholderArg as tpl } from "./format"
 import { type ReportReference, reportReference } from "./reference"
 
 const text: Text = zh
@@ -361,7 +362,7 @@ function characterDetail(start: Json | undefined, end: Json | undefined): string
   const icon = (prefix: string, item: TalentInfo | undefined, dim = false) => {
     if (!item?.icon) return ""
     const label = iconName(item.name ? `${prefix}·${item.name}` : prefix)
-    return `<span class="ch-i${dim ? " off" : ""}">{{ICON:${label}|${item.icon}}}</span>`
+    return `<span class="ch-i${dim ? " off" : ""}">{{ICON:${tpl(label)}|${tpl(item.icon)}}}</span>`
   }
   const group = (tag: string, icons: string[]) =>
     icons.some(Boolean)
@@ -379,7 +380,7 @@ function characterDetail(start: Json | undefined, end: Json | undefined): string
       icon(e.constellationTag, constellation, index >= character.constellation),
     )
     const avatar = info?.icon
-      ? `<span class="ch-ava">{{ICON:${iconName(character.name)}|${info.icon}}}</span>`
+      ? `<span class="ch-ava">{{ICON:${tpl(iconName(character.name))}|${tpl(info.icon)}}}</span>`
       : ""
     const icons = group(e.skillTag, skills) + group(e.constellationTag, constellations)
     return (
@@ -497,7 +498,9 @@ function weaponDetail(start: Json | undefined, end: Json | undefined): string | 
     const count = weapon.count > 1 ? `<em>×${weapon.count}</em>` : ""
     return (
       `<div class="ad">` +
-      (iconKey ? `<span class="ad-ico">{{ICON:${iconName(weapon.name)}|${iconKey}}}</span>` : "") +
+      (iconKey
+        ? `<span class="ad-ico">{{ICON:${tpl(iconName(weapon.name))}|${tpl(iconKey)}}}</span>`
+        : "") +
       `<div class="ad-meta"><div class="ad-name">${escaped(weapon.name)}` +
       `${rarityStars(WEAPONS[weapon.key]?.rarity)}${count}</div>` +
       `<div class="ad-main">${escaped(weapon.summary)}</div></div></div>`
@@ -590,7 +593,7 @@ function artifactDetail(start: Json | undefined, end: Json | undefined): string 
         ? ""
         : `<span class="ad-rolls">${escaped(e.artifactRolls(totalRolls))}</span>`
     return (
-      `<div class="ad"><span class="ad-ico">{{ICON:${artifactIconName(setName, slotName)}|${iconKey}}}</span>` +
+      `<div class="ad"><span class="ad-ico">{{ICON:${tpl(artifactIconName(setName, slotName))}|${tpl(iconKey)}}}</span>` +
       `<div class="ad-meta"><div class="ad-name">${escaped(setName)}${slotName ? `<em>${escaped(slotName)}</em>` : ""}${rollsTag}</div>` +
       (main ? `<div class="ad-main">${escaped(main)}</div>` : "") +
       (subs ? `<div class="ad-sub">${subs}</div>` : "") +
@@ -1036,7 +1039,7 @@ const percent = (value: number) => (value >= 0.9999 ? "100%" : `${(value * 100).
 function explorationGroup(city: string, lines: string[]): string {
   const region = REGION_ORDER[Number(city) - 1]
   const name = CITIES[city]?.name ?? city
-  const sigil = region === undefined ? "" : `{{EVSIG:${region}|${name}}}`
+  const sigil = region === undefined ? "" : `{{EVSIG:${tpl(region)}|${tpl(name)}}}`
   const tags = lines.map(line => `<span class="ev-t">${escaped(line)}</span>`).join("")
   return `<span class="ev-og">${sigil}<span class="ev-ogc">${tags}</span></span>`
 }
@@ -1098,7 +1101,7 @@ function exploreLines(
     // Ahead of each line stands the offering's own emblem; one the emblems do
     // not cover keeps its text alone.
     const emblem = OFFERING_EMBLEMS[key]
-    const icon = emblem === undefined ? "" : `{{EVOFF:${emblem}|${name}}}`
+    const icon = emblem === undefined ? "" : `{{EVOFF:${tpl(emblem)}|${tpl(name)}}}`
     add(
       OFFERING_CITY[key],
       icon + e.offeringLine(name, shown(num(wasOfferings[key])), shown(num(value))),
@@ -1126,7 +1129,7 @@ function reputationLines(start: Json | undefined, end: Json | undefined): string
     // Ahead of each line stands that city's own emblem; a city the emblems do not
     // cover (the reputation table holds the classic five) keeps its text alone.
     const region = /^\d+$/.test(key) ? REGION_ORDER[Number(key) - 1] : undefined
-    const sigil = region === undefined ? "" : `{{EVSIG:${region}|${city}}}`
+    const sigil = region === undefined ? "" : `{{EVSIG:${tpl(region)}|${tpl(city)}}}`
     lines.push(sigil + e.reputationLine(city, shown(num(was[key])), shown(num(value))))
   }
   return lines
@@ -1289,9 +1292,6 @@ function questDetail(changes: QuestChange[] | undefined): string | undefined {
   )
 }
 
-const escaped = (value: string) =>
-  value.replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;")
-
 /** How many tags of one row show before the rest fold behind one button. */
 const FOLD_AFTER = 6
 
@@ -1331,7 +1331,7 @@ function welkinTag(start: Json | undefined, end: Json | undefined): string {
 
 function tierIcon(tier: BattlePassTier): string {
   const e = text.bagstat.report.events
-  return `{{BPICON:${tier}|${escaped(e.battlePassTiers[tier])}}}`
+  return `{{BPICON:${tpl(tier)}|${tpl(e.battlePassTiers[tier])}}}`
 }
 
 /** One side of a Battle Pass comparison: tier emblem, season name and level. */
@@ -1438,19 +1438,14 @@ export function eventsBlock(
   const hit = kinds.filter(kind => kind.lines.length > 0)
   const idle = kinds.filter(kind => kind.lines.length === 0).map(kind => kind.label)
   const moreButton =
-    `<button class="ev-more" type="button" aria-expanded="${expanded ? "true" : "false"}" data-more="${e.detailMore}" data-close="${e.detailClose}"` +
-    ` onclick="var d=this.closest('.ev-r').nextElementSibling;if(!d||!d.classList.contains('ev-d'))return;` +
-    `var c=d.hasAttribute('hidden');if(c){d.removeAttribute('hidden');this.textContent=this.dataset.close}` +
-    `else{d.setAttribute('hidden','');this.textContent=this.dataset.more}this.setAttribute('aria-expanded',c?'true':'false')">` +
+    `<button class="ev-more" type="button" aria-expanded="${expanded ? "true" : "false"}" data-more="${e.detailMore}" data-close="${e.detailClose}">` +
     `${expanded ? e.detailClose : e.detailMore}</button>`
   const rows: string[] = []
   for (const kind of hit) {
     const folded = !expanded && !kind.keepAll && kind.lines.length > FOLD_AFTER
     const foldButton =
       `<button class="ev-fold" type="button" aria-expanded="false"` +
-      ` data-more="${e.foldMore(kind.lines.length - FOLD_AFTER)}" data-less="${e.foldLess}"` +
-      ` onclick="var r=this.closest('.ev-v');var c=r.classList.toggle('ev-cut');` +
-      `this.textContent=c?this.dataset.more:this.dataset.less;this.setAttribute('aria-expanded',c?'false':'true')">` +
+      ` data-more="${e.foldMore(kind.lines.length - FOLD_AFTER)}" data-less="${e.foldLess}">` +
       `${e.foldMore(kind.lines.length - FOLD_AFTER)}</button>`
     // One change reads as a sentence; several become separate tags that wrap
     // as whole units, and past the fold the rest wait behind one button, so a
@@ -1477,7 +1472,7 @@ export function eventsBlock(
             .join("")}${folded ? foldButton : ""}${detail ? moreButton : ""}</span>`
         : `<span class="ev-v">${first.startsWith("<") ? first : escaped(first)}${detail ? moreButton : ""}</span>`
     rows.push(
-      `<div class="ev-r">{{EVI:${kind.label}}}<span class="ev-k">${kind.label}</span>${body}</div>`,
+      `<div class="ev-r">{{EVI:${tpl(kind.label)}}}<span class="ev-k">${kind.label}</span>${body}</div>`,
     )
     if (detail) rows.push(detail)
   }

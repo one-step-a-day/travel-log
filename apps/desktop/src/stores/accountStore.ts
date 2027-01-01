@@ -94,6 +94,8 @@ type AccountState = {
     preview: boolean
     small: boolean
     expand: boolean
+    hideUid: boolean
+    openAfter: boolean
   }
   /** The font the report asks for: `system`, `most-used`, or a family installed here. */
   bagstatFont: string
@@ -128,7 +130,15 @@ export const useAccountStore = create<AccountState>((set, get) => ({
   bagstatStartId: null,
   bagstatEndId: null,
   bagstatDaily: true,
-  bagstatProducts: { book: false, sections: false, preview: false, small: false, expand: false },
+  bagstatProducts: {
+    book: false,
+    sections: false,
+    preview: false,
+    small: false,
+    expand: false,
+    hideUid: false,
+    openAfter: true,
+  },
   bagstatFont: "system",
 
   select(id) {
@@ -137,7 +147,8 @@ export const useAccountStore = create<AccountState>((set, get) => ({
   },
 
   selectAccount(token) {
-    set({ account: token })
+    const changed = token !== (get().shownAccount ?? get().account)
+    set(changed ? { account: token, bagstatStartId: null, bagstatEndId: null } : { account: token })
     writeStored(ACCOUNT_KEY, token === null ? "" : String(token))
     follow()
   },

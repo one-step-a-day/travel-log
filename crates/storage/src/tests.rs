@@ -1306,6 +1306,35 @@ fn deleting_an_account_drops_its_kept_theater_seasons_and_abyss_chambers() {
 }
 
 #[test]
+fn deleting_snapshots_keeps_the_challenge_history_they_told() {
+    const A: u64 = 111_111_111;
+    let mut db = Db::open_in_memory().unwrap();
+    let first = saved(import(
+        &mut db,
+        &export_with_chambers(1, A, 1000, 2),
+        Check::Confirmed,
+    ));
+    let second = saved(import(
+        &mut db,
+        &export_with_chambers(2, A, 1000, 3),
+        Check::Confirmed,
+    ));
+    assert!(db.kept_theater(A).unwrap().is_empty());
+    assert!(db.kept_abyss(A).unwrap().is_empty());
+    let gone = db.delete_many(&[first.id, first.id, -3, 999]).unwrap();
+    assert_eq!(gone, 1);
+    assert!(db.raw(first.id).unwrap().is_none());
+    assert!(db.raw(second.id).unwrap().is_some());
+    assert_eq!(kept_seasons(&db, A), [(9001, 1)]);
+    assert_eq!(kept_periods(&db, A), [(1000, 2)]);
+
+    // Deleting the other one too keeps the history it told as well.
+    db.delete(second.id).unwrap();
+    assert_eq!(kept_seasons(&db, A), [(9001, 2)]);
+    assert_eq!(kept_periods(&db, A), [(1000, 3)]);
+}
+
+#[test]
 fn an_old_export_saved_late_leaves_its_theater_season_at_once() {
     const A: u64 = 111_111_111;
     let mut db = Db::open_in_memory().unwrap();

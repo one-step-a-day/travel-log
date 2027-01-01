@@ -6,6 +6,11 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import { CheckboxField } from "@/components/CheckboxField"
 import { Notice } from "@/components/Notice"
 import { Switch } from "@/components/Switch"
+import {
+  acknowledgeBetterGiRisk,
+  BetterGiRiskDialog,
+  betterGiRiskTold,
+} from "@/features/bettergi/BetterGiRiskDialog"
 import { text } from "@/i18n"
 import { toBackendError } from "@/lib/backend"
 import {
@@ -38,6 +43,7 @@ export function BetterGiScheduleDialog({
   const [loading, setLoading] = useState(false)
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  const [askRisk, setAskRisk] = useState(false)
   const request = useRef(0)
 
   const load = useCallback(() => {
@@ -112,12 +118,15 @@ export function BetterGiScheduleDialog({
     (!config.launchEnabled || validTime(config.launchTime)) &&
     (!config.shutdownEnabled || validTime(config.shutdownTime))
 
-  const save = async () => {
-    if (!config || saving) return
+  const applySave = async (draft: BetterGiSchedule) => {
+    if (saving) return
     setSaving(true)
     setError(null)
     try {
-      const saved = await bettergiScheduleSave(config)
+      const saved = await bettergiScheduleSave({
+        ...draft,
+        riskAccepted: draft.riskAccepted || betterGiRiskTold(),
+      })
       setConfig(saved)
       toast(t.scheduleSaved, { timeout: 4000, variant: "success" })
       onClose(true)
@@ -137,151 +146,176 @@ export function BetterGiScheduleDialog({
     }
   }
 
+  const save = () => {
+    if (!config || saving) return
+    if (config.launchEnabled && !config.riskAccepted && !betterGiRiskTold()) {
+      setAskRisk(true)
+      return
+    }
+    void applySave(config)
+  }
+
+  const confirmRisk = () => {
+    acknowledgeBetterGiRisk()
+    setAskRisk(false)
+    if (!config) return
+    const next = { ...config, riskAccepted: true }
+    setConfig(next)
+    void applySave(next)
+  }
+
   const close = () => {
     if (!saving) onClose()
   }
 
   return (
-    <AlertDialog
-      isOpen={open}
-      onOpenChange={next => {
-        if (!next) close()
-      }}
-    >
-      <AlertDialog.Backdrop isDismissable={!saving} isKeyboardDismissDisabled={saving}>
-        <AlertDialog.Container>
-          <AlertDialog.Dialog className="w-[540px] max-w-[calc(100vw-32px)]">
-            <AlertDialog.Header>
-              <AlertDialog.Heading>{t.scheduleTitle}</AlertDialog.Heading>
-            </AlertDialog.Header>
-            <AlertDialog.Body className="flex max-h-[65vh] flex-col gap-3 overflow-y-auto text-[13px]">
-              {loading && <p className="py-8 text-center text-muted">{t.scheduleLoading}</p>}
-              {!loading && error && !config && (
-                <Notice tone="err" title={t.scheduleLoadFailed} detail={error} />
-              )}
-              {!loading && config && (
-                <>
-                  <p className="text-[12px] text-muted">{t.scheduleHint}</p>
-                  {grantNeeded && <Notice tone="warn" detail={t.scheduleNeedsGrant} />}
-                  <section className="flex flex-col gap-2.5 rounded-[12px] border border-border bg-surface-secondary p-3">
-                    <div className="flex items-start justify-between gap-3">
-                      <div className="min-w-0">
-                        <div className="font-normal text-[13px]">{t.scheduleLaunch}</div>
-                        <div className="text-[12px] text-muted">{t.scheduleLaunchHint}</div>
+    <>
+      <AlertDialog
+        isOpen={open}
+        onOpenChange={next => {
+          if (!next) close()
+        }}
+      >
+        <AlertDialog.Backdrop isDismissable={!saving} isKeyboardDismissDisabled={saving}>
+          <AlertDialog.Container>
+            <AlertDialog.Dialog className="w-[540px] max-w-[calc(100vw-32px)]">
+              <AlertDialog.Header>
+                <AlertDialog.Heading>{t.scheduleTitle}</AlertDialog.Heading>
+              </AlertDialog.Header>
+              <AlertDialog.Body className="flex max-h-[65vh] flex-col gap-3 overflow-y-auto text-[13px]">
+                {loading && <p className="py-8 text-center text-muted">{t.scheduleLoading}</p>}
+                {!loading && error && !config && (
+                  <Notice tone="err" title={t.scheduleLoadFailed} detail={error} />
+                )}
+                {!loading && config && (
+                  <>
+                    <p className="text-[12px] text-muted">{t.scheduleHint}</p>
+                    {grantNeeded && <Notice tone="warn" detail={t.scheduleNeedsGrant} />}
+                    <section className="flex flex-col gap-2.5 rounded-[12px] border border-border bg-surface-secondary p-3">
+                      <div className="flex items-start justify-between gap-3">
+                        <div className="min-w-0">
+                          <div className="font-normal text-[13px]">{t.scheduleLaunch}</div>
+                          <div className="text-[12px] text-muted">{t.scheduleLaunchHint}</div>
+                        </div>
+                        <Switch
+                          checked={config.launchEnabled}
+                          label={t.scheduleLaunch}
+                          disabled={saving}
+                          onChange={launchEnabled => update({ launchEnabled })}
+                        />
                       </div>
-                      <Switch
-                        checked={config.launchEnabled}
-                        label={t.scheduleLaunch}
-                        disabled={saving}
-                        onChange={launchEnabled => update({ launchEnabled })}
-                      />
-                    </div>
-                    <div className="flex items-center gap-2">
-                      <span className="text-[12px] text-muted">{t.scheduleTime}</span>
-                      <input
-                        type="time"
-                        step={60}
-                        value={config.launchTime}
-                        disabled={!config.launchEnabled || saving}
-                        aria-label={t.scheduleTime}
-                        onChange={e => update({ launchTime: e.currentTarget.value })}
-                        className={TIME}
-                      />
-                    </div>
-                    <div className="flex flex-col gap-1.5">
-                      <span className="text-[12px] text-muted">{t.scheduleGroups}</span>
-                      {allGroups.length === 0 ? (
-                        <span className="text-[12px] text-muted">{t.scheduleNoGroups}</span>
-                      ) : (
-                        <div className="flex max-h-[164px] flex-wrap gap-1.5 overflow-y-auto">
-                          {allGroups.map(name => (
-                            <CheckboxField
-                              key={name}
-                              size="s"
-                              label={name}
-                              order={
-                                config.groups.includes(name)
-                                  ? config.groups.indexOf(name) + (config.oneDragon ? 2 : 1)
-                                  : undefined
-                              }
-                              checked={config.groups.includes(name)}
-                              disabled={saving}
-                              onChange={checked => toggleGroup(name, checked)}
-                            />
-                          ))}
-                        </div>
-                      )}
-                    </div>
-                    <div className="flex flex-col gap-1.5">
-                      <span className="text-[12px] text-muted">{t.scheduleOneDragon}</span>
-                      {allOneDragons.length === 0 ? (
-                        <span className="text-[12px] text-muted">{t.scheduleNoOneDragon}</span>
-                      ) : (
-                        <div className="flex max-h-[100px] flex-wrap gap-1.5 overflow-y-auto">
-                          {allOneDragons.map(name => (
-                            <CheckboxField
-                              key={name}
-                              size="s"
-                              label={name}
-                              order={config.oneDragon === name ? 1 : undefined}
-                              checked={config.oneDragon === name}
-                              disabled={saving}
-                              onChange={checked => toggleOneDragon(name, checked)}
-                            />
-                          ))}
-                        </div>
-                      )}
-                      <span className="text-[12px] text-muted">{t.scheduleSequenceHint}</span>
-                      <span className="text-[12px] text-muted">{t.scheduleOrderHint}</span>
-                    </div>
-                  </section>
-                  <section className="flex flex-col gap-2.5 rounded-[12px] border border-border bg-surface-secondary p-3">
-                    <div className="flex items-center justify-between gap-3">
-                      <div className="font-normal text-[13px]">{t.scheduleShutdown}</div>
-                      <Switch
-                        checked={config.shutdownEnabled}
-                        label={t.scheduleShutdown}
-                        disabled={saving}
-                        onChange={shutdownEnabled => update({ shutdownEnabled })}
-                      />
-                    </div>
-                    <div className="flex items-center gap-2">
-                      <span className="text-[12px] text-muted">{t.scheduleShutdownTime}</span>
-                      <input
-                        type="time"
-                        step={60}
-                        value={config.shutdownTime}
-                        disabled={!config.shutdownEnabled || saving}
-                        aria-label={t.scheduleShutdownTime}
-                        onChange={e => update({ shutdownTime: e.currentTarget.value })}
-                        className={TIME}
-                      />
-                    </div>
-                    <p className="text-[12px] text-muted">{t.scheduleShutdownHint}</p>
-                  </section>
-                  <p className="text-[12px] text-muted">{t.scheduleWindowsHint}</p>
-                  {error && <Notice tone="err" detail={error} />}
-                </>
-              )}
-            </AlertDialog.Body>
-            <AlertDialog.Footer>
-              {!loading && !config && (
-                <Button variant="outline" onPress={load}>
-                  {t.scheduleRetry}
+                      <div className="flex items-center gap-2">
+                        <span className="text-[12px] text-muted">{t.scheduleTime}</span>
+                        <input
+                          type="time"
+                          step={60}
+                          value={config.launchTime}
+                          disabled={!config.launchEnabled || saving}
+                          aria-label={t.scheduleTime}
+                          onChange={e => update({ launchTime: e.currentTarget.value })}
+                          className={TIME}
+                        />
+                      </div>
+                      <div className="flex flex-col gap-1.5">
+                        <span className="text-[12px] text-muted">{t.scheduleGroups}</span>
+                        {allGroups.length === 0 ? (
+                          <span className="text-[12px] text-muted">{t.scheduleNoGroups}</span>
+                        ) : (
+                          <div className="flex max-h-[164px] flex-wrap gap-1.5 overflow-y-auto">
+                            {allGroups.map(name => (
+                              <CheckboxField
+                                key={name}
+                                size="s"
+                                label={name}
+                                order={
+                                  config.groups.includes(name)
+                                    ? config.groups.indexOf(name) + (config.oneDragon ? 2 : 1)
+                                    : undefined
+                                }
+                                checked={config.groups.includes(name)}
+                                disabled={saving}
+                                onChange={checked => toggleGroup(name, checked)}
+                              />
+                            ))}
+                          </div>
+                        )}
+                      </div>
+                      <div className="flex flex-col gap-1.5">
+                        <span className="text-[12px] text-muted">{t.scheduleOneDragon}</span>
+                        {allOneDragons.length === 0 ? (
+                          <span className="text-[12px] text-muted">{t.scheduleNoOneDragon}</span>
+                        ) : (
+                          <div className="flex max-h-[100px] flex-wrap gap-1.5 overflow-y-auto">
+                            {allOneDragons.map(name => (
+                              <CheckboxField
+                                key={name}
+                                size="s"
+                                label={name}
+                                order={config.oneDragon === name ? 1 : undefined}
+                                checked={config.oneDragon === name}
+                                disabled={saving}
+                                onChange={checked => toggleOneDragon(name, checked)}
+                              />
+                            ))}
+                          </div>
+                        )}
+                        <span className="text-[12px] text-muted">{t.scheduleSequenceHint}</span>
+                        <span className="text-[12px] text-muted">{t.scheduleOrderHint}</span>
+                      </div>
+                    </section>
+                    <section className="flex flex-col gap-2.5 rounded-[12px] border border-border bg-surface-secondary p-3">
+                      <div className="flex items-center justify-between gap-3">
+                        <div className="font-normal text-[13px]">{t.scheduleShutdown}</div>
+                        <Switch
+                          checked={config.shutdownEnabled}
+                          label={t.scheduleShutdown}
+                          disabled={saving}
+                          onChange={shutdownEnabled => update({ shutdownEnabled })}
+                        />
+                      </div>
+                      <div className="flex items-center gap-2">
+                        <span className="text-[12px] text-muted">{t.scheduleShutdownTime}</span>
+                        <input
+                          type="time"
+                          step={60}
+                          value={config.shutdownTime}
+                          disabled={!config.shutdownEnabled || saving}
+                          aria-label={t.scheduleShutdownTime}
+                          onChange={e => update({ shutdownTime: e.currentTarget.value })}
+                          className={TIME}
+                        />
+                      </div>
+                      <p className="text-[12px] text-muted">{t.scheduleShutdownHint}</p>
+                    </section>
+                    <p className="text-[12px] text-muted">{t.scheduleWindowsHint}</p>
+                    {error && <Notice tone="err" detail={error} />}
+                  </>
+                )}
+              </AlertDialog.Body>
+              <AlertDialog.Footer>
+                {!loading && !config && (
+                  <Button variant="outline" onPress={load}>
+                    {t.scheduleRetry}
+                  </Button>
+                )}
+                <Button variant="tertiary" isDisabled={saving} onPress={close}>
+                  {text.confirmDelete.cancel}
                 </Button>
-              )}
-              <Button variant="tertiary" isDisabled={saving} onPress={close}>
-                {text.confirmDelete.cancel}
-              </Button>
-              {config && (
-                <Button variant="primary" isDisabled={!canSave} onPress={() => void save()}>
-                  {saving ? t.scheduleSaving : t.scheduleSave}
-                </Button>
-              )}
-            </AlertDialog.Footer>
-          </AlertDialog.Dialog>
-        </AlertDialog.Container>
-      </AlertDialog.Backdrop>
-    </AlertDialog>
+                {config && (
+                  <Button variant="primary" isDisabled={!canSave} onPress={save}>
+                    {saving ? t.scheduleSaving : t.scheduleSave}
+                  </Button>
+                )}
+              </AlertDialog.Footer>
+            </AlertDialog.Dialog>
+          </AlertDialog.Container>
+        </AlertDialog.Backdrop>
+      </AlertDialog>
+      <BetterGiRiskDialog
+        open={askRisk}
+        onCancel={() => setAskRisk(false)}
+        onConfirm={confirmRisk}
+      />
+    </>
   )
 }

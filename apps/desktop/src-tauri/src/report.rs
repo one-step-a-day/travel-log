@@ -97,6 +97,7 @@ pub async fn export_bagstat_report(
     file_name: String,
     book: Option<Book>,
     images: Option<Images>,
+    open_after: Option<bool>,
 ) -> Result<Written, ReportError> {
     let dir = app
         .path()
@@ -114,12 +115,25 @@ pub async fn export_bagstat_report(
     // Reading the icons and shooting the page take their time; the window
     // must not wait on them.
     tauri::async_runtime::spawn_blocking(move || {
-        write_all(&dir, &work_root, &icon_cache, html, file_name, book, images)
+        write_all(
+            &dir,
+            &work_root,
+            &icon_cache,
+            html,
+            file_name,
+            book,
+            images,
+            open_after.unwrap_or(true),
+        )
     })
     .await
     .map_err(|err| ReportError::Save(err.to_string()))?
 }
 
+#[expect(
+    clippy::too_many_arguments,
+    reason = "one writer receives each requested output and the directory it goes in"
+)]
 fn write_all(
     dir: &Path,
     work_root: &Path,
@@ -128,6 +142,7 @@ fn write_all(
     file_name: String,
     book: Option<Book>,
     images: Option<Images>,
+    open_after: bool,
 ) -> Result<Written, ReportError> {
     let (text, missing_icons) = expand(&html, icon_cache);
     let file_name = plain_name("report file", &file_name)?;
@@ -204,8 +219,9 @@ fn write_all(
         None => (None, None),
     };
     // The file is written either way; without a browser to open it the page
-    // still says where it is.
-    if let Err(err) = tauri_plugin_opener::open_path(&path, None::<&str>) {
+    // still says where it is. Elevated, the shell wrapper opens it through
+    // Explorer so the browser does not inherit administrator rights.
+    if open_after && let Err(err) = crate::shell::open_path(&path) {
         tracing::warn!(error = %err, "the report could not be opened");
     }
     tracing::info!(path = %path.display(), missing_icons, "bag statistics report written");
@@ -402,7 +418,7 @@ fn fill(
         // An unknown placeholder would otherwise vanish without a trace, and
         // the page would only show that something is missing.
         _ => {
-            tracing::warn!(placeholder = inner, "an unknown placeholder was left out");
+            tracing::warn!(bytes = inner.len(), "an unknown placeholder was left out");
             String::new()
         }
     }
@@ -421,7 +437,8 @@ fn event_icon(label: &str) -> String {
     let art = asset(&format!("evw/{key}")).or_else(|| asset(&format!("ev/{key}")));
     match art {
         Some(bytes) => format!(
-            "<img class=\"ev-i\" data-ev=\"{label}\" src=\"{}\" alt=\"\">",
+            "<img class=\"ev-i\" data-ev=\"{}\" src=\"{}\" alt=\"\">",
+            escape(label),
             data_uri(bytes)
         ),
         None => "<i class=\"ev-i none\"></i>".to_owned(),
@@ -488,7 +505,11 @@ fn icon(
                 .get(&key(name))
                 .map(|bytes| format!("data:image/webp;base64,{}", BASE64_STANDARD.encode(bytes)));
             let found = found.or_else(|| {
-                if icon_key.is_empty() {
+                if icon_key.is_empty()
+                    || icon_key
+                        .chars()
+                        .any(|ch| matches!(ch, '/' | '\\' | ':' | '\0'))
+                {
                     return None;
                 }
                 let path = icon_cache.join(format!("{icon_key}.png"));
@@ -515,6 +536,7 @@ fn escape(text: &str) -> String {
         .replace('<', "&lt;")
         .replace('>', "&gt;")
         .replace('"', "&quot;")
+        .replace('\'', "&#39;")
 }
 
 #[cfg(test)]
@@ -770,7 +792,7 @@ pub use collect::panic_told;
 use collect::{command_told, ui_told};
 pub use collect::{layer, panicked};
 
-/// On until the player turns it off.
+/// Off until the player turns it on.
 const SETTING: &str = "report.enabled";
 /// After a start with no crash to report, for what goes wrong while the app starts.
 const FIRST_REPORT: Duration = Duration::from_secs(10);
@@ -1129,10 +1151,10 @@ pub fn save() {
     }
 }
 
-/// The player's choice; off while the database cannot tell it.
+/// The player's choice; off by default and while the database cannot tell it.
 fn chosen(storage: &Storage) -> Result<bool, SnapshotError> {
     let value = storage.read_setting(SETTING)?;
-    Ok(value.as_deref() != Some("false"))
+    Ok(value.as_deref() == Some("true"))
 }
 
 /// Before the first request to the app's own server, which already follows the choice.

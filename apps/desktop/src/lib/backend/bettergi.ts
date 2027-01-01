@@ -75,22 +75,40 @@ export type BetterGiSchedule = {
   oneDragon: string | null
   shutdownEnabled: boolean
   shutdownTime: string
+  riskAccepted: boolean
 }
 
 export function parseBetterGiSchedule(value: unknown): BetterGiSchedule | null {
   if (!isRecord(value)) return null
-  const { launchEnabled, launchTime, groups, oneDragon, shutdownEnabled, shutdownTime } = value
+  const {
+    launchEnabled,
+    launchTime,
+    groups,
+    oneDragon,
+    shutdownEnabled,
+    shutdownTime,
+    riskAccepted,
+  } = value
   if (
     typeof launchEnabled !== "boolean" ||
     typeof launchTime !== "string" ||
     !isStrings(groups) ||
     !isNullableString(oneDragon) ||
     typeof shutdownEnabled !== "boolean" ||
-    typeof shutdownTime !== "string"
+    typeof shutdownTime !== "string" ||
+    !(riskAccepted === undefined || typeof riskAccepted === "boolean")
   ) {
     return null
   }
-  return { launchEnabled, launchTime, groups, oneDragon, shutdownEnabled, shutdownTime }
+  return {
+    launchEnabled,
+    launchTime,
+    groups,
+    oneDragon,
+    shutdownEnabled,
+    shutdownTime,
+    riskAccepted: riskAccepted === true,
+  }
 }
 
 export async function bettergiScheduleGet(): Promise<BetterGiSchedule> {

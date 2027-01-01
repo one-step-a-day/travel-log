@@ -190,6 +190,7 @@ export const en: Text = {
       startsIn: (time: string) => `In ${time}`,
       more: (count: number) => `+${count}`,
       none: "No wishes running",
+      reading: "Reading the current banners…",
     },
     notices: {
       source: "From the in-game notices, read every 3 hours",
@@ -1284,6 +1285,15 @@ export const en: Text = {
     end: "To",
     /** The box that makes both ends of the span their day's first snapshot. */
     dailyFirst: "Use each day's first snapshot for both ends",
+    sameSpan:
+      "The start and end are the same snapshot, so there is nothing to compare. Pick two different snapshots.",
+    staleStart:
+      "The chosen start snapshot no longer exists or was cleaned up; pick another start or reset the span.",
+    staleEnd:
+      "The chosen end snapshot no longer exists or was cleaned up; pick another end or reset the span.",
+    staleBoth:
+      "The chosen start and end snapshots no longer exist or were cleaned up; pick again or reset the span.",
+    resetSpan: "Reset span",
     /** The weekday a span list heads a day with. */
     weekday: (name: string) => name,
     /** Which of a day's snapshots a list row is: the user reads a span day by day. */
@@ -1299,8 +1309,9 @@ export const en: Text = {
     keepNote: (days: number) => `Snapshots older than the last ${days} days will be deleted`,
     keepTitle: "Delete expired snapshots",
     keepConfirm: (days: number, count: number) =>
-      `This deletes ${count} snapshots of every account older than ${days} days, and cannot be ` +
-      `undone. Travel Log then keeps to this limit each time a snapshot is saved.`,
+      `This deletes ${count} snapshots of every account older than ${days} days, including old ` +
+      `manually imported ones, and cannot be undone. Travel Log then keeps to this limit each ` +
+      `time a snapshot is saved. Theater and Abyss history is kept before deletion.`,
     keepDone: (days: number | null, gone: number) => {
       if (days === null) return "Every snapshot is kept from now on"
       return gone > 0
@@ -1314,7 +1325,11 @@ export const en: Text = {
     rangeCount: (count: number) => `${count} snapshots of this account in these days`,
     rangeTitle: "Delete these days' snapshots",
     rangeConfirm: (count: number, from: string, to: string) =>
-      `This deletes ${count} snapshots of the current account from ${from} to ${to}, and cannot be undone.`,
+      `This deletes ${count} snapshots of the current account from ${from} to ${to}, including ` +
+      `manually imported ones, and cannot be undone. Theater and Abyss history is kept before deletion.`,
+    deleteCascadeNote: (count: number) =>
+      `${count} of them start a login, so the change timeline of that login is deleted too.`,
+    deleteImportNote: (count: number) => `${count} of them were manually imported.`,
     rangeDone: (gone: number) => `${gone} snapshots deleted`,
     recordsFailed: "Deleting the saved records failed",
     /** Moving snapshot time points to another device and back, as one file on the desktop. */
@@ -1401,7 +1416,7 @@ export const en: Text = {
       snezhnaya: "Snezhnaya",
     },
     /** The button that writes the report, and what it says afterwards. */
-    generate: "Write your travel journal!",
+    generate: "Write your travel journal",
     generating: "Writing…",
     generated: "Your travel journal is written",
     partialGenerated: "Some products were not written",
@@ -1457,12 +1472,14 @@ export const en: Text = {
       alwaysIncluded: "Always",
       wantBook: "Workbook",
       wantSections: "Section images",
-      wantPreview: "Full page",
-      wantSmall: "Compact page",
-      wantExpand: "Expand all",
+      wantPreview: "Full-page preview",
+      wantSmall: "Chat-friendly image",
+      wantExpand: "Expand growth details",
+      wantHideUid: "Hide UID (for public sharing)",
+      openAfter: "Open the report in the browser when written",
       bookFailed: "The workbook was not written",
       imagesFailed: "The images were not written",
-      imagesPartFailed: "Some images were not written (the ones written are in the folder above)",
+      imagesPartFailed: "Some images were not written (the ones written are in the output folder)",
       up: "增加",
       down: "减少",
       from: "起始",
@@ -1999,6 +2016,8 @@ export const en: Text = {
     starwardFailed:
       "The game started, but Starward could not be reached. This session may not be recorded.",
     bettergiTogether: "Launch BetterGI too",
+    bettergiTogetherHint:
+      "Also start the third-party automation tool BetterGI when launching the game (it simulates input; account bans are possible and you bear the risk).",
     bettergiFailed: "The game started, but BetterGI could not be launched.",
     pick: "Choose file",
     change: "Change",
@@ -2116,7 +2135,7 @@ export const en: Text = {
       "Saved after each login, and again when you leave the game if anything changed. The latest 100 of each account keep full data; older ones keep a summary.",
     report: "Send device statistics and error reports",
     reportHint:
-      "Sends a device ID (a hash of this PC's hardware ID) and error reports (Travel Log's and the system's versions, whether Travel Log is portable and runs as administrator, how auto sync reads the game, where an error is, its message with file paths, links and the like removed, and how often) to Moongazer's public service Travel Log uses, to count the devices online and to find problems.",
+      "Off by default. When turned on, sends a device ID (a hash of this PC's hardware ID) and error reports (Travel Log's and the system's versions, whether Travel Log is portable and runs as administrator, how auto sync reads the game, where an error is, its message with file paths, links and the like removed, and how often) to Moongazer's public service Travel Log uses, to count the devices online and to find problems.",
     icons: "Download icons ahead",
     iconsHint: "Downloads every icon ahead (about 145 MB), so pages do not wait for them.",
     iconsProgress: (done: string, total: string) => `Downloading: ${done} / ${total}`,

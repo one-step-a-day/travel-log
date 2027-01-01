@@ -12,6 +12,7 @@ import { type ShownNotice, shownNotices } from "@/domain/notices"
 import { formatCountdown } from "@/features/tasks/taskText"
 import { text } from "@/i18n"
 import { cn } from "@/lib/cn"
+import { formatDateTime } from "@/lib/format"
 import { navigate } from "@/lib/route"
 import { useNoticeStore, useNotices } from "@/stores/noticeStore"
 import { usePublicDataStore } from "@/stores/publicDataStore"
@@ -32,7 +33,8 @@ export function WishesCard({ uid, now, className }: Props) {
   // Which wish a notice is of, and its items, come from the wish data.
   usePublicDataStore(s => s.wishes)
   const shown = shownNotices(useNotices(uid), now)
-  const read = useNoticeStore(s => s.fetchedAt !== null)
+  const fetchedAt = useNoticeStore(s => s.fetchedAt)
+  const read = fetchedAt !== null
   const failed = useNoticeStore(s => s.failed)
   const wishes = shown.filter(notice => notice.wish && notice.start <= now)
   const coming = shown.filter(notice => notice.start > now).toSorted((a, b) => a.start - b.start)
@@ -56,7 +58,15 @@ export function WishesCard({ uid, now, className }: Props) {
         <LinkButton label={text.home.timeline} onPress={() => navigate("home", TIMELINE)} />
       </CardHeader>
       {wishes.length + coming.length === 0 ? (
-        <CardEmpty icon={Sparkles}>{read ? t.none : failed ? n.failed : n.reading}</CardEmpty>
+        <CardEmpty icon={Sparkles}>
+          {failed
+            ? read && fetchedAt !== null
+              ? n.stale(formatDateTime(fetchedAt))
+              : n.failed
+            : read
+              ? t.none
+              : t.reading}
+        </CardEmpty>
       ) : (
         <div className="flex flex-1 flex-col gap-2">
           {wishes.length > 0 && (

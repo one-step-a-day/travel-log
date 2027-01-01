@@ -17,6 +17,7 @@ import { buildReport } from "./build"
 import { eventsBlock, hasExplorationPoints, withExplorationFrom } from "./events"
 import { day, grouped, signed, span } from "./format"
 import { decodeReportData } from "./interactive"
+import { REPORT_SCRIPT } from "./script"
 import { REPORT_CARD_STYLE, REPORT_STYLE } from "./style"
 import { REPORT_THEME_SCRIPT, REPORT_THEME_STYLE } from "./theme"
 import { buildBook } from "./xlsx"
@@ -168,6 +169,46 @@ describe("the report's blocks", () => {
     expect(html).toContain("{{ICON:Mora|UI_ItemIcon_202}}")
     // A tab without a name-card background says so instead of asking for one.
     expect(html).not.toContain("{{SECBG:other}}")
+  })
+
+  it("escapes export text and gives the report a strict CSP with one script nonce", () => {
+    const evil = {
+      key: 'K" onmouseover="alert(1)',
+      name: "{{ICON:x|y}}}}<script>alert(1)</script>'\"",
+      icon: "x|y}}",
+      section: "item" as const,
+      tab: "item" as const,
+      start: 0,
+      end: 5,
+      delta: 5,
+      rarity: 1,
+    }
+    const built = buildReport({
+      rows: [...rows, evil],
+      start,
+      end,
+      growth: eventsBlock({}, { gi_achievements: [1] }),
+      font: "system",
+      hero: 1,
+    })
+    expect(built.html).toContain("&quot; onmouseover=&quot;alert(1)")
+    expect(built.html).not.toContain('onmouseover="alert')
+    expect(built.html).not.toContain("<script>alert(1)</script>")
+    expect(built.html).toContain("&#123;&#123;ICON:x|y")
+    const csp = built.html.match(
+      /<meta http-equiv="Content-Security-Policy" content="([^"]+)"/,
+    )?.[1]
+    expect(csp).toContain("default-src 'none'")
+    expect(csp).toContain("connect-src 'none'")
+    expect(csp).toContain("img-src data:")
+    expect(csp).toContain("media-src data:")
+    const nonces = [...built.html.matchAll(/<script nonce="([0-9a-f]{32})">/g)].map(m => m[1])
+    expect(nonces).toHaveLength(3)
+    expect(new Set(nonces).size).toBe(1)
+    expect(csp).toContain(`script-src 'nonce-${nonces[0]}'`)
+    expect(built.html).not.toContain("onclick=")
+    expect(REPORT_SCRIPT).toContain("ev-more")
+    expect(REPORT_SCRIPT).toContain("ev-fold")
   })
 
   it("lays the animated chapter scene loop over the hero poster, with the Spine notice", () => {
@@ -746,7 +787,6 @@ describe("the report's growth block", () => {
     expect(row).toContain(
       `<button class="ev-fold" type="button" aria-expanded="false" data-more="${t.events.foldMore(1)}" data-less="${t.events.foldLess}"`,
     )
-    expect(row).toContain("classList.toggle('ev-cut')")
     expect(row).toContain(`>${t.events.foldMore(1)}</button>`)
     // Six changes are all shown, with no fold button and nothing cut.
     const whole = eventsBlock({ ...before, characters: [] }, fresh(6))
@@ -1580,6 +1620,10 @@ describe("the report's workbook", () => {
     expect(changed.indexOf("「Mora」")).toBeLessThan(changed.indexOf("「SlimeCondensate」"))
     expect(all).toContain("Unchanged")
     expect(all).not.toContain("「Unchanged」")
+    // The two flat sheets can be filtered directly; the grouped main sheet stays readable.
+    expect(changed).toContain('<autoFilter ref="A1:E')
+    expect(all).toContain('<autoFilter ref="A1:E')
+    expect(main).not.toContain("<autoFilter")
   })
 
   it("says where its numbers come from", () => {
@@ -1791,7 +1835,7 @@ describe("the report's branches, square tiles and trend payload", () => {
   })
 
   it("embeds only changed items' history and filtered initial pins as clean base64", () => {
-    const m = rich.match(/<script>var RPT_DATA="([^"]+)";<\/script>/)
+    const m = rich.match(/<script nonce="[^"]+">var RPT_DATA="([^"]+)";<\/script>/)
     expect(m).not.toBeNull()
     const b64 = m?.[1] ?? ""
     expect(b64).toMatch(/^[A-Za-z0-9+/=]+$/)
@@ -1821,7 +1865,7 @@ describe("the report's branches, square tiles and trend payload", () => {
 
   it("falls back gracefully when no history or pins are given", () => {
     const payload = decodeReportData(
-      html.match(/<script>var RPT_DATA="([^"]+)";<\/script>/)?.[1] ?? "",
+      html.match(/<script nonce="[^"]+">var RPT_DATA="([^"]+)";<\/script>/)?.[1] ?? "",
     )
     expect(payload.basis).toBe("")
     expect(payload.initialPins).toEqual([])

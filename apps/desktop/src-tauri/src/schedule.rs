@@ -29,6 +29,8 @@ pub struct ScheduleConfig {
     pub one_dragon: Option<String>,
     pub shutdown_enabled: bool,
     pub shutdown_time: String,
+    /// Whether the user has accepted BetterGI's simulated-input risk for this schedule.
+    pub risk_accepted: bool,
 }
 
 impl Default for ScheduleConfig {
@@ -40,6 +42,7 @@ impl Default for ScheduleConfig {
             one_dragon: None,
             shutdown_enabled: false,
             shutdown_time: DEFAULT_SHUTDOWN_TIME.to_owned(),
+            risk_accepted: false,
         }
     }
 }
@@ -201,6 +204,10 @@ fn run_daily_inner(app: &AppHandle) -> Result<(), SnapshotError> {
     let config = load(&storage)?;
     if !config.launch_enabled {
         tracing::info!("scheduled BetterGI launch skipped: schedule is off");
+        return Ok(());
+    }
+    if !config.risk_accepted {
+        tracing::warn!("scheduled BetterGI launch skipped: risk was not acknowledged");
         return Ok(());
     }
     let mut one_dragon = config.one_dragon.clone();
@@ -757,6 +764,7 @@ mod tests {
         .unwrap();
         assert_eq!(config.one_dragon, None);
         assert_eq!(config.groups, vec!["g"]);
+        assert!(!config.risk_accepted);
         let normalized = normalize(ScheduleConfig {
             one_dragon: Some(" demo ".to_owned()),
             groups: vec!["g".to_owned()],

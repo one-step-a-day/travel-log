@@ -153,7 +153,7 @@ export function plotSeries(buckets: Bucket[]) {
   return {
     line,
     area: `${line} V${PLOT_HEIGHT} H0 Z`,
-    ticks: [0, 1, 2, 3].map(k => high - ((high - low) * k) / 3),
+    ticks: [0, 1, 2, 3].map(k => Math.max(0, high - ((high - low) * k) / 3)),
     /** Bucket i's point as fractions of the box's width and height. */
     point: (i: number) => ({ x: x(i) / PLOT_WIDTH, y: y(values[i] ?? low) / PLOT_HEIGHT }),
   }

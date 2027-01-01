@@ -14,7 +14,16 @@ import { characterKeyByName, type MaterialTab } from "@/domain/names"
 import { type BagStatRow, bagstatBranchGroups } from "@/features/bagstat/compare"
 import type { Text } from "@/i18n"
 import { zh } from "@/i18n/zh"
-import { day, grouped, nameTag, signed, span } from "./format"
+import {
+  day,
+  escapeHtml as escaped,
+  grouped,
+  nameTag,
+  signed,
+  span,
+  placeholderArg as tpl,
+  escapeUserHtml as user,
+} from "./format"
 import {
   encodeReportData,
   PIN_SVG,
@@ -124,9 +133,6 @@ function chefKey(name: string): string | undefined {
   return characterKeyByName(name) ?? keysByName.get(name)
 }
 
-const escaped = (value: string) =>
-  value.replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;")
-
 /** 满 or 预警, by the item's own limit; none for a currency, which has none. */
 function badge(row: BagStatRow): string {
   const t = text.bagstat.report
@@ -151,20 +157,22 @@ function card(row: BagStatRow): string {
   const key = name === null ? undefined : chefKey(name)
   // Only the backend knows whether a chef's art is bundled, so it fills in
   // the card's class as well as the picture.
-  const cls = key === undefined || name === null ? "" : `{{CHEFCLASS:${key}}}`
+  const cls = key === undefined || name === null ? "" : `{{CHEFCLASS:${tpl(key)}}}`
   const plate =
-    key === undefined || name === null ? "" : `{{CHEF:${key}|${name}|${t.chefTitle(name)}}}`
+    key === undefined || name === null
+      ? ""
+      : `{{CHEF:${tpl(key)}|${tpl(name)}|${tpl(t.chefTitle(name))}}}`
   const rarity = rarityOf(row)
   const mark = badge(row)
   return (
-    `<div class="card tile${cls}" data-f="${up ? "up" : "down"}"${mark === "" ? "" : ' data-b="1"'} data-k="${escaped(row.key)}">` +
-    `<span class="cico r${rarity}">{{ICON:${row.name}|${row.icon ?? ""}}}${mark}${plate}</span>` +
+    `<div class="card tile${cls}" data-f="${up ? "up" : "down"}"${mark === "" ? "" : ' data-b="1"'} data-k="${user(row.key)}">` +
+    `<span class="cico r${rarity}">{{ICON:${tpl(row.name)}|${tpl(row.icon ?? "")}}}${mark}${plate}</span>` +
     `<span class="rstars" aria-hidden="true">${"★".repeat(rarity)}</span>` +
-    `<div class="cmeta"><div class="cname">${escaped(row.name)}</div>` +
+    `<div class="cmeta"><div class="cname">${user(row.name)}</div>` +
     `<div class="cnum${end.length >= 9 ? " long" : ""}">${end}<i class="${up ? "up" : "down"}">${signed(row.delta)}</i></div>` +
-    (name === null ? "" : `<div class="cchef">${escaped(name)}</div>`) +
+    (name === null ? "" : `<div class="cchef">${user(name)}</div>`) +
     `</div>` +
-    `<button type="button" class="cpin" data-pin="${escaped(row.key)}" aria-label="${t.pinCard}" title="${t.pinCard}">${PIN_SVG}</button>` +
+    `<button type="button" class="cpin" data-pin="${user(row.key)}" aria-label="${t.pinCard}" title="${t.pinCard}">${PIN_SVG}</button>` +
     `</div>`
   )
 }
@@ -188,10 +196,10 @@ function nations(items: readonly BagStatRow[], block: Block): string {
     .map(name => {
       const rows = buckets.get(name) ?? []
       const region = REGION_ORDER.find(region => text.bagstat.regions[region] === name)
-      const sigil = region === undefined ? "" : `{{SIGIL:${region}|${name}}}`
+      const sigil = region === undefined ? "" : `{{SIGIL:${tpl(region)}|${tpl(name)}}}`
       return (
         `<div class="cbranch" style="--n:${Math.min(9, Math.max(3, rows.length))}"><h4 class="csub${region === undefined ? "" : " has-ico"}" style="--cc:${block.cc}">` +
-        `${sigil}${escaped(name)}<em>${t.kinds(rows.length)}</em></h4>` +
+        `${sigil}${user(name)}<em>${t.kinds(rows.length)}</em></h4>` +
         `<div class="cgrid tiles">${rows.map(card).join("")}</div></div>`
       )
     })
@@ -218,7 +226,7 @@ function section(tab: MaterialTab, items: readonly BagStatRow[]): string {
         group =>
           `<div class="cbranch" style="--n:${Math.min(9, Math.max(3, group.rows.length))}">` +
           `<h4 class="csub" style="--cc:${block.cc}">` +
-          `${escaped(group.title ?? text.materials.noType)}<em>${t.kinds(group.rows.length)}</em></h4>` +
+          `${user(group.title ?? text.materials.noType)}<em>${t.kinds(group.rows.length)}</em></h4>` +
           `<div class="cgrid tiles">${group.rows.map(card).join("")}</div></div>`,
       )
       .join("")
@@ -237,9 +245,9 @@ function star(row: BagStatRow | undefined, kind: "up" | "dn"): string {
     )
   }
   return (
-    `<div class="star ${kind}"><span class="sico">{{ICON:${row.name}|${row.icon ?? ""}}}</span>` +
+    `<div class="star ${kind}"><span class="sico">{{ICON:${tpl(row.name)}|${tpl(row.icon ?? "")}}}</span>` +
     `<div class="smeta">` +
-    `<div class="sk">${label}</div><div class="sn">${escaped(row.name)}</div>` +
+    `<div class="sk">${label}</div><div class="sn">${user(row.name)}</div>` +
     `<div class="sv">${signed(row.delta)}<small>${t.now} ${grouped(row.end)}</small></div></div></div>`
   )
 }
@@ -262,8 +270,8 @@ function topList(rows: readonly BagStatRow[], kind: "up" | "dn", count: number):
     .slice(0, count)
   const items = top.map(
     row =>
-      `<li><span class="ti">{{ICON:${row.name}|${row.icon ?? ""}}}</span>` +
-      `<span class="tn">${escaped(row.name)}</span><span class="tv">${signed(row.delta)}</span></li>`,
+      `<li><span class="ti">{{ICON:${tpl(row.name)}|${tpl(row.icon ?? "")}}}</span>` +
+      `<span class="tn">${user(row.name)}</span><span class="tv">${signed(row.delta)}</span></li>`,
   )
   return (
     `<div class="top ${kind}"><div class="top-h"><span class="sk">${label}</span><em>TOP${count}</em></div>` +
@@ -471,9 +479,21 @@ export function buildReport(input: ReportInput) {
     `<div class="rpt-mask" id="rpt-mask" hidden>` +
     `<div class="rpt-dialog" role="dialog" aria-modal="true"><div id="rpt-modal-body"></div></div></div>` +
     `<div class="rpt-dock" id="rpt-pins" hidden></div>`
+  const nonce = Array.from(crypto.getRandomValues(new Uint8Array(16)), byte =>
+    byte.toString(16).padStart(2, "0"),
+  ).join("")
+  const csp =
+    "default-src 'none'; " +
+    `script-src 'nonce-${nonce}'; ` +
+    "style-src 'un" +
+    "s" +
+    "afe-inline'; img-src data:; media-src data:; font-src data:; " +
+    "connect-src 'none'; frame-src 'none'; child-src 'none'; object-src 'none'; " +
+    "base-uri 'none'; form-action 'none'"
   const html =
     `<!DOCTYPE html><html lang="zh-CN"><head><meta charset="utf-8">` +
     `<meta name="viewport" content="width=device-width,initial-scale=1">` +
+    `<meta http-equiv="Content-Security-Policy" content="${csp}">` +
     `<title>${t.title(date)}</title><!--\n${SPINE_LICENSE}\n--><style>${style}</style>${REPORT_CARD_STYLE}` +
     `<style id="rpt-v2">${REPORT_THEME_STYLE}</style></head><body class="rpt-v2">` +
     `<div class="wrap">` +
@@ -487,7 +507,8 @@ export function buildReport(input: ReportInput) {
     `${foot}</div></main></div>` +
     `</div>` +
     `<div id="top" title="${t.backToTop}">&#9650;</div>` +
-    `${overlays}<script>var RPT_DATA="${data64}";</script>` +
-    `<script>${REPORT_SCRIPT}</script><script>${REPORT_THEME_SCRIPT}</script></body></html>`
+    `${overlays}<script nonce="${nonce}">var RPT_DATA="${data64}";</script>` +
+    `<script nonce="${nonce}">${REPORT_SCRIPT}</script>` +
+    `<script nonce="${nonce}">${REPORT_THEME_SCRIPT}</script></body></html>`
   return { html, fileName: t.fileName(tag), tag }
 }

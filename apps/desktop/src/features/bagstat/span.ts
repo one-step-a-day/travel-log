@@ -18,6 +18,27 @@ export type SpanChoice = {
   daily: boolean
 }
 
+/** The saved snapshots whose export is still kept; head rows are live cursors, not records. */
+export function readableSnapshots<T extends Pick & { id: number; hasRaw: boolean }>(
+  list: readonly T[],
+): T[] {
+  return list.filter(s => s.id > 0 && s.hasRaw)
+}
+
+export type SpanStale = { start: boolean; end: boolean }
+
+/** Which hand-picked ends are no longer in the readable list. */
+export function staleSpan(
+  readable: readonly Pick[],
+  { startId, endId }: { startId: number | null; endId: number | null },
+): SpanStale {
+  const ids = new Set(readable.map(s => s.id))
+  return {
+    start: startId !== null && !ids.has(startId),
+    end: endId !== null && !ids.has(endId),
+  }
+}
+
 /** The first snapshot of the day `ms` falls in; the list is newest first. */
 function firstOfDay<T extends Pick>(readable: readonly T[], ms: number): T | undefined {
   const day = startOfDay(ms)

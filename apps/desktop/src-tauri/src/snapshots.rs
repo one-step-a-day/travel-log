@@ -773,6 +773,55 @@ struct SendEnvironment(webview2_com::Microsoft::Web::WebView2::Win32::ICoreWebVi
 // solely to carry the pointer through the channel back to the UI thread.
 unsafe impl Send for SendEnvironment {}
 
+/// The hosts an embedded site may navigate to on its own; anything else opens
+/// in the system browser instead of replacing the page without an address bar.
+fn site_domains(site: &SiteLink) -> &'static [&'static str] {
+    match site {
+        SiteLink::Official | SiteLink::Observatory => &["mihoyo.com"],
+        SiteLink::Miyoushe => &["miyoushe.com", "mihoyo.com"],
+        SiteLink::Kongying => &["yuanshen.site"],
+        SiteLink::Wiki => &["biligame.com"],
+        SiteLink::Spine => &["moyijiangnan.cn"],
+        SiteLink::Story => &["klusure.com"],
+        SiteLink::Bettergi => &["bettergi.com"],
+    }
+}
+
+fn host_matches(host: &str, domains: &[&str]) -> bool {
+    let host = host.to_ascii_lowercase();
+    domains
+        .iter()
+        .any(|domain| host == *domain || host.ends_with(&format!(".{domain}")))
+}
+
+#[cfg(test)]
+fn host_allowed_for(site: &SiteLink, url: &tauri::Url) -> bool {
+    url.host_str()
+        .is_some_and(|host| host_matches(host, site_domains(site)))
+}
+
+/// Whether `url` may stay in the embedded site; outside links go to the browser.
+fn navigation_allowed(url: &tauri::Url) -> bool {
+    if url.scheme() == "http" || url.scheme() == "https" {
+        let allowed = {
+            let guard = SITE_ALLOWED_DOMAINS
+                .lock()
+                .unwrap_or_else(|err| err.into_inner());
+            *guard
+        };
+        let ok = url
+            .host_str()
+            .is_some_and(|host| host_matches(host, allowed));
+        if !ok {
+            let _ = crate::shell::open_url(url.as_str());
+        }
+        return ok;
+    }
+    matches!(url.scheme(), "about" | "blob" | "data")
+}
+
+static SITE_ALLOWED_DOMAINS: std::sync::Mutex<&'static [&'static str]> = std::sync::Mutex::new(&[]);
+
 /// Shows a fixed site URL in a child webview over the page area, or navigates
 /// an existing one to it.
 #[tauri::command]
@@ -784,6 +833,9 @@ pub async fn open_site_view(
     width: f64,
     height: f64,
 ) -> Result<(), SnapshotError> {
+    *SITE_ALLOWED_DOMAINS
+        .lock()
+        .unwrap_or_else(|err| err.into_inner()) = site_domains(&site);
     let url = tauri::Url::parse(site_link_url(site))
         .map_err(|err| SnapshotError::SiteView(err.to_string()))?;
     let position = tauri::LogicalPosition::new(x, y);
@@ -800,7 +852,8 @@ pub async fn open_site_view(
         .get_window("main")
         .ok_or_else(|| SnapshotError::SiteView("main window is missing".to_owned()))?;
     let mut builder =
-        tauri::webview::WebviewBuilder::new(SITE_VIEW_LABEL, tauri::WebviewUrl::External(url));
+        tauri::webview::WebviewBuilder::new(SITE_VIEW_LABEL, tauri::WebviewUrl::External(url))
+            .on_navigation(navigation_allowed);
     // WebView2 refuses a second environment on the same user data folder; the
     // child has to share the main webview's environment.
     #[cfg(windows)]
@@ -897,6 +950,31 @@ pub(crate) fn now_ms() -> i64 {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn embedded_sites_allow_their_own_domains_and_not_lookalikes() {
+        let parse = |text: &str| tauri::Url::parse(text).unwrap();
+        assert!(host_allowed_for(
+            &SiteLink::Observatory,
+            &parse("https://webstatic.mihoyo.com/ys/app/interactive-map/index.html")
+        ));
+        assert!(host_allowed_for(
+            &SiteLink::Miyoushe,
+            &parse("https://user.miyoushe.com/login")
+        ));
+        assert!(host_allowed_for(
+            &SiteLink::Kongying,
+            &parse("https://yuanshen.site/?id=42")
+        ));
+        assert!(!host_allowed_for(
+            &SiteLink::Kongying,
+            &parse("https://yuanshen.site.evil.example/")
+        ));
+        assert!(!host_allowed_for(
+            &SiteLink::Wiki,
+            &parse("https://example.com/")
+        ));
+    }
 
     #[test]
     fn the_map_opens_only_a_positive_marker_id() {

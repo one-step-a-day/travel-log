@@ -45,3 +45,14 @@ export function idsBetween(rows: readonly Row[], from: number, to: number): numb
     })
     .map(row => row.id)
 }
+
+/** What deleting these snapshots also takes or covers, for the confirmation. */
+export function deletionEffects(rows: readonly Pick<Snapshot, "id" | "session">[]): {
+  anchors: number
+  imports: number
+} {
+  return {
+    anchors: rows.filter(row => row.session === row.id).length,
+    imports: rows.filter(row => row.session === null).length,
+  }
+}

@@ -3,6 +3,7 @@
 
 import { create } from "zustand"
 import { launchButtonState } from "@/domain/gameClient"
+import { betterGiRiskTold } from "@/features/bettergi/BetterGiRiskDialog"
 import { text } from "@/i18n"
 import { toBackendError } from "@/lib/backend"
 import { bettergiLaunch } from "@/lib/backend/bettergi"
@@ -82,7 +83,7 @@ export const useLauncherStore = create<LauncherState>((set, get) => ({
   error: null,
   starwardWarning: false,
   bettergiWarning: false,
-  launchBetterGi: readStored(LAUNCH_BETTERGI_KEY) === "on",
+  launchBetterGi: readStored(LAUNCH_BETTERGI_KEY) === "on" && betterGiRiskTold(),
   setLaunchBetterGi(enabled) {
     writeStored(LAUNCH_BETTERGI_KEY, enabled ? "on" : "off")
     set({ launchBetterGi: enabled })

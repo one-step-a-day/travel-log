@@ -47,7 +47,7 @@ function cellXml(reference: string, { value, style }: Cell): string {
   )
 }
 
-function sheetXml(rows: SheetRow[], widths: number[], freeze: boolean): string {
+function sheetXml(rows: SheetRow[], widths: number[], freeze: boolean, filter = false): string {
   const views = freeze
     ? '<sheetViews><sheetView workbookViewId="0"><pane ySplit="1" topLeftCell="A2" activePane="bottomLeft" state="frozen"/></sheetView></sheetViews>'
     : '<sheetViews><sheetView workbookViewId="0"/></sheetViews>'
@@ -63,11 +63,12 @@ function sheetXml(rows: SheetRow[], widths: number[], freeze: boolean): string {
     )
     .join("")
   const last = COLUMNS[Math.max(0, widths.length - 1)] ?? "A"
+  const blank = filter ? `<autoFilter ref="A1:${last}${Math.max(1, rows.length)}"/>` : ""
   return (
     '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>' +
     '<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">' +
     `<dimension ref="A1:${last}${Math.max(1, rows.length)}"/>${views}` +
-    `<cols>${cols}</cols><sheetData>${body}</sheetData></worksheet>`
+    `<cols>${cols}</cols><sheetData>${body}</sheetData>${blank}</worksheet>`
   )
 }
 
@@ -162,7 +163,8 @@ function notesSheet({ rows, start, end }: BookInput): SheetRow[] {
 const STYLES =
   '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>' +
   '<styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">' +
-  '<fonts count="2"><font><sz val="11"/><name val="Calibri"/></font><font><b/><sz val="11"/><name val="Calibri"/></font></fonts>' +
+  '<numFmts count="1"><numFmt numFmtId="164" formatCode="#,##0"/></numFmts>' +
+  '<fonts count="2"><font><sz val="11"/><name val="DengXian"/></font><font><b/><sz val="11"/><name val="DengXian"/></font></fonts>' +
   '<fills count="5"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill>' +
   '<fill><patternFill patternType="solid"><fgColor rgb="FFE8E4DA"/></patternFill></fill>' +
   '<fill><patternFill patternType="solid"><fgColor rgb="FFD8EEDC"/></patternFill></fill>' +
@@ -170,11 +172,11 @@ const STYLES =
   '<borders count="1"><border><left/><right/><top/><bottom/><diagonal/></border></borders>' +
   '<cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs>' +
   '<cellXfs count="6">' +
-  '<xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/>' +
-  '<xf numFmtId="0" fontId="1" fillId="0" borderId="0" xfId="0" applyFont="1" applyAlignment="1"><alignment horizontal="center"/></xf>' +
+  '<xf numFmtId="164" fontId="0" fillId="0" borderId="0" xfId="0" applyNumberFormat="1"/>' +
+  '<xf numFmtId="0" fontId="1" fillId="2" borderId="0" xfId="0" applyFont="1" applyFill="1" applyAlignment="1"><alignment horizontal="center"/></xf>' +
   '<xf numFmtId="0" fontId="1" fillId="2" borderId="0" xfId="0" applyFont="1" applyFill="1"/>' +
-  '<xf numFmtId="0" fontId="0" fillId="3" borderId="0" xfId="0" applyFill="1"/>' +
-  '<xf numFmtId="0" fontId="0" fillId="4" borderId="0" xfId="0" applyFill="1"/>' +
+  '<xf numFmtId="164" fontId="0" fillId="3" borderId="0" xfId="0" applyFill="1" applyNumberFormat="1"/>' +
+  '<xf numFmtId="164" fontId="0" fillId="4" borderId="0" xfId="0" applyFill="1" applyNumberFormat="1"/>' +
   '<xf numFmtId="0" fontId="1" fillId="0" borderId="0" xfId="0" applyFont="1"/>' +
   "</cellXfs>" +
   '<cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles>' +
@@ -191,8 +193,8 @@ export function buildBook(input: BookInput): { name: string; entries: Record<str
   const names = [date, t.bookSheetChanged, t.bookSheetAll, t.bookSheetNotes]
   const sheets = [
     sheetXml(mainSheet(rows), [4, 26, 12, 12, 12], true),
-    sheetXml(flatSheet(rows.filter(row => row.delta !== 0)), [26, 14, 12, 12, 12], true),
-    sheetXml(flatSheet(rows), [26, 14, 12, 12, 12], true),
+    sheetXml(flatSheet(rows.filter(row => row.delta !== 0)), [26, 14, 12, 12, 12], true, true),
+    sheetXml(flatSheet(rows), [26, 14, 12, 12, 12], true, true),
     sheetXml(notesSheet(book), [80], false),
   ]
   const entries: Record<string, string> = {

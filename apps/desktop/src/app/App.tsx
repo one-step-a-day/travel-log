@@ -36,11 +36,13 @@ import { WishesPage } from "@/features/wishes/WishesPage"
 import { WINDOWS } from "@/lib/platform"
 import { useAppearanceStore } from "@/stores/appearanceStore"
 import { AppShell } from "./AppShell"
+import { useNativeOverlaySuspension } from "./nativeOverlay"
 import { RestartDialog } from "./RestartDialog"
 
 export function App() {
   // Pages stay mounted once visited, so they start over when how numbers are written changes.
   const numbers = useAppearanceStore(s => s.numbers)
+  useNativeOverlaySuspension()
   return (
     <>
       <AppShell

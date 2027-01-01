@@ -205,14 +205,14 @@ fn kept_counts_are_this_versions_and_gone_once_turned_off() {
 }
 
 #[test]
-fn it_is_on_until_turned_off_and_off_without_the_database() {
+fn it_is_off_until_turned_on_and_off_without_the_database() {
     let dir = tempfile::tempdir().unwrap();
     let storage = Storage::open(dir.path().to_owned());
-    assert!(chosen(&storage).unwrap());
-    storage.set_setting(SETTING, "false").unwrap();
     assert!(!chosen(&storage).unwrap());
     storage.set_setting(SETTING, "true").unwrap();
     assert!(chosen(&storage).unwrap());
+    storage.set_setting(SETTING, "false").unwrap();
+    assert!(!chosen(&storage).unwrap());
 
     // A folder where the database should be.
     let broken = tempfile::tempdir().unwrap();

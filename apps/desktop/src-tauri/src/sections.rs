@@ -315,11 +315,30 @@ fn probe_overflow(image: &RgbImage) -> Option<bool> {
     }
 }
 
-/// Puts the probe marker script before the body's end.
+/// The nonce of the report's own scripts, when the page carries one.
+fn page_nonce(page: &str) -> Option<&str> {
+    let marker = "<script nonce=\"";
+    let start = page.find(marker)? + marker.len();
+    let rest = &page[start..];
+    let end = rest.find('"')?;
+    let nonce = &rest[..end];
+    (!nonce.is_empty()
+        && nonce
+            .chars()
+            .all(|ch| ch.is_ascii_alphanumeric() || ch == '-' || ch == '_'))
+    .then_some(nonce)
+}
+
+/// Puts the probe marker script before the body's end, with the page's CSP
+/// nonce when it has one so the report's Content-Security-Policy lets it run.
 fn with_probe_script(page: &str) -> String {
+    let script = match page_nonce(page) {
+        Some(nonce) => PROBE_SCRIPT.replacen("<script>", &format!("<script nonce=\"{nonce}\">"), 1),
+        None => PROBE_SCRIPT.to_owned(),
+    };
     match page.rfind("</body>") {
-        Some(at) => format!("{}{}{}", &page[..at], PROBE_SCRIPT, &page[at..]),
-        None => format!("{page}{PROBE_SCRIPT}"),
+        Some(at) => format!("{}{}{}", &page[..at], script, &page[at..]),
+        None => format!("{page}{script}"),
     }
 }
 
@@ -1021,6 +1040,11 @@ mod tests {
         let marked = with_probe_script(page);
         assert!(marked.contains(PROBE_SCRIPT));
         assert!(marked.rfind(PROBE_SCRIPT).unwrap() < marked.rfind("</body>").unwrap());
+        let nonced =
+            "<html><head><script nonce=\"abc123\">x</script></head><body><p>x</p></body></html>";
+        let marked = with_probe_script(nonced);
+        assert!(marked.contains("<script nonce=\"abc123\">(function(){"));
+        assert!(marked.contains("<script nonce=\"abc123\">x</script>"));
     }
 
     #[test]

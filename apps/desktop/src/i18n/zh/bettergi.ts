@@ -15,6 +15,11 @@ export const bettergi = {
   subMissing: "未检测到本机 BetterGI",
   choose: "选择 BetterGI.exe",
   website: "官网 / 下载",
+  riskTitle: "使用 BetterGI 前请了解风险",
+  risk: "BetterGI 是独立的第三方原神自动化工具，会模拟鼠标和键盘操作，可能自动启动游戏并执行任务。《原神》用户协议将使用第三方工具和模拟操作列为违规行为，处理方式从警告到封禁账号不等。旅行日志只负责启动和嵌入 BetterGI，不修改游戏文件和内存，但这不代表没有风险。是否使用由你决定，风险由你自行承担。",
+  riskShort:
+    "BetterGI 是第三方自动化工具，会模拟键鼠操作；《原神》用户协议将此类行为列为违规，可能导致警告或封禁账号，风险由你自行承担。",
+  riskAcknowledge: "我已了解风险，继续",
   refresh: "刷新状态",
   loading: "正在检测本机 BetterGI…",
   loadFailed: "读取 BetterGI 状态失败",

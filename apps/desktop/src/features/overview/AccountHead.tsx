@@ -161,8 +161,10 @@ function Rank({ label, value, onArt }: RankProps) {
   return (
     <span
       className={cn(
-        "flex flex-none items-baseline gap-1 whitespace-nowrap rounded-full px-2 py-px text-[11px] text-muted",
-        onArt ? "bg-white/15" : "bg-[color-mix(in_oklab,var(--foreground)_9%,transparent)]",
+        "flex flex-none items-baseline gap-1 whitespace-nowrap rounded-full px-2 py-px text-[11px]",
+        onArt
+          ? "bg-white/15 text-[#f4ecdc]"
+          : "bg-[color-mix(in_oklab,var(--foreground)_9%,transparent)] text-muted",
       )}
     >
       {label}

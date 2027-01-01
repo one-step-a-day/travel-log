@@ -4,7 +4,7 @@
 // Which snapshots a retention limit or a range of days deletes.
 
 import { describe, expect, it } from "vitest"
-import { daysOf, expiredIds, idsBetween } from "./retention"
+import { daysOf, deletionEffects, expiredIds, idsBetween } from "./retention"
 
 const at = (day: number, hour: number, minute = 0) =>
   new Date(2026, 11, day, hour, minute).getTime()
@@ -47,5 +47,18 @@ describe("the snapshots a range deletes", () => {
   it("takes one day's own, and none of a day without snapshots", () => {
     expect(idsBetween(snapshots, at(9, 0), at(9, 0))).toEqual([1])
     expect(idsBetween(snapshots, at(8, 0), at(8, 0))).toEqual([])
+  })
+})
+
+describe("what else deleting a set of snapshots affects", () => {
+  it("counts login anchors whose session timeline goes with them and manually imported snapshots", () => {
+    expect(
+      deletionEffects([
+        { id: 4, session: 4 },
+        { id: 3, session: 4 },
+        { id: 2, session: null },
+        { id: 1, session: 1 },
+      ]),
+    ).toEqual({ anchors: 2, imports: 1 })
   })
 })

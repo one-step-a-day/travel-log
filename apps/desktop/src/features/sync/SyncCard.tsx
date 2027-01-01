@@ -64,7 +64,9 @@ export function useSyncSide(shownUid: number | null): { side: SyncSide | null; n
       ? t.card.syncingOther(account?.nickname ?? `UID ${uidText(otherUid, masked)}`)
       : status.phase === "connected"
         ? card.lines[1]
-        : card.lines[0]
+        : status.phase === "off" && status.problem === null
+          ? t.card.off[1]
+          : card.lines[0]
   return { side: { tone: card.tone, label: card.label, duration: card.duration, line }, now }
 }
 
