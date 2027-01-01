@@ -1142,6 +1142,9 @@ pub async fn bettergi_embed_open(
     width: f64,
     height: f64,
 ) -> Result<(), SnapshotError> {
+    if let Some((exe, _)) = crate::bettergi::find_exe(&app) {
+        crate::bettergi::prepare_webview_data(&exe);
+    }
     platform::open(&app, x, y, width, height).await
 }
 

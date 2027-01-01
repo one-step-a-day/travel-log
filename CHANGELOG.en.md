@@ -21,6 +21,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Fixed BetterGI integration and schedules: a failure to close the running BetterGI before launching no longer continues to start another; stale attach or detach calls no longer overwrite newer embedded state; scheduled tasks use the corrected multiple-instance and start-when-available settings, and one-dragon completion watches start reading the log after the new instance launches, so an old instance's cancel lines are not mistaken for the new run ending.
 - Fixed Battle Pass, snapshot retention and bundles: a zero-point tick still updates the current reading but only exports when visible fields move; snapshot keep days are at least one day and repeated snapshot IDs are deleted and counted once; imported snapshot bundles are written to a temporary file and atomically replaced.
 - Fixed the icon gallery service's CORS header to allow only the app and local dev origins; the side panel's delete confirmation is no longer covered by the embedded webview window; removed unused code and cleared all Rust Clippy checks.
+- Fixed the black "Script Repository" window in embedded BetterGI when it is installed under Program Files: before launching BetterGI, opening its page or running a scheduled task, its `WebView2Data` folder now gets inherited write access for the signed-in user, so WebView2's browser process no longer fails with `0x800700AA`.
 
 ## [1.1.7] - 2026-12-28
 

@@ -167,13 +167,23 @@ pub fn program_files() -> io::Result<PathBuf> {
     .map(PathBuf::from)
 }
 
-/// System32's schtasks.exe.
-pub fn schtasks() -> io::Result<PathBuf> {
+/// A System32 tool, by the path the machine's registry gives.
+fn system_tool(name: &str) -> io::Result<PathBuf> {
     let root = machine_text(
         r"SOFTWARE\Microsoft\Windows NT\CurrentVersion",
         "SystemRoot",
     )?;
-    Ok(PathBuf::from(root).join("System32").join("schtasks.exe"))
+    Ok(PathBuf::from(root).join("System32").join(name))
+}
+
+/// System32's schtasks.exe.
+pub fn schtasks() -> io::Result<PathBuf> {
+    system_tool("schtasks.exe")
+}
+
+/// System32's icacls.exe, for granting a folder's access list.
+pub fn icacls() -> io::Result<PathBuf> {
+    system_tool("icacls.exe")
 }
 
 /// Makes administrators the owner of `dir` and gives it, and through
