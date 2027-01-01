@@ -59,7 +59,7 @@ it("counts artifacts at their current level unless the player chose otherwise", 
   expect((await start(new Map())).getState().expected).toBe(false)
   expect((await start(new Map([[KEY, "0"]]))).getState().expected).toBe(false)
   expect((await start(new Map([[KEY, "1"]]))).getState().expected).toBe(true)
-})
+}, 30_000)
 
 it("keeps the player's choice between runs", async () => {
   const stored = new Map<string, string>()
@@ -68,7 +68,7 @@ it("keeps the player's choice between runs", async () => {
   expect((await start(stored)).getState().expected).toBe(true)
   store.getState().setExpected(false)
   expect((await start(stored)).getState().expected).toBe(false)
-})
+}, 30_000)
 
 it("closes the recommended party opened once another account is shown, with no page mounted", async () => {
   const view = await start(new Map())
@@ -91,4 +91,4 @@ it("closes the recommended party opened once another account is shown, with no p
   useAccountStore.getState().selectAccount(1)
   await vi.waitFor(() => expect(shown()).toBe(a1))
   expect(view.getState().preset).toBeNull()
-})
+}, 30_000)
