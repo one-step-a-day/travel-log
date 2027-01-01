@@ -919,7 +919,7 @@ mod tests {
     /// large images.
     #[test]
     fn the_report_art_folder_takes_large_images() {
-        let art = "apps/desktop/src-tauri/report-assets/hero/hdr_a01.png";
+        let art = "apps/desktop/src-tauri/report-assets/hero-scene/s01_poster.webp";
         assert!(listed(ASSET_DIRS, art));
         let large = vec![0u8; MAX_BYTES + 1];
         assert_eq!(problems_for(art, &large), Vec::<String>::new());

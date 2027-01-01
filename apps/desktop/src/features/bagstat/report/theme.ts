@@ -330,7 +330,7 @@ body.rpt-v2 .top .tv{
   font-variant-numeric:tabular-nums;line-height:1.4!important;
 }
 body.rpt-v2 .top.up .tv{color:#C0E193!important}
-body.rpt-v2 .top.dn .tv{color:#F3AF9B!important}
+body.rpt-v2 .top.dn .tv{color:#FFD9CB!important}
 body.rpt-v2 .top-none{position:relative;z-index:1;font-size:12.5px!important;color:#C3CAD8!important;padding:6px 0 4px}
 
 /* 短跨度：两颗星也做成深蓝卡 */
@@ -343,7 +343,8 @@ body.rpt-v2 .stars .star .sk{font-size:12px!important;letter-spacing:.12em;color
 body.rpt-v2 .stars .star .sn{font-size:15px!important;font-weight:600!important;color:#F4ECD9!important;line-height:1.35!important;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 body.rpt-v2 .stars .star .sv{display:flex!important;flex-direction:column!important;align-items:flex-start!important;gap:1px;margin-top:2px;font-size:20px!important;font-weight:700!important;line-height:1.25!important;letter-spacing:.02em;font-variant-numeric:tabular-nums}
 body.rpt-v2 .stars .star.up .sv{color:#C0E193!important}
-body.rpt-v2 .stars .star.dn .sv{color:#F3AF9B!important}
+body.rpt-v2 .stars .star.dn .sv{color:#FFD9CB!important}
+body.rpt-v2 .stars .star.empty .sv{color:#D7DEE8!important;font-size:17px!important;font-weight:500!important}
 body.rpt-v2 .stars .star .sv small{display:block!important;margin:0!important;font-size:11.5px!important;font-weight:500!important;color:#BDC5D5!important;letter-spacing:.02em;white-space:nowrap}
 
 /* ── 养成与活动：页头三枚灰底白字徽章 + 深蓝明细卡 ─────────────────── */
@@ -817,9 +818,12 @@ export const REPORT_THEME_SCRIPT = `
       requestAnimationFrame(function(){
         ticking=false;
         if(lockTab) return;
-        var cur=targets[0];
-        for(var i=0;i<targets.length;i++){
-          if(targets[i].el.getBoundingClientRect().top<=190) cur=targets[i];
+        var atBottom=window.innerHeight+window.scrollY>=document.documentElement.scrollHeight-4;
+        var cur=atBottom?targets[targets.length-1]:targets[0];
+        if(!atBottom){
+          for(var i=0;i<targets.length;i++){
+            if(targets[i].el.getBoundingClientRect().top<=190) cur=targets[i];
+          }
         }
         if(cur) setActive(cur.tab);
       });

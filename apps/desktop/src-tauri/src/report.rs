@@ -354,12 +354,6 @@ fn fill(
     let title = parts.next().unwrap_or_default();
     match kind {
         "PAPER" => asset("paper").map(data_uri).unwrap_or_default(),
-        "HERO" => {
-            let index = arg.parse::<u32>().unwrap_or_default();
-            asset(&format!("hero/hdr_a{index:02}"))
-                .map(data_uri)
-                .unwrap_or_default()
-        }
         "SECBG" => match asset(&format!("secbg/{arg}")) {
             Some(bytes) => format!("url({})", data_uri(bytes)),
             None => "none".to_owned(),
@@ -591,8 +585,6 @@ mod bagstat_tests {
     fn the_bundled_art_is_all_there() {
         for key in [
             "paper",
-            "hero/hdr_a01",
-            "hero/hdr_a18",
             "secbg/develop",
             "secbg/food-raw",
             "char/aether",

@@ -2,6 +2,7 @@
 // Copyright (c) 2026 Capybara_sea
 
 import { AlertDialog, Button } from "@heroui/react"
+import { create } from "zustand"
 import { Notice } from "@/components/Notice"
 import { text } from "@/i18n"
 import { readStored, writeStored } from "@/lib/storage"
@@ -9,12 +10,26 @@ import { readStored, writeStored } from "@/lib/storage"
 const t = text.bettergi
 const KEY = "moongazer:bettergi:toldRisk"
 
+type RiskState = {
+  told: boolean
+  acknowledge: () => void
+}
+
+/** Shared across the BetterGI page, schedule dialog and launch toggle. */
+export const useBetterGiRiskStore = create<RiskState>(set => ({
+  told: readStored(KEY) !== null,
+  acknowledge() {
+    writeStored(KEY, "yes")
+    set({ told: true })
+  },
+}))
+
 export function betterGiRiskTold(): boolean {
-  return readStored(KEY) !== null
+  return useBetterGiRiskStore.getState().told
 }
 
 export function acknowledgeBetterGiRisk() {
-  writeStored(KEY, "yes")
+  useBetterGiRiskStore.getState().acknowledge()
 }
 
 /** The first-use risk notice for BetterGI's simulated input, shared by every entry point. */

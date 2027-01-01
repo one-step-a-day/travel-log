@@ -7,6 +7,7 @@ import { ConfirmDelete } from "@/components/ConfirmDelete"
 import { CopyButton } from "@/components/CopyLink"
 import { ProfileAvatar } from "@/components/ProfileAvatar"
 import type { Tone } from "@/components/StatusDot"
+import { Switch } from "@/components/Switch"
 import { Tag } from "@/components/Tag"
 import { Tip, useTip } from "@/components/Tip"
 import { type AccountGroup, liveUid, timeLabel } from "@/domain/accounts"
@@ -117,6 +118,7 @@ export function AccountList({ onDelete }: { onDelete: (account: AccountGroup) =>
   const names = useAccountStore(s => s.names)
   const faces = useAccountStore(s => s.faces)
   const live = useCaptureStore(s => liveUid(s.status))
+  const locked = useAccountStore(s => s.accountLocked)
   const uidText = useUidText()
   return (
     <div className="flex flex-col gap-0.5 p-3 pb-1.5">
@@ -190,7 +192,17 @@ export function AccountList({ onDelete }: { onDelete: (account: AccountGroup) =>
           )
         })}
       </ul>
-      <p className="px-3 pt-1 text-[11px] text-muted">{t.follows}</p>
+      <div className="mt-1 flex items-center justify-between gap-3 rounded-[8px] bg-surface-secondary px-3 py-2">
+        <div className="min-w-0">
+          <div className="text-[12px]">{t.lock}</div>
+          <div className="text-[11px] text-muted leading-snug">{t.lockHint}</div>
+        </div>
+        <Switch
+          checked={locked}
+          label={t.lock}
+          onChange={on => useAccountStore.getState().setAccountLocked(on)}
+        />
+      </div>
     </div>
   )
 }

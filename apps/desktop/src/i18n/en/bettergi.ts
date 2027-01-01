@@ -22,6 +22,12 @@ export const bettergi: Text["bettergi"] = {
   riskShort:
     "BetterGI is a third-party automation tool that simulates input. Genshin Impact's terms list this as a violation, with penalties from warnings to account bans. You bear the risk.",
   riskAcknowledge: "I understand the risk, continue",
+  schedulePausedTitle: "The daily BetterGI schedule is paused",
+  schedulePausedDetail: (time: string) =>
+    `The daily BetterGI schedule at ${time} was saved by an older version. Confirm the automation risk to resume it with its existing time and settings.`,
+  schedulePausedResume: "Confirm risk and resume schedule",
+  scheduleRestored: (time: string) => `Schedule resumed; it will run daily at ${time}`,
+  scheduleRestoreFailed: "Could not resume the schedule",
   refresh: "Refresh status",
   loading: "Looking for BetterGI on this PC…",
   loadFailed: "Could not read BetterGI status",

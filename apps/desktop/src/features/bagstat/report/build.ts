@@ -240,8 +240,8 @@ function star(row: BagStatRow | undefined, kind: "up" | "dn"): string {
   const label = kind === "up" ? t.mostGained : t.mostSpent
   if (!row) {
     return (
-      `<div class="star ${kind}"><div class="smeta"><div class="sk">${label}</div>` +
-      `<div class="sn">${t.none}</div><div class="sv">0</div></div></div>`
+      `<div class="star ${kind} empty"><div class="smeta"><div class="sk">${label}</div>` +
+      `<div class="sn">${t.none}</div><div class="sv">—</div></div></div>`
     )
   }
   return (

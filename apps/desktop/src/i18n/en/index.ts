@@ -143,6 +143,7 @@ export const en: Text = {
     siteObservatory: "Observatory",
     siteKongying: "Kongying Tavern",
     siteGroup: "Websites",
+    commonSites: "Common sites",
     siteWiki: "Genshin Wiki",
     siteMiyoushe: "Miyoushe",
     siteSpine: "Spine assets",
@@ -364,6 +365,11 @@ export const en: Text = {
     /** A row of the list: the UID and the newest snapshot's time, "UID 1•••••••• · Live". */
     meta: (uid: string, at: string) => `UID ${uid} · ${at}`,
     follows: "Switch accounts automatically when you log in to the game",
+    lock: "Lock the account being viewed",
+    lockHint: "Other accounts logging in will not switch the current pages",
+    loginLocked: (name: string) =>
+      `"${name}" logged in; the viewed account is locked, so the pages stayed put.`,
+    scopeSwitch: (name: string) => `Viewing "${name}"; click to switch accounts`,
     none: "No account",
     noneHint: (syncOn: boolean) => (syncOn ? "Awaiting first sync" : "Import or sync first"),
     copyUid: (name: string) => `Copy the UID of "${name}"`,
@@ -2101,8 +2107,9 @@ export const en: Text = {
     notifyHint:
       "Sends reminders as Windows notifications when Travel Log's window is out of sight.",
     updateRoute: "Update source",
-    updateRouteHint: "Automatic picks the faster source that works.",
-    updateRoutes: { auto: "Automatic", github: "GitHub", cnb: "China mirror" },
+    updateRouteHint:
+      "Automatic picks the faster working source; this fork only uses its own GitHub Releases.",
+    updateRoutes: { auto: "Automatic", github: "GitHub", cnb: "China mirror (upstream only)" },
     data: "Data",
     dataDir: "Data location",
     dataDirHint: "Snapshots, logs, icons and settings are stored here.",

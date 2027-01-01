@@ -1,7 +1,9 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Capybara_sea
 
+import { toast } from "@heroui/react"
 import { useEffect } from "react"
+import { text } from "@/i18n"
 import type { Snapshot } from "@/lib/backend"
 import {
   onCaptureChange,
@@ -41,9 +43,16 @@ export function SyncEvents() {
         for (const message of statusMessages(before, status, Date.now(), version)) {
           useMessageStore.getState().add(message)
         }
-        // The pages go to the account that logged in, even after another was chosen.
+        // The pages go to the account that logged in unless the viewed account is locked.
         if (loginSettled(before, status)) {
-          useAccountStore.getState().selectLogin(status.account?.uid ?? null)
+          const uid = status.account?.uid ?? null
+          const store = useAccountStore.getState()
+          if (store.accountLocked && store.group && uid !== store.group.uid) {
+            const name = status.account?.nickname ?? `UID ${uid ?? ""}`
+            toast(text.accounts.loginLocked(name), { variant: "warning", timeout: 5000 })
+          } else {
+            store.selectLogin(uid)
+          }
         }
       }),
       onCaptureChange(batch => useCaptureStore.getState().addBatch(batch)),

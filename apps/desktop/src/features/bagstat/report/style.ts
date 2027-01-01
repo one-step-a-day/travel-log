@@ -671,7 +671,7 @@ export const REPORT_CARD_STYLE = `
 /* 被强化命中的副词条：整条包成胶囊，右侧圆点里是命中次数；没命中的保持纯文字 */
 .ad-hit{display:inline-flex;align-items:center;gap:4px;padding:0 4px 0 7px;border-radius:999px;
         background:#F4EDDD;box-shadow:inset 0 0 0 1px rgba(201,174,121,.42);color:#5C4A2E;font-weight:600;white-space:nowrap}
-.ad-hit b{display:inline-block;min-width:14px;height:14px;padding:0 4px;border-radius:999px;background:#C7A45E;color:#FFFDF8;
+.ad-hit b{display:inline-block;min-width:14px;height:14px;padding:0 4px;border-radius:999px;background:#C7A45E;color:#2E2415;
           font-size:9px;font-weight:700;line-height:14px;text-align:center}
 .ad-subt{white-space:nowrap}
 .ac-grid{display:grid;grid-template-columns:1fr 1fr;gap:5px 14px}
@@ -694,8 +694,8 @@ export const REPORT_CARD_STYLE = `
 .ch-meta{flex:1;min-width:0}
 .ch-name{font-size:12px;font-weight:700;color:#3D3324;line-height:1.35}
 /* 星级：五星金色、四星紫色（武器与角色详情共用） */
-.rar{margin-left:5px;font-size:10px;font-weight:700;letter-spacing:.5px;color:#C79A3B;white-space:nowrap}
-.rar.r4{color:#9A6FC0}
+.rar{margin-left:5px;font-size:10px;font-weight:700;letter-spacing:.5px;color:#7A5318;white-space:nowrap}
+.rar.r4{color:#6A4292}
 .ch-sub{font-size:10.5px;color:#7A6E5C;line-height:1.45;margin-top:1px}
 .ch-icons{display:flex;flex-wrap:wrap;align-items:center;gap:4px 10px;margin-top:4px}
 .ch-grp{display:inline-flex;align-items:center;gap:3px}

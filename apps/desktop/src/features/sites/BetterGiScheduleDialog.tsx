@@ -9,7 +9,7 @@ import { Switch } from "@/components/Switch"
 import {
   acknowledgeBetterGiRisk,
   BetterGiRiskDialog,
-  betterGiRiskTold,
+  useBetterGiRiskStore,
 } from "@/features/bettergi/BetterGiRiskDialog"
 import { text } from "@/i18n"
 import { toBackendError } from "@/lib/backend"
@@ -44,6 +44,7 @@ export function BetterGiScheduleDialog({
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [askRisk, setAskRisk] = useState(false)
+  const told = useBetterGiRiskStore(s => s.told)
   const request = useRef(0)
 
   const load = useCallback(() => {
@@ -125,7 +126,7 @@ export function BetterGiScheduleDialog({
     try {
       const saved = await bettergiScheduleSave({
         ...draft,
-        riskAccepted: draft.riskAccepted || betterGiRiskTold(),
+        riskAccepted: draft.riskAccepted || useBetterGiRiskStore.getState().told,
       })
       setConfig(saved)
       toast(t.scheduleSaved, { timeout: 4000, variant: "success" })
@@ -148,7 +149,7 @@ export function BetterGiScheduleDialog({
 
   const save = () => {
     if (!config || saving) return
-    if (config.launchEnabled && !config.riskAccepted && !betterGiRiskTold()) {
+    if (config.launchEnabled && !config.riskAccepted && !told) {
       setAskRisk(true)
       return
     }

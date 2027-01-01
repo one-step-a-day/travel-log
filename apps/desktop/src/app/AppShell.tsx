@@ -236,12 +236,17 @@ function SideMenu({
   // paint, so the highlight never shows at the old place. Offsets are from
   // this menu's own box.
   const [highlight, setHighlight] = useState<{ top: number; height: number } | null>(null)
+  const [sitesOpen, setSitesOpen] = useState(false)
+  useEffect(() => {
+    if (overlay !== null) setSitesOpen(true)
+  }, [overlay])
   const target = overlay
     ? overlay.kind === "site"
       ? `site:${overlay.site}`
       : "site:bettergi"
     : page
   useLayoutEffect(() => {
+    if (!sitesOpen && target.startsWith("site:")) return
     const item = items.current.get(target)
     if (!item) return
     const measure = () => setHighlight({ top: item.offsetTop, height: item.offsetHeight })
@@ -260,7 +265,7 @@ function SideMenu({
     // The rows also move without changing size, as the lowest windows close their gaps.
     if (menu.current) observer.observe(menu.current)
     return () => observer.disconnect()
-  }, [target])
+  }, [target, sitesOpen])
 
   return (
     <div ref={menu} className="relative flex flex-col gap-0.5 [@media(max-height:645px)]:gap-0">
@@ -277,7 +282,9 @@ function SideMenu({
         return (
           <div key={p.key} className="contents">
             {p.key === "settings" && (
-              <SiteMenuLinks
+              <SiteMenuSection
+                open={sitesOpen}
+                onToggle={() => setSitesOpen(open => !open)}
                 overlay={overlay}
                 onOverlay={onOverlay}
                 register={(key, element) => {
@@ -330,6 +337,45 @@ function SideMenu({
   )
 }
 
+/** A collapsed group holding the in-app sites, so Settings and About stay in view. */
+function SiteMenuSection({
+  open,
+  onToggle,
+  overlay,
+  onOverlay,
+  register,
+}: {
+  open: boolean
+  onToggle: () => void
+  overlay: Overlay | null
+  onOverlay: (overlay: Overlay | null) => void
+  register: (key: string, element: HTMLButtonElement | null) => void
+}) {
+  const active =
+    overlay !== null &&
+    (overlay.kind === "bettergi" ||
+      (overlay.kind === "site" && SITE_ITEMS.some(s => s.key === overlay.site)))
+  return (
+    <>
+      <button
+        type="button"
+        aria-expanded={open}
+        onClick={onToggle}
+        className={cn(
+          "flex h-7 cursor-pointer items-center gap-1 rounded-[6px] px-3 text-left text-[12px] leading-4 tracking-[0.08em] transition-colors hover:bg-default/60 hover:text-foreground motion-reduce:transition-none [@media(min-height:900px)]:h-8 [@media(min-height:1000px)]:h-9",
+          active ? "text-foreground" : "text-muted",
+        )}
+      >
+        <span aria-hidden className={cn("w-3 transition-transform", open && "rotate-90")}>
+          ▸
+        </span>
+        {text.nav.commonSites}
+      </button>
+      {open && <SiteMenuLinks overlay={overlay} onOverlay={onOverlay} register={register} />}
+    </>
+  )
+}
+
 /** Map and reference sites; BetterGI opens its own in-app page. */
 function SiteMenuLinks({
   overlay,
@@ -342,7 +388,7 @@ function SiteMenuLinks({
 }) {
   return (
     <>
-      {SITE_ITEMS.map((s, j) => {
+      {SITE_ITEMS.map(s => {
         const icon = SITE_ICONS[s.key]
         const active =
           s.key === "bettergi"
@@ -350,11 +396,6 @@ function SiteMenuLinks({
             : overlay?.kind === "site" && overlay.site === s.key
         return (
           <div key={s.key} className="contents">
-            {s.group !== SITE_ITEMS[j - 1]?.group && (
-              <span className="px-3 pt-1.5 pb-0 text-[12px] text-muted leading-4 tracking-[0.08em]">
-                {s.group}
-              </span>
-            )}
             <button
               ref={element => register(`site:${s.key}`, element)}
               type="button"

@@ -6,7 +6,7 @@ import { Switch } from "@/components/Switch"
 import {
   acknowledgeBetterGiRisk,
   BetterGiRiskDialog,
-  betterGiRiskTold,
+  useBetterGiRiskStore,
 } from "@/features/bettergi/BetterGiRiskDialog"
 import { text } from "@/i18n"
 import { useLauncherStore } from "@/stores/launcherStore"
@@ -15,13 +15,14 @@ import { useLauncherStore } from "@/stores/launcherStore"
 export function BetterGiLaunchToggle() {
   const checked = useLauncherStore(s => s.launchBetterGi)
   const setChecked = useLauncherStore(s => s.setLaunchBetterGi)
+  const told = useBetterGiRiskStore(s => s.told)
   const [riskOpen, setRiskOpen] = useState(false)
   const change = (next: boolean) => {
     if (!next) {
       setChecked(false)
       return
     }
-    if (betterGiRiskTold()) {
+    if (told) {
       setChecked(true)
       return
     }

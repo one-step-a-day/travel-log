@@ -370,6 +370,17 @@ describe("the report's blocks", () => {
   it("lists the top five gains and losses once the span reaches seven days", () => {
     // A day and a night: one star per side, no list.
     expect(html).toContain('<div class="stars">')
+    // A direction with no movement is a quiet dash, never a red warning zero.
+    const onlyUp = buildReport({
+      rows: rows.filter(row => row.delta >= 0),
+      start,
+      end,
+      growth: "",
+      font: "system",
+      hero: 1,
+    }).html
+    expect(onlyUp).toContain('class="star dn empty"')
+    expect(onlyUp).not.toContain('<div class="sv">0</div>')
     expect(html).not.toContain('class="tops"')
     const report = (days: number) =>
       buildReport({
@@ -1970,6 +1981,14 @@ describe("the report's 2.0 theme", () => {
     expect(REPORT_THEME_SCRIPT).toContain("book-ind")
     expect(REPORT_THEME_SCRIPT).toContain("syncBook")
     expect(REPORT_THEME_SCRIPT).toContain("rptHeroCompact")
+    // At the page bottom the last chapter stays selected even if it cannot reach the top.
+    expect(REPORT_THEME_SCRIPT).toContain("atBottom")
+    expect(REPORT_THEME_SCRIPT).toContain("targets[targets.length-1]")
+    // Report small-text contrast fixes for hit bubbles, rarity stars and consumed values.
+    expect(html).toContain("color:#2E2415")
+    expect(html).toContain("color:#7A5318")
+    expect(html).toContain("color:#6A4292")
+    expect(html).toContain(".top.dn .tv{color:#FFD9CB!important}")
     expect(html).toContain(REPORT_THEME_SCRIPT)
     // Growth row icons ship as pre-normalized white art; no runtime filter.
     expect(REPORT_THEME_STYLE).toContain(".ev-i{flex:0 0 26px!important")

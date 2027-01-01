@@ -103,7 +103,7 @@ fn capture_pack() {
 }
 
 /// The report's art, built into the exe: every file under `report-assets`,
-/// keyed by its path without the extension (`hero/hdr_a17`, `char/aether`).
+/// keyed by its path without the extension (`hero-scene/s01_poster`, `char/aether`).
 fn report_assets() {
     let dir = Path::new("report-assets");
     let out = std::env::var("OUT_DIR").expect("Cargo sets OUT_DIR");

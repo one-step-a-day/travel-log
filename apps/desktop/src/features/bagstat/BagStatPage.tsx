@@ -84,6 +84,7 @@ export function BagStatPage() {
   const list = useAccountStore(
     s => s.accounts.find(g => g.token === s.shownAccount)?.snapshots ?? NONE,
   )
+  const allSnapshots = useSnapshotStore(s => s.snapshots)
 
   // Only saved snapshots whose export is still kept can be read; head rows
   // are live cursors that change under the span.
@@ -193,7 +194,7 @@ export function BagStatPage() {
     reloadFonts()
   }, [reloadFonts])
   const pick = (key: keyof typeof products) => (next: boolean) =>
-    useAccountStore.setState({ bagstatProducts: { ...products, [key]: next } })
+    useAccountStore.getState().setBagstatProduct(key, next)
   // biome-ignore lint/correctness/useExhaustiveDependencies: clears the written notices when any report input changes
   useEffect(() => {
     setWritten(null)
@@ -239,10 +240,10 @@ export function BagStatPage() {
   ]
   const dayOptions = daysOf(list).map(day => ({ value: String(day), label: formatDate(day) }))
   const rangeCount = from === null || to === null ? 0 : idsBetween(list, from, to).length
-  const cascadeNote = (ids: readonly number[] | null) => {
+  const cascadeNote = (ids: readonly number[] | null, pool: readonly Snapshot[] = list) => {
     if (!ids || ids.length === 0) return ""
     const wanted = new Set(ids)
-    const { anchors, imports } = deletionEffects(list.filter(s => wanted.has(s.id)))
+    const { anchors, imports } = deletionEffects(pool.filter(s => wanted.has(s.id)))
     const parts = [
       anchors > 0 ? t.deleteCascadeNote(anchors) : "",
       imports > 0 ? t.deleteImportNote(imports) : "",
@@ -276,8 +277,8 @@ export function BagStatPage() {
     setBusy(true)
     setRecordsFailed(false)
     try {
-      await setSnapshotKeepDays(days)
       const gone = ids.length > 0 ? await deleteSnapshots(ids) : 0
+      await setSnapshotKeepDays(days)
       await useSnapshotStore.getState().load()
       setKeepDays(days)
       setKept(t.keepDone(days, gone))
@@ -719,7 +720,7 @@ export function BagStatPage() {
       >
         {pending === null
           ? ""
-          : `${t.keepConfirm(pending.days, pending.ids.length)} ${cascadeNote(pending.ids)}`}
+          : `${t.keepConfirm(pending.days, pending.ids.length)} ${cascadeNote(pending.ids, allSnapshots ?? list)}`}
       </ConfirmDelete>
       <ConfirmDelete
         open={rangeIds !== null}

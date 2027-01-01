@@ -20,6 +20,12 @@ export const bettergi = {
   riskShort:
     "BetterGI 是第三方自动化工具，会模拟键鼠操作；《原神》用户协议将此类行为列为违规，可能导致警告或封禁账号，风险由你自行承担。",
   riskAcknowledge: "我已了解风险，继续",
+  schedulePausedTitle: "每日 BetterGI 定时任务已暂停",
+  schedulePausedDetail: (time: string) =>
+    `每天 ${time} 的 BetterGI 定时任务来自旧版本，新版需要先确认自动化风险才能继续运行。确认后会按原有的时间和配置恢复。`,
+  schedulePausedResume: "确认风险并恢复定时任务",
+  scheduleRestored: (time: string) => `定时任务已恢复，将在每天 ${time} 运行`,
+  scheduleRestoreFailed: "恢复定时任务失败",
   refresh: "刷新状态",
   loading: "正在检测本机 BetterGI…",
   loadFailed: "读取 BetterGI 状态失败",

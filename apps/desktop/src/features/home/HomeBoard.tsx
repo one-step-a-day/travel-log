@@ -9,6 +9,7 @@ import type { Account } from "@/domain/account"
 import type { AccountGroup } from "@/domain/accounts"
 import { versionSpan } from "@/domain/calendar"
 import { gameDate, nextDailyReset, nextWeeklyReset, serverZone, type Zone } from "@/domain/gameTime"
+import { BetterGiScheduleRecovery } from "@/features/bettergi/BetterGiScheduleRecovery"
 import { ReminderBell } from "@/features/reminders/ReminderBell"
 import { ResinCard } from "@/features/resin/ResinCard"
 import { TodoCard } from "@/features/tasks/TodoCard"
@@ -54,6 +55,7 @@ export function HomeBoard({ group }: { group: AccountGroup }) {
     // 1720 of content between the page's margins.
     <div className="@container/home mx-auto flex max-w-[1768px] flex-col gap-4 p-6">
       <Header now={now} zone={zone} />
+      <BetterGiScheduleRecovery />
       {/* Not before the account is read: its cards would push the others down. */}
       {!reading && (
         <div className={GRID}>

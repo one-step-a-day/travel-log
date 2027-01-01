@@ -15,6 +15,7 @@ import {
   knownNames,
   nextShown,
   olderThan,
+  parseBagstatProducts,
   shownGroup,
   useAccountStore,
   withoutUnlisted,
@@ -70,6 +71,7 @@ const named = (nickname: string): AccountEntry => ({
 function reset() {
   useAccountStore.setState({
     account: null,
+    accountLocked: false,
     accounts: [],
     group: null,
     names: {},
@@ -274,6 +276,25 @@ describe("the account the pages show", () => {
     expect(state().group?.uid).toBe(B)
   })
 
+  it("opens on the main account and can lock it against login switches", async () => {
+    const a1 = snapshot(1, true, A)
+    const a2 = snapshot(2, true, A)
+    const a3 = snapshot(3, true, A)
+    const b4 = snapshot(4, true, B)
+    useSnapshotStore.setState({ snapshots: [b4, a3, a2, a1] })
+    await vi.waitFor(() => expect(state().shown).toBe(a3))
+    expect(state().group?.uid).toBe(A)
+
+    state().setAccountLocked(true)
+    state().selectLogin(B)
+    expect(state().group?.uid).toBe(A)
+    expect(state().account).toBe(1)
+
+    state().setAccountLocked(false)
+    state().selectLogin(B)
+    expect(state().account).toBe(4)
+  })
+
   it("keeps showing the account before until the chosen one's export is read", async () => {
     let release = () => {}
     vi.mocked(getSnapshotExport).mockImplementation(async id => {
@@ -326,7 +347,8 @@ describe("the account the pages show", () => {
     expect(state().shownSelected).toBe(b2.id)
     useSnapshotStore.setState({ snapshots: [b4, a3, a1] })
     expect(state().selectedId).toBeNull()
-    await vi.waitFor(() => expect(state().shown).toBe(b4))
+    // The remaining list's main account has more snapshots than the newest one's.
+    await vi.waitFor(() => expect(state().shown).toBe(a3))
     expect(state().shownSelected).toBeNull()
     useSnapshotStore.setState({ snapshots: [{ ...b2, takenAt: 5000 }, b4, a3, a1] })
     expect(state().selectedId).toBeNull()
@@ -372,5 +394,33 @@ describe("the chosen account across restarts", () => {
     expect(stored.get("moongazer:accounts:selected")).toBe("1")
     fresh.getState().selectAccount(null)
     expect(stored.get("moongazer:accounts:selected")).toBe("")
+  })
+})
+
+describe("saved report output choices", () => {
+  it("reads each saved flag and falls back per field when missing or malformed", () => {
+    expect(parseBagstatProducts(null)).toEqual({
+      book: false,
+      sections: false,
+      preview: false,
+      small: false,
+      expand: false,
+      hideUid: false,
+      openAfter: true,
+    })
+    expect(parseBagstatProducts("not json")).toMatchObject({ hideUid: false, openAfter: true })
+    expect(
+      parseBagstatProducts(
+        JSON.stringify({ book: true, hideUid: true, openAfter: false, sections: "yes" }),
+      ),
+    ).toEqual({
+      book: true,
+      sections: false,
+      preview: false,
+      small: false,
+      expand: false,
+      hideUid: true,
+      openAfter: false,
+    })
   })
 })

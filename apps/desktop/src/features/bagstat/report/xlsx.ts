@@ -131,7 +131,7 @@ function mainSheet(rows: readonly BagStatRow[]): SheetRow[] {
 function flatSheet(rows: readonly BagStatRow[]): SheetRow[] {
   const t = text.bagstat.report
   const out: SheetRow[] = [
-    line([t.bookName, t.bookCategory, t.bookNow, t.bookBefore, t.bookDelta], 5),
+    line([t.bookName, t.bookCategory, t.bookNow, t.bookBefore, t.bookDelta], 1),
   ]
   const ordered = [...rows].sort((x, y) => Math.abs(y.delta) - Math.abs(x.delta) || byKey(x, y))
   for (const row of ordered) {

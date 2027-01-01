@@ -69,6 +69,26 @@ export function newestAccount(accounts: readonly AccountGroup[], snapshots: read
   return accounts.find(group => group.snapshots[0] === snapshots[0])
 }
 
+/**
+ * The account to open on when none was chosen by hand: the one with the most
+ * saved snapshots (the main account usually), or the newest one's on a tie.
+ */
+export function defaultAccount(accounts: readonly AccountGroup[], snapshots: readonly Snapshot[]) {
+  const newest = newestAccount(accounts, snapshots)
+  if (!newest) return accounts[0]
+  const saved = (group: AccountGroup) => group.snapshots.filter(s => !isHead(s)).length
+  let best = newest
+  let bestCount = saved(newest)
+  for (const group of accounts) {
+    const count = saved(group)
+    if (count > bestCount) {
+      best = group
+      bestCount = count
+    }
+  }
+  return best
+}
+
 /** The account's newest snapshot whose export is kept: it names the account and gives its reminders. */
 export function latestKept(group: AccountGroup) {
   return group.snapshots.find(s => s.hasRaw)

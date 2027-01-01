@@ -1,11 +1,12 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Capybara_sea
 
-//! Where updates come from: GitHub, or the CNB mirror (cnb.cool), which
-//! mainland China reaches far faster. The mirror's latest.json names its own
-//! copies of the files, so a download comes from where the check went; the
-//! updater checks their signatures either way. Automatic checks both and
-//! downloads from the faster one.
+//! Where updates come from: this build's configured primary source, and for
+//! upstream releases only the CNB mirror (cnb.cool) as well. The mirror's
+//! latest.json names its own copies of the files, so a download comes from
+//! where the check went; the updater checks their signatures either way.
+//! Fork builds keep their own GitHub Releases endpoint for every route and
+//! never use upstream's mirror, so they cannot install an upstream package.
 
 use std::time::{Duration, Instant};
 

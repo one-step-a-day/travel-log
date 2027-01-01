@@ -4,7 +4,7 @@
 import { useEffect, useState } from "react"
 import { create } from "zustand"
 import { type Account, parseAccount } from "@/domain/account"
-import { type AccountGroup, groupAccounts, latestKept, newestAccount } from "@/domain/accounts"
+import { type AccountGroup, defaultAccount, groupAccounts, latestKept } from "@/domain/accounts"
 import { setTraveler } from "@/domain/names"
 import { text } from "@/i18n"
 import { getSnapshotExport, type Snapshot, toBackendError } from "@/lib/backend"
@@ -25,12 +25,22 @@ type Names = Record<number, string>
 export type Face = { picture: number | undefined; frame: number | undefined }
 type Faces = Record<number, Face>
 
+export type BagstatProducts = {
+  book: boolean
+  sections: boolean
+  preview: boolean
+  small: boolean
+  expand: boolean
+  hideUid: boolean
+  openAfter: boolean
+}
+
 type AccountState = {
-  /**
-   * The token of the account chosen by hand, kept until the next login;
-   * null follows the account of the newest snapshot.
-   */
+  /** The token of the account chosen by hand; null opens on the main account. */
   account: number | null
+  /** Keeps showing the same account when another account logs in. */
+  accountLocked: boolean
+  setAccountLocked: (locked: boolean) => void
   /** Every account, in the order they were first saved. */
   accounts: AccountGroup[]
   /** The account the pages are on: the chosen one, else the followed one. Null without snapshots. */
@@ -55,7 +65,7 @@ type AccountState = {
   /** `selectedId` as it was when `shown` last moved, which says whether `shown` is the newest. */
   shownSelected: number | null
   select: (id: number | null) => void
-  /** Chooses an account by its token; null follows the newest snapshot's. */
+  /** Chooses an account by its token; null opens on the main account again. */
   selectAccount: (token: number | null) => void
   /** A login settled: the pages go to its account, or follow until its first snapshot is listed. */
   selectLogin: (uid: number | null) => void
@@ -88,21 +98,47 @@ type AccountState = {
    * `expand`: write the growth block with every fold open and every detail
    * panel shown, for the page and its pictures alike.
    */
-  bagstatProducts: {
-    book: boolean
-    sections: boolean
-    preview: boolean
-    small: boolean
-    expand: boolean
-    hideUid: boolean
-    openAfter: boolean
-  }
+  bagstatProducts: BagstatProducts
+  /** Remembers one report output choice and keeps it across restarts. */
+  setBagstatProduct: (key: keyof BagstatProducts, next: boolean) => void
   /** The font the report asks for: `system`, `most-used`, or a family installed here. */
   bagstatFont: string
 }
 
 /** Holds a token only, never a UID or a nickname. */
 const ACCOUNT_KEY = "moongazer:accounts:selected"
+const LOCKED_KEY = "moongazer:accounts:locked"
+const PRODUCTS_KEY = "moongazer:bagstat:products"
+const DEFAULT_PRODUCTS: BagstatProducts = {
+  book: false,
+  sections: false,
+  preview: false,
+  small: false,
+  expand: false,
+  hideUid: false,
+  openAfter: true,
+}
+
+/** Reads the saved report output choices; a malformed or old record falls back per field. */
+export function parseBagstatProducts(raw: string | null): BagstatProducts {
+  if (raw === null) return { ...DEFAULT_PRODUCTS }
+  try {
+    const value: unknown = JSON.parse(raw)
+    if (typeof value !== "object" || value === null) return { ...DEFAULT_PRODUCTS }
+    const record = value as Record<string, unknown>
+    return {
+      book: record.book === true,
+      sections: record.sections === true,
+      preview: record.preview === true,
+      small: record.small === true,
+      expand: record.expand === true,
+      hideUid: record.hideUid === true,
+      openAfter: record.openAfter !== false,
+    }
+  } catch {
+    return { ...DEFAULT_PRODUCTS }
+  }
+}
 
 /** The list the accounts were last grouped from. */
 let grouped: readonly Snapshot[] | null = null
@@ -115,6 +151,17 @@ function storedAccount() {
 
 export const useAccountStore = create<AccountState>((set, get) => ({
   account: storedAccount(),
+  accountLocked: readStored(LOCKED_KEY) === "on",
+  setAccountLocked(locked) {
+    const current = get().group?.token ?? get().account
+    writeStored(LOCKED_KEY, locked ? "on" : "off")
+    if (locked && current !== null) {
+      writeStored(ACCOUNT_KEY, String(current))
+      set({ accountLocked: true, account: current })
+    } else {
+      set({ accountLocked: locked })
+    }
+  },
   accounts: [],
   group: null,
   names: {},
@@ -130,14 +177,11 @@ export const useAccountStore = create<AccountState>((set, get) => ({
   bagstatStartId: null,
   bagstatEndId: null,
   bagstatDaily: true,
-  bagstatProducts: {
-    book: false,
-    sections: false,
-    preview: false,
-    small: false,
-    expand: false,
-    hideUid: false,
-    openAfter: true,
+  bagstatProducts: parseBagstatProducts(readStored(PRODUCTS_KEY)),
+  setBagstatProduct(key, next) {
+    const products = { ...get().bagstatProducts, [key]: next }
+    writeStored(PRODUCTS_KEY, JSON.stringify(products))
+    set({ bagstatProducts: products })
   },
   bagstatFont: "system",
 
@@ -154,6 +198,7 @@ export const useAccountStore = create<AccountState>((set, get) => ({
   },
 
   selectLogin(uid) {
+    if (get().accountLocked && get().group) return
     const group = uid === null ? undefined : get().accounts.find(g => g.uid === uid)
     get().selectAccount(group?.token ?? null)
   },
@@ -309,7 +354,7 @@ function follow() {
   const accounts = snapshots === grouped ? state.accounts : groupAccounts(snapshots, state.accounts)
   grouped = snapshots
   const group =
-    accounts.find(g => g.token === state.account) ?? newestAccount(accounts, snapshots) ?? null
+    accounts.find(g => g.token === state.account) ?? defaultAccount(accounts, snapshots) ?? null
   // A choice no longer listed is let go, so a later snapshot given its id is not taken for it.
   const selectedId =
     group?.token === state.group?.token && group?.snapshots.some(s => s.id === state.selectedId)

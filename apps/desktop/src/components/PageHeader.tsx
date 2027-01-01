@@ -3,6 +3,7 @@
 
 import { ChevronRight } from "lucide-react"
 import type { ReactNode } from "react"
+import { AccountScopeChip } from "@/features/accounts/AccountScopeChip"
 import { text } from "@/i18n"
 
 type Props = {
@@ -45,7 +46,10 @@ export function PageHeader({ title, extra, sub, slot, parent }: Props) {
         </div>
         <div className="min-h-[18px] text-[12px] text-muted tabular">{sub}</div>
       </div>
-      {slot && <div className="flex flex-wrap items-stretch gap-2">{slot}</div>}
+      <div className="flex flex-wrap items-center justify-end gap-2">
+        <AccountScopeChip />
+        {slot && <div className="flex flex-wrap items-stretch gap-2">{slot}</div>}
+      </div>
     </div>
   )
 }

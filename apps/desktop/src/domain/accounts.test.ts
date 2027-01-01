@@ -7,6 +7,7 @@ import type { Snapshot } from "@/lib/backend"
 import type { CaptureStatus } from "@/lib/backend/sync"
 import { formatDateTime } from "@/lib/format"
 import {
+  defaultAccount,
   groupAccounts,
   isNewest,
   latestKept,
@@ -101,6 +102,19 @@ describe("newestAccount and latestKept", () => {
     const newest = newestAccount(accounts, list)
     expect(newest?.uid).toBe(B)
     expect(newest && latestKept(newest)?.id).toBe(2)
+  })
+})
+
+describe("defaultAccount", () => {
+  it("opens on the account with the most saved snapshots, even if another has the newest one", () => {
+    const list = [row(4, 4, B), row(3, 3, A), row(2, 2, A), row(1, 1, A)]
+    const accounts = groupAccounts(list, [])
+    expect(defaultAccount(accounts, list)?.uid).toBe(A)
+  })
+
+  it("falls back to the newest snapshot's account when saved counts tie", () => {
+    const list = [row(4, 4, B), row(3, 3, A), row(2, 2, B), row(1, 1, A)]
+    expect(defaultAccount(groupAccounts(list, []), list)?.uid).toBe(B)
   })
 })
 
