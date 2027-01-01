@@ -590,9 +590,11 @@ fn sync_tasks(app: &AppHandle, config: &ScheduleConfig) -> Result<(), SnapshotEr
     }
     if config.launch_enabled || config.shutdown_enabled {
         use crate::capture::grant::{Grant, State};
-        let ready = Grant::for_app(&app.config().identifier).is_some_and(|grant| {
-            grant.protected() && matches!(grant.state(), Ok(State::Ready | State::Outdated))
-        });
+        // This command already runs elevated, so `grant.protected()` would
+        // test this administrator's own write rights and always fail; as in
+        // elevation_status, the elevated grant's existing state stands for it.
+        let ready = Grant::for_app(&app.config().identifier)
+            .is_some_and(|grant| matches!(grant.state(), Ok(State::Ready | State::Outdated)));
         if !ready {
             return Err(SnapshotError::Schedule(
                 "enable 'Always run as administrator' before using scheduled tasks".to_owned(),

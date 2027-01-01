@@ -20,6 +20,13 @@ import {
 
 const t = text.bettergi
 
+function scheduleError(e: unknown) {
+  const why = toBackendError(e).message
+  if (why.includes("administrator rights are required")) return t.scheduleNeedsAdmin
+  if (why.includes("Always run as administrator")) return t.scheduleNeedsGrant
+  return why
+}
+
 /** A schedule saved before risk confirmation was required stays paused until the user confirms it. */
 export function BetterGiScheduleRecovery() {
   const told = useBetterGiRiskStore(s => s.told)
@@ -48,7 +55,7 @@ export function BetterGiScheduleRecovery() {
       setPaused(null)
       toast(t.scheduleRestored(saved.launchTime), { timeout: 4000, variant: "success" })
     } catch (e: unknown) {
-      toast(text.withReason(t.scheduleRestoreFailed, toBackendError(e).message), {
+      toast(text.withReason(t.scheduleRestoreFailed, scheduleError(e)), {
         variant: "danger",
         timeout: 0,
       })
