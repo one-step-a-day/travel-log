@@ -1175,6 +1175,22 @@ mod platform {
     /// process; a forwarded command line to an existing instance does not run
     /// the task. Returns whether a BetterGI window was closed; an error means
     /// it is still running.
+    /// Closes a BetterGI window left docked by a previous process that exited
+    /// without releasing it; a standalone BetterGI keeps its normal window style.
+    pub fn close_orphan() {
+        if current_embed().is_some() {
+            return;
+        }
+        let Some(hwnd) = find_main_window(false) else {
+            return;
+        };
+        let style = unsafe { GetWindowLongPtrW(to_hwnd(hwnd), GWL_STYLE) };
+        let exstyle = unsafe { GetWindowLongPtrW(to_hwnd(hwnd), GWL_EXSTYLE) };
+        if style & WS_SYSMENU as isize == 0 && exstyle & WS_EX_TOOLWINDOW as isize != 0 {
+            let _ = close_for_restart();
+        }
+    }
+
     pub fn close_for_restart() -> Result<bool, SnapshotError> {
         OPEN_EPOCH.fetch_add(1, Ordering::SeqCst);
         let embedded = {
@@ -1393,6 +1409,8 @@ mod platform {
 
     pub fn release() {}
 
+    pub fn close_orphan() {}
+
     pub fn close_for_restart() -> Result<bool, SnapshotError> {
         Ok(false)
     }
@@ -1465,6 +1483,10 @@ pub fn running() -> bool {
 
 pub fn release() {
     platform::release();
+}
+
+pub fn close_orphan() {
+    platform::close_orphan();
 }
 
 pub fn close_for_restart() -> Result<bool, SnapshotError> {

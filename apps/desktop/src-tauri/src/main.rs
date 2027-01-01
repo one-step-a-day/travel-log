@@ -220,6 +220,7 @@ fn main() {
             elevation::clear_earlier_grants(app.handle());
             #[cfg(windows)]
             forget_passport_sign_in(&app.config().identifier);
+            bettergi_embed::close_orphan();
             background::tray(app.handle())?;
             background::on_notification_click(app.handle())?;
             #[cfg(windows)]
