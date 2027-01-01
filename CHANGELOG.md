@@ -6,6 +6,8 @@
 
 ## [Unreleased]
 
+## [1.2.0] - 2027-01-02
+
 ### 新增
 
 - 合并上游 0.9.0：新增「挑战」页，首页改版，设置页侧栏改成分组导航，角色、武器与圣遗物详情页重新设计，配装新增队伍、伤害与强化视图，加入设备统计与错误报告、元数据在线下载、大世界与收集品读取等；保留本分支的 2.0 旅行日志报告主题、BetterGI 内嵌与定时任务、图标库、常用网站、自动保存快照、纪行读取等改动。
@@ -904,7 +906,8 @@
 - 设置页、明暗主题、界面动效；游戏图标在第一次显示时下载。
 - 关于页：帮助与反馈、致谢和第三方许可。
 
-[unreleased]: https://github.com/one-step-a-day/travel-log/compare/v1.1.7...HEAD
+[unreleased]: https://github.com/one-step-a-day/travel-log/compare/v1.2.0...HEAD
+[1.2.0]: https://github.com/one-step-a-day/travel-log/compare/v1.1.7...v1.2.0
 [1.1.7]: https://github.com/one-step-a-day/travel-log/compare/v1.1.6...v1.1.7
 [1.1.6]: https://github.com/one-step-a-day/travel-log/compare/v1.1.5...v1.1.6
 [1.1.5]: https://github.com/one-step-a-day/travel-log/compare/v1.1.4...v1.1.5

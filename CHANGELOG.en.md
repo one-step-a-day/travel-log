@@ -8,6 +8,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.2.0] - 2027-01-02
+
 ### Added
 
 - Merged upstream 0.9.0: a new Challenges page, a redesigned Home, grouped navigation in the settings rail, redesigned character, weapon and artifact detail pages, Optimizer teams, damage and enhance views, device statistics and error reporting, online metadata downloads, world and collectibles capture, and more; this fork's 2.0 travel log report theme, embedded BetterGI and schedules, icon gallery, community site shortcuts, auto-save snapshots and Battle Pass reading are kept.
@@ -1033,7 +1035,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - About page with help and feedback, acknowledgments and third-party
   licenses.
 
-[unreleased]: https://github.com/one-step-a-day/travel-log/compare/v1.1.7...HEAD
+[unreleased]: https://github.com/one-step-a-day/travel-log/compare/v1.2.0...HEAD
+[1.2.0]: https://github.com/one-step-a-day/travel-log/compare/v1.1.7...v1.2.0
 [1.1.7]: https://github.com/one-step-a-day/travel-log/compare/v1.1.6...v1.1.7
 [1.1.6]: https://github.com/one-step-a-day/travel-log/compare/v1.1.5...v1.1.6
 [1.1.5]: https://github.com/one-step-a-day/travel-log/compare/v1.1.4...v1.1.5
