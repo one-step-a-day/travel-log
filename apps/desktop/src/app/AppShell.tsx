@@ -246,7 +246,7 @@ function SideMenu({
       : "site:bettergi"
     : page
   useLayoutEffect(() => {
-    if (!sitesOpen && target.startsWith("site:")) {
+    if (!sitesOpen && target.startsWith("site:") && target !== "site:bettergi") {
       // The active site row is folded away: keep no ghost pill over the rows below.
       setHighlight(null)
       return
@@ -337,6 +337,32 @@ function SideMenu({
               )}
               {p.key === "wishes" && <StaleDot />}
             </button>
+            {p.key === "gear" && (
+              <button
+                ref={element => {
+                  if (element) items.current.set("site:bettergi", element)
+                  else items.current.delete("site:bettergi")
+                }}
+                type="button"
+                onClick={() => onOverlay({ kind: "bettergi" })}
+                title={text.nav.opensInApp}
+                aria-current={overlay?.kind === "bettergi" ? "page" : undefined}
+                className={cn(
+                  "relative flex h-7 cursor-pointer items-center gap-2 whitespace-nowrap rounded-[6px] px-3 text-left text-sm transition-colors motion-reduce:transition-none [@media(min-height:900px)]:h-8 [@media(min-height:1000px)]:h-9",
+                  overlay?.kind === "bettergi"
+                    ? "font-normal text-foreground"
+                    : "text-muted hover:bg-default/60 hover:text-foreground",
+                )}
+              >
+                <img
+                  src={siteBettergiIcon}
+                  alt=""
+                  aria-hidden
+                  className="size-4 flex-none rounded-[3px] object-contain"
+                />
+                {text.nav.siteBettergi}
+              </button>
+            )}
           </div>
         )
       })}
@@ -358,10 +384,7 @@ function SiteMenuSection({
   onOverlay: (overlay: Overlay | null) => void
   register: (key: string, element: HTMLButtonElement | null) => void
 }) {
-  const active =
-    overlay !== null &&
-    (overlay.kind === "bettergi" ||
-      (overlay.kind === "site" && SITE_ITEMS.some(s => s.key === overlay.site)))
+  const active = overlay?.kind === "site" && SITE_ITEMS.some(s => s.key === overlay.site)
   return (
     <>
       <button
@@ -397,20 +420,13 @@ function SiteMenuLinks({
     <>
       {SITE_ITEMS.map(s => {
         const icon = SITE_ICONS[s.key]
-        const active =
-          s.key === "bettergi"
-            ? overlay?.kind === "bettergi"
-            : overlay?.kind === "site" && overlay.site === s.key
+        const active = overlay?.kind === "site" && overlay.site === s.key
         return (
           <div key={s.key} className="contents">
             <button
               ref={element => register(`site:${s.key}`, element)}
               type="button"
-              onClick={() =>
-                onOverlay(
-                  s.key === "bettergi" ? { kind: "bettergi" } : { kind: "site", site: s.key },
-                )
-              }
+              onClick={() => onOverlay({ kind: "site", site: s.key })}
               title={text.nav.opensInApp}
               aria-current={active ? "page" : undefined}
               className={cn(

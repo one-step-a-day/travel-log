@@ -45,11 +45,6 @@ export const SITE_ITEMS: {
   group: string
 }[] = [
   {
-    key: "bettergi",
-    label: text.nav.siteBettergi,
-    group: text.nav.toolGroup,
-  },
-  {
     key: "observatory",
     label: text.nav.siteObservatory,
     group: text.nav.mapGroup,
