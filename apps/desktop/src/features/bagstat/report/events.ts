@@ -621,24 +621,54 @@ function stygianPeriod(season: number | undefined): string | null {
   return index >= 0 ? String(index + 1) : String(season - STYGIAN_FIRST_SEASON)
 }
 
-/**
- * The Stygian fights cleared since the start, as one line: the hardest of
- * them, the latest of those. The records are whole seasons, so a line each
- * would say the same thing over and over.
- */
-function stygianLines(start: Json | undefined, end: Json | undefined): string[] {
-  const e = text.bagstat.report.events
-  const wasList = list(record(record(start?.gi_endgame)?.stygian)?.records)
-  const nowList = list(record(record(end?.gi_endgame)?.stygian)?.records)
-  // A snapshot without the record list says nothing about clears.
-  if (!wasList || !nowList) return []
-  const was = wasList
-  const now = nowList
-  if (now.length <= was.length) return []
-  const cleared = now.slice(was.length).flatMap(item => {
+/** The Stygian records an export lists, or missing when it predates their capture. */
+function stygianRecords(raw: Json | undefined): Json[] | undefined {
+  const records = list(record(record(raw?.gi_endgame)?.stygian)?.records)
+  return records?.flatMap(item => {
     const entry = record(item)
     return entry ? [entry] : []
   })
+}
+
+/** The same season and mode is one record the game replaces as the player improves it. */
+function stygianKey(entry: Json): string {
+  const season = num(entry.season)
+  return `${season === undefined ? "" : shown(season)}:${entry.coop === true ? "coop" : "solo"}`
+}
+
+/** What makes a record a different clear: its difficulty, when it was set and its fights. */
+function stygianStamp(entry: Json): string {
+  const fights = (list(entry.fights) ?? []).map(fight => {
+    const row = record(fight)
+    return [num(row?.time) ?? 0, row?.done === true ? 1 : 0]
+  })
+  return `${num(entry.difficulty) ?? 0}:${num(entry.at) ?? 0}:${JSON.stringify(fights)}`
+}
+
+/**
+ * The Stygian fights cleared or improved since the start, as one line: the
+ * hardest of them, the latest of those. The records are whole seasons, so a
+ * line each would say the same thing over and over. A start snapshot without
+ * the list predates its capture, so only records set after its export time
+ * are known to be new.
+ */
+function stygianLines(start: Json | undefined, end: Json | undefined): string[] {
+  const e = text.bagstat.report.events
+  const wasList = stygianRecords(start)
+  const nowList = stygianRecords(end)
+  // Without the end's record list there is nothing to say about clears.
+  if (!nowList) return []
+  const was = new Map((wasList ?? []).map(entry => [stygianKey(entry), entry]))
+  const startAt = num(start?.timestamp)
+  const cleared = wasList
+    ? nowList.filter(entry => {
+        const before = was.get(stygianKey(entry))
+        return before === undefined || stygianStamp(before) !== stygianStamp(entry)
+      })
+    : nowList.filter(entry => {
+        const at = num(entry.at)
+        return at !== undefined && startAt !== undefined && at * 1000 > startAt
+      })
   const best = cleared.reduce<Json | undefined>((best, entry) => {
     if (best === undefined) return entry
     const hard = num(entry.difficulty) ?? 0
@@ -661,7 +691,7 @@ function stygianLines(start: Json | undefined, end: Json | undefined): string[] 
     e.stygianSeconds(seconds),
   ]
   // A season the start already held was fought again, not cleared for the first time.
-  if (!was.some(item => num(record(item)?.season) === season)) parts.push(e.stygianFirst)
+  if (!wasList?.some(entry => num(entry.season) === season)) parts.push(e.stygianFirst)
   return [parts.join(" · ")]
 }
 

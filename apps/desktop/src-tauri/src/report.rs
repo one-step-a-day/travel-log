@@ -411,7 +411,14 @@ fn fill(
 /// The icon of a 养成与活动 category, named by its label; the hidden slot
 /// that keeps the rows without one lined up when the exe has none.
 fn event_icon(label: &str) -> String {
-    let art = asset(&format!("evw/{label}")).or_else(|| asset(&format!("ev/{label}")));
+    // The Stygian row shows the activity's full name while its art keeps the
+    // short label the other rows use.
+    let key = if label == "幽境危战" {
+        "幽境"
+    } else {
+        label
+    };
+    let art = asset(&format!("evw/{key}")).or_else(|| asset(&format!("ev/{key}")));
     match art {
         Some(bytes) => format!(
             "<img class=\"ev-i\" data-ev=\"{label}\" src=\"{}\" alt=\"\">",
@@ -628,6 +635,7 @@ mod bagstat_tests {
             "<span class=\"cico\">{{ICON:__no_such_item__|UI_ItemIcon_000000}}</span>",
             "<div class=\"ev-r\">{{EVI:__no_such_kind__}}<span class=\"ev-k\">角色</span></div>",
             "<div class=\"ev-r\">{{EVI:角色}}<span class=\"ev-k\">角色</span></div>",
+            "<div class=\"ev-r\">{{EVI:幽境危战}}<span class=\"ev-k\">幽境危战</span></div>",
             "<div class=\"ev-v\">{{EVSIG:mondstadt|蒙德}}{{EVSIG:__no_such_region__|无}}</div>",
             "<div class=\"ev-v\">{{EVOFF:silong|祀珑典仪}}{{EVOFF:__no_such_offering__|无}}</div>",
             "<div class=\"dh\"><b class=\"ev-h\">{{ADV}}养成与活动</b></div>",
@@ -656,6 +664,10 @@ mod bagstat_tests {
         assert!(text.contains("<div class=\"ev-r\"><i class=\"ev-i none\"></i>"));
         // A category with an icon tags it by label so the theme can grade the two tones.
         assert!(text.contains("<img class=\"ev-i\" data-ev=\"角色\" src=\"data:image/png;base64,"));
+        // The full Stygian name uses the short label's bundled art.
+        assert!(
+            text.contains("<img class=\"ev-i\" data-ev=\"幽境危战\" src=\"data:image/png;base64,")
+        );
         // A reputation line's emblem becomes a picture; a region without one leaves nothing.
         assert!(
             text.contains("<div class=\"ev-v\"><img class=\"ev-sig\" src=\"data:image/png;base64,")

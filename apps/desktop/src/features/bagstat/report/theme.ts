@@ -378,7 +378,7 @@ body.rpt-v2 .ev-r:last-child{border-bottom:0!important}
 body.rpt-v2 .ev-i{flex:0 0 26px!important;width:26px!important;height:30px!important;margin-top:0!important;object-fit:contain!important;display:block!important;filter:none!important}
 body.rpt-v2 .ev-i.none{visibility:hidden}
 body.rpt-v2 .ev-k{
-  flex:0 0 54px!important;padding-top:4px!important;font-size:13.5px!important;font-weight:600!important;letter-spacing:.06em!important;
+  flex:0 0 64px!important;padding-top:4px!important;font-size:13.5px!important;font-weight:600!important;letter-spacing:.06em!important;
   color:#EFD8A4!important;line-height:1.48!important;white-space:nowrap!important;
 }
 body.rpt-v2 .ev-v{flex:1!important;min-width:0!important;word-break:break-word;font-size:12.5px!important;line-height:1.6;color:#F1E9DA!important}

@@ -1478,7 +1478,7 @@ export const zh = {
         artifact: "圣遗物",
         abyss: "深渊",
         theater: "剧诗",
-        stygian: "幽境",
+        stygian: "幽境危战",
         explore: "探索",
         reputation: "声望",
         achievement: "成就",

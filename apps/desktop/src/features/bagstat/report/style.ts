@@ -705,7 +705,7 @@ export const REPORT_CARD_STYLE = `
 .ch-i img{width:100%;height:100%;object-fit:cover;display:block}
 .ch-i:empty{display:none}
 .ch-i.off img{opacity:.3;filter:grayscale(.7)}
-.ev-k{flex:0 0 50px;font-size:13px;font-weight:600;letter-spacing:.06em;color:#8A7A5E;white-space:nowrap}
+.ev-k{flex:0 0 62px;font-size:13px;font-weight:600;letter-spacing:.06em;color:#8A7A5E;white-space:nowrap}
 .ev-v{flex:1;min-width:0;word-break:break-word}
 /* 内容多的行：一条变化一枚浅底标签，整枚换行排开，不再用「；」挤成一段 */
 .ev-v.ev-tags{display:flex;flex-wrap:wrap;align-items:center;gap:4px 5px}

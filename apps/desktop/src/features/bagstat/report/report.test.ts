@@ -819,6 +819,98 @@ describe("the report's growth block", () => {
     expect(block).not.toContain(t.events.stygianSeconds(50))
   })
 
+  it("shows Stygian records when the start predates their capture, leaving older ones out", () => {
+    const season = lastSeason.season
+    const start = {
+      ...before,
+      timestamp: 1_794_000_000_000,
+      gi_endgame: { theater: before.gi_endgame.theater },
+    }
+    const end = {
+      ...after,
+      gi_endgame: {
+        ...after.gi_endgame,
+        stygian: {
+          records: [
+            {
+              season,
+              difficulty: 5,
+              at: 1_793_000_000,
+              coop: false,
+              fights: [{ done: true, time: 20 }],
+            },
+            ...after.gi_endgame.stygian.records,
+          ],
+        },
+      },
+    }
+    const block = eventsBlock(start, end)
+    expect(block).toContain(`<span class="ev-k">${t.events.stygian}</span>`)
+    expect(block).toContain(
+      [
+        t.events.period(lastPeriod),
+        t.events.stygianDifficulty("5"),
+        t.events.stygianSeconds(276),
+        t.events.stygianFirst,
+      ].join(" · "),
+    )
+    expect(block).not.toContain(t.events.stygianSeconds(20))
+    // A partial snapshot without the export time still cannot place the records.
+    const undated = eventsBlock({ ...start, timestamp: undefined }, end)
+    expect(undated).not.toContain(`<span class="ev-k">${t.events.stygian}</span>`)
+  })
+
+  it("reports a Stygian record improved without a longer list", () => {
+    const season = lastSeason.season
+    const start = {
+      ...before,
+      gi_endgame: {
+        ...before.gi_endgame,
+        stygian: {
+          records: [
+            {
+              season,
+              difficulty: 4,
+              at: 100,
+              coop: false,
+              fights: [{ done: true, time: 200 }],
+            },
+          ],
+        },
+      },
+    }
+    const end = {
+      ...after,
+      gi_endgame: {
+        ...after.gi_endgame,
+        stygian: {
+          records: [
+            {
+              season,
+              difficulty: 5,
+              at: 200,
+              coop: false,
+              fights: [
+                { done: true, time: 90 },
+                { done: true, time: 40 },
+              ],
+            },
+          ],
+        },
+      },
+    }
+    const block = eventsBlock(start, end)
+    expect(block).toContain(
+      [
+        t.events.period(lastPeriod),
+        t.events.stygianDifficulty("5"),
+        t.events.stygianSeconds(130),
+      ].join(" · "),
+    )
+    expect(block).not.toContain(t.events.stygianSeconds(200))
+    expect(block).not.toContain(t.events.stygianFirst)
+  })
+
   it("reports exploration by area once the game's own names are at hand", () => {
     const [areaId] = cityAreas[0] ?? []
     if (areaId === undefined) throw new Error("the bundled overview has no Mondstadt area")
