@@ -246,9 +246,16 @@ function SideMenu({
       : "site:bettergi"
     : page
   useLayoutEffect(() => {
-    if (!sitesOpen && target.startsWith("site:")) return
+    if (!sitesOpen && target.startsWith("site:")) {
+      // The active site row is folded away: keep no ghost pill over the rows below.
+      setHighlight(null)
+      return
+    }
     const item = items.current.get(target)
-    if (!item) return
+    if (!item) {
+      setHighlight(null)
+      return
+    }
     const measure = () => setHighlight({ top: item.offsetTop, height: item.offsetHeight })
     measure()
     // The menu scrolls in a short window: keep the current row in view

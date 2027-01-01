@@ -42,6 +42,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Fixed saving or resuming a BetterGI schedule while already authorized and elevated still claiming that "Always run as administrator" had to be enabled: the save command checked Program Files protection with the administrator's own rights, so it now checks the elevated copy's presence and state like the elevation status does, with localized recovery errors.
 - After saving or resuming a BetterGI schedule, the success toast now lists the countdown to the next scheduled launch and shutdown (for example "The scheduled task will start in 1 hour 10 minutes (daily at 09:10)"), leaving out switches that are off.
 - Fixed a BetterGI page left on "BetterGI was closed" with a separate BetterGI window when a scheduled task fired: the docked bounds are remembered before the task relaunch, and the fresh BetterGI process is docked back into the page automatically, including when the app was hidden in the tray with the page still open.
+- Fixed the selection pill staying behind and covering Settings when the common-sites group is collapsed while a site or BetterGI page is active: the pill is hidden while the active row is folded away and reappears in place on another page.
 
 ## [1.1.7] - 2026-12-28
 
