@@ -162,6 +162,8 @@ fn main() {
                 background::show_main(app);
             }
         }))
+        // decorum injects the window controls through window.__TAURI__, so
+        // tauri.conf.json must keep withGlobalTauri true while it is used.
         .plugin(tauri_plugin_decorum::init())
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_notification::init())
