@@ -104,6 +104,13 @@ fn load(storage: &Storage) -> Result<ScheduleConfig, SnapshotError> {
     normalize(config)
 }
 
+/// Whether the saved daily schedule has either switch on, so turning off
+/// Always run as administrator would leave a scheduled task that may run
+/// without elevation.
+pub(crate) fn enabled(storage: &Storage) -> bool {
+    load(storage).is_ok_and(|config| config.launch_enabled || config.shutdown_enabled)
+}
+
 #[tauri::command]
 pub fn bettergi_schedule_get(storage: State<'_, Storage>) -> Result<ScheduleConfig, SnapshotError> {
     load(&storage)
@@ -573,6 +580,17 @@ fn sync_tasks(app: &AppHandle, config: &ScheduleConfig) -> Result<(), SnapshotEr
         return Err(SnapshotError::Schedule(
             "administrator rights are required to change scheduled tasks".to_owned(),
         ));
+    }
+    if config.launch_enabled || config.shutdown_enabled {
+        use crate::capture::grant::{Grant, State};
+        let ready = Grant::for_app(&app.config().identifier).is_some_and(|grant| {
+            grant.protected() && matches!(grant.state(), Ok(State::Ready | State::Outdated))
+        });
+        if !ready {
+            return Err(SnapshotError::Schedule(
+                "enable 'Always run as administrator' before using scheduled tasks".to_owned(),
+            ));
+        }
     }
     let sid =
         crate::win::grant::user_sid().map_err(|err| SnapshotError::Schedule(err.to_string()))?;

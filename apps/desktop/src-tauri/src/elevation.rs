@@ -344,6 +344,16 @@ pub async fn elevation_status(app: AppHandle) -> Elevation {
 pub async fn set_elevation_grant(app: AppHandle, on: bool) -> Result<(), ElevationError> {
     let grant = Grant::for_app(&app.config().identifier).ok_or(ElevationError::Unavailable)?;
     let owner = owner(&app);
+    if !on
+        && app
+            .try_state::<Storage>()
+            .is_some_and(|storage| crate::schedule::enabled(&storage))
+    {
+        return Err(ElevationError::Failed(
+            "the daily schedule is on; turn it off before disabling Always run as administrator"
+                .to_owned(),
+        ));
+    }
     if on {
         if let Some(folder) = grant
             .foreign_folder()

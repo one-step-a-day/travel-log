@@ -30,6 +30,8 @@ export const ingame: Text["ingame"] = {
     restartDeclined:
       "Administrator permission was not granted; Travel Log keeps running as before.",
     restartFailed: "Restarting as administrator failed",
+    grantNeededBySchedule:
+      'The daily schedule is on: turn off its switches and save in BetterGI › Schedule first, then turn off "Always run as administrator".',
   },
   lock: {
     title: (lock: boolean, n: number) =>

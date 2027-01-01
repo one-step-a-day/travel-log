@@ -26,6 +26,8 @@ export const ingame = {
     failedOff: "删除授权失败",
     restartDeclined: "未获得管理员权限，旅行日志仍以普通权限运行。",
     restartFailed: "以管理员身份重新启动失败",
+    grantNeededBySchedule:
+      "定时任务已开启：请先在 BetterGI 页的「定时任务」中关闭并保存开关，再关闭「每次启动都以管理员身份运行」。",
   },
   lock: {
     title: (lock: boolean, n: number) => `在游戏中${lock ? "加锁" : "解锁"} ${n} 件圣遗物`,

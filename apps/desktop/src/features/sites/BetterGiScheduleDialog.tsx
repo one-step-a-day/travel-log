@@ -14,6 +14,7 @@ import {
   bettergiScheduleSave,
   bettergiStatus,
 } from "@/lib/backend/bettergi"
+import { type Elevation, getElevation } from "@/lib/backend/elevation"
 
 const t = text.bettergi
 const TIME =
@@ -33,6 +34,7 @@ export function BetterGiScheduleDialog({
   const [config, setConfig] = useState<BetterGiSchedule | null>(null)
   const [groups, setGroups] = useState<string[]>([])
   const [oneDragons, setOneDragons] = useState<string[]>([])
+  const [elevation, setElevation] = useState<Elevation | null>(null)
   const [loading, setLoading] = useState(false)
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState<string | null>(null)
@@ -43,12 +45,17 @@ export function BetterGiScheduleDialog({
     setLoading(true)
     setError(null)
     setConfig(null)
-    Promise.all([bettergiScheduleGet(), bettergiStatus().catch(() => null)])
-      .then(([schedule, status]) => {
+    Promise.all([
+      bettergiScheduleGet(),
+      bettergiStatus().catch(() => null),
+      getElevation().catch(() => null),
+    ])
+      .then(([schedule, status, admin]) => {
         if (request.current !== id) return
         setConfig(schedule)
         setGroups(status?.groups ?? [])
         setOneDragons(status?.oneDragon ?? [])
+        setElevation(admin)
       })
       .catch((e: unknown) => {
         if (request.current === id) setError(toBackendError(e).message)
@@ -96,9 +103,12 @@ export function BetterGiScheduleDialog({
       }
     })
 
+  const needsGrant = config !== null && (config.launchEnabled || config.shutdownEnabled)
+  const grantNeeded = needsGrant && elevation !== null && !(elevation.grant?.protected ?? false)
   const canSave =
     config !== null &&
     !saving &&
+    !grantNeeded &&
     (!config.launchEnabled || validTime(config.launchTime)) &&
     (!config.shutdownEnabled || validTime(config.shutdownTime))
 
@@ -115,7 +125,11 @@ export function BetterGiScheduleDialog({
       const why = toBackendError(e).message
       setError(
         `${t.scheduleSaveFailed}: ${
-          why.includes("administrator rights are required") ? t.scheduleNeedsAdmin : why
+          why.includes("administrator rights are required")
+            ? t.scheduleNeedsAdmin
+            : why.includes("Always run as administrator")
+              ? t.scheduleNeedsGrant
+              : why
         }`,
       )
     } finally {
@@ -148,6 +162,7 @@ export function BetterGiScheduleDialog({
               {!loading && config && (
                 <>
                   <p className="text-[12px] text-muted">{t.scheduleHint}</p>
+                  {grantNeeded && <Notice tone="warn" detail={t.scheduleNeedsGrant} />}
                   <section className="flex flex-col gap-2.5 rounded-[12px] border border-border bg-surface-secondary p-3">
                     <div className="flex items-start justify-between gap-3">
                       <div className="min-w-0">

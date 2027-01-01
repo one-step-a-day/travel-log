@@ -81,4 +81,6 @@ export const bettergi: Text["bettergi"] = {
   scheduleSaveFailed: "Could not save the schedule",
   scheduleNeedsAdmin:
     'Travel Log must run as administrator to change Windows scheduled tasks. Turn on "Always run as administrator" in Settings, or restart Travel Log as administrator and try again.',
+  scheduleNeedsGrant:
+    'Turn on "Always run as administrator" in Settings first, so daily tasks can reliably start Travel Log and BetterGI with administrator rights.',
 }

@@ -23,7 +23,9 @@ export function elevationLines(
   const state = grant?.protected ? t.grantStates[grant.state] : null
   const detail = state ? `${now}${state}` : now
   let shown: string | null = null
-  if (error?.kind === "declined") {
+  if (error && error.message.includes("daily schedule is on")) {
+    shown = t.grantNeededBySchedule
+  } else if (error?.kind === "declined") {
     shown = error.on === false ? t.declinedOff : error.on ? t.declinedOn : t.restartDeclined
   } else if (error?.kind === "unprotected") shown = t.unprotected
   else if (error?.kind === "folder") shown = t.folder(error.message)
