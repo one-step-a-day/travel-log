@@ -1302,8 +1302,8 @@ export const en: Text = {
     /** A day holding one snapshot: it is both ends of that day. */
     onlyOfDay: "Only of day",
     /** The most days of snapshots the app keeps; none keeps them all. */
-    keepDays: "Keep at most",
-    keepForever: "Keep everything",
+    keepDays: "Snapshot retention",
+    keepForever: "Keep all",
     keepOption: (days: number) => `Last ${days} days`,
     /** The note beside the kept-days picker, shown on hover while a limit is set. */
     keepNote: (days: number) => `Snapshots older than the last ${days} days will be deleted`,
@@ -1434,7 +1434,7 @@ export const en: Text = {
       title: (date: string) => `旅行日志 ${date}`,
       /** Which font the report asks for; the list is read from the fonts installed on this device. */
       font: "Font",
-      fontSystem: "System default",
+      fontSystem: "System",
       fontInstalled: (count: number) => `Installed fonts (${count})`,
       /** The choice that stands for the font most reports were written with. */
       fontMostUsed: "Most used",

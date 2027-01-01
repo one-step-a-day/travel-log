@@ -756,27 +756,48 @@ fn section_hide_css(index: usize, last: usize) -> String {
 /// Whether an image in the output folder is one a previous run wrote there:
 /// the preview and its small copy, or a numbered section shot. Any other
 /// picture the user put in the folder is left alone.
-fn is_own_image(name: &str, stem: &str) -> bool {
-    let lower = name.to_lowercase();
-    let stem = stem.to_lowercase();
-    if lower == format!("{stem}.png")
-        || lower == format!("{stem}.jpg")
-        || lower == format!("{stem}_小.jpg")
-    {
-        return true;
-    }
-    let Some((index, rest)) = lower.split_once('_') else {
-        return false;
-    };
-    !index.is_empty()
-        && index.chars().all(|ch| ch.is_ascii_digit())
-        && rest.len() > 4
-        && rest.ends_with(".png")
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum OwnImage {
+    Section,
+    Preview,
+    Small,
 }
 
-/// Writes the pictures asked for into `dir`, which is emptied of the pictures
-/// it held first: one image per section, the whole page, and the small copy
-/// of the whole page. The browser's own profile and the pages it shoots live
+fn own_image_kind(name: &str, stem: &str) -> Option<OwnImage> {
+    let lower = name.to_lowercase();
+    let stem = stem.to_lowercase();
+    if lower == format!("{stem}_小.jpg") {
+        return Some(OwnImage::Small);
+    }
+    if lower == format!("{stem}.png") || lower == format!("{stem}.jpg") {
+        return Some(OwnImage::Preview);
+    }
+    let (index, rest) = lower.split_once('_')?;
+    (!index.is_empty()
+        && index.chars().all(|ch| ch.is_ascii_digit())
+        && rest.len() > 4
+        && rest.ends_with(".png"))
+    .then_some(OwnImage::Section)
+}
+
+#[cfg(test)]
+fn is_own_image(name: &str, stem: &str) -> bool {
+    own_image_kind(name, stem).is_some()
+}
+
+/// Whether an old picture in the folder is of a kind this run is writing again.
+fn clean_requested(name: &str, stem: &str, sections: bool, preview: bool, small: bool) -> bool {
+    match own_image_kind(name, stem) {
+        Some(OwnImage::Section) => sections,
+        Some(OwnImage::Preview) => preview,
+        Some(OwnImage::Small) => small,
+        None => false,
+    }
+}
+
+/// Writes the pictures asked for into `dir`, first removing earlier pictures
+/// only of the kinds this run writes again: one image per section, the whole
+/// page, and the small copy of the whole page. The browser's own profile and the pages it shoots live
 /// under `work_root`, never beside the pictures, and go when it has.
 pub fn write(
     html: &Path,
@@ -800,7 +821,7 @@ pub fn write(
         for entry in fs::read_dir(dir).map_err(|err| ReportError::Save(err.to_string()))? {
             let entry = entry.map_err(|err| ReportError::Save(err.to_string()))?;
             let name = entry.file_name().to_string_lossy().into_owned();
-            if is_own_image(&name, stem) {
+            if clean_requested(&name, stem, sections, preview, small) {
                 let _ = fs::remove_file(entry.path());
             }
         }
@@ -997,6 +1018,57 @@ mod tests {
         assert!(!is_own_image("preview-extra.png", "preview"));
         assert!(!is_own_image("_notes.png", "preview"));
         assert!(!is_own_image("1_notes.jpg", "preview"));
+    }
+
+    #[test]
+    fn regenerating_only_cleans_the_kinds_asked_for() {
+        // A section-only rerun leaves an earlier preview and small copy alone.
+        assert!(clean_requested("1_货币.png", "preview", true, false, false));
+        assert!(!clean_requested(
+            "preview.png",
+            "preview",
+            true,
+            false,
+            false
+        ));
+        assert!(!clean_requested(
+            "preview_小.jpg",
+            "preview",
+            true,
+            false,
+            false
+        ));
+        // A preview-only rerun leaves earlier section images alone.
+        assert!(clean_requested(
+            "preview.jpg",
+            "preview",
+            false,
+            true,
+            false
+        ));
+        assert!(!clean_requested(
+            "1_货币.png",
+            "preview",
+            false,
+            true,
+            false
+        ));
+        // A small-copy-only rerun leaves the full preview alone.
+        assert!(clean_requested(
+            "preview_小.jpg",
+            "preview",
+            false,
+            false,
+            true
+        ));
+        assert!(!clean_requested(
+            "preview.png",
+            "preview",
+            false,
+            false,
+            true
+        ));
+        assert!(!clean_requested("holiday.png", "preview", true, true, true));
     }
 
     #[test]
