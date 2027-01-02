@@ -30,11 +30,19 @@ export const bettergi: Text["bettergi"] = {
 
   scheduleRestoreFailed: "Could not resume the schedule",
   refresh: "Refresh status",
+  setupTitle: "Preparing the bundled BetterGI",
+  setupDownloading: (mb: string) =>
+    `No BetterGI was found on this PC. The first use downloads the bundled BetterGI 0.69.0 (about ${mb} MB), then starts and embeds it automatically.`,
+  setupVerifying: "Verifying the downloaded BetterGI bundle…",
+  setupExtracting: "Extracting the bundled BetterGI…",
+  setupProgress: (done: string, total: string, percent: number) =>
+    `Downloaded ${done} / ${total} MB (${percent}%)`,
+  setupDownloaded: (done: string) => `Downloaded ${done} MB`,
   loading: "Looking for BetterGI on this PC…",
   loadFailed: "Could not read BetterGI status",
   missingTitle: "BetterGI was not found on this PC",
   missingBody:
-    "BetterGI is a separate third-party Genshin Impact automation tool. Install BetterGI first, or click Choose BetterGI.exe to point at an existing install; the choice is remembered so you can start it from here next time.",
+    "BetterGI is a separate third-party Genshin Impact automation tool. An existing BetterGI on this PC is used first; you can also click Choose BetterGI.exe to pick an install and the choice is remembered. Without a local install, the bundled copy is downloaded automatically.",
   launchTitle: "Launch BetterGI",
   launchHint: "Opens the BetterGI window with all of its features as you configured them.",
   launch: "Launch BetterGI",

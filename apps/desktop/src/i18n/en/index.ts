@@ -109,6 +109,7 @@ const licenseGroups: Record<string, string> = {
   frontend: "Frontend packages",
   fonts: "Fonts",
   data: "Data and keys",
+  bettergi: "Bundled third-party programs",
 }
 
 export const en: Text = {

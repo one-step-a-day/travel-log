@@ -1,7 +1,17 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Capybara_sea
 
-import { call, isNullableString, isRecord, isStrings, protocolError } from "@/lib/backend/shared"
+import { listen, type UnlistenFn } from "@tauri-apps/api/event"
+import {
+  call,
+  isNullableNumber,
+  isNullableString,
+  isNumber,
+  isOneOf,
+  isRecord,
+  isStrings,
+  protocolError,
+} from "@/lib/backend/shared"
 
 /** A local BetterGI install and the lists its user folder keeps. */
 export type BetterGiStatus = {
@@ -121,4 +131,31 @@ export async function bettergiScheduleSave(schedule: BetterGiSchedule): Promise<
   const saved = parseBetterGiSchedule(await call("bettergi_schedule_save", { config: schedule }))
   if (!saved) throw protocolError("BetterGI schedule")
   return saved
+}
+
+export const BETTERGI_SETUP_PHASES = ["downloading", "verifying", "extracting"] as const
+export type BetterGiSetupPhase = (typeof BETTERGI_SETUP_PHASES)[number]
+export type BetterGiSetupProgress = {
+  phase: BetterGiSetupPhase
+  downloaded: number
+  total: number | null
+}
+
+export function parseBetterGiSetup(value: unknown): BetterGiSetupProgress | null {
+  if (!isRecord(value)) return null
+  const { phase, downloaded, total } = value
+  if (!isOneOf(BETTERGI_SETUP_PHASES, phase) || !isNumber(downloaded) || !isNullableNumber(total)) {
+    return null
+  }
+  return { phase, downloaded, total }
+}
+
+/** Progress while the bundled BetterGI is downloaded and unpacked on first use. */
+export function onBetterGiSetup(
+  handler: (progress: BetterGiSetupProgress) => void,
+): Promise<UnlistenFn> {
+  return listen<unknown>("bettergi-setup", event => {
+    const progress = parseBetterGiSetup(event.payload)
+    if (progress) handler(progress)
+  })
 }

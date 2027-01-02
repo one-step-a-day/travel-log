@@ -54,6 +54,7 @@ An independent fork of [Moongazer](https://github.com/Capybara-sea/moongazer) ·
 - **Snapshot export and import**: on the Travel Log page, Export snapshots ticks any time points (the current span's ends by default) into a bundle file on the Desktop; Import snapshots first looks through the Desktop, Downloads and Documents for bundles, says so when there is none, and otherwise lists every time point (those already saved or past the keep-days limit are marked and cannot be ticked) to bring in with their original read times.
 - The page always groups by the author's 7 broad tabs; dates show the weekday; "active days" and the original author's name are removed.
 - **Auto update**: updates come from this repository's Releases (`latest.json`); updates are checked at startup (can be turned off in the settings), a new version downloads in the background and the "Restart to update" button on the About page swaps it in and restarts; a portable copy in a read-only folder opens the release page instead.
+- **Embedded BetterGI**: **Tools › BetterGI** runs BetterGI inside the app, with launch-together and daily schedules. An existing BetterGI install on the PC is used first; otherwise the first visit automatically downloads and verifies the bundled BetterGI 0.69.0 published with each release (GPL-3.0, no separate install needed), and a local `BetterGI.exe` can still be chosen by hand.
 
 ### Features from upstream
 
@@ -103,7 +104,7 @@ What the "view details" button opens:
 
 ## Download and installation
 
-Download the portable zip (`TravelLog_<version>_x64-portable.zip`) from this repository's Releases: unzip it and run 旅行日志.exe inside (a single file, no installation needed). If Windows SmartScreen appears on first run, confirm the file came from this repository's Releases before running it.
+Download the portable zip (`TravelLog_<version>_x64-portable.zip`) from this repository's Releases: unzip it and run 旅行日志.exe inside (a single file, no installation needed). If Windows SmartScreen appears on first run, confirm the file came from this repository's Releases before running it. The first time the BetterGI page is opened on a PC without BetterGI, Travel Log downloads and unpacks the bundled BetterGI 0.69.0 copy (about 480 MB, verified by SHA-256), so no manual installation is needed; users who already have BetterGI keep using their own install.
 
 ## Building from source (for developers)
 
@@ -130,6 +131,7 @@ cargo build --release --features custom-protocol --manifest-path apps/desktop/sr
 - Snap Hutao, Enka.Network, Project Amber, AnimeGameData, Genshin Optimizer and others (see [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md)).
 - [miao-plugin](https://github.com/yoimiya-kokomi/miao-plugin): the artifact score's method and weights.
 - [Sarasa Gothic](https://github.com/be5invis/Sarasa-Gothic): UI font (SIL Open Font License 1.1).
+- [BetterGI](https://github.com/babalae/better-genshin-impact): the bundled copy published with each release is the unmodified official 0.69.0 build (GPL-3.0).
 
 ## License
 
@@ -137,7 +139,7 @@ Code is released under [MIT](LICENSE) (upstream copyright Capybara_sea). The fol
 
 - Upstream Moongazer's logo, app icons and README promo images are not covered by MIT and were removed from this fork. The current app icon is a fan-made illustration of Paimon, a character from Genshin Impact (`assets/logo/`, `apps/desktop/src-tauri/icons/`); Paimon and the game art are copyright HoYoverse and used only for this non-commercial fan tool. `assets/screenshots/travel-log/` holds Travel Log report screenshots and showcase graphics.
 - Game art (header illustrations, character stickers, category and item icons, nation sigils) and game art in the screenshots, copyright HoYoverse.
-- Third-party components and fonts, see [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
+- Third-party components and fonts, see [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md); the bundled BetterGI 0.69.0 published with each release is under GPL-3.0 and is not covered by MIT — its license and corresponding source link are in that file.
 
 ## Disclaimer
 

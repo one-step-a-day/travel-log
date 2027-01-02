@@ -819,6 +819,10 @@ mod platform {
         false
     }
 
+    pub fn epoch() -> u64 {
+        OPEN_EPOCH.load(Ordering::SeqCst)
+    }
+
     pub async fn open(
         app: &AppHandle,
         x: f64,
@@ -1446,6 +1450,10 @@ mod platform {
 
     use crate::snapshots::SnapshotError;
 
+    pub fn epoch() -> u64 {
+        0
+    }
+
     pub async fn open(
         _app: &AppHandle,
         _x: f64,
@@ -1513,6 +1521,12 @@ pub async fn bettergi_embed_open(
     width: f64,
     height: f64,
 ) -> Result<(), SnapshotError> {
+    let epoch = platform::epoch();
+    crate::bettergi::ensure_available(&app).await?;
+    // Leaving the page while the bundled copy was prepared cancels the dock.
+    if platform::epoch() != epoch {
+        return Ok(());
+    }
     if let Some((exe, _)) = crate::bettergi::find_exe(&app) {
         crate::bettergi::prepare_webview_data(&exe);
     }

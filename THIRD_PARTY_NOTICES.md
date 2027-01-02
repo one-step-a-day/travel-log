@@ -34,6 +34,20 @@ Capture's crates:
   its rules for each character, weapon and artifact set (the `calc.js` files) are
   built into the program
 
+## Bundled BetterGI
+
+Every Windows release also publishes a separate BetterGI 0.69.0 bundle
+(`BetterGI_bundle_0.69.0.zip`), made from the unmodified official Windows
+release of [BetterGI](https://github.com/babalae/better-genshin-impact). Travel
+Log downloads, checks and unpacks it on first use when no local BetterGI is
+installed; existing local installations are used first. BetterGI is licensed
+under the GNU General Public License, version 3.0 (GPL-3.0), not MIT. Its
+license text travels inside the bundle (`BetterGI/LICENSE`), is kept in
+`xtask/licenses/GPL-3.0.txt`, and is shown on the app's About page. The
+corresponding source code is at
+[the BetterGI repository](https://github.com/babalae/better-genshin-impact/tree/0.69.0)
+(tag `0.69.0`).
+
 ## Font
 
 The UI font, [Sarasa Gothic](https://github.com/be5invis/Sarasa-Gothic) 1.0.43

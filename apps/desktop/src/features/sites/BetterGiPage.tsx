@@ -2,8 +2,16 @@
 // Copyright (c) 2026 Capybara_sea
 
 import { Button } from "@heroui/react"
-import { CalendarClock, ExternalLink, FolderSearch, Play, RefreshCw } from "lucide-react"
+import {
+  CalendarClock,
+  ExternalLink,
+  FolderSearch,
+  LoaderCircle,
+  Play,
+  RefreshCw,
+} from "lucide-react"
 import { useCallback, useEffect, useRef, useState } from "react"
+import { Bar } from "@/components/Bar"
 import { Notice } from "@/components/Notice"
 import { PageHeader } from "@/components/PageHeader"
 import {
@@ -13,12 +21,15 @@ import {
 import { text } from "@/i18n"
 import { openSiteLink, toBackendError } from "@/lib/backend"
 import {
+  type BetterGiSetupProgress,
   bettergiChoose,
   bettergiEmbedAlive,
   bettergiEmbedBounds,
   bettergiEmbedDetach,
   bettergiEmbedOpen,
+  onBetterGiSetup,
 } from "@/lib/backend/bettergi"
+import { formatNumber } from "@/lib/format"
 import { BetterGiScheduleDialog } from "./BetterGiScheduleDialog"
 
 const t = text.bettergi
@@ -42,7 +53,26 @@ export function BetterGiPage() {
   const [error, setError] = useState<string | null>(null)
   const [closed, setClosed] = useState(false)
   const [scheduleOpen, setScheduleOpen] = useState(false)
+  const [setup, setSetup] = useState<BetterGiSetupProgress | null>(null)
   const told = useBetterGiRiskStore(s => s.told)
+
+  useEffect(() => {
+    let active = true
+    let stop: (() => void) | undefined
+    onBetterGiSetup(progress => {
+      if (active) setSetup(progress)
+    }).then(
+      off => {
+        if (active) stop = off
+        else off()
+      },
+      () => {},
+    )
+    return () => {
+      active = false
+      stop?.()
+    }
+  }, [])
 
   const attach = useCallback(() => {
     const box = boxRef.current
@@ -59,10 +89,12 @@ export function BetterGiPage() {
         }
         attachedRef.current = true
         setClosed(false)
+        setSetup(null)
       })
       .catch((e: unknown) => {
         if (id !== attachId.current) return
         attachedRef.current = false
+        setSetup(null)
         setError(toBackendError(e).message)
       })
   }, [])
@@ -142,6 +174,13 @@ export function BetterGiPage() {
     }, 4500)
   }
 
+  const downloadedMb = setup ? formatNumber(Math.round(setup.downloaded / 1_048_576)) : ""
+  const totalMb = setup?.total ? formatNumber(Math.round(setup.total / 1_048_576)) : ""
+  const percent =
+    setup?.phase === "downloading" && setup.total
+      ? Math.min(100, Math.round((setup.downloaded / setup.total) * 100))
+      : null
+
   const choose = () => {
     bettergiChoose()
       .then(next => {
@@ -182,6 +221,35 @@ export function BetterGiPage() {
         ref={boxRef}
         className="relative min-h-[200px] flex-1 overflow-hidden rounded-[12px] border border-border bg-surface"
       >
+        {told && setup && (
+          <div
+            role="status"
+            className="absolute inset-0 z-10 flex flex-col items-center justify-center gap-3 bg-surface p-6 text-center"
+          >
+            <LoaderCircle
+              aria-hidden
+              className="size-5 animate-spin text-muted motion-reduce:animate-none"
+            />
+            <h2 className="text-[16px] font-semibold">{t.setupTitle}</h2>
+            <p className="max-w-[480px] text-[12.5px] text-muted">
+              {setup.phase === "downloading"
+                ? t.setupDownloading(totalMb)
+                : setup.phase === "verifying"
+                  ? t.setupVerifying
+                  : t.setupExtracting}
+            </p>
+            {setup.phase === "downloading" && (
+              <div className="flex w-full max-w-[360px] flex-col gap-1.5">
+                <Bar value={setup.total ? setup.downloaded / setup.total : 0} className="h-1.5" />
+                <span className="tabular text-[12px] text-muted">
+                  {percent !== null
+                    ? t.setupProgress(downloadedMb, totalMb, percent)
+                    : t.setupDownloaded(downloadedMb)}
+                </span>
+              </div>
+            )}
+          </div>
+        )}
         {!told && (
           <div className="flex h-full flex-col items-center justify-center gap-4 p-6">
             <div className="w-full max-w-[560px]">

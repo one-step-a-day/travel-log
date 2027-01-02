@@ -28,11 +28,19 @@ export const bettergi = {
 
   scheduleRestoreFailed: "恢复定时任务失败",
   refresh: "刷新状态",
+  setupTitle: "正在准备内置 BetterGI",
+  setupDownloading: (mb: string) =>
+    `未检测到本机 BetterGI，首次使用会自动下载内置的 BetterGI 0.69.0（约 ${mb} MB），完成后自动启动并嵌入。`,
+  setupVerifying: "正在校验内置 BetterGI 的下载文件…",
+  setupExtracting: "正在解压内置 BetterGI，请稍候…",
+  setupProgress: (done: string, total: string, percent: number) =>
+    `已下载 ${done} / ${total} MB（${percent}%）`,
+  setupDownloaded: (done: string) => `已下载 ${done} MB`,
   loading: "正在检测本机 BetterGI…",
   loadFailed: "读取 BetterGI 状态失败",
   missingTitle: "未检测到本机 BetterGI",
   missingBody:
-    "BetterGI 是独立的第三方原神自动化工具。请先安装 BetterGI，或点击「选择 BetterGI.exe」指定现有安装位置；选择后会记住，以后直接在这里启动。",
+    "BetterGI 是独立的第三方原神自动化工具。优先使用本机已有的 BetterGI；也可点击「选择 BetterGI.exe」指定安装位置，选择后会记住。没有本机安装时会自动下载内置版本。",
   launchTitle: "启动 BetterGI",
   launchHint: "打开 BetterGI 主界面，按你配置好的方式使用它的全部功能。",
   launch: "启动 BetterGI",

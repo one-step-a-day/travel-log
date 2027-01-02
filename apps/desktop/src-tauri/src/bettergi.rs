@@ -6,18 +6,37 @@
 
 use std::env;
 use std::fs;
+use std::io::Write;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
+use anyhow::{Context as _, Result as AnyResult, bail};
+use reqwest::Client;
 use serde::Serialize;
-use tauri::{AppHandle, Manager};
+use sha2::{Digest, Sha256};
+use tauri::{AppHandle, Emitter, Manager};
 use tauri_plugin_dialog::DialogExt;
 
 use crate::snapshots::SnapshotError;
 
 const EXE_NAME: &str = "BetterGI.exe";
 const CONFIG_FILE: &str = "bettergi.json";
+/// The clean BetterGI 0.69.0 copy published beside the Windows release. An
+/// existing local BetterGI always wins; this is fetched only when none is
+/// installed, so every download works without a separate BetterGI setup.
+const BUNDLE_URL: &str = "https://github.com/one-step-a-day/travel-log/releases/download/v1.2.1/BetterGI_bundle_0.69.0.zip";
+const BUNDLE_SHA256: &str = "45d4affa2a3a3f837f6bc18bca4542c98a72e8d3b49288498e8a8ea71078acd7";
+const BUNDLE_BYTES: u64 = 502_852_601;
+const SETUP_EVENT: &str = "bettergi-setup";
+
+#[derive(Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+struct SetupProgress {
+    phase: &'static str,
+    downloaded: u64,
+    total: Option<u64>,
+}
 
 #[derive(Serialize, Default)]
 #[serde(rename_all = "camelCase")]
@@ -229,6 +248,224 @@ pub(crate) fn find_exe(app: &AppHandle) -> Option<(PathBuf, &'static str)> {
         return Some((exe, "local"));
     }
     bundled_exe(app).map(|exe| (exe, "bundled"))
+}
+
+/// Makes sure some BetterGI can be run: any install already on the PC wins,
+/// then a copy shipped beside the exe, and finally the clean bundled copy
+/// downloaded and unpacked into the app's data folder for first use.
+pub(crate) async fn ensure_available(app: &AppHandle) -> Result<(), SnapshotError> {
+    if find_exe(app).is_some() {
+        return Ok(());
+    }
+    static SETUP: tokio::sync::Mutex<()> = tokio::sync::Mutex::const_new(());
+    let _guard = SETUP.lock().await;
+    if find_exe(app).is_some() {
+        return Ok(());
+    }
+    tracing::info!("BetterGI was not found; preparing the bundled copy");
+    install_bundled(app).await
+}
+
+async fn install_bundled(app: &AppHandle) -> Result<(), SnapshotError> {
+    let map_err = |err: anyhow::Error| SnapshotError::BetterGi(format!("{err:#}"));
+    let data = app
+        .path()
+        .app_local_data_dir()
+        .map_err(|err| SnapshotError::BetterGi(err.to_string()))?;
+    fs::create_dir_all(&data).map_err(|err| SnapshotError::BetterGi(err.to_string()))?;
+    let archive = data.join("bettergi-bundle.part");
+    let temp = data.join("BetterGI.installing");
+    let target = data.join("BetterGI");
+    let _ = fs::remove_file(&archive);
+    let _ = fs::remove_dir_all(&temp);
+
+    let emit = |phase: &'static str, downloaded: u64| {
+        let _ = app.emit(
+            SETUP_EVENT,
+            SetupProgress {
+                phase,
+                downloaded,
+                total: Some(BUNDLE_BYTES),
+            },
+        );
+    };
+    emit("downloading", 0);
+
+    let downloaded = async {
+        let _ = rustls::crypto::ring::default_provider().install_default();
+        let client = Client::builder()
+            .user_agent(crate::user_agent::moongazer())
+            .connect_timeout(Duration::from_secs(30))
+            .read_timeout(Duration::from_secs(120))
+            .build()
+            .context("creating the download client")?;
+        let mut response = client
+            .get(BUNDLE_URL)
+            .send()
+            .await
+            .map_err(reqwest::Error::without_url)
+            .context("connecting to the BetterGI download")?;
+        if !response.status().is_success() {
+            bail!(
+                "downloading BetterGI failed with HTTP {}",
+                response.status()
+            );
+        }
+        let file = fs::File::create(&archive)
+            .with_context(|| format!("creating {}", archive.display()))?;
+        let mut file = std::io::BufWriter::new(file);
+        let mut hasher = Sha256::new();
+        let mut downloaded = 0u64;
+        let mut reported = Instant::now();
+        while let Some(chunk) = response
+            .chunk()
+            .await
+            .map_err(reqwest::Error::without_url)
+            .context("downloading BetterGI")?
+        {
+            if downloaded.saturating_add(chunk.len() as u64) > BUNDLE_BYTES {
+                bail!("the BetterGI download is larger than expected");
+            }
+            file.write_all(&chunk).context("saving BetterGI")?;
+            hasher.update(&chunk);
+            downloaded += chunk.len() as u64;
+            if reported.elapsed() >= Duration::from_millis(250) || downloaded == BUNDLE_BYTES {
+                emit("downloading", downloaded);
+                reported = Instant::now();
+            }
+        }
+        file.flush().context("saving BetterGI")?;
+        if downloaded != BUNDLE_BYTES {
+            bail!("the BetterGI download stopped at {downloaded} of {BUNDLE_BYTES} bytes");
+        }
+        emit("verifying", downloaded);
+        let digest: String = hasher
+            .finalize()
+            .iter()
+            .map(|byte| format!("{byte:02x}"))
+            .collect();
+        if digest != BUNDLE_SHA256 {
+            bail!("the BetterGI download did not match its checksum");
+        }
+        Ok::<(), anyhow::Error>(())
+    }
+    .await;
+
+    if let Err(err) = downloaded {
+        let _ = fs::remove_file(&archive);
+        return Err(map_err(err));
+    }
+
+    emit("extracting", BUNDLE_BYTES);
+    let archive_for_task = archive.clone();
+    let temp_for_task = temp.clone();
+    let target_for_task = target.clone();
+    let extracted = tauri::async_runtime::spawn_blocking(move || -> AnyResult<()> {
+        let outcome = (|| {
+            fs::create_dir_all(&temp_for_task)?;
+            extract_bundle(&archive_for_task, &temp_for_task)?;
+            install_extracted(&temp_for_task, &target_for_task)?;
+            Ok(())
+        })();
+        let _ = fs::remove_dir_all(&temp_for_task);
+        outcome
+    })
+    .await;
+    let _ = fs::remove_file(&archive);
+    match extracted {
+        Ok(Ok(())) => {
+            tracing::info!(path = %target.display(), "bundled BetterGI installed");
+            Ok(())
+        }
+        Ok(Err(err)) => Err(map_err(err)),
+        Err(err) => Err(SnapshotError::BetterGi(format!(
+            "extracting BetterGI failed: {err}"
+        ))),
+    }
+}
+
+/// Maps an archive entry to `BetterGI/...`, rejecting absolute paths, `..`,
+/// backslashes and anything outside BetterGI's own folder.
+fn bundle_path(name: &str) -> Option<PathBuf> {
+    let trimmed = name.trim_end_matches('/');
+    if trimmed.is_empty() {
+        return None;
+    }
+    let mut parts = trimmed.split('/');
+    let root = parts.next()?;
+    if !root.eq_ignore_ascii_case("BetterGI") {
+        return None;
+    }
+    let mut out = PathBuf::from("BetterGI");
+    for part in parts {
+        if part.is_empty()
+            || part == "."
+            || part == ".."
+            || part.contains('\\')
+            || part.contains(':')
+            || part.contains('\0')
+        {
+            return None;
+        }
+        out.push(part);
+    }
+    Some(out)
+}
+
+fn extract_bundle(zip_path: &Path, into: &Path) -> AnyResult<()> {
+    let file =
+        fs::File::open(zip_path).with_context(|| format!("opening {}", zip_path.display()))?;
+    let mut archive = zip::ZipArchive::new(file).context("reading the BetterGI archive")?;
+    let mut files = 0usize;
+    for index in 0..archive.len() {
+        let mut entry = archive
+            .by_index(index)
+            .with_context(|| format!("reading archive entry {index}"))?;
+        let name = entry
+            .name()
+            .with_context(|| format!("reading archive entry {index} name"))?
+            .into_owned();
+        let relative =
+            bundle_path(&name).with_context(|| format!("unsafe archive entry `{name}`"))?;
+        let out = into.join(&relative);
+        if entry.is_dir() {
+            fs::create_dir_all(&out)?;
+            continue;
+        }
+        if entry
+            .unix_mode()
+            .is_some_and(|mode| mode & 0o170000 == 0o120000)
+        {
+            bail!("archive entry `{name}` is a symbolic link");
+        }
+        if let Some(parent) = out.parent() {
+            fs::create_dir_all(parent)?;
+        }
+        let mut target =
+            fs::File::create(&out).with_context(|| format!("writing {}", out.display()))?;
+        std::io::copy(&mut entry, &mut target)?;
+        files += 1;
+    }
+    if files == 0 {
+        bail!("the BetterGI archive is empty");
+    }
+    if !into.join("BetterGI").join(EXE_NAME).is_file() {
+        bail!("the BetterGI archive has no {EXE_NAME}");
+    }
+    Ok(())
+}
+
+fn install_extracted(temp: &Path, target: &Path) -> AnyResult<()> {
+    let source = temp.join("BetterGI");
+    if !source.join(EXE_NAME).is_file() {
+        bail!("the extracted BetterGI is incomplete");
+    }
+    if target.exists() {
+        fs::remove_dir_all(target).with_context(|| format!("removing {}", target.display()))?;
+    }
+    fs::rename(&source, target)
+        .with_context(|| format!("moving BetterGI into {}", target.display()))?;
+    Ok(())
 }
 
 pub(crate) fn spawn_ui(app: &AppHandle) -> Result<(), SnapshotError> {
@@ -586,6 +823,7 @@ pub(crate) async fn launch_async(
     config: Option<String>,
     groups: Vec<String>,
 ) -> Result<(), SnapshotError> {
+    ensure_available(&app).await?;
     tauri::async_runtime::spawn_blocking(move || launch_blocking(&app, mode, config, groups))
         .await
         .map_err(|err| SnapshotError::BetterGi(err.to_string()))?
@@ -628,6 +866,84 @@ mod tests {
         assert!(open_webview_folder(&data));
         assert!(data.is_dir());
         fs::remove_dir_all(&dir).unwrap();
+    }
+
+    fn bundle_zip(name: &str, entries: &[(&str, &[u8])]) -> PathBuf {
+        use std::io::Cursor;
+        use zip::write::{SimpleFileOptions, ZipWriter};
+
+        let dir = std::env::temp_dir().join(format!(
+            "moongazer-bgi-bundle-{}-{name}",
+            std::process::id()
+        ));
+        let _ = fs::remove_dir_all(&dir);
+        fs::create_dir_all(&dir).unwrap();
+        let path = dir.join("bundle.zip");
+        let mut zip = ZipWriter::new(Cursor::new(Vec::new()));
+        for (name, bytes) in entries {
+            zip.start_file(*name, SimpleFileOptions::default()).unwrap();
+            zip.write_all(bytes).unwrap();
+        }
+        fs::write(&path, zip.finish().unwrap().into_inner()).unwrap();
+        path
+    }
+
+    #[test]
+    fn a_bundle_archive_unpacks_into_the_bettergi_folder() {
+        let zip = bundle_zip(
+            "unpack",
+            &[
+                ("BetterGI/BetterGI.exe", b"exe"),
+                ("BetterGI/Assets/Model/a.onnx", b"model"),
+                ("BetterGI/LICENSE", b"license"),
+            ],
+        );
+        let out = zip.parent().unwrap().join("out");
+        fs::create_dir_all(&out).unwrap();
+        extract_bundle(&zip, &out).unwrap();
+        assert!(out.join("BetterGI").join("BetterGI.exe").is_file());
+        assert_eq!(
+            fs::read(out.join("BetterGI").join("Assets/Model/a.onnx")).unwrap(),
+            b"model"
+        );
+        let target = zip.parent().unwrap().join("BetterGI");
+        install_extracted(&out, &target).unwrap();
+        assert!(target.join("BetterGI.exe").is_file());
+        assert!(!out.join("BetterGI").exists());
+        fs::remove_dir_all(zip.parent().unwrap()).unwrap();
+    }
+
+    #[test]
+    fn a_bundle_archive_rejects_unsafe_entries() {
+        for (index, name) in [
+            "BetterGI/../evil.txt",
+            "/BetterGI/BetterGI.exe",
+            "Other/BetterGI.exe",
+            "BetterGI/Assets\\evil.txt",
+            "BetterGI/C:evil.txt",
+        ]
+        .into_iter()
+        .enumerate()
+        {
+            let zip = bundle_zip(
+                &format!("unsafe-{index}"),
+                &[(name, b"x"), ("BetterGI/BetterGI.exe", b"executable")],
+            );
+            let out = zip.parent().unwrap().join("out");
+            fs::create_dir_all(&out).unwrap();
+            assert!(extract_bundle(&zip, &out).is_err(), "{name} was accepted");
+            assert!(!zip.parent().unwrap().join("evil.txt").exists());
+            fs::remove_dir_all(zip.parent().unwrap()).unwrap();
+        }
+    }
+
+    #[test]
+    fn a_bundle_archive_needs_the_program() {
+        let zip = bundle_zip("no-exe", &[("BetterGI/LICENSE", b"license")]);
+        let out = zip.parent().unwrap().join("out");
+        fs::create_dir_all(&out).unwrap();
+        assert!(extract_bundle(&zip, &out).is_err());
+        fs::remove_dir_all(zip.parent().unwrap()).unwrap();
     }
 
     #[test]

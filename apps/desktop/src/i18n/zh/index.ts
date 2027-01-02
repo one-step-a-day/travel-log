@@ -90,6 +90,7 @@ const licenseGroups: Record<string, string> = {
   frontend: "前端包",
   fonts: "字体",
   data: "数据和密钥",
+  bettergi: "随附的第三方程序",
 }
 
 export const zh = {

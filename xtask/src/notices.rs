@@ -26,11 +26,12 @@ const APP_JSON: &str = "apps/desktop/src/generated/notices.json";
 /// build (`build.license` in apps/desktop/vite.config.ts).
 const VITE_LICENSES: &str = "licenses.json";
 /// The standard texts in xtask/licenses/, by text id.
-const STANDARD: [(&str, &str); 4] = [
+const STANDARD: [(&str, &str); 5] = [
     ("MIT", "MIT.txt"),
     ("Apache-2.0", "Apache-2.0.txt"),
     ("MPL-2.0", "MPL-2.0.txt"),
     ("WebView2-SDK", "WebView2-SDK.txt"),
+    ("GPL-3.0", "GPL-3.0.txt"),
 ];
 /// Which license to take when a package offers a choice.
 const PREFERENCE: [&str; 7] = [
@@ -431,6 +432,7 @@ fn collect(root: &Path) -> Result<Notices> {
     let frontend = css_packages(root, &mut texts)?;
     let fonts = fonts(root, &mut texts)?;
     let data = data(&mut texts)?;
+    let bettergi = bettergi(root, &mut texts)?;
     let group = |id, title, entries| Group { id, title, entries };
     Ok(Notices {
         groups: vec![
@@ -448,6 +450,7 @@ fn collect(root: &Path) -> Result<Notices> {
             ),
             group("fonts", "Fonts bundled into the program", fonts),
             group("data", "Data and keys", data),
+            group("bettergi", "Bundled third-party programs", bettergi),
         ],
         texts,
     })
@@ -1075,6 +1078,33 @@ fn fonts(root: &Path, texts: &mut Texts) -> Result<Vec<Entry>> {
         ),
         texts: vec![texts.add(format!("Sarasa-Gothic-{SARASA_VERSION}/LICENSE"), text)],
         links: vec!["https://github.com/be5invis/Sarasa-Gothic".to_owned()],
+        ..Entry::default()
+    }])
+}
+
+/// BetterGI's clean official Windows build is published beside each release
+/// and fetched by the app on first use; its GPL-3.0 license and source belong
+/// in the notices even though it is not compiled into the exe.
+fn bettergi(root: &Path, texts: &mut Texts) -> Result<Vec<Entry>> {
+    let path = root.join("xtask/licenses/GPL-3.0.txt");
+    let text =
+        clean(&fs::read_to_string(&path).with_context(|| format!("reading {}", path.display()))?);
+    Ok(vec![Entry {
+        name: "BetterGI".to_owned(),
+        version: Some("0.69.0".to_owned()),
+        license: Some("GPL-3.0".to_owned()),
+        copyright: vec!["Copyright (c) the BetterGI contributors".to_owned()],
+        note: Some(
+            "Bundled separately with each release as an unmodified official Windows build and \
+             downloaded on first use when no local BetterGI is installed. Travel Log's MIT \
+             license does not cover it."
+                .to_owned(),
+        ),
+        texts: vec![texts.add("BetterGI-0.69.0/LICENSE".to_owned(), text)],
+        links: vec![
+            "https://github.com/babalae/better-genshin-impact".to_owned(),
+            "https://github.com/babalae/better-genshin-impact/releases/tag/0.69.0".to_owned(),
+        ],
         ..Entry::default()
     }])
 }

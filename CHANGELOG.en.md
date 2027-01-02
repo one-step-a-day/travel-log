@@ -8,6 +8,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.2.1] - 2027-01-02
+
+### Added
+
+- BetterGI now works out of the box for every download: an existing BetterGI on the PC (a remembered path, the uninstall registry entry, common install folders or a folder beside the app) is used first; when none is found, the first visit to the BetterGI page downloads the clean BetterGI 0.69.0 copy published with this release (about 480 MB), verifies its SHA-256, unpacks it into Travel Log's app data folder and starts and embeds it directly. Launch-together and daily schedules prepare that copy before they need it too. Download and extraction show progress in the page; failures explain the reason and keep the actions to choose an existing `BetterGI.exe` or open the release page. Users updating automatically from an older version get the same bootstrap without downloading a larger installer.
+- GPL-3.0 compliance for the bundled BetterGI: v1.2.1 also publishes `BetterGI_bundle_0.69.0.zip` with BetterGI's official `LICENSE` and a source-address notice `SOURCE.txt` inside, without any local user configuration, cache or WebView2 data; the About page's third-party licenses, `THIRD_PARTY_NOTICES.md` and the READMEs now list BetterGI 0.69.0 (GPL-3.0).
+
+### Fixed
+
+- Fixed the BetterGI page, launch-together and daily schedules failing to start BetterGI on a PC that does not have BetterGI installed.
+
 ## [1.2.0] - 2027-01-02
 
 ### Added
@@ -1035,7 +1046,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - About page with help and feedback, acknowledgments and third-party
   licenses.
 
-[unreleased]: https://github.com/one-step-a-day/travel-log/compare/v1.2.0...HEAD
+[unreleased]: https://github.com/one-step-a-day/travel-log/compare/v1.2.1...HEAD
+[1.2.1]: https://github.com/one-step-a-day/travel-log/compare/v1.2.0...v1.2.1
 [1.2.0]: https://github.com/one-step-a-day/travel-log/compare/v1.1.7...v1.2.0
 [1.1.7]: https://github.com/one-step-a-day/travel-log/compare/v1.1.6...v1.1.7
 [1.1.6]: https://github.com/one-step-a-day/travel-log/compare/v1.1.5...v1.1.6

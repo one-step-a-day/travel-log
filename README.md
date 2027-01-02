@@ -54,6 +54,7 @@ Windows 10/11（64 位）· 免费 · 简体中文 / English 界面 · 非官方
 - **快照导出与导入**：在旅行日志页点「导出快照」勾选要导出的时间点（默认当前起点与终点），写到桌面的 `旅行日志快照_UID_起_止.json`；点「导入快照」时先检查桌面、下载、文档里有没有导出文件，没有会提示「当前设备没有检测到可导入的快照数据」，有则列出每个时间点（本机已有的标为「已存在」；设置了最大保存天数时，超出期限的旧时间点标为「超出保留期限」并禁止勾选），勾选后导入并保留原来的读取时间。
 - 页面固定按大体分类（作者 7 大类）分组，去掉「使用大体分类」勾选；起止下拉的日期带星期；去掉「活跃天数」与「原作者」字样。
 - **自动更新**：更新来源为本仓库的 Releases（`latest.json`）；启动时自动检查更新（可在设置里关闭），新版本在后台下载后，点关于页的「重启更新」即可替换并重启；放在只读文件夹里的便携版改为打开发布页。
+- **BetterGI 内嵌**：侧栏「工具 › BetterGI」可直接在应用内运行 BetterGI，支持联动启动与每日定时任务；电脑上已有 BetterGI 时优先使用本机安装，没有时首次打开会自动下载并校验随版本发布的内置 BetterGI 0.69.0（GPL-3.0，无需单独安装），也可手动指定 `BetterGI.exe`。
 
 ### 上游已有功能
 
@@ -103,7 +104,7 @@ Windows 10/11（64 位）· 免费 · 简体中文 / English 界面 · 非官方
 
 ## 下载与安装
 
-发布版可从本仓库的 Releases 下载便携版 `TravelLog_版本号_x64-portable.zip`：解压后运行其中的 `旅行日志.exe`（单文件免安装，双击即用）。第一次运行若出现 Windows SmartScreen 提示，请确认文件来自本仓库的 Releases 后再运行。
+发布版可从本仓库的 Releases 下载便携版 `TravelLog_版本号_x64-portable.zip`：解压后运行其中的 `旅行日志.exe`（单文件免安装，双击即用）。第一次运行若出现 Windows SmartScreen 提示，请确认文件来自本仓库的 Releases 后再运行。首次打开 BetterGI 页且电脑上没有 BetterGI 时，会自动下载并解压内置的 BetterGI 0.69.0 副本（约 480 MB，校验 SHA-256），无需手动安装；已有 BetterGI 的用户继续使用自己的安装。
 
 ## 从源码构建（面向开发者）
 
@@ -130,6 +131,7 @@ cargo build --release --features custom-protocol --manifest-path apps/desktop/sr
 - Snap Hutao、Enka.Network、Project Amber、AnimeGameData、Genshin Optimizer 等数据与图标来源（详见 [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md)）。
 - [喵喵 miao-plugin](https://github.com/yoimiya-kokomi/miao-plugin)：圣遗物评分的算法与权重。
 - [更纱黑体 Sarasa Gothic](https://github.com/be5invis/Sarasa-Gothic)：界面字体（SIL Open Font License 1.1）。
+- [BetterGI](https://github.com/babalae/better-genshin-impact)：随版本发布的内置副本为未修改的官方 0.69.0 构建（GPL-3.0）。
 
 ## 许可证
 
@@ -137,7 +139,7 @@ cargo build --release --features custom-protocol --manifest-path apps/desktop/sr
 
 - 上游望月的 logo、应用图标与 README 宣传图不在 MIT 范围内，本 fork 已将其移除；现行应用图标为同人绘制的《原神》角色派蒙形象（`assets/logo/`、`apps/desktop/src-tauri/icons/`），派蒙及游戏美术的版权归米哈游所有，仅用于这个非商业的同人工具；`assets/screenshots/travel-log/` 为旅行日志报告截图与展示图。
 - 游戏美术（报告里的页头插画、角色贴纸、类别图标、物品图标、国家徽记等）与游戏数据，版权归米哈游所有。
-- 第三方组件与字体，见 [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md)。
+- 第三方组件与字体，见 [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md)；随版本附带的内置 BetterGI 0.69.0 以 GPL-3.0 发布，不属于 MIT 许可范围，其许可证与对应源码链接见该文件。
 
 ## 声明
 

@@ -152,11 +152,23 @@ pub fn shutdown_launched<S: AsRef<OsStr>>(args: impl IntoIterator<Item = S>) -> 
     args.into_iter().any(|arg| arg.as_ref() == SHUTDOWN_FLAG)
 }
 
-/// Runs the saved daily launch: opens BetterGI with its script groups.
+/// Runs the saved daily launch: opens BetterGI with its script groups. The
+/// bundled BetterGI is prepared first when no install exists yet, since a
+/// scheduled start may be the first thing that needs it.
 pub fn run_daily(app: &AppHandle) {
-    if let Err(err) = run_daily_inner(app) {
-        tracing::error!(error = ?err, "scheduled BetterGI launch failed");
-    }
+    let app = app.clone();
+    tauri::async_runtime::spawn(async move {
+        if let Err(err) = crate::bettergi::ensure_available(&app).await {
+            tracing::error!(error = ?err, "scheduled BetterGI launch failed: the bundled copy was not ready");
+            return;
+        }
+        let launch_app = app.clone();
+        match tauri::async_runtime::spawn_blocking(move || run_daily_inner(&launch_app)).await {
+            Ok(Ok(())) => {}
+            Ok(Err(err)) => tracing::error!(error = ?err, "scheduled BetterGI launch failed"),
+            Err(err) => tracing::error!(error = %err, "scheduled BetterGI launch failed"),
+        }
+    });
 }
 
 /// Runs the saved daily shutdown check. The task starts Travel Log instead of

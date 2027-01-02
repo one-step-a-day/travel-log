@@ -6,6 +6,17 @@
 
 ## [Unreleased]
 
+## [1.2.1] - 2027-01-02
+
+### 新增
+
+- 所有下载用户开箱即用 BetterGI：优先使用电脑上已有的 BetterGI（已记住的路径、注册表与常见安装目录、程序旁目录）；没有本机安装时，首次打开 BetterGI 页面会自动从本仓库 Releases 下载随版本发布的干净 BetterGI 0.69.0 副本（约 480 MB），校验 SHA-256 后解压到旅行日志应用数据目录并直接启动嵌入。联动启动和定时任务在需要前也会先准备好该副本。下载与解压时页面显示进度，失败会给出原因并保留选择现有 `BetterGI.exe` 或打开发布页的入口；从旧版自动更新上来的用户同样会自动补齐，无需重新下载安装包。
+- 内置 BetterGI 的 GPL-3.0 合规说明：v1.2.1 同时发布独立的 `BetterGI_bundle_0.69.0.zip`，压缩包内附 BetterGI 官方 `LICENSE` 与源码地址说明 `SOURCE.txt`，且不把本机用户配置、缓存或 WebView2 数据打入发布包；应用「关于 › 第三方许可」、`THIRD_PARTY_NOTICES.md` 与 README 均补充 BetterGI 0.69.0（GPL-3.0）条目。
+
+### 修复
+
+- 修复全新电脑上未安装 BetterGI 时，打开 BetterGI 页面、联动启动或定时任务无法启动 BetterGI 的问题。
+
 ## [1.2.0] - 2027-01-02
 
 ### 新增
@@ -906,7 +917,8 @@
 - 设置页、明暗主题、界面动效；游戏图标在第一次显示时下载。
 - 关于页：帮助与反馈、致谢和第三方许可。
 
-[unreleased]: https://github.com/one-step-a-day/travel-log/compare/v1.2.0...HEAD
+[unreleased]: https://github.com/one-step-a-day/travel-log/compare/v1.2.1...HEAD
+[1.2.1]: https://github.com/one-step-a-day/travel-log/compare/v1.2.0...v1.2.1
 [1.2.0]: https://github.com/one-step-a-day/travel-log/compare/v1.1.7...v1.2.0
 [1.1.7]: https://github.com/one-step-a-day/travel-log/compare/v1.1.6...v1.1.7
 [1.1.6]: https://github.com/one-step-a-day/travel-log/compare/v1.1.5...v1.1.6
